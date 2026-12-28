@@ -32,6 +32,16 @@ The first iteration is the initial population, which the mutator has not touched
 
 For built-in alternatives, see [analysis tools](/guide/execution/observability-and-analysis). For a new operation, see [Make the operation observable](/extend/defining-operations#make-the-operation-observable).
 
+## Save an analyzer with the algorithm
+
+An analyzer that is placed in an algorithm can be [saved with it](/guide/configuration/persistence#save-an-analysis-with-the-search) like any other configuration. Give it a `[Configuration]` identifier, one public constructor for the catalog and parameter declarations, as [Authoring discoverable configurations](/extend/configuration) describes.
+
+- **Declare what creates the result**, such as clocks, counters, a retention policy and settings. They then appear as children of the analyzer, so substitutions and documents reach them.
+- **Do not declare what the analyzer observes.** After placement, the wrapper around the observed operator or algorithm holds the analyzer. A declared source would hold the original operator a second time, and a later substitution would copy the analyzer to replace the operator in it. The copy is not the instance that you read the result with. If the analyzer keeps a source in a field, suppress `HLib0004` there and give that reason.
+- **Name the observation if it is your own.** Mark an observation record with `[ConfigurationOption]`, so that a document can select it for the `Observation` of an `ObservedOperator` or `ObservedAlgorithm`.
+
+A retention policy of your own is a record that derives from `TraceRetention`. Give it an identifier and override `GetParameters` with its settings to save it too.
+
 ## An algorithm boundary of your own
 
 An algorithm offers its yielded states as `Iterations` and the start and end of each call as `Calls`. To observe another boundary, such as the final state of each call, declare an observation record that implements `IAlgorithmObservation<TCandidate, TSearchState, TSelf>`. Its static `Wrap` wraps the algorithm's executor, for example in a `WrappingAlgorithmExecutor<TSearchState>`, and passes what it observes to `record`. Create the source with `ObservationSource.Create<TCandidate, TSearchState, TObservation>(algorithm)`, as the built-in boundaries do. The source traces, counts and records into an analyzer like theirs, and `new ObservedAlgorithm<TCandidate, TSearchState, TObservation>(algorithm, receiver)` places its wrapper explicitly.

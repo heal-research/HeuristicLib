@@ -9,7 +9,7 @@ namespace HEAL.HeuristicLib.Analysis;
 /// wrappers bind its recorder during construction. Implementations must coordinate concurrent observations into the same result; a callback-only
 /// receiver may publish no result.
 /// </remarks>
-public interface IObservationReceiver<in TObservation>
+public interface IObservationReceiver<in TObservation> : IConfigurationNode
 {
     /// <summary>Creates the callback that receives observations for one run.</summary>
     /// <param name="results">The run's result table; use it to find any result this receiver updates.</param>

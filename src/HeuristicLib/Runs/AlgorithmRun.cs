@@ -66,7 +66,8 @@ public abstract class AlgorithmRun
     /// <exception cref="InvalidOperationException">
     /// The configuration holds substitutions that place it, and the run's
     /// algorithm provably does not hold it, so it would read empty; or result construction recursively requests itself.
-    /// A reachable declared delegate prevents proving absence, so the placement check permits it.
+    /// A reachable declared delegate prevents proving absence, so the placement check permits it, unless it is declared
+    /// as a <see cref="SettingParameter{TOwner, TValue}"/>.
     /// </exception>
     public TResult Result<TResult>(IConfigurationNode<TResult> configuration) where TResult : class, IRunResult
     {
@@ -94,7 +95,7 @@ public abstract class AlgorithmRun
             foreach (var parameter in node.GetParameters())
             {
                 var held = parameter.GetValue(node);
-                if (ReferenceEquals(held, value) || held is Delegate)
+                if (ReferenceEquals(held, value) || (held is Delegate && !parameter.IsData))
                     return true;
                 foreach (var child in parameter.GetChildren(node))
                     pending.Push(child);

@@ -52,6 +52,8 @@ public sealed class CatalogGuideSpecs
             "CMAEvolutionStrategy", "RandomSearch", "CycleAlgorithm", "PipelineAlgorithm",
             "SharingAlgorithm", "StateTerminatedAlgorithm", "OperatorCountBudgetAlgorithm",
             "OperatorDurationBudgetAlgorithm", "AlgorithmDurationBudgetAlgorithm", "CountedAlgorithm", "TimedAlgorithm", "NamedAlgorithm",
+            "ObservedAlgorithm", "ObservedOperator", "BestSoFarAnalyzer", "EveryObservationRetention", "EveryNthRetention",
+            "OnChangeRetention", "LatestOnlyRetention",
             "RealVector.NormalDistributedCreator", "RealVector.UniformDistributedCreator",
             "RealVector.BlendAlphaBetaCrossover", "RealVector.BlendAlphaCrossover",
             "RealVector.BoundedSimulatedBinaryCrossover", "RealVector.DiscreteCrossover", "RealVector.HeuristicCrossover",
@@ -93,7 +95,8 @@ public sealed class CatalogGuideSpecs
             "PolynomialAgingScheme", "ExponentialAgingScheme", "RingMigrationTopology", "FullyConnectedMigrationTopology",
             "IdentityCacheKeySelector"
         ], ignoreOrder: true);
-        catalog.Options.Values.ShouldBe<string>(["Calls", "Iterations"], ignoreOrder: true);
+        catalog.Options.Values.ShouldBe<string>(["Calls", "Iterations", "Creation", "Crossover", "Evaluation", "Interception", "Mutation", "Refinement",
+            "Replacement", "Selection", "Termination"], ignoreOrder: true);
     }
 
     [Fact]
@@ -558,6 +561,40 @@ public sealed class CatalogGuideSpecs
         catalog.CheckExport(algorithm.Sharing(new TournamentSelector<RealVector>(2))).ToString().ShouldBe(
             "Shared[0]: a document cannot restore TournamentSelector<RealVector>. Cannot infer TCandidate for 'TournamentSelector'.");
         catalog.CheckExport(algorithm.Sharing(algorithm.Selector)).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void SaveAnAnalyzerWithTheSearch()
+    {
+        var catalog = Catalog;
+        var algorithm = GeneticAlgorithm.Create(new UniformDistributedCreator(), new DiscreteCrossover(),
+            new GaussianMutator(positions: 1, mutationStrength: 0.1), populationSize: 50, maximumGenerations: 20);
+
+        #region persistence-analyzer-save
+        var best = Analyzer.BestSoFar<RealVector>();
+        var observed = algorithm.Substitute(best);
+        var json = ConfigurationJson.Write(catalog.Export(observed, new Dictionary<string, IConfigurationNode> { ["best"] = best }));
+        #endregion persistence-analyzer-save
+
+#pragma warning disable xUnit1051 // The page shows the call without a token of the test.
+        #region persistence-analyzer-load
+        var problem = new TestFunctionProblem(new SphereFunction(4));
+        var loaded = catalog.Build<GeneticAlgorithm<RealVector>>(ConfigurationJson.Read(json), out var named);
+
+        var run = loaded.CreateRun(problem, RandomNumberGenerator.Create(seed: 1));
+        run.Complete();
+        var curve = run.Result((BestSoFarAnalyzer<RealVector>)named["best"]);
+        #endregion persistence-analyzer-load
+#pragma warning restore xUnit1051
+
+        curve.Count.ShouldBeGreaterThan(1);
+        // The page names the wrapper, its choice and the code for a function.
+        ConfigurationJson.Read(json).GetParameterValue("Evaluator").ShouldBeOfType<ConfigurationDefinition>().Type.ShouldBe("ObservedOperator");
+        ConfigurationJson.Read(json).GetParameterValue("Evaluator.Observation").ShouldBe(new ConfigurationValue.Text("Evaluation"));
+        ConfigurationJson.Read(json).GetParameterValue("Evaluator.Receiver").ShouldBe(new ConfigurationValue.Reference("best"));
+        var traced = algorithm.Substitute(algorithm.Mutator.Invocations.Trace(observation => observation.Offspring.Count));
+        catalog.CheckExport(traced).Diagnostics.ShouldContain(diagnostic =>
+            diagnostic.Path == "Mutator.Receiver.Value" && diagnostic.Code == ConfigurationCodes.RuntimeOnly);
     }
 
     [Fact]

@@ -8,7 +8,7 @@ namespace HEAL.HeuristicLib.Configuration;
 /// <remarks>
 /// Construction creates one instance for a referenced definition. Locations start at <c>root</c>, and inside a referenced
 /// definition at <c>definitions</c> and its identifier. The references of the document must all resolve without a cycle,
-/// and its depth must be within the limit. Use one reader per check or construction.
+/// and its depth and size must be within the limits. Use one reader per check or construction.
 /// </remarks>
 internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> types, ConfigurationDocument document, ConfigurationSettings settings)
 {
@@ -34,15 +34,19 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
     internal ValidationReport Check(Type slot)
     {
         PlanRoot(slot);
-        return new ValidationReport(diagnostics.ToValueArray());
+        return ValidationReport.Of(diagnostics);
     }
 
     /// <summary>Constructs the root after a successful check, with one instance per reachable named definition.</summary>
     internal IConfigurationNode Build(Type slot)
     {
         var root = PlanRoot(slot);
-        return diagnostics.Count == 0 ? Construct(root!) : throw ValidationReport.Failure(Summary, diagnostics);
+        return diagnostics.Count == 0 ? Construct(root!) : throw ValidationReport.Failure(Summary, ValidationReport.Of(diagnostics).Diagnostics);
     }
+
+    /// <summary>The instance of each named definition that the root reaches, after construction.</summary>
+    internal IReadOnlyDictionary<string, IConfigurationNode> Named =>
+        named.ToDictionary(pair => pair.Key, pair => pair.Value!.Instance!, StringComparer.Ordinal);
 
     private Plan? PlanRoot(Type slot)
     {
@@ -84,7 +88,9 @@ internal sealed class ConfigurationReader(IReadOnlyDictionary<string, Type> type
             Report(at, ConfigurationCodes.IncompatibleType,
                 $"Its uses require different types: {string.Join(", ", alternatives.Select(ExecutionSignature.Name))}.");
         }
-        plan = PlanDefinition(definition, type ?? typeof(IConfigurationNode), at, start);
+        // An unknown configuration gets a suggestion for the slot that refers to it first.
+        var unresolved = types.ContainsKey(definition.Type) ? typeof(IConfigurationNode) : slot;
+        plan = PlanDefinition(definition, type ?? unresolved, at, start);
         named.Add(id, plan);
         return plan;
     }

@@ -11,12 +11,13 @@ public sealed record ConfigurationDocument
 {
     internal const int CurrentVersion = 1;
 
-    /// <summary>The most configurations that a chain of children and references can hold, counting the one it starts from.</summary>
-    /// <remarks>Type inference, construction and export recurse once per level, so the limit keeps them within the stack.</remarks>
-    internal const int MaximumDepth = 64;
-
     internal static readonly string DepthMessage =
-        $"exceeds the maximum depth of {MaximumDepth} nested configurations. Flatten the composition, for example by listing its steps in one pipeline.";
+        $"exceeds the maximum depth of {ConfigurationLimits.Depth} nested configurations. Flatten the composition, for example by listing its steps in one pipeline.";
+
+    internal static string NewerVersion(int version)
+    {
+        return $"The document has format version {version}, but this library reads versions up to {CurrentVersion}. Update the library to read it.";
+    }
 
     public ConfigurationDefinition Root { get; }
     public ValueMap<string, ConfigurationDefinition> Definitions { get; }
@@ -216,10 +217,10 @@ public sealed record ConfigurationDocument
                 pending.Push((definition, DefinitionLocation(link.Id), null));
             }
         }
-        return new ValidationReport(findings.ToValueArray());
+        return ValidationReport.Of(findings);
     }
 
-    /// <summary>Reports the first configuration below more than <see cref="MaximumDepth"/> levels, including unused definitions.</summary>
+    /// <summary>Reports the first configuration below more than <see cref="ConfigurationLimits.Depth"/> levels, including unused definitions.</summary>
     /// <remarks>
     /// A definition is one level deeper than the one that holds it, inline or by reference, directly or in a list. The longest
     /// chain counts when several reach a shared definition. Following references requires that they have no cycle.
@@ -240,9 +241,9 @@ public sealed record ConfigurationDocument
         // Recurses at most one level beyond the limit.
         ValidationLocation? FindExcessive(ConfigurationDefinition definition, ValidationLocation location, int depth)
         {
-            if (depth > MaximumDepth)
+            if (depth > ConfigurationLimits.Depth)
                 return location;
-            if (heights.TryGetValue(definition, out var height) && depth + height - 1 <= MaximumDepth)
+            if (heights.TryGetValue(definition, out var height) && depth + height - 1 <= ConfigurationLimits.Depth)
                 return null;
             height = 1;
             foreach (var (child, childLocation) in NestedDefinitions(definition, location, follow))
@@ -253,6 +254,29 @@ public sealed record ConfigurationDocument
             }
             heights[definition] = height;
             return null;
+        }
+    }
+
+    /// <summary>Reports a root that describes more than <see cref="ConfigurationLimits.Size"/> configurations.</summary>
+    /// <remarks>Requires references without a cycle and a permitted depth. Definitions that the root does not reach are not built and do not count.</remarks>
+    internal ValidationReport ValidateSize()
+    {
+        var sizes = new Dictionary<ConfigurationDefinition, int>(ReferenceEqualityComparer.Instance);
+        return SizeOf(Root) <= ConfigurationLimits.Size
+            ? ValidationReport.Valid
+            : new ValidationReport([new ValidationDiagnostic(ConfigurationCodes.ExcessiveSize, RootLocation,
+                $"describes more than {ConfigurationLimits.Size} configurations, counting a shared one at each of its places. Share fewer composed configurations.")]);
+
+        // Stops counting just above the limit, so no sum overflows.
+        int SizeOf(ConfigurationDefinition definition)
+        {
+            if (sizes.TryGetValue(definition, out var size))
+                return size;
+            size = 1;
+            foreach (var (child, _) in NestedDefinitions(definition, RootLocation, follow: true))
+                size = Math.Min(size + SizeOf(child), ConfigurationLimits.Size + 1);
+            sizes.Add(definition, size);
+            return size;
         }
     }
 

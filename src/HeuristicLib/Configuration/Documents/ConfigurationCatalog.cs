@@ -75,7 +75,7 @@ public sealed class ConfigurationCatalog
         var diagnostics = new List<ValidationDiagnostic>();
         foreach (var id in Types.Keys.Order(StringComparer.Ordinal))
             TryDescribe(id, diagnostics);
-        return new ValidationReport(diagnostics.ToValueArray());
+        return ValidationReport.Of(diagnostics);
     }
 
     private ConfigurationDescription? TryDescribe(string id, List<ValidationDiagnostic>? diagnostics = null)
@@ -125,7 +125,7 @@ public sealed class ConfigurationCatalog
     /// other uses of a referenced definition still do. The optional execution describes the target slot. No constructor or
     /// instance mapping is invoked.
     /// </remarks>
-    /// <exception cref="InvalidOperationException">The remaining draft nests more than 64 configurations, or an owner along the path cannot be described.</exception>
+    /// <exception cref="InvalidOperationException">The remaining draft nests more than 64 configurations or describes more than 10,000, or an owner along the path cannot be described.</exception>
     public ValueArray<ConfigurationMatch> FindCompatible<TRoot>(ConfigurationDocument document, string path, ExecutionSignature? execution = null)
         where TRoot : class, IConfigurationNode
     {
@@ -146,7 +146,7 @@ public sealed class ConfigurationCatalog
     /// the search state. Below an owner that is not fully bound yet or that can give its children another problem, the
     /// execution counts as unknown. Otherwise the query works like the one that takes an execution.
     /// </remarks>
-    /// <exception cref="InvalidOperationException">The remaining draft nests more than 64 configurations, or an owner along the path cannot be described.</exception>
+    /// <exception cref="InvalidOperationException">The remaining draft nests more than 64 configurations or describes more than 10,000, or an owner along the path cannot be described.</exception>
     public ValueArray<ConfigurationMatch> FindCompatible<TRoot>(ConfigurationDocument document, string path, ProblemSignature problem)
         where TRoot : class, IConfigurationNode
     {
@@ -238,7 +238,7 @@ public sealed class ConfigurationCatalog
     /// <summary>Checks a document against a root slot without invoking configuration constructors.</summary>
     /// <remarks>
     /// Uses the host's converters. The findings have codes of <see cref="ConfigurationCodes"/>. A document can nest at most
-    /// 64 configurations, counting the root and following references.
+    /// 64 configurations and describe at most 10,000, counting the root and following references.
     /// Constructors, property defaults and execution validation can still fail separately.
     /// </remarks>
     public ValidationReport CheckBuild<T>(ConfigurationDocument document) where T : class, IConfigurationNode
@@ -259,10 +259,13 @@ public sealed class ConfigurationCatalog
         if (document.Version != ConfigurationDocument.CurrentVersion)
         {
             return new ValidationReport([new ValidationDiagnostic(ConfigurationCodes.UnsupportedVersion, ValidationLocation.Empty.Then("version"),
-                $"Unsupported configuration document version {document.Version}.")]);
+                ConfigurationDocument.NewerVersion(document.Version))]);
         }
         var references = document.ValidateReferences();
-        return references.IsValid ? document.ValidateDepth() : references;
+        if (!references.IsValid)
+            return references;
+        var depth = document.ValidateDepth();
+        return depth.IsValid ? document.ValidateSize() : depth;
     }
 
     /// <summary>Constructs the root and its children, preserving identity for references to the same definition.</summary>
@@ -276,10 +279,31 @@ public sealed class ConfigurationCatalog
     /// <summary>Constructs a document for a root contract selected by the host at runtime.</summary>
     public IConfigurationNode Build(ConfigurationDocument document, Type rootType)
     {
+        return Build(document, rootType, out _);
+    }
+
+    /// <summary>Constructs the root and also returns the instance of each named definition that it uses.</summary>
+    /// <param name="document">The document to construct.</param>
+    /// <param name="named">
+    /// The instances by the identifiers of the document, for example to read the result of an analyzer from a run. They are
+    /// already placed in the root.
+    /// </param>
+    /// <inheritdoc cref="Build{T}(ConfigurationDocument)" path="/typeparam|/remarks"/>
+    public T Build<T>(ConfigurationDocument document, out IReadOnlyDictionary<string, IConfigurationNode> named) where T : class, IConfigurationNode
+    {
+        return (T)Build(document, typeof(T), out named);
+    }
+
+    /// <summary>Constructs a document for a root contract selected by the host at runtime and also returns its named instances.</summary>
+    /// <inheritdoc cref="Build{T}(ConfigurationDocument, out IReadOnlyDictionary{string, IConfigurationNode})" path="/param"/>
+    public IConfigurationNode Build(ConfigurationDocument document, Type rootType, out IReadOnlyDictionary<string, IConfigurationNode> named)
+    {
         RequireRootType(rootType);
         CheckDocument(document).ThrowIfInvalid();
-        var root = new ConfigurationReader(Types, document, settings).Build(rootType);
+        var reader = new ConfigurationReader(Types, document, settings);
+        var root = reader.Build(rootType);
         RequireExposed(root, "", new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance));
+        named = reader.Named;
         return root;
     }
 
@@ -311,7 +335,7 @@ public sealed class ConfigurationCatalog
     /// <remarks>
     /// Also reports a declaration that construction could not restore, such as a parameter that <see cref="IConfigurationNode.GetParameters"/>
     /// returns but no static list declares, a null that a document may not supply, and a graph that nests more than 64
-    /// configurations. Once everything else can be saved, it reports each node whose type arguments construction would not infer again from the document. This assumes
+    /// configurations or holds more than 10,000. Once everything else can be saved, it reports each node whose type arguments construction would not infer again from the document. This assumes
     /// that the host requests the exact type of the root. For a less specific root type, call
     /// <see cref="CheckBuild(ConfigurationDocument, Type)"/> on the exported document.
     /// </remarks>
@@ -325,5 +349,15 @@ public sealed class ConfigurationCatalog
     public ConfigurationDocument Export(IConfigurationNode root)
     {
         return new ConfigurationWriter(Types, identifiers, settings).Write(root);
+    }
+
+    /// <summary>Captures a configuration graph and stores the given configurations as definitions with the given names.</summary>
+    /// <param name="root">The configuration to save.</param>
+    /// <param name="named">Configurations below the root, such as an analyzer whose result a program reads after loading.</param>
+    /// <exception cref="ArgumentException">Two names have the same configuration, or the root does not hold a named one.</exception>
+    /// <inheritdoc cref="Export(IConfigurationNode)" path="/exception"/>
+    public ConfigurationDocument Export(IConfigurationNode root, IReadOnlyDictionary<string, IConfigurationNode> named)
+    {
+        return new ConfigurationWriter(Types, identifiers, settings, named).Write(root);
     }
 }

@@ -2,7 +2,7 @@
 
 Look up how configuration documents, descriptions, reports and compatibility answers are written as JSON, and what the JSON Schema of documents covers. Use this page when you write a client, such as an editor or a script in another language, that works with configurations without loading HeuristicLib.
 
-`ConfigurationJson.Write` and `ConfigurationJson.Read` convert between a `ConfigurationDocument` and this JSON. `ToJson` writes a description, a validation report or the matches of a compatibility query, and nothing reads these back. The formats are experimental. Keep the library version next to saved documents, because HeuristicLib does not migrate documents between versions. [Configuration documents](/guide/configuration/documents) shows how to edit a document in C#.
+`ConfigurationJson.Write` and `ConfigurationJson.Read` convert between a `ConfigurationDocument` and this JSON. `ToJson` writes a description, a validation report or the matches of a compatibility query, and nothing reads these back. The formats are experimental. Keep the library version next to saved documents, because [a later version may not read them](#versions). [Configuration documents](/guide/configuration/documents) shows how to edit a document in C#.
 
 ## The envelope
 
@@ -49,6 +49,8 @@ This document holds the same nudge mutator twice in a pipeline. The mutator is t
 
 The writer emits compact JSON. It is indented here for reading. The writer puts `version`, `root` and `definitions` in this order, `type` before `parameters`, and sorts the keys of every map ordinally.
 
+The `type` is the full identifier, such as `RealVector.UniformMutator`. A catalog does not accept `UniformMutator`, because several components can have this name and a document should mean the same in every program. The report names the full identifiers that fit the slot.
+
 The `type` of a generic configuration is its identifier without type arguments. Only an argument that a document chooses by name is stored, as a setting. A catalog infers the others from the slots and children, and `CheckExport` reports a node whose type this inference would not restore.
 
 ## References and identity
@@ -77,6 +79,20 @@ definitions["level65"]: exceeds the maximum depth of 64 nested configurations. F
 - **A compatibility query on a draft throws** when what remains without the queried child is too deep. If a reference in the draft is missing or cyclic, the query does not follow references and limits only inline nesting.
 - **Exporting has the same limit.** `CheckExport` reports a configuration graph that could not be built again.
 - **JSON text has its own limit.** Its objects and arrays can nest 64 deep, which a chain of inline list items reaches at 21 configurations. Name the deeper definitions and refer to them, because references keep the JSON flat.
+
+## Size and report length
+
+A catalog accepts at most 10,000 configurations below the root, including the root itself. A shared definition counts at each of its places, because a validation or a comparison also visits it at each of them. Sharing on every level doubles the number each time, so a chain of 13 pipelines that each refer to the next one twice exceeds the limit. Definitions that the root does not reach do not count.
+
+`CheckBuild` and `CheckExport` report the root, and `Build`, `Export` and a compatibility query on a draft throw:
+
+```text
+root: describes more than 10000 configurations, counting a shared one at each of its places. Share fewer composed configurations.
+```
+
+An exported document contains the defaults that a hand-written one leaves out, and they count too. A document just below the limit can therefore build a configuration that is too large to save.
+
+A report lists at most 1,000 findings. If there are more, its last entry has the code `omitted-findings` and the empty location, and its message states how many are left out.
 
 ## Values
 
@@ -188,6 +204,7 @@ A location in a document starts at `root`, `definitions` or `version`. `CheckExp
 | `missing-reference`     | A reference names a definition that the document does not contain.                          |
 | `cyclic-reference`      | A definition or configuration contains itself.                                              |
 | `excessive-depth`       | Configurations are nested [too deeply](#nesting-depth).                                     |
+| `excessive-size`        | The document describes [too many configurations](#size-and-report-length).                  |
 | `unknown-configuration` | The catalog does not expose this configuration.                                             |
 | `missing-input`         | A required setting or child is not supplied.                                                |
 | `unknown-input`         | The configuration does not declare this input.                                              |
@@ -203,12 +220,13 @@ A location in a document starts at `root`, `definitions` or `version`. `CheckExp
 
 `ValidationCodes` defines the codes for [validating a configuration graph](/guide/fundamentals/invariants-and-validation):
 
-| Code                     | Meaning                                                            |
-| ------------------------ | ------------------------------------------------------------------ |
-| `invalid-setting`        | The configuration cannot run with the value of this setting.       |
-| `invalid-configuration`  | The configuration cannot run, and no single setting is at fault.   |
-| `unsupported-execution`  | The configuration was not written for the types of this execution. |
-| `incompatible-invariant` | An operator and the search space disagree about an invariant.      |
+| Code                     | Meaning                                                             |
+| ------------------------ | ------------------------------------------------------------------- |
+| `invalid-setting`        | The configuration cannot run with the value of this setting.        |
+| `invalid-configuration`  | The configuration cannot run, and no single setting is at fault.    |
+| `unsupported-execution`  | The configuration was not written for the types of this execution.  |
+| `incompatible-invariant` | An operator and the search space disagree about an invariant.       |
+| `omitted-findings`       | The report is [too long](#size-and-report-length) to list them all. |
 
 A component can report [codes of its own](/extend/writing-operators#check-your-own-settings).
 
@@ -252,10 +270,12 @@ Reading fails with a `JsonException` whose message starts with a JSON path, such
 A reader accepts any positive integer version and keeps it. Writing the document back preserves the number. A document of a later format can still fail to read, for example when it adds envelope or definition fields. A catalog checks and builds only version `1` and reports any other:
 
 ```text
-version: Unsupported configuration document version 2.
+version: The document has format version 2, but this library reads versions up to 1. Update the library to read it.
 ```
 
-HeuristicLib does not migrate documents.
+Reading reports the same message at `$.version` when it fails for a document of a later version.
+
+There is no promise for saved documents before the first stable release of HeuristicLib: the format, an identifier or the meaning of a setting can change in any version. From the first stable release on, later versions keep reading format `1`. HeuristicLib does not migrate documents.
 
 ## Descriptions
 

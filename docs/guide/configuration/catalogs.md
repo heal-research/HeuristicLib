@@ -18,7 +18,7 @@ The examples of this section build one search: a genetic algorithm for `IAlgorit
 
 The core assembly exposes these entries:
 
-- **Algorithms:** `GeneticAlgorithm`, `OffspringSelectionGeneticAlgorithm`, `EvolutionStrategy`, `NSGA2`, `AlpsGeneticAlgorithm`, `IslandGeneticAlgorithm`, `CMAEvolutionStrategy`, `RandomSearch`, `CycleAlgorithm`, `PipelineAlgorithm`, `SharingAlgorithm`, `StateTerminatedAlgorithm`, `OperatorCountBudgetAlgorithm`, `OperatorDurationBudgetAlgorithm`, `AlgorithmDurationBudgetAlgorithm`, `CountedAlgorithm`, `TimedAlgorithm`, `NamedAlgorithm`.
+- **Algorithms:** `GeneticAlgorithm`, `OffspringSelectionGeneticAlgorithm`, `EvolutionStrategy`, `NSGA2`, `AlpsGeneticAlgorithm`, `IslandGeneticAlgorithm`, `CMAEvolutionStrategy`, `RandomSearch`, `CycleAlgorithm`, `PipelineAlgorithm`, `SharingAlgorithm`, `StateTerminatedAlgorithm`, `OperatorCountBudgetAlgorithm`, `OperatorDurationBudgetAlgorithm`, `AlgorithmDurationBudgetAlgorithm`, `CountedAlgorithm`, `TimedAlgorithm`, `NamedAlgorithm`, `ObservedAlgorithm`.
 - **Real-vector creators:** `RealVector.NormalDistributedCreator`, `RealVector.UniformDistributedCreator`.
 - **Real-vector crossovers:** `RealVector.BlendAlphaBetaCrossover`, `RealVector.BlendAlphaCrossover`, `RealVector.BoundedSimulatedBinaryCrossover`, `RealVector.DiscreteCrossover`, `RealVector.HeuristicCrossover`, `RealVector.LocalCrossover`, `RealVector.RandomConvexCrossover`, `RealVector.SimulatedBinaryCrossover`, `RealVector.SinglePointCrossover`, `RealVector.UniformArithmeticCrossover`.
 - **Real-vector mutators:** `RealVector.BreederGeneticAlgorithmMutator`, `RealVector.GaussianMutator`, `RealVector.NonUniformMutator`, `RealVector.PolynomialMutator`, `RealVector.UniformMutator`.
@@ -35,10 +35,11 @@ The core assembly exposes these entries:
 - **Evaluators and refiners:** `ProblemEvaluator`, `RefinementEvaluator`, `LimitEvaluator`, `RelativeQualityEvaluator`, `RepeatingEvaluator`, `CachingEvaluator`, `KeyedCachingEvaluator`, `NoChangeRefiner`, `IteratedRefiner`, `PipelineRefiner`, `ImprovementCheckingRefiner`.
 - **Terminators:** `AfterIterationsTerminator`, `AfterOperatorCountTerminator`, `AfterElapsedTimeTerminator`, `AfterOperatorDurationTerminator`, `TargetTerminator`, `StagnationTerminator`, `NeverTerminator`, `AllTerminator`, `AnyTerminator`.
 - **Interceptors:** `IdentityInterceptor`, `PipelineInterceptor`.
-- **Wrappers for any operator:** `CountedOperator`, `TimedOperator`, `NamedOperator`, `RetryOperator`.
+- **Wrappers for any operator:** `CountedOperator`, `TimedOperator`, `NamedOperator`, `RetryOperator`, `ObservedOperator`.
 - **Choices between operators:** `ChoosePerItemOperator`, `ChoosePerInvocationOperator`.
 - **Variation with a following mutation:** `TransformedCreator`, `TransformedCrossover`.
 - **Measurement:** `Counter`, `Duration`, `CounterClock`, `DurationClock`, `ElapsedClock`.
+- **Analysis:** `BestSoFarAnalyzer`, `EveryObservationRetention`, `EveryNthRetention`, `OnChangeRetention`, `LatestOnlyRetention`.
 - **Triggers and adaptations:** `EveryNthIterationTrigger`, `OnChangeTrigger`, `ScaleAdaptation`, `OffsetAdaptation`.
 - **Aggregators for repeated evaluations:** `MeanObjectiveVectorAggregator`, `MedianObjectiveVectorAggregator`, `BestObjectiveVectorAggregator`, `WorstObjectiveVectorAggregator`.
 - **Improvement criteria:** `DefaultImprovementCriterion`, `StrictlyBetterCriterion`, `NotWorseCriterion`, `DominanceCriterion`, `MinimumImprovementCriterion`, `MinimumRelativeImprovementCriterion`.
@@ -46,7 +47,7 @@ The core assembly exposes these entries:
 - **Aging schemes for age layers:** `LinearAgingScheme`, `FibonacciAgingScheme`, `PolynomialAgingScheme`, `ExponentialAgingScheme`.
 - **Migration topologies for islands:** `RingMigrationTopology`, `FullyConnectedMigrationTopology`.
 - **Cache key selector:** `IdentityCacheKeySelector`.
-- **Options:** `Calls` and `Iterations`, the observations that a `CountedAlgorithm` counts.
+- **Options:** `Calls` and `Iterations`, the observations that a `CountedAlgorithm` counts and an `ObservedAlgorithm` records, and `Creation`, `Crossover`, `Evaluation`, `Interception`, `Mutation`, `Refinement`, `Replacement`, `Selection` and `Termination`, the observations that an `ObservedOperator` records.
 
 `CachingEvaluator` uses the candidate itself as the cache key, unless its `KeySelector` maps it to another candidate. `KeyedCachingEvaluator` is the `CachingEvaluator<TCandidate, TKey>`, whose required key selector can return a key of any type and is usually one of your own.
 

@@ -44,6 +44,26 @@ The root type you request when loading also matters. `CheckExport` assumes that 
 
 If another application will load the file, use `CheckBuild` with that application's catalog and root type before saving.
 
+## Save an analysis with the search
+
+`Substitute` places an analyzer in the algorithm, and the analyzer is then saved like any other child. Give it a name, so that the program finds it again after loading:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#persistence-analyzer-save{csharp}
+
+The evaluator becomes an `ObservedOperator`. Its `Observation` is `Evaluation`, and its `Receiver` refers to the definition `best`. `Build` returns the instance of each named definition that the root uses. The analyzer is already placed, so do not pass it to `CreateRun` again:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#persistence-analyzer-load{csharp}
+
+A name works for every configuration below the root, such as a counter that a clock reads. `Export` throws if the root does not hold a named configuration. It names other shared configurations `node1`, `node2` and so on, and `Build` returns these as well.
+
+The core catalog exposes the best-so-far analyzer and the four retention policies. Analyzers that hold a function, such as those that `Trace`, `Aggregate` and `Observing` create, cannot be saved. `CheckExport` reports `runtime-only` at the function, for example at `Mutator.Receiver.Value`. Attach such an analyzer in the program after loading. [Observations and clocks](/extend/observations-and-clocks#save-an-analyzer-with-the-algorithm) shows what an analyzer of your own needs.
+
+## Name the problem yourself
+
+A document holds the search and not the problem that it solves. The program that loads a document creates the problem, its search space and its data, as the last example does with the Sphere function. If a file has to say which problem a search belongs to, store a name of your own next to the document and create the problem from it.
+
+This keeps data sets out of configuration files, and one saved search can run on several problems. Random seeds, results and experiments are not part of a document either.
+
 ## Save a draft
 
 A document that cannot be built yet can still be saved. Write it directly instead of exporting a graph:
@@ -91,9 +111,11 @@ A document stores a value independently of the setting that receives it. A draft
 
 ## Keep the library version with the file
 
-The document format is experimental. HeuristicLib does not migrate documents between format versions, and a document in a newer format can fail to parse in an older library. A document with another version number can still be read and edited, but `CheckBuild` reports it at `version`. Store the library version next to saved documents.
+The document format is experimental. Until the first stable release of HeuristicLib, a new version may not read documents that an earlier one wrote. From that release on, later versions keep reading format version `1`. Store the library version next to saved documents until then.
 
-A document saves configurations only. It does not save problems, data sets or experiments. A substitution is never stored. Save the configuration that it produced instead.
+HeuristicLib does not migrate documents. A document in a newer format can fail to parse in an older library, and the error then asks for an update of the library. A document with another version number that still parses can be edited, but `CheckBuild` reports it at `version`.
+
+A substitution is never stored. Save the configuration that it produced instead.
 
 ## Next step
 

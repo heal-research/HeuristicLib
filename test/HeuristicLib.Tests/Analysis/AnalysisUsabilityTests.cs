@@ -242,7 +242,7 @@ public class AnalysisUsabilityTests
             [.. candidates.Select(candidate => new ObjectiveVector(candidate))];
     }
 
-    private sealed class UnknownDecisionRetention : TraceRetention
+    private sealed record UnknownDecisionRetention : TraceRetention
     {
         public override RetentionDecider<TValue> CreateDecider<TValue>() => new Decider<TValue>();
 

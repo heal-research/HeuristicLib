@@ -133,6 +133,25 @@ public static class ConfigurationJson
 
     internal static ConfigurationDocument ReadDocument(JsonElement json)
     {
+        try
+        {
+            return ReadEnvelope(json);
+        }
+        catch (JsonException error) when (NewerVersion(json) is int version)
+        {
+            // What this library cannot read is probably part of the newer format.
+            throw Error(Place.Root.At("version"), ConfigurationDocument.NewerVersion(version), error);
+        }
+    }
+
+    private static int? NewerVersion(JsonElement json)
+    {
+        return json.ValueKind == JsonValueKind.Object && json.TryGetProperty("version", out var field) && field.ValueKind == JsonValueKind.Number
+            && field.TryGetInt32(out var version) && version > ConfigurationDocument.CurrentVersion ? version : null;
+    }
+
+    private static ConfigurationDocument ReadEnvelope(JsonElement json)
+    {
         var fields = Fields(json, Place.Root, "version", "root", "definitions");
         if (!fields.TryGetValue("version", out var version) || version.ValueKind != JsonValueKind.Number
             || !version.TryGetInt32(out var number) || number < 1)
@@ -325,10 +344,10 @@ public static class ConfigurationJson
         }
     }
 
-    private static JsonException Error(Place path, string message)
+    private static JsonException Error(Place path, string message, Exception? cause = null)
     {
         var text = path.ToString();
-        return new JsonException($"{text}: {message}", text, null, null);
+        return new JsonException($"{text}: {message}", text, null, null, cause);
     }
 
     /// <summary>Where a value is, which only an error spells out. Otherwise, each value below a long key would copy the key.</summary>

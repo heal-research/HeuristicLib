@@ -1,5 +1,6 @@
 using System.Collections;
 using HEAL.HeuristicLib.Analysis;
+using HEAL.HeuristicLib.Configuration;
 
 namespace HEAL.HeuristicLib;
 
@@ -7,12 +8,13 @@ namespace HEAL.HeuristicLib;
 /// Decides which computed values a trace retains.
 /// </summary>
 /// <remarks>
-/// A retention is an immutable policy. What it counts or remembers belongs to the <see cref="RetentionDecider{TValue}"/>
+/// Derive from this record for a retention of your own. A retention is an immutable policy, and equal settings make equal
+/// retentions. What it counts or remembers belongs to the <see cref="RetentionDecider{TValue}"/>
 /// it creates for each trace, so traces sharing one retention, and the runs of one trace analyzer, decide
 /// independently. The value function runs before retention, including for skipped values. A best-so-far curve
 /// applies retention to the running best candidate, rather than to the whole point.
 /// </remarks>
-public abstract class TraceRetention
+public abstract record TraceRetention : IConfigurationNode
 {
     public static TraceRetention EveryObservation() => new EveryObservationRetention();
     /// <summary>Retains values at observations n, 2n, 3n, and so on, without extra initial or final entries.</summary>
@@ -24,12 +26,16 @@ public abstract class TraceRetention
     /// <summary>Retains only the most recent value and its own clock readings.</summary>
     public static TraceRetention LatestOnly() => new LatestOnlyRetention();
 
+    /// <summary>The settings of this retention. A document stores nothing else, so list all of them.</summary>
+    public virtual IReadOnlyList<IParameter> GetParameters() => [];
+
     /// <summary>Creates the decider of one trace, which keeps whatever progress the retention needs.</summary>
     public abstract RetentionDecider<TValue> CreateDecider<TValue>();
 }
 
 /// <summary>Appends every computed value without keeping retention progress.</summary>
-internal sealed class EveryObservationRetention : TraceRetention
+[Configuration("EveryObservationRetention")]
+public sealed record EveryObservationRetention : TraceRetention
 {
     public override RetentionDecider<TValue> CreateDecider<TValue>() => new Decider<TValue>();
 
@@ -40,7 +46,8 @@ internal sealed class EveryObservationRetention : TraceRetention
 }
 
 /// <summary>Records observations n, 2n, 3n, and so on. No extra initial or final entry is added.</summary>
-internal sealed class EveryNthRetention : TraceRetention
+[Configuration("EveryNthRetention")]
+public sealed record EveryNthRetention : TraceRetention
 {
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="interval"/> is not positive.</exception>
     public EveryNthRetention(int interval)
@@ -49,7 +56,15 @@ internal sealed class EveryNthRetention : TraceRetention
         Interval = interval;
     }
 
+    /// <summary>How many observations it takes until the next one is kept.</summary>
     public int Interval { get; }
+
+    public static Parameter<EveryNthRetention, int> IntervalParameter { get; } =
+        new(nameof(Interval), static retention => retention.Interval, static (_, value) => new EveryNthRetention(value));
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [IntervalParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override RetentionDecider<TValue> CreateDecider<TValue>() => new Decider<TValue>(Interval);
 
@@ -69,10 +84,18 @@ internal sealed class EveryNthRetention : TraceRetention
 /// Sameness is decided by <see cref="EqualityComparer{T}.Default"/> unless <see cref="Equality"/> holds a comparer.
 /// That comparer is untyped because the retention serves traces of every value type.
 /// </remarks>
-internal sealed class OnChangeRetention : TraceRetention
+[Configuration("OnChangeRetention")]
+public sealed record OnChangeRetention : TraceRetention
 {
-    /// <summary>Decides which observed values count as the same. Null uses the value type's default equality.</summary>
+    /// <summary>Decides which observed values count as the same. Null uses the value type's default equality. A document cannot store it.</summary>
     public IEqualityComparer? Equality { get; init; }
+
+    public static Parameter<OnChangeRetention, IEqualityComparer?> EqualityParameter { get; } =
+        new(nameof(Equality), static retention => retention.Equality, static (retention, value) => retention with { Equality = value });
+
+    public static IReadOnlyList<IParameter> Parameters { get; } = [EqualityParameter];
+
+    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override RetentionDecider<TValue> CreateDecider<TValue>() => new Decider<TValue>(Equality);
 
@@ -99,7 +122,8 @@ internal sealed class OnChangeRetention : TraceRetention
 /// Keeps one entry, the most recent, with the moment of its own observation. Earlier values are not history the
 /// trace ever held, so a trace retaining this way answers what it reads now rather than how that moved.
 /// </summary>
-internal sealed class LatestOnlyRetention : TraceRetention
+[Configuration("LatestOnlyRetention")]
+public sealed record LatestOnlyRetention : TraceRetention
 {
     public override RetentionDecider<TValue> CreateDecider<TValue>() => new Decider<TValue>();
 

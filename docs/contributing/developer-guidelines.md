@@ -239,9 +239,9 @@ Analyzer result creation must not depend on a requesting executor or its childre
 
 ### § 4.8 Represent configured behavior with value strategies
 
-Configurations are data: by convention they compare by value and can be serialized. Represent configured behavior with a strategy interface whose implementations are immutable values.
+Configurations are data: by convention they compare by value and can be serialized. Represent configured behavior with a strategy interface or an abstract base record whose implementations are immutable values.
 
-Derive the strategy interface from `IConfigurationNode`, as `IImprovementCriterion` and `IObjectiveVectorAggregator` do. Its implementations then declare their settings, catalogs offer them for the slot and documents store them, also when they come from another assembly. An executor calls the strategy directly, so it needs no execution node.
+Derive the strategy interface or abstract base record from `IConfigurationNode`, as `IImprovementCriterion`, `IObjectiveVectorAggregator` and `TraceRetention` do. Its implementations then declare their settings, catalogs offer them for the slot and documents store them, also when they come from another assembly. An executor calls the strategy directly, so it needs no execution node.
 
 A configuration may hold a delegate or another live object, such as a host callback. It is not forbidden, but the configuration then leaves the convention: it cannot be serialized, nor can any graph that contains it. Its equality depends on the delegate's method and target. And captured state is not part of the configuration. Whether that matters is the author's decision, and many users never serialize a configuration. Document such a type as holding a runtime value, and link the [user-facing explanation](/guide/fundamentals/configurations#configurations-that-hold-delegates).
 
@@ -249,7 +249,7 @@ Library configurations hold runtime values only when there is a technical need, 
 
 Library configurations that hold runtime values:
 
-- Analyzers and `Observing` may retain value functions and runtime callbacks, including Python callbacks, and `CreateRun` or `Substitute` may place them in a configuration. The source of a role of your own retains the function that places its wrapper, and a trace over it reaches that function.
+- Analyzers that `Trace`, `Aggregate` and `Observing` create may retain value functions and runtime callbacks, including Python callbacks, and `CreateRun` or `Substitute` may place them in a configuration. The source of a role of your own retains the function that places its wrapper, and a trace over it reaches that function.
 - `HeuristicLib.PythonInterop` operators such as `VisualizationCallbackEvaluator` hold Python-facing callbacks.
 - `EpochClock` in `HeuristicLib.Experimental` holds its live dynamic problem, so a configuration holding it is not serializable.
 - `CancellationTokenTerminator` holds a cancellation token.
@@ -700,7 +700,7 @@ The first of these that applies decides the namespace of a type:
 5. It is built from other operators or algorithms: `Composition`.
 6. Otherwise it is in the main namespace.
 
-The main namespace is for programs that combine ready-made components. A type belongs there when such a program names it, receives it or reads it, when its extension methods should be available without another import, or when every kind of custom component needs it, as with `Parameter`. Make a type `internal` when only the library uses it, such as the retentions behind `TraceRetention.EveryNth`. When a public type fits none of these, reconsider rules 1 to 5.
+The main namespace is for programs that combine ready-made components. A type belongs there when such a program names it, receives it or reads it, when its extension methods should be available without another import, or when every kind of custom component needs it, as with `Parameter`. Make a type `internal` when only the library uses it, such as the binder behind `ConfigurationCatalog`. A configuration that a document can hold is public, because catalogs discover only public types, such as `EveryNthRetention` behind `TraceRetention.EveryNth`. When a public type fits none of these, reconsider rules 1 to 5.
 
 Name a role-specific configuration interface for its role, without a `Node` suffix. `IOperator<Mutation, TCandidate>`, `IAlgorithm<TCandidate>` and `IClock` are configuration nodes by deriving from `IConfigurationNode`, and the `IConfigurationNode` interfaces are the only configuration interfaces named for the graph concept.
 

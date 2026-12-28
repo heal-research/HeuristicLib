@@ -133,7 +133,8 @@ public sealed class CoreEntryTests
             ("RefinementEvaluator", $""" "Refiner":{Refiner} """),
             ("RepeatingEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"Repetitions":3 """),
             ("CachingEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"} """),
-            ("KeyedCachingEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"KeySelector":{"type":"IdentityCacheKeySelector"} """)
+            ("KeyedCachingEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"KeySelector":{"type":"IdentityCacheKeySelector"} """),
+            ("ObservedOperator", $$""" "ChildOperator":{"type":"ProblemEvaluator"},"Observation":"Evaluation","Receiver":{"type":"BestSoFarAnalyzer","parameters":{"Evaluations":{{Counter}} } } """)
         ]),
         (typeof(IOperator<Refinement, RealVector>),
         [
@@ -165,6 +166,11 @@ public sealed class CoreEntryTests
         ]),
         (typeof(IClock<long>), [("CounterClock", $""" "Counter":{Counter} """)]),
         (typeof(IClock<TimeSpan>), [("DurationClock", $""" "Duration":{Duration} """), ("ElapsedClock", "")]),
+        (typeof(IObservationReceiver<EvaluationObservation<RealVector>>), [("BestSoFarAnalyzer", $""" "Evaluations":{Counter} """)]),
+        (typeof(TraceRetention),
+        [
+            ("EveryObservationRetention", ""), ("EveryNthRetention", """ "Interval":10 """), ("OnChangeRetention", ""), ("LatestOnlyRetention", "")
+        ]),
         (typeof(IObjectiveVectorAggregator),
         [
             ("MeanObjectiveVectorAggregator", ""), ("MedianObjectiveVectorAggregator", ""),
@@ -227,7 +233,16 @@ public sealed class CoreEntryTests
         var description = Catalog.Describe(id).Bind(built.GetType());
 
         foreach (var input in description.Parameters.Values.Where(input => !input.IsRequired && !document.Root.Parameters.ContainsKey(input.Name)))
-            (input.Name, input.HasKnownDefault, input.DefaultValue).ShouldBe((input.Name, true, built.GetParameterValue(input.Name)));
+        {
+            var value = built.GetParameterValue(input.Name);
+            if (value is not null && input is { HasKnownDefault: true, DefaultValue: null })
+            {
+                // The constructor replaces null, so stating null has to mean the same as leaving the input out.
+                Catalog.Export(Catalog.Build(document.WithParameterValue(input.Name, ConfigurationValue.Null), slot)).ShouldBe(Catalog.Export(built));
+                continue;
+            }
+            (input.Name, input.HasKnownDefault, input.DefaultValue).ShouldBe((input.Name, true, value));
+        }
     }
 
     // The query and the schema decide from types alone, so the check of the built instance shows whether they are right.
@@ -292,9 +307,10 @@ public sealed class CoreEntryTests
         Catalog.Describe(id).Parameters["MaximumDuration"].IsRequired.ShouldBeTrue();
     }
 
+    // No core analyzer that can be saved observes an algorithm. PlacedAnalyzerTests saves this wrapper with a consumer's analyzer.
     [Fact]
     public void EveryCoreEntryHasACase()
     {
-        Cases.SelectMany(slot => slot.Entries).Select(entry => entry.Id).ShouldBe(Catalog.Types.Keys, ignoreOrder: true);
+        Cases.SelectMany(slot => slot.Entries).Select(entry => entry.Id).Append("ObservedAlgorithm").ShouldBe(Catalog.Types.Keys, ignoreOrder: true);
     }
 }

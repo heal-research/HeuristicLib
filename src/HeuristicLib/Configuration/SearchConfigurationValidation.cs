@@ -48,6 +48,16 @@ public sealed record ValidationReport(ValueArray<ValidationDiagnostic> Diagnosti
         throw Failure("The configuration cannot run", Diagnostics);
     }
 
+    /// <summary>Lists the findings up to <see cref="ConfigurationLimits.Findings"/> and ends with the number of the others.</summary>
+    internal static ValidationReport Of(IReadOnlyList<ValidationDiagnostic> findings)
+    {
+        var omitted = findings.Count - ConfigurationLimits.Findings;
+        return new ValidationReport(omitted <= 0
+            ? findings.ToValueArray()
+            : [.. findings.Take(ConfigurationLimits.Findings), new ValidationDiagnostic(ValidationCodes.OmittedFindings, ValidationLocation.Empty,
+                $"The report is too long. Findings left out: {omitted}.")]);
+    }
+
     internal static InvalidOperationException Failure(string summary, IReadOnlyList<ValidationDiagnostic> diagnostics)
     {
         return new($"{summary}:{Environment.NewLine}{string.Join(Environment.NewLine, diagnostics.Select(diagnostic => $"  - {diagnostic}"))}");
@@ -100,7 +110,7 @@ public static class SearchConfigurationValidation
     {
         var diagnostics = new List<ValidationDiagnostic>();
         new GraphWalk(diagnostics).Run(configuration, TypedSearchSpace.Of(searchSpace), problem: null);
-        return new ValidationReport(diagnostics.ToValueArray());
+        return ValidationReport.Of(diagnostics);
     }
 
     /// <summary>
@@ -112,7 +122,7 @@ public static class SearchConfigurationValidation
         var diagnostics = new List<ValidationDiagnostic>();
         ReportMismatch(configuration, ValidationLocation.Empty, execution, diagnostics);
         new GraphWalk(diagnostics).Run(configuration, TypedSearchSpace.Of(problem.SearchSpace), problem);
-        return new ValidationReport(diagnostics.ToValueArray());
+        return ValidationReport.Of(diagnostics);
     }
 
     /// <summary>Reports execution signature mismatches in the graph without checking settings or requiring a problem instance.</summary>
@@ -120,7 +130,7 @@ public static class SearchConfigurationValidation
     {
         var diagnostics = new List<ValidationDiagnostic>();
         ReportMismatch(configuration, ValidationLocation.Empty, execution, diagnostics);
-        return new ValidationReport(diagnostics.ToValueArray());
+        return ValidationReport.Of(diagnostics);
     }
 
     /// <summary>Throws when <paramref name="configuration"/> cannot run with its own settings, leaving its children to their own construction.</summary>
@@ -129,7 +139,7 @@ public static class SearchConfigurationValidation
         var diagnostics = new List<ValidationDiagnostic>();
         configuration.Validate(new ValidationContext(configuration, problem, searchSpace, diagnostics));
         if (diagnostics.Count > 0)
-            throw ValidationReport.Failure($"{ExecutionSignature.Name(configuration.GetType())} cannot run", diagnostics);
+            throw ValidationReport.Failure($"{ExecutionSignature.Name(configuration.GetType())} cannot run", ValidationReport.Of(diagnostics).Diagnostics);
     }
 
     /// <summary>
@@ -140,7 +150,7 @@ public static class SearchConfigurationValidation
     {
         var diagnostics = new List<ValidationDiagnostic>();
         ReportMismatch(configuration, ValidationLocation.Empty, execution, diagnostics);
-        return ValidationReport.Failure($"{ExecutionSignature.Name(configuration.GetType())} cannot run over {execution}", diagnostics);
+        return ValidationReport.Failure($"{ExecutionSignature.Name(configuration.GetType())} cannot run over {execution}", ValidationReport.Of(diagnostics).Diagnostics);
     }
 
     /// <summary>

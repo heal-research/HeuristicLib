@@ -105,10 +105,17 @@ public sealed class HelpTextGenerator : IIncrementalGenerator
 
     private static IEnumerable<IPropertySymbol> Settings(INamedTypeSymbol type)
     {
-        return type.GetMembers().OfType<IPropertySymbol>().Where(static property => property is
-        {
-            IsStatic: false, IsIndexer: false, DeclaredAccessibility: Accessibility.Public, SetMethod.DeclaredAccessibility: Accessibility.Public
-        });
+        return type.GetMembers().OfType<IPropertySymbol>().Where(static property =>
+            property is { IsStatic: false, IsIndexer: false, DeclaredAccessibility: Accessibility.Public }
+            && (property.SetMethod is { DeclaredAccessibility: Accessibility.Public } || IsConstructorArgument(property)));
+    }
+
+    // A class can take a setting only through its constructor and expose it without a setter.
+    private static bool IsConstructorArgument(IPropertySymbol property)
+    {
+        return property.ContainingType.InstanceConstructors.Where(static constructor => constructor.DeclaredAccessibility == Accessibility.Public)
+            .SelectMany(static constructor => constructor.Parameters)
+            .Any(parameter => string.Equals(parameter.Name, property.Name, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Reads the document key that an attribute of a type parameter or constructor argument names.</summary>

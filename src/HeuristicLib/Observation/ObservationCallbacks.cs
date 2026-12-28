@@ -26,8 +26,23 @@ public static class ObservationCallbacks
     private sealed class CallbackAnalyzer<TObservation>(ObservationSource<TObservation> source, Action<TObservation> callback)
         : SubstitutionGroup, IObservationReceiver<TObservation>
     {
-        protected override IReadOnlyList<ISubstitution> CreateSubstitutions() => [source.RecordingInto(this)];
+        private static readonly IReadOnlyList<IParameter> Declared =
+        [
+            new SettingParameter<CallbackAnalyzer<TObservation>, Action<TObservation>>("Callback", static analyzer => analyzer.Callback,
+                static (analyzer, value) => new(analyzer.Source, value))
+        ];
 
-        public Action<TObservation> CreateRecorder(RunResults results) => callback;
+        // The wrapper that holds a placed analyzer says what it observes, so this is not a parameter.
+#pragma warning disable HLib0004
+        private ObservationSource<TObservation> Source { get; } = source;
+#pragma warning restore HLib0004
+
+        private Action<TObservation> Callback { get; } = callback;
+
+        public IReadOnlyList<IParameter> GetParameters() => Declared;
+
+        protected override IReadOnlyList<ISubstitution> CreateSubstitutions() => [Source.RecordingInto(this)];
+
+        public Action<TObservation> CreateRecorder(RunResults results) => Callback;
     }
 }

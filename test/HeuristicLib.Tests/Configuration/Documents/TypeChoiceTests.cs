@@ -46,7 +46,16 @@ public sealed class TypeChoiceTests
         Library.Options.ShouldBe(new Dictionary<Type, string>
         {
             [typeof(AlgorithmCallObservation<,>)] = "Calls",
-            [typeof(AlgorithmObservation<,>)] = "Iterations"
+            [typeof(AlgorithmObservation<,>)] = "Iterations",
+            [typeof(CreationObservation<>)] = "Creation",
+            [typeof(CrossoverObservation<>)] = "Crossover",
+            [typeof(EvaluationObservation<>)] = "Evaluation",
+            [typeof(InterceptionObservation<,>)] = "Interception",
+            [typeof(MutationObservation<>)] = "Mutation",
+            [typeof(RefinementObservation<>)] = "Refinement",
+            [typeof(ReplacementObservation<>)] = "Replacement",
+            [typeof(SelectionObservation<>)] = "Selection",
+            [typeof(TerminationObservation<>)] = "Termination"
         }, ignoreOrder: true);
         library.Choices.ShouldBe<string>(["Calls", "Iterations"]);
         // The consumer's scalings do not satisfy the observation constraint, but its observation does.

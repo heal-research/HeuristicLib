@@ -39,6 +39,9 @@ public static class ConfigurationCodes
     /// <summary>Configurations are nested more deeply than a document permits. Reported at the first one beyond the limit.</summary>
     public const string ExcessiveDepth = "excessive-depth";
 
+    /// <summary>The document describes too many configurations, counting a shared one at each of its places. Reported at the root.</summary>
+    public const string ExcessiveSize = "excessive-size";
+
     /// <summary>The slot and the supplied children leave a type argument of a configuration undetermined.</summary>
     public const string UnresolvedType = "unresolved-type";
 
