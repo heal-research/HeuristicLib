@@ -91,15 +91,17 @@ public sealed class CatalogGuideSpecs
             "TimedOperator", "NamedOperator", "RetryOperator", "TransformedCreator", "TransformedCrossover", "Counter",
             "Duration", "CounterClock", "DurationClock", "ElapsedClock", "EveryNthIterationTrigger", "OnChangeTrigger",
             "ScaleAdaptation", "OffsetAdaptation", "RepeatingEvaluator", "CachingEvaluator", "KeyedCachingEvaluator",
-            "ScoreVerifyingEvaluator", "ImprovementCheckingRefiner", "MeanObjectiveVectorAggregator", "MedianObjectiveVectorAggregator",
-            "BestObjectiveVectorAggregator", "WorstObjectiveVectorAggregator", "DefaultImprovementCriterion",
-            "StrictlyBetterCriterion", "NotWorseCriterion", "DominanceCriterion", "MinimumImprovementCriterion",
+            "ScoreVerifyingEvaluator", "LocalSearchRefiner", "ImprovementCheckingRefiner", "MeanObjectiveVectorAggregator",
+            "MedianObjectiveVectorAggregator", "BestObjectiveVectorAggregator", "WorstObjectiveVectorAggregator",
+            "DefaultImprovementCriterion", "StrictlyBetterCriterion", "NotWorseCriterion", "DominanceCriterion",
+            "MinimumImprovementCriterion",
             "MinimumRelativeImprovementCriterion", "FixedComparisonFactor", "LinearComparisonFactor", "LinearAgingScheme", "FibonacciAgingScheme",
             "PolynomialAgingScheme", "ExponentialAgingScheme", "RingMigrationTopology", "FullyConnectedMigrationTopology",
             "GlobalSwarmTopology", "RingSwarmTopology", "RandomSwarmTopology",
             "IdentityCacheKeySelector"
         ], ignoreOrder: true);
-        catalog.Options.Values.ShouldBe<string>(["Calls", "Iterations", "Creation", "Crossover", "Evaluation", "Interception", "Mutation", "Refinement",
+        catalog.Options.Values.ShouldBe<string>(["Calls", "Iterations", "Creation", "Crossover", "Evaluation", "Exploration",
+            "Interception", "Mutation", "Refinement",
             "Replacement", "Selection", "Termination"], ignoreOrder: true);
     }
 

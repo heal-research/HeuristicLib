@@ -18,6 +18,8 @@ public sealed class CoreEntryTests
     private const string Counter = """ {"type":"Counter"} """;
     private const string Duration = """ {"type":"Duration"} """;
     private const string Neighborhood = $$""" {"type":"SampledNeighborhood","parameters":{"Mutator":{{Mutator}},"Count":100} } """;
+    private const string HillClimber =
+        $$""" {"type":"HillClimber","parameters":{"Creator":{{Creator}},"Neighborhood":{{Neighborhood}} } } """;
     private const string Refiner = """ {"type":"NoChangeRefiner"} """;
     private const string Terminator = """ {"type":"NeverTerminator"} """;
     private const string Algorithm = $$""" {"type":"GeneticAlgorithm","parameters":{"Creator":{{Creator}},"Crossover":{{Crossover}},"Mutator":{{Mutator}} } } """;
@@ -157,6 +159,7 @@ public sealed class CoreEntryTests
             ("NoChangeRefiner", ""),
             ("ImprovementCheckingRefiner", $""" "Refiner":{Refiner} """),
             ("IteratedRefiner", $""" "ChildOperator":{Refiner},"Iterations":2 """),
+            ("LocalSearchRefiner", $""" "Search":{HillClimber} """),
             ("PipelineRefiner", $""" "ChildOperators":[{Refiner}] """)
         ]),
         (typeof(IOperator<Interception<PopulationState<RealVector>>, RealVector>),

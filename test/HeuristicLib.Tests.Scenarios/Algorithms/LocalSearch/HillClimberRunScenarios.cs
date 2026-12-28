@@ -5,7 +5,9 @@ using HEAL.HeuristicLib.TravelingSalesman;
 
 namespace HEAL.HeuristicLib.Tests.Scenarios.LocalSearch;
 
-/// <summary>What a search over moves keeps: the same states however it is run and evaluated, and counters and limits that tell the truth.</summary>
+/// <summary>
+/// What a search over moves keeps: the same states however it is run and evaluated, and counters and limits that tell the truth.
+/// </summary>
 public sealed class HillClimberRunScenarios
 {
     // Whole distances leave no rounding between a score and a full evaluation, so states can be compared exactly.
@@ -25,7 +27,8 @@ public sealed class HillClimberRunScenarios
 
     public static TheoryData<string> Names => [.. Neighborhoods.Keys];
 
-    public static TheoryData<string, bool> NamesWithAndWithoutScores => [.. Neighborhoods.Keys.SelectMany(static name => new[] { (name, true), (name, false) })];
+    public static TheoryData<string, bool> NamesWithAndWithoutScores =>
+        [.. Neighborhoods.Keys.SelectMany(static name => new[] { (name, true), (name, false) })];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -53,7 +56,9 @@ public sealed class HillClimberRunScenarios
         var expected = Run(climber);
 
         foreach (var (index, state) in expected.Index())
-            climber.RunStreaming(Problem, RandomNumberGenerator.Create(1), state, Token).ToArray().ShouldBe(expected[(index + 1)..], $"continued from state {index}");
+            climber.RunStreaming(Problem, RandomNumberGenerator.Create(1), state, Token)
+                .ToArray()
+                .ShouldBe(expected[(index + 1)..], $"continued from state {index}");
     }
 
     [Theory]
@@ -93,7 +98,8 @@ public sealed class HillClimberRunScenarios
         foreach (var limit in Enumerable.Range(1, 60).Concat(Enumerable.Range(1, 20).Select(static i => 60 + 37 * i)))
         {
             var climber = Climber(name, evaluator.LimitEvaluations(limit, enforceLimitWithinBatch: true));
-            var run = climber.Counting(evaluator, out var evaluations, OperatorCountMetric.Candidates).CreateRun(Problem, RandomNumberGenerator.Create(42), cancellationToken: Token);
+            var run = climber.Counting(evaluator, out var evaluations, OperatorCountMetric.Candidates)
+                .CreateRun(Problem, RandomNumberGenerator.Create(42), cancellationToken: Token);
             var cut = run.Stream().ToArray();
 
             run.Result(evaluations).CurrentCount.ShouldBeLessThanOrEqualTo(limit);
@@ -106,11 +112,39 @@ public sealed class HillClimberRunScenarios
         }
     }
 
-    private static HillClimber<Permutation> Climber(string name, IOperator<Evaluation, Permutation> evaluator) =>
-        new() { Creator = new RandomPermutationCreator(), Neighborhood = Neighborhoods[name], Evaluator = evaluator, BatchSize = 9 };
+    // The genetic algorithm evaluates every refined tour again. A cache that both share knows them already.
+    [Fact]
+    public void ASharedCache_SavesTheSecondEvaluationOfARefinedTour()
+    {
+        var evaluator = Scoring.Cached();
+        var climber = Climber("listed", evaluator);
+        var memetic = GeneticAlgorithm.For(
+            Problem, evaluator: evaluator, refiner: climber.AsLocalSearch(evaluator), populationSize: 6, maximumGenerations: 3);
 
-    private static SingleSolutionState<Permutation>[] Run(IAlgorithm<Permutation, SingleSolutionState<Permutation>> climber, int seed = 42) =>
-        climber.RunStreaming(Problem, RandomNumberGenerator.Create(seed), cancellationToken: Token).ToArray();
+        var (separate, separateEvaluations) = Complete(memetic);
+        var (shared, sharedEvaluations) = Complete(memetic.Sharing(evaluator));
+
+        shared.ShouldBe(separate);
+        sharedEvaluations.ShouldBeLessThan(separateEvaluations);
+
+        static (PopulationState<Permutation> Final, long Evaluations) Complete(
+            IAlgorithm<Permutation, PopulationState<Permutation>> algorithm)
+        {
+            var run = algorithm.Counting(Scoring, out var evaluations, OperatorCountMetric.Candidates)
+                .CreateRun(Problem, RandomNumberGenerator.Create(42), cancellationToken: Token);
+            return (run.Complete(), run.Result(evaluations).CurrentCount);
+        }
+    }
+
+    private static HillClimber<Permutation> Climber(string name, IOperator<Evaluation, Permutation> evaluator)
+    {
+        return new() { Creator = new RandomPermutationCreator(), Neighborhood = Neighborhoods[name], Evaluator = evaluator, BatchSize = 9 };
+    }
+
+    private static SingleSolutionState<Permutation>[] Run(IAlgorithm<Permutation, SingleSolutionState<Permutation>> climber, int seed = 42)
+    {
+        return climber.RunStreaming(Problem, RandomNumberGenerator.Create(seed), cancellationToken: Token).ToArray();
+    }
 
     private static TravelingSalesmanProblem CreateProblem(int cities)
     {
@@ -129,13 +163,28 @@ public sealed class HillClimberRunScenarios
     /// <summary>Hides the scores, so that every neighbor is built and evaluated.</summary>
     private sealed record BuildingEvaluator(IOperator<Evaluation, Permutation> Child) : WrappingOperator<Evaluation, Permutation>(Child)
     {
-        protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<Permutation, TSearchSpace, TProblem, TSearchState> scope) => new Executor(scope.Resolve(ChildOperator));
+        protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(
+            ResolutionScope<Permutation, TSearchSpace, TProblem, TSearchState> scope)
+        {
+            return new Executor(scope.Resolve(ChildOperator));
+        }
 
         private sealed class Executor(IEvaluationExecutor<Permutation> child) : EvaluationExecutor<Permutation>
         {
-            public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<Permutation> candidates, IRandomNumberGenerator random) => child.Evaluate(candidates, random);
-            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<Permutation> candidates, IRandomNumberGenerator random) => child.EvaluateWithinLimit(candidates, random);
-            public override IReadOnlyList<ObjectiveVector>? TryScore(Neighbors<Permutation> neighbors, ObjectiveVector quality, IRandomNumberGenerator random) => null;
+            public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<Permutation> candidates, IRandomNumberGenerator random)
+            {
+                return child.Evaluate(candidates, random);
+            }
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+                IReadOnlyList<Permutation> candidates, IRandomNumberGenerator random)
+            {
+                return child.EvaluateWithinLimit(candidates, random);
+            }
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<Permutation> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
         }
     }
 }

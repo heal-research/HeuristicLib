@@ -46,11 +46,25 @@ A scored neighbor counts as one evaluation, like any other neighbor. To learn ho
 
 ## Start from a solution
 
-Pass a search state to continue from it, for example from the result of another algorithm. The climber publishes only what it finds, not the start. If the start is already a local optimum, it publishes no state at all (unless a `Reevaluation` is due), and `RunToCompletion` throws because there is no last state. When that can happen, stream the run and keep the start:
+Pass a search state to continue from it, for example from the result of another algorithm. The climber publishes only what it finds, not the start. If the start is already a local optimum, it publishes no state at all (unless a `Reevaluation` is due), and `RunToCompletion` throws because there is no last state. The same happens when a limit has no evaluation left for the start. When that can happen, stream the run and keep the start:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/MoveDocumentationSpecs.cs#climb-from-start{csharp}
 
 The start keeps the quality it was given. If another evaluator gave it, such as one without your penalty, the search compares and scores its neighbors from the wrong quality.
+
+## Improve the children of another algorithm
+
+`AsLocalSearch()` turns a search into a refiner. Here a genetic algorithm climbs from every child to a local optimum:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/MoveDocumentationSpecs.cs#local-search-refiner{csharp}
+
+Each child gets a climb of its own and is replaced by the best route the climb finds. The climber's creator is not used, because the child is the start.
+
+- **The search has to end by itself.** A hill climber does, unless its `Reevaluation` renews the scores again and again. Limit any other search, as with `search.TerminatedAfterIterations(100)`. The limit counts for each child anew.
+- **Each result is evaluated again.** A refiner passes on candidates without their scores, so the genetic algorithm evaluates what the climber already knew. [Share a cache](../fundamentals/operator-composition#evaluations-of-a-refined-candidate) if that is expensive.
+- **Use one evaluator.** If the climber has its own, such as one with added scores, pass the same one: `climber.AsLocalSearch(evaluator)`. It evaluates the start, and the climber compares its first neighbors with that value.
+
+Every search over a `SingleSolutionState` has `AsLocalSearch()`. A search with a state of its own gets it when the state implements `IBestSolutionState`.
 
 ## Compare the result
 

@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json.Serialization;
 using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.LocalSearch;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Configuration;
@@ -122,6 +123,9 @@ public sealed record ConfigurationMatch(ConfigurationDescription Description, Co
         if (slot.Participation == ParameterParticipation.Reference)
             return null;
         var (_, definition) = Implementer(owner.ConfigurationType, nameof(IConfigurationNode.ChildExecution));
+        // It replaces the search state only.
+        if (definition == typeof(LocalSearchRefiner<,>))
+            return known with { SearchState = owner.ConfigurationType.GetGenericArguments()[1] };
         // These implementations return the execution unchanged.
         return definition == typeof(IConfigurationNode) || definition == typeof(Operator<,>) || definition == typeof(Algorithm<,,>)
             ? known.WithStateOf(owner.ConfigurationType) : null;

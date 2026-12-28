@@ -2,7 +2,7 @@ using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.Tests.Consumer;
 using HEAL.HeuristicLib.Tests.TestSupport;
-using State = HEAL.HeuristicLib.PopulationState<HEAL.HeuristicLib.RealVectors.RealVector>;
+using State = HEAL.HeuristicLib.SingleSolutionState<HEAL.HeuristicLib.RealVectors.RealVector>;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 

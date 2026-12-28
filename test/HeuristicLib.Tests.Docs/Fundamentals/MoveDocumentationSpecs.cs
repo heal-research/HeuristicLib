@@ -18,9 +18,12 @@ public sealed class MoveDocumentationSpecs
         var climber = HillClimber.For(problem, new InversionNeighborhood());
         #endregion move-hill-climber
 
-        var final = climber.RunToCompletion(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken).EvaluatedCandidate;
+        var final = climber
+            .RunToCompletion(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken)
+            .EvaluatedCandidate;
         new InversionNeighborhood().ListMoves(final.Candidate)
-            .Select(move => problem.Evaluate(move.Apply(final.Candidate), RandomNumberGenerator.NoRandom, TestContext.Current.CancellationToken)[0])
+            .Select(move => problem.Evaluate(
+                move.Apply(final.Candidate), RandomNumberGenerator.NoRandom, TestContext.Current.CancellationToken)[0])
             .Min().ShouldBeGreaterThan(final.ObjectiveVector[0] - 1e-9);
     }
 
@@ -37,7 +40,9 @@ public sealed class MoveDocumentationSpecs
             batchSize: 50);
         #endregion sampled-moves
 
-        var states = climber.RunStreaming(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken).ToArray();
+        var states = climber
+            .RunStreaming(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken)
+            .ToArray();
         states[^1].EvaluatedCandidate.ObjectiveVector[0].ShouldBeLessThan(states[0].EvaluatedCandidate.ObjectiveVector[0]);
     }
 
@@ -76,9 +81,37 @@ public sealed class MoveDocumentationSpecs
         final.Population.EvaluatedCandidates.Count.ShouldBe(10);
     }
 
+    [Fact]
+    public void AHillClimberImprovesTheChildrenOfAGeneticAlgorithm()
+    {
+        var problem = Problem;
+
+        #region local-search-refiner
+        var climber = HillClimber.For(problem, new InversionNeighborhood());
+
+        var genetic = GeneticAlgorithm.For(problem) with
+        {
+            Refiner = climber.AsLocalSearch()
+        };
+        #endregion local-search-refiner
+
+        var final = (genetic with { PopulationSize = 5, MaximumGenerations = 2 })
+            .RunToCompletion(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
+        final.Population.EvaluatedCandidates.All(IsLocalOptimum).ShouldBeTrue();
+
+        bool IsLocalOptimum(EvaluatedCandidate<Permutation> tour)
+        {
+            var start = SingleSolutionState.From(tour);
+            return !climber.RunStreaming(problem, RandomNumberGenerator.Create(1), start, TestContext.Current.CancellationToken)
+                .Any();
+        }
+    }
+
     private static TravelingSalesmanProblem CreateProblem()
     {
         var random = RandomNumberGenerator.Create(7);
-        return new TravelingSalesmanProblem(new TravelingSalesmanCoordinatesData([.. Enumerable.Range(0, 30).Select(_ => (random.NextDouble(), random.NextDouble()))]));
+        return new TravelingSalesmanProblem(new TravelingSalesmanCoordinatesData([
+            .. Enumerable.Range(0, 30).Select(_ => (random.NextDouble(), random.NextDouble()))
+        ]));
     }
 }

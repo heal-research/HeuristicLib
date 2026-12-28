@@ -1,8 +1,15 @@
 namespace HEAL.HeuristicLib;
 
-public record SingleSolutionState<T> : PopulationState<T>
+public record SingleSolutionState<T> : PopulationState<T>, IBestSolutionState<SingleSolutionState<T>, T>
 {
     public EvaluatedCandidate<T> EvaluatedCandidate => Population.EvaluatedCandidates.Single();
+
+    EvaluatedCandidate<T> IBestSolutionState<SingleSolutionState<T>, T>.Best => EvaluatedCandidate;
+
+    static SingleSolutionState<T> IBestSolutionState<SingleSolutionState<T>, T>.StartFrom(EvaluatedCandidate<T> solution)
+    {
+        return SingleSolutionState.From(solution);
+    }
 }
 
 public static class SingleSolutionState
