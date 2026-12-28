@@ -61,8 +61,13 @@ public record IslandGeneticAlgorithm<TCandidate>
     /// <summary>Gets the islands between which candidates migrate.</summary>
     public MigrationTopology Topology { get; init; } = IslandGeneticAlgorithmDefaults.Topology;
 
+    /// <summary>Gets the creator of the initial population of every island.</summary>
     public required IOperator<Creation, TCandidate> Creator { get; init; }
+
+    /// <summary>Gets the crossover that combines two selected parents of an island into each offspring.</summary>
     public required IOperator<Crossover, TCandidate> Crossover { get; init; }
+
+    /// <summary>Gets the mutator of the offspring. Each is mutated with the probability <see cref="MutationRate"/>.</summary>
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
 
     /// <summary>Gets the selector of the parents on each island.</summary>
@@ -82,6 +87,7 @@ public record IslandGeneticAlgorithm<TCandidate>
     /// </remarks>
     public IOperator<Replacement, TCandidate> ImmigrantReplacer { get; init; } = IslandGeneticAlgorithmDefaults.ImmigrantReplacer<TCandidate>();
 
+    /// <summary>Gets the evaluator of the initial populations and the offspring, which also reevaluates retained populations.</summary>
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = IslandGeneticAlgorithmDefaults.Evaluator<TCandidate>();
 
     /// <summary>When due, evaluate the retained population of every island once before selection. Null disables reevaluation.</summary>
@@ -99,6 +105,10 @@ public record IslandGeneticAlgorithm<TCandidate>
     /// </remarks>
     public CountOrFraction Elites { get; init; } = IslandGeneticAlgorithmDefaults.Elites;
 
+    /// <summary>
+    /// Gets the refiner of the initial populations and the offspring, applied before their evaluation, or
+    /// <see langword="null"/> for no refinement.
+    /// </summary>
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
 
     /// <summary>Gets the terminator that can end the run after any generation.</summary>
