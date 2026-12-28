@@ -1,7 +1,7 @@
 namespace HEAL.HeuristicLib.Configuration;
 
 /// <summary>
-/// The codes of the findings that checking configuration documents, catalogs and exports reports, and of the reasons that
+/// The codes of the findings that checking configuration documents, grids, catalogs and exports reports, and of the reasons that
 /// compatibility queries give.
 /// </summary>
 /// <remarks>
@@ -36,11 +36,26 @@ public static class ConfigurationCodes
     /// <summary>A definition depends on itself through references or, on export, a configuration contains itself.</summary>
     public const string CyclicReference = "cyclic-reference";
 
-    /// <summary>Configurations are nested more deeply than a document permits. Reported at the first one beyond the limit.</summary>
+    /// <summary>
+    /// Configurations are nested more deeply than a document permits, or a path of a grid leads deeper. Reported at the first one
+    /// beyond the limit.
+    /// </summary>
     public const string ExcessiveDepth = "excessive-depth";
 
-    /// <summary>The document describes too many configurations, counting a shared one at each of its places. Reported at the root.</summary>
+    /// <summary>
+    /// A document describes too many configurations, counting a shared one at each of its places, or grids give too many
+    /// candidates.
+    /// </summary>
     public const string ExcessiveSize = "excessive-size";
+
+    /// <summary>A dimension of a grid is empty, or its sequence is malformed or does not reach its stop.</summary>
+    public const string InvalidDimension = "invalid-dimension";
+
+    /// <summary>A path of a grid is malformed or does not lead to a setting of a configuration that the document states.</summary>
+    public const string UnknownPath = "unknown-path";
+
+    /// <summary>A varied setting of a grid replaces another one or a configuration on the path of another one.</summary>
+    public const string OverwrittenSetting = "overwritten-setting";
 
     /// <summary>The slot and the supplied children leave a type argument of a configuration undetermined.</summary>
     public const string UnresolvedType = "unresolved-type";

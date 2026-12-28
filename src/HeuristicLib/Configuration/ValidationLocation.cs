@@ -10,8 +10,9 @@ namespace HEAL.HeuristicLib;
 /// The checks that walk a configuration graph give locations relative to the configuration they were given, and the empty
 /// location is that configuration itself. A finding in a configuration document starts at <c>root</c>, at
 /// <c>definitions</c> and the identifier of a named definition, or at a member of the document such as <c>version</c>. A
-/// finding of a catalog starts at the identifier of the entry. A location can name an input that is missing or that no
-/// configuration declares, so it need not identify an editable parameter.
+/// finding of a catalog starts at the identifier of the entry. A finding in a grid document starts at <c>grids</c> and the
+/// index of a grid, and a varied setting continues with <c>vary</c> and its path as a key. A location can name an input that
+/// is missing or that no configuration declares, so it need not identify an editable parameter.
 /// </para>
 /// <para>
 /// Read <see cref="Segments"/> to follow a location, and use <see cref="ToString"/> to show it. A key keeps its exact
@@ -46,6 +47,20 @@ public sealed record ValidationLocation(ValueArray<ValidationSegment> Segments)
     internal ValidationLocation At(int index) => Append(new ValidationSegment.Index(index));
 
     internal ValidationLocation AtKey(string key) => Append(new ValidationSegment.Key(key));
+
+    internal bool StartsWith(ValidationLocation start)
+    {
+        return Segments.Take(start.Segments.Count).SequenceEqual(start.Segments);
+    }
+
+    /// <summary>The place that holds this one.</summary>
+    internal ValidationLocation Parent => new([.. Segments.SkipLast(1)]);
+
+    /// <summary>The same place below another start.</summary>
+    internal ValidationLocation Rebase(ValidationLocation from, ValidationLocation to)
+    {
+        return new([.. to.Segments, .. Segments.Skip(from.Segments.Count)]);
+    }
 
     private ValidationLocation Append(ValidationSegment segment) => new([.. Segments, segment]);
 

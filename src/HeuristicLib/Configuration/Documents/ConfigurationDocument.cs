@@ -33,6 +33,15 @@ public sealed record ConfigurationDocument
         Version = version;
     }
 
+    // Does not check the identifiers again, which would make many changes to a document with many definitions slow.
+    private ConfigurationDocument(
+        ConfigurationDocument original, ConfigurationDefinition root, ValueMap<string, ConfigurationDefinition> definitions)
+    {
+        Root = root;
+        Definitions = definitions;
+        Version = original.Version;
+    }
+
     public ConfigurationDocument WithDefinition(string id, ConfigurationDefinition definition)
     {
         return new(Root, Definitions.SetItem(id, definition), Version);
@@ -42,16 +51,22 @@ public sealed record ConfigurationDocument
     public ConfigurationDocument WithoutDefinition(string id) => new(Root, Definitions.Remove(id), Version);
 
     /// <summary>Follow references along the path. At the final slot return the stored value, including a reference.</summary>
-    public ConfigurationValue GetParameterValue(string path) => Locate(path).Slots.Peek().Read(path);
+    public ConfigurationValue GetParameterValue(string path)
+    {
+        var parsed = ParameterPath.Parse(path);
+        return Locate(parsed).Slots.Peek().Read(parsed);
+    }
 
     /// <summary>Set or insert a setting in an existing owner. Replacing a reference changes only that slot.</summary>
     public ConfigurationDocument WithParameterValue(string path, ConfigurationValue value)
     {
-        return Change(path, value);
+        return WithParameterValue(ParameterPath.Parse(path), value);
     }
 
+    internal ConfigurationDocument WithParameterValue(ParameterPath path, ConfigurationValue value) => Change(path, value);
+
     /// <summary>Remove a supplied setting or list item. Use an explicit null to keep a setting present.</summary>
-    public ConfigurationDocument WithoutParameterValue(string path) => Change(path, null);
+    public ConfigurationDocument WithoutParameterValue(string path) => Change(ParameterPath.Parse(path), null);
 
     /// <summary>Removes the value at the path, if any, so that it does not constrain the slot it would vacate.</summary>
     /// <remarks>
@@ -69,22 +84,74 @@ public sealed record ConfigurationDocument
                 return this;
             if (--remaining == 0)
                 return WithoutParameterValue(path);
-            if (value is Reference link ? !Definitions.ContainsKey(link.Id) : value is not ConfigurationDefinition)
+            if (!LeadsOn(value))
                 return this;
         }
         return this;
     }
 
-    private ConfigurationDocument Change(string path, ConfigurationValue? value)
+    private bool LeadsOn(ConfigurationValue value)
+    {
+        return value is Reference link ? Definitions.ContainsKey(link.Id) : value is ConfigurationDefinition;
+    }
+
+    /// <summary>
+    /// Where the setting that the path names is or would be, or null when the document does not state a configuration on the way.
+    /// </summary>
+    /// <remarks>A path through a reference continues at its definition.</remarks>
+    internal ValidationLocation? FindLocation(ParameterPath path)
+    {
+        var location = RootLocation;
+        var remaining = path.Steps.Count;
+        foreach (var slot in Trace(path))
+        {
+            location = (slot.Definition is null ? location : DefinitionLocation(slot.Definition)).Then(slot.Name);
+            if (slot.Index is int index)
+                location = location.At(index);
+            var isStated = slot.TryRead(out var value);
+            if (--remaining == 0)
+                return isStated || slot.Index is null ? location : null;
+            if (!isStated || !LeadsOn(value!))
+                return null;
+        }
+        return null;
+    }
+
+    /// <summary>Leaves out the definitions that the root does not reach.</summary>
+    internal ConfigurationDocument WithUsedDefinitions()
+    {
+        if (Definitions.IsEmpty)
+            return this;
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<ConfigurationValue>([Root]);
+        while (pending.TryPop(out var value))
+        {
+            if (value is Reference link)
+            {
+                if (Definitions.TryGetValue(link.Id, out var definition) && used.Add(link.Id))
+                    pending.Push(definition);
+                continue;
+            }
+            foreach (var (child, _) in Children(value, RootLocation))
+                pending.Push(child);
+        }
+        return used.Count == Definitions.Count
+            ? this
+            : new ConfigurationDocument(Root, [.. used.Select(id => (id, Definitions[id]))], Version);
+    }
+
+    private ConfigurationDocument Change(ParameterPath path, ConfigurationValue? value)
     {
         var (id, slots) = Locate(path);
         var updated = slots.Pop().Replace(path, value);
         while (slots.TryPop(out var parent))
             updated = parent.Replace(path, updated);
-        return id is null ? new ConfigurationDocument(updated, Definitions, Version) : WithDefinition(id, updated);
+        return id is null
+            ? new ConfigurationDocument(this, updated, Definitions)
+            : new ConfigurationDocument(this, Root, Definitions.SetItem(id, updated));
     }
 
-    private (string? Id, Stack<Slot> Slots) Locate(string path)
+    private (string? Id, Stack<Slot> Slots) Locate(ParameterPath path)
     {
         var slots = new Stack<Slot>();
         string? id = null;
@@ -100,9 +167,11 @@ public sealed record ConfigurationDocument
         return (id, slots);
     }
 
-    internal IEnumerable<Slot> Trace(string path)
+    internal IEnumerable<Slot> Trace(string path) => Trace(ParameterPath.Parse(path));
+
+    private IEnumerable<Slot> Trace(ParameterPath path)
     {
-        var steps = ParameterPath.Parse(path).Steps;
+        var steps = path.Steps;
         var owner = Root;
         string? id = null;
         for (var i = 0; i < steps.Count; i++)
@@ -131,7 +200,7 @@ public sealed record ConfigurationDocument
 
     internal readonly record struct Slot(ConfigurationDefinition Owner, string Name, int? Index, string? Definition)
     {
-        public ConfigurationValue Read(string path)
+        public ConfigurationValue Read(ParameterPath path)
         {
             return Index is int i ? Items(path, i)[i] : StoredValue(path);
         }
@@ -148,30 +217,28 @@ public sealed record ConfigurationDocument
             return value is not null;
         }
 
-        private ConfigurationValue StoredValue(string path)
+        private ConfigurationValue StoredValue(ParameterPath path)
         {
             return Owner.Parameters.TryGetValue(Name, out var value)
                 ? value
                 : throw new KeyNotFoundException($"'{Name}' is missing in '{path}'.");
         }
 
-        private ValueArray<ConfigurationValue> Items(string path, int i)
+        private ValueArray<ConfigurationValue> Items(ParameterPath path, int i)
         {
             if (StoredValue(path) is not Sequence sequence || i >= sequence.Items.Count)
                 throw new ArgumentException($"'{Name}[{i}]' is not an available list item in '{path}'.", nameof(path));
             return sequence.Items;
         }
 
-        public ConfigurationDefinition Replace(string path, ConfigurationValue? value)
+        public ConfigurationDefinition Replace(ParameterPath path, ConfigurationValue? value)
         {
             if (Index is int i)
             {
                 var items = Items(path, i).AsImmutableArray();
                 value = new Sequence(value is null ? items.RemoveAt(i) : items.SetItem(i, value));
             }
-            return new ConfigurationDefinition(Owner.Type, value is null
-                ? Owner.Parameters.Remove(Name)
-                : Owner.Parameters.SetItem(Name, value));
+            return Owner.WithParameter(Name, value);
         }
     }
 
@@ -180,7 +247,10 @@ public sealed record ConfigurationDocument
     /// A finding is located at the reference, with the code <see cref="ConfigurationCodes.MissingReference"/> or
     /// <see cref="ConfigurationCodes.CyclicReference"/>.
     /// </remarks>
-    public ValidationReport ValidateReferences()
+    public ValidationReport ValidateReferences() => ValidateReferences(null);
+
+    /// <param name="rootDefinition">The definition that the root is a changed copy of, if any. A reference to it is a cycle.</param>
+    internal ValidationReport ValidateReferences(string? rootDefinition)
     {
         var findings = new List<ValidationDiagnostic>();
         var active = new HashSet<string>(StringComparer.Ordinal);
@@ -190,6 +260,12 @@ public sealed record ConfigurationDocument
         // The stack visits the last entry first, so entries are pushed in reverse.
         foreach (var (id, _) in Ordered(Definitions).Reverse())
             pending.Push((new Reference(id), DefinitionLocation(id), null));
+        if (rootDefinition is not null)
+        {
+            active.Add(rootDefinition);
+            visited.Add(rootDefinition);
+            pending.Push((Root, RootLocation, rootDefinition));
+        }
         pending.Push((Root, RootLocation, null));
 
         while (pending.TryPop(out var entry))

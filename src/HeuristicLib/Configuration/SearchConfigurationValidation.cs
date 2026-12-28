@@ -58,6 +58,24 @@ public sealed record ValidationReport(ValueArray<ValidationDiagnostic> Diagnosti
                 $"The report is too long. Findings left out: {omitted}.")]);
     }
 
+    /// <summary>Lists the distinct findings up to <see cref="ConfigurationLimits.Findings"/> without looking for more.</summary>
+    internal static ValidationReport OfDistinct(IEnumerable<ValidationDiagnostic> findings)
+    {
+        var listed = new List<ValidationDiagnostic>();
+        foreach (var finding in findings.Distinct())
+        {
+            // A part of the findings can come from a report that is too long itself.
+            if (listed.Count == ConfigurationLimits.Findings || finding.Code == ValidationCodes.OmittedFindings)
+            {
+                listed.Add(new(ValidationCodes.OmittedFindings, ValidationLocation.Empty,
+                    $"The report is too long. It lists the first {listed.Count} findings."));
+                break;
+            }
+            listed.Add(finding);
+        }
+        return new ValidationReport(listed.ToValueArray());
+    }
+
     internal static InvalidOperationException Failure(string summary, IReadOnlyList<ValidationDiagnostic> diagnostics)
     {
         return new($"{summary}:{Environment.NewLine}{string.Join(Environment.NewLine, diagnostics.Select(diagnostic => $"  - {diagnostic}"))}");

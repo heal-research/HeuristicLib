@@ -14,6 +14,9 @@ internal static class ConfigurationLimits
     /// </remarks>
     internal const int Size = 10_000;
 
+    /// <summary>The most parameter candidates that the grids of one document can give together.</summary>
+    internal const int Candidates = 10_000;
+
     /// <summary>The most findings that a report lists.</summary>
     internal const int Findings = 1_000;
 }

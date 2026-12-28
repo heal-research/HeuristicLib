@@ -44,13 +44,28 @@ public static class ConfigurationJson
 
     private static void WriteMap<T>(Utf8JsonWriter writer, ValueMap<string, T> map) where T : Value
     {
+        WriteMap(writer, map, WriteValue);
+    }
+
+    internal static void WriteMap<T>(Utf8JsonWriter writer, ValueMap<string, T> map, Action<Utf8JsonWriter, T> write)
+    {
         writer.WriteStartObject();
         foreach (var (key, value) in map.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
             writer.WritePropertyName(JsonOutput.RequireUnicode(key));
-            WriteValue(writer, value);
+            write(writer, value);
         }
         writer.WriteEndObject();
+    }
+
+    internal static void WriteDefinitionFields(Utf8JsonWriter writer, ConfigurationDefinition definition)
+    {
+        writer.WriteString("type", JsonOutput.RequireUnicode(definition.Type));
+        if (definition.Parameters.Count > 0)
+        {
+            writer.WritePropertyName("parameters");
+            WriteMap(writer, definition.Parameters);
+        }
     }
 
     internal static void WriteValue(Utf8JsonWriter writer, Value value)
@@ -59,12 +74,7 @@ public static class ConfigurationJson
         {
             case ConfigurationDefinition definition:
                 writer.WriteStartObject();
-                writer.WriteString("type", JsonOutput.RequireUnicode(definition.Type));
-                if (definition.Parameters.Count > 0)
-                {
-                    writer.WritePropertyName("parameters");
-                    WriteMap(writer, definition.Parameters);
-                }
+                WriteDefinitionFields(writer, definition);
                 writer.WriteEndObject();
                 break;
             case Value.Data data when data.Fields.Any(pair => IsReserved(pair.Key)):
@@ -131,11 +141,14 @@ public static class ConfigurationJson
         return ReadDocument(document.RootElement);
     }
 
-    internal static ConfigurationDocument ReadDocument(JsonElement json)
+    internal static ConfigurationDocument ReadDocument(JsonElement json) => ReadVersioned(json, ReadEnvelope);
+
+    /// <summary>Reads an object with a version, and blames a later version for what cannot be read.</summary>
+    internal static T ReadVersioned<T>(JsonElement json, Func<JsonElement, T> read)
     {
         try
         {
-            return ReadEnvelope(json);
+            return read(json);
         }
         catch (JsonException error) when (NewerVersion(json) is int version)
         {
@@ -153,19 +166,28 @@ public static class ConfigurationJson
     private static ConfigurationDocument ReadEnvelope(JsonElement json)
     {
         var fields = Fields(json, Place.Root, "version", "root", "definitions");
-        if (!fields.TryGetValue("version", out var version) || version.ValueKind != JsonValueKind.Number
-            || !version.TryGetInt32(out var number) || number < 1)
-        {
-            throw Error(Place.Root.At("version"), "Expected a positive integer version.");
-        }
+        var version = ReadVersion(fields);
         if (!fields.TryGetValue("root", out var root))
         {
             throw Error(Place.Root.At("root"), "Missing root definition.");
         }
-        return new ConfigurationDocument(ReadDefinition(root, Place.Root.At("root")),
-            fields.TryGetValue("definitions", out var definitions)
-                ? ReadMap(Fields(definitions, Place.Root.At("definitions")), Place.Root.At("definitions"), ReadDefinition)
-                : default, number);
+        return new ConfigurationDocument(ReadDefinition(root, Place.Root.At("root")), ReadDefinitions(fields), version);
+    }
+
+    internal static int ReadVersion(Dictionary<string, JsonElement> fields)
+    {
+        return fields.TryGetValue("version", out var version) && version.ValueKind == JsonValueKind.Number
+            && version.TryGetInt32(out var number) && number >= 1
+                ? number
+                : throw Error(Place.Root.At("version"), "Expected a positive integer version.");
+    }
+
+    internal static ValueMap<string, ConfigurationDefinition> ReadDefinitions(Dictionary<string, JsonElement> fields)
+    {
+        var path = Place.Root.At("definitions");
+        return fields.TryGetValue("definitions", out var definitions)
+            ? ReadMap(Fields(definitions, path), path, ReadDefinition)
+            : default;
     }
 
     private static ConfigurationDefinition ReadDefinition(JsonElement element, Place path)
@@ -191,7 +213,7 @@ public static class ConfigurationJson
                 : default);
     }
 
-    private static Value ReadValue(JsonElement element, Place path)
+    internal static Value ReadValue(JsonElement element, Place path)
     {
         switch (element.ValueKind)
         {
@@ -235,7 +257,7 @@ public static class ConfigurationJson
 
     private static bool IsReserved(string key) => ReservedKeys.Contains(key);
 
-    private static Value ReadObject(Dictionary<string, JsonElement> fields, Place path)
+    internal static Value ReadObject(Dictionary<string, JsonElement> fields, Place path)
     {
         var tag = fields.Keys.FirstOrDefault(IsReserved);
         if (tag is null)
@@ -288,7 +310,7 @@ public static class ConfigurationJson
         return new Value.DecimalNumber(number);
     }
 
-    private static Dictionary<string, JsonElement> Fields(JsonElement element, Place path, params string[] allowed)
+    internal static Dictionary<string, JsonElement> Fields(JsonElement element, Place path, params string[] allowed)
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
@@ -310,8 +332,8 @@ public static class ConfigurationJson
         return fields;
     }
 
-    private static ValueMap<string, T> ReadMap<T>(Dictionary<string, JsonElement> fields, Place path,
-        Func<JsonElement, Place, T> read, bool allowBlank = false) where T : Value
+    internal static ValueMap<string, T> ReadMap<T>(
+        Dictionary<string, JsonElement> fields, Place path, Func<JsonElement, Place, T> read, bool allowBlank = false)
     {
         ValueMap<string, T> result = default;
         foreach (var (key, element) in fields)
@@ -344,14 +366,14 @@ public static class ConfigurationJson
         }
     }
 
-    private static JsonException Error(Place path, string message, Exception? cause = null)
+    internal static JsonException Error(Place path, string message, Exception? cause = null)
     {
         var text = path.ToString();
         return new JsonException($"{text}: {message}", text, null, null, cause);
     }
 
     /// <summary>Where a value is, which only an error spells out. Otherwise, each value below a long key would copy the key.</summary>
-    private sealed class Place(string step, Place? parent = null)
+    internal sealed class Place(string step, Place? parent = null)
     {
         private readonly string step = step;
         private readonly Place? parent = parent;

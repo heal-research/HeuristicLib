@@ -95,4 +95,18 @@ public sealed record ConfigurationDefinition : ConfigurationValue
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
         Parameters = parameters;
     }
+
+    private ConfigurationDefinition(ConfigurationDefinition original, ValueMap<string, ConfigurationValue> parameters)
+        : base(original)
+    {
+        Type = original.Type;
+        Parameters = parameters;
+    }
+
+    /// <summary>Sets or removes one parameter without checking the names of the others again.</summary>
+    internal ConfigurationDefinition WithParameter(string name, ConfigurationValue? value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return new(this, value is null ? Parameters.Remove(name) : Parameters.SetItem(name, value));
+    }
 }
