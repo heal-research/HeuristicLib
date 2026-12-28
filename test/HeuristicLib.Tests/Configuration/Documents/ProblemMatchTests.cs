@@ -172,16 +172,21 @@ public sealed class ProblemMatchTests
         JsonSchemaEvaluator.Accepts(Consumer.ToJsonSchema<IOperator<Mutation, RealVector>>(Bounded), ConfigurationJson.Write(Consumer.Export(wrapper))).ShouldBeTrue();
     }
 
-    // In a slot for its own role, a strategy runs under the search state of the algorithm around it.
+    // In a slot for its own role, a strategy runs under the search state of the algorithm around it. A base class can be the role.
     [Fact]
     public void AnAlgorithmThatIsAlsoAStrategyKeepsTheSearchStateOpen()
     {
-        var strategy = new TerminatedStrategy(new OffspringSelectionTerminator());
-        new ExecutionSignature(Bounded.SearchSpace, Bounded.Problem, typeof(OffspringSelectionState<RealVector>)).Supports(strategy).ShouldBeTrue();
+        KeepsTheSearchStateOpen<IStrategy>(nameof(TerminatedStrategy), new TerminatedStrategy(new OffspringSelectionTerminator()));
+        KeepsTheSearchStateOpen<AgingScheme>(nameof(TerminatedAgingScheme), new TerminatedAgingScheme(new OffspringSelectionTerminator()));
 
-        Decision(Consumer.FindCompatible<IStrategy>(Draft(nameof(TerminatedStrategy)), "Terminator", Bounded), nameof(OffspringSelectionTerminator))
-            .ShouldBe((Conditional, ConfigurationCodes.ExecutionUnknown));
-        JsonSchemaEvaluator.Accepts(Consumer.ToJsonSchema<IStrategy>(Bounded), ConfigurationJson.Write(Consumer.Export(strategy))).ShouldBeTrue();
+        static void KeepsTheSearchStateOpen<TRole>(string id, TRole strategy) where TRole : class, IConfigurationNode
+        {
+            new ExecutionSignature(Bounded.SearchSpace, Bounded.Problem, typeof(OffspringSelectionState<RealVector>)).Supports(strategy).ShouldBeTrue();
+
+            Decision(Consumer.FindCompatible<TRole>(Draft(id), "Terminator", Bounded), nameof(OffspringSelectionTerminator))
+                .ShouldBe((Conditional, ConfigurationCodes.ExecutionUnknown), id);
+            JsonSchemaEvaluator.Accepts(Consumer.ToJsonSchema<TRole>(Bounded), ConfigurationJson.Write(Consumer.Export(strategy))).ShouldBeTrue(id);
+        }
     }
 
     // A name adds no role, so the algorithm still determines the search state.
@@ -332,6 +337,23 @@ public sealed class ProblemMatchTests
         ];
 
         public IReadOnlyList<IParameter> GetParameters() => Parameters;
+
+        IAlgorithmExecutor<PopulationState<RealVector>> IAlgorithm<RealVector, PopulationState<RealVector>>.CreateExecutor<TSearchSpace, TProblem>(
+            ResolutionScope<RealVector, TSearchSpace, TProblem, PopulationState<RealVector>> scope) => throw new NotSupportedException();
+    }
+
+    [Configuration(nameof(TerminatedAgingScheme))]
+    public sealed record TerminatedAgingScheme(IOperator<Termination, RealVector> Terminator) : AgingScheme, IAlgorithm<RealVector, PopulationState<RealVector>>
+    {
+        public static IReadOnlyList<IParameter> Parameters { get; } =
+        [
+            new Parameter<TerminatedAgingScheme, IOperator<Termination, RealVector>>(nameof(Terminator),
+                static owner => owner.Terminator, static (owner, value) => owner with { Terminator = value })
+        ];
+
+        public override IReadOnlyList<IParameter> GetParameters() => Parameters;
+
+        public override double GetAgeLimit(int layer) => layer + 1;
 
         IAlgorithmExecutor<PopulationState<RealVector>> IAlgorithm<RealVector, PopulationState<RealVector>>.CreateExecutor<TSearchSpace, TProblem>(
             ResolutionScope<RealVector, TSearchSpace, TProblem, PopulationState<RealVector>> scope) => throw new NotSupportedException();

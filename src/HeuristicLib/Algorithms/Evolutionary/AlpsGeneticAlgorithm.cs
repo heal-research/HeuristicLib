@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Decoding;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
@@ -43,6 +44,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// bottom layer without members is reseeded at once.
 /// </para>
 /// </remarks>
+[Configuration("AlpsGeneticAlgorithm")]
 public record AlpsGeneticAlgorithm<TCandidate>
     : IterativeAlgorithm<AlpsGeneticAlgorithm<TCandidate>, TCandidate, AlpsState<TCandidate>>
 {

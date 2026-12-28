@@ -18,7 +18,7 @@ The examples of this section build one search: a genetic algorithm for `IAlgorit
 
 The core assembly exposes these entries:
 
-- **Algorithms:** `GeneticAlgorithm`, `OffspringSelectionGeneticAlgorithm`, `EvolutionStrategy`, `NSGA2`, `CMAEvolutionStrategy`, `CycleAlgorithm`, `PipelineAlgorithm`, `SharingAlgorithm`, `StateTerminatedAlgorithm`, `OperatorCountBudgetAlgorithm`, `OperatorDurationBudgetAlgorithm`, `AlgorithmDurationBudgetAlgorithm`, `CountedAlgorithm`, `TimedAlgorithm`, `NamedAlgorithm`.
+- **Algorithms:** `GeneticAlgorithm`, `OffspringSelectionGeneticAlgorithm`, `EvolutionStrategy`, `NSGA2`, `AlpsGeneticAlgorithm`, `IslandGeneticAlgorithm`, `CMAEvolutionStrategy`, `RandomSearch`, `CycleAlgorithm`, `PipelineAlgorithm`, `SharingAlgorithm`, `StateTerminatedAlgorithm`, `OperatorCountBudgetAlgorithm`, `OperatorDurationBudgetAlgorithm`, `AlgorithmDurationBudgetAlgorithm`, `CountedAlgorithm`, `TimedAlgorithm`, `NamedAlgorithm`.
 - **Real-vector creators:** `RealVector.NormalDistributedCreator`, `RealVector.UniformDistributedCreator`.
 - **Real-vector crossovers:** `RealVector.BlendAlphaBetaCrossover`, `RealVector.BlendAlphaCrossover`, `RealVector.BoundedSimulatedBinaryCrossover`, `RealVector.DiscreteCrossover`, `RealVector.HeuristicCrossover`, `RealVector.LocalCrossover`, `RealVector.RandomConvexCrossover`, `RealVector.SimulatedBinaryCrossover`, `RealVector.SinglePointCrossover`, `RealVector.UniformArithmeticCrossover`.
 - **Real-vector mutators:** `RealVector.BreederGeneticAlgorithmMutator`, `RealVector.GaussianMutator`, `RealVector.NonUniformMutator`, `RealVector.PolynomialMutator`, `RealVector.UniformMutator`.
@@ -43,6 +43,8 @@ The core assembly exposes these entries:
 - **Aggregators for repeated evaluations:** `MeanObjectiveVectorAggregator`, `MedianObjectiveVectorAggregator`, `BestObjectiveVectorAggregator`, `WorstObjectiveVectorAggregator`.
 - **Improvement criteria:** `DefaultImprovementCriterion`, `StrictlyBetterCriterion`, `NotWorseCriterion`, `DominanceCriterion`, `MinimumImprovementCriterion`, `MinimumRelativeImprovementCriterion`.
 - **Comparison factors for offspring selection:** `FixedComparisonFactor`, `LinearComparisonFactor`.
+- **Aging schemes for age layers:** `LinearAgingScheme`, `FibonacciAgingScheme`, `PolynomialAgingScheme`, `ExponentialAgingScheme`.
+- **Migration topologies for islands:** `RingMigrationTopology`, `FullyConnectedMigrationTopology`.
 - **Cache key selector:** `IdentityCacheKeySelector`.
 - **Options:** `Calls` and `Iterations`, the observations that a `CountedAlgorithm` counts.
 

@@ -31,7 +31,10 @@ public sealed class CoreEntryTests
             ("EvolutionStrategy", $""" "Creator":{Creator},"Mutator":{Mutator} """),
             ("NSGA2", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
             ("OffspringSelectionGeneticAlgorithm", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
+            ("AlpsGeneticAlgorithm", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
+            ("IslandGeneticAlgorithm", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
             ("CMAEvolutionStrategy", ""),
+            ("RandomSearch", $""" "Creator":{Creator} """),
             ("CycleAlgorithm", $""" "Algorithms":[{Algorithm}] """),
             ("SharingAlgorithm", $""" "ChildAlgorithm":{Algorithm},"Shared":[{Counter}] """),
             ("CountedAlgorithm", $""" "ChildAlgorithm":{Algorithm},"Counter":{Counter},"Observation":"Calls" """),
@@ -176,6 +179,11 @@ public sealed class CoreEntryTests
         [
             ("FixedComparisonFactor", """ "Value":0.8 """), ("LinearComparisonFactor", """ "Start":0.0,"End":1.0 """)
         ]),
+        (typeof(AgingScheme),
+        [
+            ("LinearAgingScheme", ""), ("FibonacciAgingScheme", ""), ("PolynomialAgingScheme", ""), ("ExponentialAgingScheme", "")
+        ]),
+        (typeof(MigrationTopology), [("RingMigrationTopology", ""), ("FullyConnectedMigrationTopology", "")]),
         (typeof(ICacheKeySelector<RealVector, RealVector>), [("IdentityCacheKeySelector", "")]),
         (typeof(ScaleAdaptation), [("ScaleAdaptation", "")]),
         (typeof(OffsetAdaptation), [("OffsetAdaptation", "")]),
@@ -238,6 +246,7 @@ public sealed class CoreEntryTests
         Type[] states =
         [
             typeof(PopulationState<>).MakeGenericType(candidate), typeof(OffspringSelectionState<>).MakeGenericType(candidate),
+            typeof(AlpsState<>).MakeGenericType(candidate), typeof(IslandState<>).MakeGenericType(candidate),
             typeof(SingleSolutionState<>).MakeGenericType(candidate), typeof(CMAEvolutionStrategyState), typeof(ISearchState)
         ];
 
@@ -259,7 +268,11 @@ public sealed class CoreEntryTests
                 if (match.Reason?.Code == ConfigurationCodes.ExecutionUnknown)
                     runs.ShouldBeInRange(1, states.Length - 1, id);
                 if (runs > 0)
+                {
                     JsonSchemaEvaluator.Accepts(schema, document).ShouldBeTrue(id);
+                    // The saved form also holds the children that the entry supplies itself.
+                    JsonSchemaEvaluator.Accepts(schema, ConfigurationJson.Write(Catalog.Export(built))).ShouldBeTrue(id);
+                }
             }
         }
 

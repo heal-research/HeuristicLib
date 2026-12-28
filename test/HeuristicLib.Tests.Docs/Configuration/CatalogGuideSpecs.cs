@@ -48,7 +48,8 @@ public sealed class CatalogGuideSpecs
         // The list of core entries on the catalogs page.
         catalog.Types.Keys.ShouldBe<string>(
         [
-            "GeneticAlgorithm", "OffspringSelectionGeneticAlgorithm", "EvolutionStrategy", "NSGA2", "CMAEvolutionStrategy", "CycleAlgorithm", "PipelineAlgorithm",
+            "GeneticAlgorithm", "OffspringSelectionGeneticAlgorithm", "EvolutionStrategy", "NSGA2", "AlpsGeneticAlgorithm", "IslandGeneticAlgorithm",
+            "CMAEvolutionStrategy", "RandomSearch", "CycleAlgorithm", "PipelineAlgorithm",
             "SharingAlgorithm", "StateTerminatedAlgorithm", "OperatorCountBudgetAlgorithm",
             "OperatorDurationBudgetAlgorithm", "AlgorithmDurationBudgetAlgorithm", "CountedAlgorithm", "TimedAlgorithm", "NamedAlgorithm",
             "RealVector.NormalDistributedCreator", "RealVector.UniformDistributedCreator",
@@ -88,7 +89,9 @@ public sealed class CatalogGuideSpecs
             "ImprovementCheckingRefiner", "MeanObjectiveVectorAggregator", "MedianObjectiveVectorAggregator",
             "BestObjectiveVectorAggregator", "WorstObjectiveVectorAggregator", "DefaultImprovementCriterion",
             "StrictlyBetterCriterion", "NotWorseCriterion", "DominanceCriterion", "MinimumImprovementCriterion",
-            "MinimumRelativeImprovementCriterion", "FixedComparisonFactor", "LinearComparisonFactor", "IdentityCacheKeySelector"
+            "MinimumRelativeImprovementCriterion", "FixedComparisonFactor", "LinearComparisonFactor", "LinearAgingScheme", "FibonacciAgingScheme",
+            "PolynomialAgingScheme", "ExponentialAgingScheme", "RingMigrationTopology", "FullyConnectedMigrationTopology",
+            "IdentityCacheKeySelector"
         ], ignoreOrder: true);
         catalog.Options.Values.ShouldBe<string>(["Calls", "Iterations"], ignoreOrder: true);
     }
