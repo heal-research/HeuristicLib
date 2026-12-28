@@ -116,6 +116,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                         { text: "Configuration documents", link: "/guide/configuration/documents" },
                         { text: "Constructing configurations", link: "/guide/configuration/construction" },
                         { text: "Saving and loading configurations", link: "/guide/configuration/persistence" },
+                        { text: "Loading experiment grids", link: "/guide/configuration/grids" },
                     ],
                 },
                 {

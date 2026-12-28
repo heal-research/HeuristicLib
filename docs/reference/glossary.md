@@ -419,7 +419,7 @@ See [Experiment trial](#experiment-trial), [Parameter candidate](#parameter-cand
 
 ### Parameter grid
 
-A parameter grid (`ParameterGrid`) is an algorithm prototype and its ordered dimensions. Each combination of dimension values yields a parameter candidate. A grid with no dimensions yields its prototype once.
+A parameter grid (`ParameterGrid`) is an algorithm prototype and its ordered dimensions. Each combination of dimension values yields a parameter candidate. A grid with no dimensions yields its prototype once. A grid document (`ConfigurationGridDocument`) describes such grids as data, together with the repetitions and the random seed.
 
 See [Algorithm](#algorithm), [Experiment](#experiment), [Parameter](#parameter), [Parameter candidate](#parameter-candidate).
 

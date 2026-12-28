@@ -51,5 +51,6 @@ If the editor starts empty, it can [ask for compatible components](./compatibili
 
 - **Build a search from user input.** [Create a catalog](./catalogs), [inspect its entries](./descriptions) and [find compatible components](./compatibility).
 - **Work with a draft.** [Edit a document](./documents), [check and build it](./construction) or [save and load it](./persistence). The [JSON format](/reference/configuration-format) is experimental.
+- **Compare many settings.** [Load an experiment grid](./grids) from a file.
 - **Write a component.** [Expose your own configuration](/extend/configuration) and [describe custom settings](/extend/configuration-advanced).
 - **Connect an editor or service.** [Exchange descriptions and documents with a client](/guide/interop/configuration).
