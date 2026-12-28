@@ -81,7 +81,7 @@ The repository's Roslyn analyzers assist with common mistakes in construction ho
 - `HLib0003` (`OperatorAuthoringAnalyzer`) reports direct mutation of configuration members outside construction, in operators, algorithms and consumer-defined roles alike. Passing a member as a `ref` or `out` argument counts as mutation, unless the called method only reads it. It has no code fix.
 - `HLib0007` (`RetainedCollectionAnalyzer`) reports a configuration record that implements `IEnumerable` or stores a collection without value equality ([developer guidelines § 5.4](/contributing/developer-guidelines#§-5-4-choose-collection-types-by-ownership-and-meaning)). It has no code fix.
 
-All rules belong to the `Architecture` category. `HLib0001` and `HLib0003` are errors. `HLib0007` is a warning for package consumers and an error in `src`. These diagnostics are guardrails, not a proof that every invariant is satisfied. They cannot reliably identify every indirect mutation through a referenced collection, helper object or delegate.
+All rules belong to the `Architecture` category. `HLib0001` and `HLib0003` are errors. `HLib0007` is a warning. These diagnostics are guardrails, not a proof that every invariant is satisfied. They cannot reliably identify every indirect mutation through a referenced collection, helper object or delegate.
 
 ### Retained collections
 
