@@ -98,7 +98,7 @@ The complete application is in [`python-samples/PythonInteractiveDemonstrator`](
 | Execution                 | Streamed states, cancellation, deterministic random streams and configurable concurrency                                           |
 | Experiments               | Repetitions, typed parameter grids, concurrent trials and analyzers                                                                |
 | Analysis                  | Quality progress, evaluation counts, duration and run observability                                                                |
-| Problems                  | Numerical test functions, traveling salesperson and symbolic regression                                                            |
+| Problems                  | Numerical test functions, traveling salesperson, quadratic assignment, knapsack and symbolic regression                            |
 
 Research algorithms such as the open ended relevant alleles preserving genetic algorithm are in `HEAL.HeuristicLib.Experimental`. The Experimental package also owns genealogy workflows and population level or Pareto history analyzers. Static Quadratic Assignment is part of the main package, while its dynamic variants remain Experimental. Add an explicit package reference when an example or application uses an Experimental feature:
 

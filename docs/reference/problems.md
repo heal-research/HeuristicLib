@@ -13,13 +13,16 @@ The problems of the core package, the candidate each one evaluates and the test 
 | `MultiObjectiveTestFunctionProblem`     | `RealVector`     | Optimize a [test function with several objectives](#test-functions-with-several-objectives) |                              |
 | `Zdt5`                                  | `BoolVector`     | Minimize two values computed from the number of ones in groups of bits                      | Zitzler et al. (2000)        |
 | `TravelingSalesmanProblem`              | `Permutation`    | Minimize the length of a round trip                                                         |                              |
+| `KnapsackProblem`                       | `BoolVector`     | Maximize the value of the packed items within a weight limit                                | Kellerer et al. (2004)       |
 | `QuadraticAssignmentProblem`            | `Permutation`    | Minimize flow times distance when placing facilities at locations                           | Koopmans and Beckmann (1957) |
 | `SymbolicRegressionProblem`             | `ExpressionTree` | Fit a formula to data, see [symbolic regression](/guide/domains/symbolic-regression)        |                              |
 | `DecodedProblem`                        | Any              | Evaluate the candidates that a [decoder](/reference/glossary#decoder) maps genotypes to     |                              |
 
 `Zdt5` takes its number of bits, which is 30 plus a positive multiple of 5. The original publication uses 80.
 
-`FuncProblem` is in `HEAL.HeuristicLib` and `DecodedProblem` in `HEAL.HeuristicLib.Decoding`. The other problems are in the namespace of their problem domain: `HEAL.HeuristicLib.TestFunctions` for the test functions and their problems, `HEAL.HeuristicLib.TravelingSalesman`, `HEAL.HeuristicLib.QuadraticAssignment` and `HEAL.HeuristicLib.SymbolicRegression`.
+`KnapsackProblem` scores a selection that is too heavy with its negative excess weight. With values that are not negative, a negative score therefore means that the selection does not fit.
+
+`FuncProblem` is in `HEAL.HeuristicLib` and `DecodedProblem` in `HEAL.HeuristicLib.Decoding`. The other problems are in the namespace of their problem domain: `HEAL.HeuristicLib.TestFunctions` for the test functions and their problems, `HEAL.HeuristicLib.TravelingSalesman`, `HEAL.HeuristicLib.QuadraticAssignment`, `HEAL.HeuristicLib.Knapsack` and `HEAL.HeuristicLib.SymbolicRegression`.
 
 ## Test functions
 
@@ -70,6 +73,7 @@ Shifting `RosenbrockFunction` by `0.5` in every variable moves its optimum from 
 - Bäck, T., Rudolph, G. and Schwefel, H.-P. (1993). Evolutionary programming and evolution strategies: Similarities and differences. Proceedings of the Second Annual Conference on Evolutionary Programming, 11–22.
 - De Jong, K. A. (1975). An analysis of the behavior of a class of genetic adaptive systems. PhD thesis, University of Michigan.
 - Griewank, A. O. (1981). [Generalized descent for global optimization](https://doi.org/10.1007/BF00933356). Journal of Optimization Theory and Applications 34(1), 11–39.
+- Kellerer, H., Pferschy, U. and Pisinger, D. (2004). [Knapsack problems](https://doi.org/10.1007/978-3-540-24777-7). Springer.
 - Koopmans, T. C. and Beckmann, M. (1957). [Assignment problems and the location of economic activities](https://doi.org/10.2307/1907742). Econometrica 25(1), 53–76.
 - Mühlenbein, H., Schomisch, M. and Born, J. (1991). [The parallel genetic algorithm as function optimizer](<https://doi.org/10.1016/S0167-8191(05)80052-3>). Parallel Computing 17(6–7), 619–632.
 - Rastrigin, L. A. (1974). Sistemy ekstremal'nogo upravleniya [Systems of extremal control]. Nauka.
