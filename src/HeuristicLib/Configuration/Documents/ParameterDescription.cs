@@ -105,6 +105,9 @@ public sealed class ParameterDescription
         try
         {
             var value = Parameter.GetValue(instance);
+            // A list can hold the placeholder of a required child.
+            if (value is IReadOnlyList<IConfigurationNode?> children && children.Contains(null))
+                return (false, null);
             return (value is not null || IsNullable, value);
         }
         catch (Exception error) when (ConfigurationReader.IsRejection(error))

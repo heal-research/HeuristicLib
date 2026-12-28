@@ -56,6 +56,18 @@ public sealed class DescriptionDefaultTests
         Should.NotThrow(() => Consumer.ToJsonSchema<IConfigurationNode>());
     }
 
+    // The placeholder reaches these defaults through the constructor.
+    [Fact]
+    public void ADefaultChildBuiltFromAPlaceholderIsOmitted()
+    {
+        var composed = Consumer.Describe("Defaults.Composed");
+
+        composed.Parameters["All"].HasKnownDefault.ShouldBeFalse();
+        Default(composed, "All").ShouldBeNull();
+        Default(composed, "Inner").ShouldBeNull();
+        Should.NotThrow(() => Consumer.ToJsonSchema<IConfigurationNode>());
+    }
+
     [Fact]
     public void ADefaultListOfChildrenIsWrittenUnlessItSharesAConfiguration()
     {
@@ -168,6 +180,32 @@ public sealed class DescriptionDefaultTests
             new Parameter<Following, ITrigger>(nameof(Trigger), static node => node.Trigger, static (node, value) => node with { Trigger = value }),
             new Parameter<Following, int>(nameof(Limit), static node => node.Limit, static (node, value) => node with { Limit = value }),
             new Parameter<Following, int>(nameof(Interval), static node => node.Interval, static (node, value) => node with { Interval = value })
+        ];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    [Configuration("Defaults.Composed")]
+    public sealed record Composed : IConfigurationNode
+    {
+        public Composed(ITrigger trigger)
+        {
+            Trigger = trigger;
+            All = [trigger];
+            Inner = new Following(trigger);
+        }
+
+        public ITrigger Trigger { get; init; }
+
+        public ValueArray<ITrigger> All { get; init; }
+
+        public Following Inner { get; init; }
+
+        public static IReadOnlyList<IParameter> Parameters { get; } =
+        [
+            new Parameter<Composed, ITrigger>(nameof(Trigger), static node => node.Trigger, static (node, value) => node with { Trigger = value }),
+            new ListParameter<Composed, ITrigger>(nameof(All), static node => node.All, static (node, value) => node with { All = [.. value] }),
+            new Parameter<Composed, Following>(nameof(Inner), static node => node.Inner, static (node, value) => node with { Inner = value })
         ];
 
         public IReadOnlyList<IParameter> GetParameters() => Parameters;

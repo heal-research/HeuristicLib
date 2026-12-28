@@ -54,8 +54,16 @@ internal static class ConfigurationDescriptionJson
     }
 
     /// <summary>Encodes the default of an input, or returns null when it is unknown or a document cannot hold it.</summary>
-    /// <remarks>A document cannot hold a runtime value, a type without a conversion or a child that it cannot restore. A known null default is <see cref="ConfigurationValue.Null"/>.</remarks>
+    /// <remarks>
+    /// A document cannot hold a runtime value, a type without a conversion, a value that its conversion rejects, text that has no
+    /// JSON form or a child that it cannot restore. A known null default is <see cref="ConfigurationValue.Null"/>.
+    /// </remarks>
     internal static ConfigurationValue? EncodeDefault(ParameterDescription parameter, ConfigurationSettings conversions, IReadOnlyDictionary<string, Type> types)
+    {
+        return Encode(parameter, conversions, types) is ConfigurationValue value && FitsDocument(value) ? value : null;
+    }
+
+    private static ConfigurationValue? Encode(ParameterDescription parameter, ConfigurationSettings conversions, IReadOnlyDictionary<string, Type> types)
     {
         if (!parameter.HasKnownDefault || parameter.Shape is ParameterShape.Runtime)
             return null;
@@ -72,7 +80,21 @@ internal static class ConfigurationDescriptionJson
         }
         catch (Exception error) when (ConfigurationSettings.IsConversionError(error))
         {
-            throw new InvalidOperationException($"{parameter.Name}: {error.Message}", error);
+            return null;
+        }
+    }
+
+    // Text with an unpaired surrogate and a value nested too deeply have no JSON form.
+    private static bool FitsDocument(ConfigurationValue value)
+    {
+        try
+        {
+            ConfigurationJson.Write(new ConfigurationDocument(new ConfigurationDefinition("Owner", [("Input", value)])));
+            return true;
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException)
+        {
+            return false;
         }
     }
 
@@ -82,10 +104,18 @@ internal static class ConfigurationDescriptionJson
             return ConfigurationValue.Null;
         var list = value as IReadOnlyList<IConfigurationNode>;
         var identifiers = types.ToDictionary(pair => pair.Value, pair => pair.Key);
-        var definitions = new ConfigurationWriter(types, identifiers, conversions).WriteStandalone(list ?? [(IConfigurationNode)value], slot);
-        if (definitions is null)
+        try
+        {
+            var definitions = new ConfigurationWriter(types, identifiers, conversions).WriteStandalone(list ?? [(IConfigurationNode)value], slot);
+            if (definitions is null)
+                return null;
+            return list is null ? definitions[0] : new ConfigurationValue.Sequence([.. definitions]);
+        }
+        catch (Exception error) when (ConfigurationReader.IsRejection(error))
+        {
+            // A child that the constructor built from a placeholder can fail when its settings are read.
             return null;
-        return list is null ? definitions[0] : new ConfigurationValue.Sequence([.. definitions]);
+        }
     }
 
     // A reference names a definition of a document, and a description has none.

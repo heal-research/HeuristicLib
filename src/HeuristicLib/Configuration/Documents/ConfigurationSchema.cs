@@ -124,22 +124,9 @@ internal sealed class ConfigurationSchema
     private JsonObject Annotated(ConfigurationDescription owner, ParameterDescription input, KnownExecution? execution)
     {
         var schema = Explained(Input(owner, input, execution), input.Description);
-        if (EncodeDefault(owner, input) is ConfigurationValue known)
+        if (ConfigurationDescriptionJson.EncodeDefault(input, settings, catalog.Types) is ConfigurationValue known)
             schema.Add("default", JsonNode.Parse(ConfigurationJson.Format(writer => ConfigurationJson.WriteValue(writer, known))));
         return schema;
-    }
-
-    private ConfigurationValue? EncodeDefault(ConfigurationDescription owner, ParameterDescription input)
-    {
-        try
-        {
-            return ConfigurationDescriptionJson.EncodeDefault(input, settings, catalog.Types);
-        }
-        catch (InvalidOperationException error)
-        {
-            // A schema covers many configurations, and the message only names the input.
-            throw new InvalidOperationException($"'{owner.Id}' {error.Message}", error);
-        }
     }
 
     private static JsonObject Explained(JsonObject schema, string? text)

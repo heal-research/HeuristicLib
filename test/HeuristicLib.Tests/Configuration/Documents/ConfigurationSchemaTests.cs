@@ -276,12 +276,36 @@ public sealed class ConfigurationSchemaTests
         inputs["Mutator"].ContainsKey("default").ShouldBeFalse();
     }
 
-    [Fact]
-    public void ADefaultThatItsConverterRejectsIsReportedWithItsComponent()
+    // One component must not take the schema away from all others.
+    [Theory]
+    [InlineData("rejected", false)]
+    [InlineData("unpaired surrogate", false)]
+    [InlineData("deepest", true)]
+    [InlineData("too deep", false)]
+    public void OnlyADefaultThatADocumentCannotHoldIsLeftOut(string encoding, bool isWritten)
     {
-        var catalog = Consumer.WithConverter(new RejectingConverter());
+        ConfigurationValue? encoded = encoding switch
+        {
+            "unpaired surrogate" => "\ud800",
+            // JSON of the configuration system has at most 64 levels, and a document adds three of its own.
+            "deepest" => Nested(61),
+            "too deep" => Nested(62),
+            _ => null
+        };
+        var catalog = Consumer.WithConverter(new FixedConverter(encoded));
 
-        Should.Throw<InvalidOperationException>(() => catalog.ToJsonSchema<WarmStart>()).Message.ShouldBe("'Schema.WarmStart' Start: no such temperature.");
+        var schema = JsonNode.Parse(catalog.ToJsonSchema<IConfigurationNode>(), documentOptions: new() { MaxDepth = 128 })!;
+        var description = JsonNode.Parse(catalog.Describe("Schema.WarmStart").ToJson())!["parameters"]!.AsArray().ShouldHaveSingleItem()!.AsObject();
+
+        var start = Inputs(schema).Single(input => input.Component == "Schema.WarmStart").Schema;
+        start.ContainsKey("$ref").ShouldBeTrue();
+        start.ContainsKey("default").ShouldBe(isWritten);
+        description.ContainsKey("defaultValue").ShouldBe(isWritten);
+
+        static ConfigurationValue Nested(int levels)
+        {
+            return Enumerable.Range(1, levels - 1).Aggregate(new ConfigurationValue.Sequence([]), (inner, _) => new ConfigurationValue.Sequence([inner]));
+        }
     }
 
     // JavaScript writes 1.0 as 1, which would select the other alternative.
@@ -360,11 +384,12 @@ public sealed class ConfigurationSchemaTests
         public Temperature Decode(ConfigurationValue value) => throw new NotSupportedException();
     }
 
-    private sealed class RejectingConverter : IConfigurationValueConverter<Temperature>
+    // Encodes every value alike, or rejects it.
+    private sealed class FixedConverter(ConfigurationValue? encoded) : IConfigurationValueConverter<Temperature>
     {
         public Shape Describe() => new Shape.Real();
 
-        public ConfigurationValue Encode(Temperature value) => throw new InvalidOperationException("no such temperature.");
+        public ConfigurationValue Encode(Temperature value) => encoded ?? throw new InvalidOperationException("no such temperature.");
 
         public Temperature Decode(ConfigurationValue value) => throw new NotSupportedException();
     }

@@ -202,8 +202,7 @@ public sealed class ConfigurationCatalog
     /// </para>
     /// </remarks>
     /// <param name="execution">The execution of the root, if known. It narrows the slots whose owners pass it on.</param>
-    /// <exception cref="InvalidOperationException">A known default cannot be encoded.</exception>
-    /// <exception cref="JsonException">An identifier, a document key, an option name, a help text or a default contains an unpaired surrogate.</exception>
+    /// <exception cref="JsonException">An identifier, a document key, an option name or a help text contains an unpaired surrogate.</exception>
     public string ToJsonSchema<T>(ExecutionSignature? execution = null) where T : class, IConfigurationNode
     {
         return ToJsonSchema(typeof(T), execution);

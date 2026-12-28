@@ -109,7 +109,7 @@ The writer emits compact JSON. Indented for reading, the entry for `Positions` i
 - `shape.kind` describes the value: `boolean`, `integer`, `real`, `decimal`, `text`, `enumeration` with its `choices`, `choice` with named `alternatives`, `sequence` with an `element`, `object` with `fields`, or `configuration`. A list of children or references is a `sequence` of `configuration`.
 - A `configuration` shape does not name the contract its slot requires. The host answers that with a [compatibility query](./compatibility).
 - `runtime` marks a value that only the host can supply, such as a callback or a cancellation token. `unknown` means that the catalog has no conversion for the setting type.
-- An absent `defaultValue` means that the default is unknown or that a document of this catalog cannot hold it, such as a default child that the catalog does not expose. A known null default appears as JSON null. Defaults use the value encoding of [configuration documents](/reference/configuration-format).
+- An absent `defaultValue` means that the default is unknown or that a document of this catalog cannot hold it, such as a default child that the catalog does not expose or a value that its converter rejects. A known null default appears as JSON null. Defaults use the value encoding of [configuration documents](/reference/configuration-format).
 
 [Integrating external applications](/guide/interop/configuration) shows how a client reads these descriptions.
 

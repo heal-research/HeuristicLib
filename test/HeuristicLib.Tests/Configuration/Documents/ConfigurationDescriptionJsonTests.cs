@@ -154,13 +154,14 @@ public sealed class ConfigurationDescriptionJsonTests
     }
 
     [Fact]
-    public void ADefaultIsOnlyEncodedForTheJson()
+    public void ADefaultThatItsConversionRejectsIsKnownButLeftOutOfTheJson()
     {
         var description = new ConfigurationDescription("Test.Separator", typeof(SurrogateDefault), new ConfigurationSettings(), new Dictionary<string, Type>());
 
         Input(description, "Separator").ShouldBe(new Facts(false, false, true, ParameterParticipation.Setting, new ParameterShape.Text()));
         description.Parameters["Separator"].DefaultValue.ShouldBe('\ud800');
-        Should.Throw<InvalidOperationException>(() => description.ToJson()).Message.ShouldBe("Separator: a surrogate is not a whole character.");
+        Inputs(description.ToJson()).ShouldBe<string>(
+            ["""{"key":"Separator","required":false,"nullable":false,"participation":"setting","shape":{"kind":"text"}}"""]);
     }
 
     [Fact]

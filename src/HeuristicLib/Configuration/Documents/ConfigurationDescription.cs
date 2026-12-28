@@ -40,9 +40,9 @@ public sealed class ConfigurationDescription
     /// <summary>Exports the current bindings as JSON without CLR types, for an editor or a client in another language.</summary>
     /// <remarks>
     /// The host's conversions encode the known defaults. The JSON omits an unknown default and one that a document of this
-    /// catalog cannot hold, such as a child of a type that the catalog does not expose. It writes a known null.
+    /// catalog cannot hold, such as a child of a type that the catalog does not expose or a value that its conversion rejects.
+    /// It writes a known null.
     /// </remarks>
-    /// <exception cref="InvalidOperationException">A known default cannot be encoded.</exception>
     public string ToJson() => ConfigurationJson.Format(Write);
 
     internal void Write(Utf8JsonWriter writer) => ConfigurationDescriptionJson.Write(writer, this, settings, types);
