@@ -17,7 +17,9 @@ Keep a plain constructor with meaningful optional arguments. Expose domain setti
 
 On each fit, resolve selected inputs in order. With no selection use all columns of the input frame, excluding the separately supplied target. Reject duplicates, missing columns and unsupported types. Do not guess which numeric columns are IDs or copies of the target. Derive result requirements from the target. A numerical scalar target permits fractional predictions. Infer defaults after selecting features. Never extend an explicit symbol list behind the caller's back.
 
-An optimization caller can use `CreateProblem(data)` or construct a problem directly. Share binding, defaults and validation. Keep length and grammar semantics in the space. The ML path selects a GA for one objective and NSGA-II for multiple objectives. Reporting another metric must not change the search. Use the problem's ordering to choose one eligible model. With error before length, length breaks error ties. Keep alternative trade-off selection available through the optimization route.
+Use `estimator.CreateProblem(data)` to bind the same domain settings for an explicit optimizer. A direct problem constructor accepts an existing space. Both paths share defaults, validation and scoring. The space enforces length, type and grammar. The problem defines the fitting policy. The algorithm decides when to run a refiner.
+
+The estimator uses a genetic algorithm (GA) for one objective and NSGA-II for multiple objectives. Reporting another metric leaves the search unchanged. Rank eligible models by the problem's ordering. With error before length, length breaks error ties. Apply [explicit final checks](constraints.md#scores-during-search) when required. An explicit optimizer can choose another trade-off. [S1](acceptance.md#s1-ordinary-regression) separates identical problem behavior from identical search runs.
 
 ## Evaluation and calibration
 
@@ -32,7 +34,16 @@ Bind ordered metrics once. `IMetric` carries direction. Keep prediction, express
 
 Ordinary scalar regression defaults to MSE and least-squares linear scaling. For a raw expression z, the reported predictor is `a + b z`. On training rows, set b to covariance of z and y divided by variance of z, and a to mean(y) minus b times mean(z). For a finite constant z, use zero slope and the mean target. A negative slope reverses monotonicity. Check final behavior after scaling. Do not add scaling nodes to genetic length.
 
-Raw expression evaluation and standalone fitting default to the unscaled equation. Explicitly disable scaling for a fixed equation whose output must stay exact. Recalibrate on training data after a fit on a subset. `CreateModel` retains calibration without another parameter solve. `SymbolicRegressor` keeps the expression, required inputs and optional scaling. Formatting, export and prediction describe the same rule. Never derive new scaling from prediction data.
+| Caller                                 | Calibration                                                                                               |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Raw expression or standalone tree fit  | Unscaled by default.                                                                                      |
+| Scalar estimator or regression problem | Ordinary least squares on training rows by default. Disable scaling to preserve a fixed equation exactly. |
+| `problem.FitParameters`                | Apply the problem policy on the fitting rows during optimization.                                         |
+| `fit.ToRegressor()`                    | Reuse the calibration recorded in the fit result.                                                         |
+| `problem.CreateModel(candidate)`       | Compute final calibration on training rows, even after a subset fit. Keep the candidate's coefficients.   |
+| Multiple targets                       | Off by default. Enable independently per output.                                                          |
+
+`SymbolicRegressor` freezes the expression, required inputs and optional scaling. Formatting, export and prediction describe the same rule. Never derive new scaling from prediction data. Adding a shape metric leaves the scaling policy unchanged. [Constrained calibration](constraints.md#scores-during-search) is an explicit operation on a fixed expression.
 
 ## Explicit parameter fitting
 
@@ -46,8 +57,7 @@ var fitted = fit.ToRegressor();
 - Use the selected continuous coordinates in canonical order. Exclude equal bounds and leave integer and structural values unchanged. Fit multiple targeted bodies jointly against the complete residuals. Preserve all unselected bindings. One shared coefficient contributes one Jacobian column.
 - Default to bound-aware Levenberg–Marquardt. Prepare reverse differentiation for active paths only. Sum repeated uses, reduce broadcast gradients, route selected branches and differentiate the fitted output transform where defined. Supply blockwise residuals and Jacobians. Diagnose missing derivatives or discrete active dependencies. No silent numerical fallback.
 - Provide derivative-free coordinate search with an evaluation limit and configurable initial steps. Count attempted trials. Keep the best feasible values. On numerical failure preserve the original candidate. Respect cancellation.
-- A `ParameterFittingProblem` can expose the same mathematics to ordinary real-vector algorithms. `solver.AsAlgorithm(creator)` lets coordinate search reuse its strategy with ordinary run infrastructure. Keep the small direct path for repeated GP fits.
-- Optional variable projection eliminates eligible unbounded linear coordinates in unscaled fits. Account for shared identities and dependent columns. Retain the specialized scaling calculation. Never infer linearity from a single observed trial.
+- Use `ParameterFittingProblem` when an existing real-vector algorithm should optimize the selected coefficients of a fixed expression. Give it the same bounds, coordinate order and residuals. Test that installing the resulting vector once yields the same loss. Keep direct numerical solves available for repeated GP fits.
 
 ## Categorical and multi-target models
 
@@ -55,6 +65,11 @@ Freeze categorical label mappings at training. Bind by label across reordered co
 
 `MultiTargetRegressionData` has separate input and target frames. Bind scalar numerical targets by exact name. `MultiTargetSymbolicRegressionProblem` shares the tree and operators. Support joint fitting and ordered individual or aggregated metrics. Default to equally weighted mean normalized MSE. Specify and test constant-target handling. Output scaling is independently configurable and off by default. `IMultiTargetRegressor` and `MultiTargetSymbolicRegressor` expose joint prediction and `ForTarget(name)`. See [multiple outputs](templates.md).
 
-## Integration details to settle in code
+## Estimator integration
 
-Keep a single vocabulary argument. Demonstrate extension of inferred defaults before columns are known and local template restrictions without exposing optimization machinery. These two examples still need integrated caller tests. The explicit space and template routes already define the intended mathematics. Do not mask a missing capability with a second conflicting option.
+Resolve the following caller syntax in [milestone 8](implementation.md#m8-integrate-the-public-workflows) using the working search and template APIs. Keep a plain constructor and a single vocabulary argument.
+
+1. **Add one operation before training.** Fit the same configuration to two schemas, one with a vector column. Each fit must add the requested operation to the defaults appropriate to its selected inputs. Compare against the explicit [known-schema catalogue](search.md#specify-the-language-once). An explicit complete list remains exact.
+2. **Restrict one learned function.** Match the [explicit template](templates.md#one-stored-body-per-learned-function) with a grammar on f only. For joint cap 9, changing local caps from (7, 5) to (7, 7) must change whether lengths (1, 7) are legal. Keep those policies independent of declaration identity.
+
+Both tests must work without configuring an optimizer on the estimator. Document the default algorithm settings and the outcome of an unsuccessful strict model selection alongside the integrated examples.

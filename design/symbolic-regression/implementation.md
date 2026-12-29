@@ -1,15 +1,29 @@
-# Implementation checklist
+# Implementation plan
 
 [Overview](README.md) · [Acceptance scenarios](acceptance.md) · [Performance reference](performance.md)
 
-This is the work plan for a single integration PR. Each section ends in an executable check. Work against the actual integration base and keep existing callers passing during migration. Follow [the contributor contract](../../AGENTS.md). Reopen a decision when the implementation requires an architectural departure or exposes a contradiction.
+Use one integration branch and one PR. Each milestone ends with a working build, focused tests and evidence for the behavior it introduces. Check off work only when its exit check passes. The milestones are internal review points.
 
-## 1. Protect scalar behavior before changing declarations
+| Milestone                                                  | Demonstration                                            | Scenarios    |
+| ---------------------------------------------------------- | -------------------------------------------------------- | ------------ |
+| [1. Baseline](#m1-freeze-the-scalar-reference)             | Replay scalar behavior and measure costs                 | S1 reference |
+| [2. Expressions](#m2-establish-the-expression-core)        | Edit and share parameters without changing a parent      | S1, S3       |
+| [3. Execution](#m3-bind-arrays-and-execute-batches)        | Compute the same result in one batch or row by row       | S2, S5, S6   |
+| [4. Search](#m4-constrain-creation-and-variation)          | Create and edit grammar-valid trees                      | S2, S5       |
+| [5. Templates](#m5-bind-templates-and-outputs)             | Search two bodies, reuse one and evaluate named outputs  | S2–S4        |
+| [6. Regression](#m6-fit-parameters-and-freeze-predictions) | Fit once and predict on held-out data                    | S1, S3, S4   |
+| [7. Constraints](#m7-check-dimensions-and-behavior)        | Explain a behavioral failure despite zero training error | S2, S4       |
+| [8. Integration](#m8-integrate-the-public-workflows)       | Run both caller paths and the six complete examples      | S1–S6        |
 
-- [ ] Reproduce the [baseline](performance.md) and freeze representative candidates and their outputs. Specify scaling explicitly on both sides.
-- [ ] Extend the [API usage specs](../../test/HeuristicLib.Tests.ApiUsageSpecs/MachineLearning/Supervised/Regression/SymbolicRegressionRedesignSpecs.cs), [vertical example](../../test/HeuristicLib.Tests.Scenarios/Core/Problems/MachineLearning/SymbolicRegressionVerticalSliceScenario.cs) and [documentation example](../../test/HeuristicLib.Tests.Docs/Examples/SymbolicRegressionExampleDocumentationSpecs.cs) together.
-- [ ] Audit current callers by meaning before changing any method whose name survives. Include parsing, formatting, serialized formulas, reflection, indirectly constructed spaces, Python integration and samples. Do not blanket-replace text.
-- [ ] Run [S1](acceptance.md#s1-ordinary-regression) on the base and again after the first complete edit, compile, score, refine and predict cycle.
+Start in order. Preserve the existing scalar workflow throughout. When a public contract changes, migrate its callers, examples and tests together. Follow the [contributor contract](../../AGENTS.md). Reopen a decision only for a concrete architectural conflict or new evidence.
+
+## M1 Freeze the scalar reference
+
+- [ ] Record the integration base, SDK, runtime and hardware. [Replay the workload](performance.md#replay-the-baseline) before changing any declaration. Capture timings, allocations, pool size and validity. Keep a fixed set of trees, bindings, inputs and raw and calibrated predictions for later comparisons.
+- [ ] Pin scaling explicitly. Exercise the existing [API usage specifications](../../test/HeuristicLib.Tests.ApiUsageSpecs/MachineLearning/Supervised/Regression/SymbolicRegressionRedesignSpecs.cs), [vertical scenario](../../test/HeuristicLib.Tests.Scenarios/Core/Problems/MachineLearning/SymbolicRegressionVerticalSliceScenario.cs) and [documentation example](../../test/HeuristicLib.Tests.Docs/Examples/SymbolicRegressionExampleDocumentationSpecs.cs). Reproduce the arithmetic in [S1](acceptance.md#s1-ordinary-regression) with existing APIs.
+- [ ] Confirm the [migration inventory](performance.md#migration-scope) against bound symbols. Include saved text, parsing, formatting, reflection, indirectly constructed spaces, Python integration and samples.
+
+**Exit check.** Another checkout of the same revision can replay the fixtures, compute the expected values and run all seven workloads. Keep the fixtures independent of the random sequence of future creators.
 
 | At the base revision                      | Migration check                                                                                                                          |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -19,31 +33,63 @@ This is the work plan for a single integration PR. Each section ends in an execu
 | Operation-only constructor with variables | Recreate its terminal choices. Preserve an explicitly empty constant list. Do not pass an operations-only list as a complete vocabulary. |
 | Omitted scaling or raw `ToRegressor`      | Pin existing raw behavior where intended. Use `problem.CreateModel` when reproducing a calibrated score.                                 |
 | Tree `Complexity` alias                   | Use length if the caller meant size. Choose an explicit complexity metric otherwise.                                                     |
+| Variable sampling weights                 | Change sampling frequencies without rejecting trees already admitted by the same vocabulary.                                             |
 
-## 2. Establish the expression core and grammar
+## M2 Establish the expression core
 
-- [ ] Update [symbols, draft authoring and editing](../../src/HeuristicLib/Encodings/SymbolicExpressions). Preserve specialized nodes. Test shared bindings, typed payloads, deterministic extraction and immutable replacement.
-- [ ] Exercise one scalar, categorical, vector reduction and batch example before committing to storage layout. Coordinate data and predictor changes with [#14](https://github.com/heal-research/HeuristicLib/issues/14).
-- [ ] Implement the first restricted case from [#24](https://github.com/heal-research/HeuristicLib/issues/24). Bind grammar, signatures, hard rules and budgets through the same placement and builder. Check creation, crossover, mutation, insertion and bounded repair.
-- [ ] Compare unrestricted and grammar workloads separately. Preserve the existing fast path. Demonstrate the log restriction in [S2](acceptance.md#s2-constrained-composition).
+- [ ] Update [symbols, draft authoring and editing](../../src/HeuristicLib/Encodings/SymbolicExpressions). Separate payload from arity. Migrate fixed and adjustable literals, including integer overloads. Preserve specialized storage.
+- [ ] Implement scoped parameter identity, immutable edits, point-based extraction and ordered inspection. Test independent occurrences, shared names, conflicting declarations and retained recipient bindings.
 
-## 3. Compose and fit
+**Exit check.** The [three-coordinate example](expressions.md#fixed-and-adjustable-quantities) round-trips with sharing intact. Editing one occurrence preserves the parent. Rerun scalar compilation, mutation and crossover. Measure ordinary node size.
 
-- [ ] Complete shape-aware execution and user-defined symbols. Test temporary buffer ownership, branch execution, numerical validity and scalar performance.
-- [ ] Bind templates, warm starts, scopes and named outputs. Preserve identity across search-setting changes. Run [S3](acceptance.md#s3-shared-parameters) against both explicit and generated candidates.
-- [ ] Implement selection, bounds, derivative rules, refinement, calibration and frozen prediction. Confirm joint gradients against numerical references.
-- [ ] Verify category mappings, grouped coefficients and multi-target prediction in [S4](acceptance.md#s4-categories-and-outputs).
+## M3 Bind arrays and execute batches
 
-## 4. Integrate and verify
+- [ ] Implement [NDArray, Series and input schemas](execution.md) with scalar, categorical, vector and zero-column examples. Coordinate with [#14](https://github.com/heal-research/HeuristicLib/issues/14).
+- [ ] Bind typed overloads, promotions, broadcasting and reductions. Compile compact instructions and external functions. Reuse buffers within a call. Exercise conditional branches, concurrent execution and numerical failures.
 
-- [ ] Complete the combined template, grammar, physical dimension and shape checks in S2. Retain the distinction between sample evidence and proof.
-- [ ] Exercise structural matching, point selection, library injection and simplification in [S5](acceptance.md#s5-transfer-and-custom-operations). Verify [S6](acceptance.md#s6-simulation-loss) with a host-owned numerical integrator.
-- [ ] Integrate the domain-only estimator. Keep settings independent of the optimizer. Test changing input schemas, per-body restrictions, feature selection, explicit catalogues and adding a symbol to inferred defaults.
-- [ ] Coordinate portable identities, coordinates and prediction transforms with [#9](https://github.com/heal-research/HeuristicLib/issues/9). Keep experiment axes and general configuration conventions in [#165](https://github.com/heal-research/HeuristicLib/issues/165) and [#164](https://github.com/heal-research/HeuristicLib/issues/164).
+**Exit check.** The spectrum in [S2](acceptance.md#s2-constrained-composition) reduces per row. Shuffling or splitting rows leaves predictions unchanged after restoring order. Run the custom operation in S5 and a single integration step in S6. Compare compile and interpret costs with M1.
 
-## 5. Finish the PR
+## M4 Constrain creation and variation
 
-- [ ] Migrate every affected caller and update executable user examples. Retain useful placement, propagation and template diagrams in maintained documentation. Run the [relevant suites](../../test/README.md), formatting, API, scenario, documentation and affected Python checks.
-- [ ] Publish the comparison methodology, integrated results and any regressions for review. Keep an inventory of remaining legacy consumers. Removal from the legacy folders needs explicit approval after the grammar comparison.
-- [ ] Keep namespace reorganization separate. Check the final public API against the six scenarios. Explain deviations on the owning issues before changing accepted architecture.
-- [ ] Preserve the investigation archive independently. Transfer the needed rationale to the issues, the contracts to the code and the examples to the guide. Remove this temporary directory before the final squash and verify the PR diff excludes it.
+- [ ] Implement the [space, placement and builder](search.md). Combine result types, budgets, grammar membership and structural rules. Preserve the unrestricted path. Test correlated alternatives, rejection, undo and bounded failure.
+- [ ] Exercise Grow, Full, population scheduling, crossover, substitution, shrink, insertion, repair and stacked point preferences. Compare complete membership with every successful edit.
+
+**Exit check.** The log grammar in S2 accepts only variable arguments. No illegal point re-enters selection in S5. Compare ordinary creation, mutation and crossover with M1. Run the separate legacy grammar comparison for [#24](https://github.com/heal-research/HeuristicLib/issues/24) without editing legacy code.
+
+## M5 Bind templates and outputs
+
+- [ ] Implement [formal arguments, repeated calls and local spaces](templates.md). Check warm starts, joint limits, contextual targeting, crossover and extraction. Keep the fixed root out of eligible body edits.
+- [ ] Compile named outputs with one parameter order. Verify explicit sharing, output selection and a categorical binding across outputs.
+
+**Exit check.** S3 admits lengths (7, 1) and rejects (1, 7) under local caps (7, 5). Repeated calls use one body. A change to a shared binding reaches both outputs in S4. Increasing a budget preserves lookup.
+
+## M6 Fit parameters and freeze predictions
+
+- [ ] Implement [metrics, scaling and model creation](regression.md). Keep calibration consistent across scoring, fitting and export. Exercise raw and scaled prediction, negative slopes, constant predictions and subset fitting.
+- [ ] Add selected joint differentiation, bounded Levenberg–Marquardt and derivative-free coordinate search. Compare gradients with numerical references. Run an existing real-vector optimizer on the same selected residual problem through `ParameterFittingProblem`.
+- [ ] Verify categorical label permutations, missing levels, joint losses, constant-target policy and per-target prediction. Coordinate portable model identity and transforms with [#9](https://github.com/heal-research/HeuristicLib/issues/9).
+
+**Exit check.** The explicit route predicts −17 in S1. S3 fits one shared coordinate across calls. S4 reproduces all predictions without access to training rows. Compare evaluation and the complete GA run with M1.
+
+## M7 Check dimensions and behavior
+
+- [ ] Add [physical dimension propagation](constraints.md), hard admission and optional violation scores. Cover inferred, ambiguous and inconsistent units. Check both template bodies and final outputs.
+- [ ] Bind local and final shape checks, sampled scores, explicit constrained calibration and interval verification. Cover missing evidence, disconnected domains, counterexamples and budget exhaustion.
+
+**Exit check.** Reproduce the complete S2 table and show which rule fails. Check it again after export. Verify that incompatible physical dimensions can independently fail admission. Partial category coverage in S4 cannot establish proof.
+
+## M8 Integrate the public workflows
+
+- [ ] Complete [transfer, recognition and simplification](applications.md). Demonstrate S5 and the host-owned trajectory loss in S6. Verify that structural edits and rewrites preserve required bindings.
+- [ ] Implement the domain-only estimator using the shared problem binding path. Resolve the [two caller tests](regression.md#estimator-integration) against the working space and template APIs. Record the default run settings in a replay test. Match both routes on fixed candidates before comparing seeded runs.
+- [ ] Publish executable examples for S1–S6 in their appropriate suites. Retain the useful placement, propagation and template diagrams in the guide. Check all migrated callers, including the inventory of legacy consumers.
+
+**Exit check.** All six [acceptance scenarios](acceptance.md) pass together. Report matched scalar measurements, grammar comparisons and any regressions. Verify that unused optional features add no storage to ordinary nodes.
+
+## Validation and handoff
+
+At each milestone use the [validation order](../../test/README.md#validation-order). Run a Release build and the affected suites. Include API usage checks for public changes. Run builds sequentially per checkout. Record the revision, commands and results with each checkpoint. Investigate breaches of the [scalar budget](performance.md#measurement-protocol) at the first affected milestone.
+
+- [ ] Run the full solution tests, formatting and analyzer checks, documentation build and affected Python tests. Check the final API against all six examples.
+- [ ] Keep namespace work, experiment axes [#165](https://github.com/heal-research/HeuristicLib/issues/165) and general configuration conventions [#164](https://github.com/heal-research/HeuristicLib/issues/164) separate. Legacy removal needs explicit approval.
+- [ ] Preserve the investigation archive. Transfer lasting rationale, test fixtures and examples to maintained locations. Follow the approval rules for issue updates and pushes. Remove this temporary directory before the final squash and verify the PR diff excludes it.

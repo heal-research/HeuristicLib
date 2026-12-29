@@ -5,7 +5,8 @@
 ## Reuse a fitted fragment
 
 ```csharp
-var fragments = candidate.RootPoint.TraversePreOrder()
+var body = candidate.GetExpression(f);
+var fragments = body.RootPoint.TraversePreOrder()
     .Select(p => p.ToExpression())
     .Distinct(ExpressionComparers.Structural);
 var library = new ExpressionLibrary(fragments.ToArray());
@@ -16,7 +17,7 @@ var mutation = new SubtreeMutator {
 };
 ```
 
-Extraction captures reachable bindings and current values. Extract learned bodies in their formal vocabulary. Renaming inputs is simultaneous, scope-aware and rejects collisions. A library stores a value snapshot of ordinary self-contained expressions in order. Duplicates are retained unless the caller removes them. Operator configuration owns weights and fallback.
+For an ordinary candidate, start at `candidate.RootPoint`. For a template, first choose a [stored body](templates.md#inspect-a-candidate) as above. Extraction captures reachable bindings and current values. Extract learned bodies in their formal vocabulary. Renaming inputs is simultaneous, scope-aware and rejects collisions. A library stores a value snapshot of ordinary self-contained expressions in order. Duplicates are retained unless the caller removes them. Operator configuration owns weights and fallback.
 
 Use a library to seed a population, supply a subtree during mutation or inject a donor through unary replacement. Check eligibility at the destination before drawing from eligible entries. Reconcile parameters on transfer. Sampling policy never bypasses grammar, type, budget or rule checks.
 
@@ -25,6 +26,8 @@ For incremental creation, `CanInsert` checks the current state without mutation.
 ## Choosing an occurrence
 
 First determine legal points. Then apply preferences in the declared order. Each ranking stage keeps all top-ranked survivors in their existing order. A tie permits the next stage to discriminate. If none has the preferred property, retain the previous eligible set. A terminal selector returns an index into the surviving candidates. Validate it and translate it to the original occurrence. Keep ordinary single-stage selection fast. Do not store preference metadata on every node.
+
+For example, prefer internal nodes, then prefer occurrences matching a library fragment. If two internal nodes survive and neither matches, choose uniformly between them. A matching leaf eliminated in the first stage stays eliminated. Each `IExpressionPointPreference` ranks the survivors. The final `IExpressionPointSelector` chooses among them. The implementation translates the selected index.
 
 Occurrence identity uses a tree version and path. Ordinary candidate equality includes current values. Structural comparison ignores adjustable values while preserving fixed data, declaration identity and sharing relationships. Recognition reports overlapping and nested matches. It does not record where a fragment originated.
 
@@ -41,5 +44,7 @@ For a pendulum, evolve the acceleration function of angle and angular velocity. 
 The expression runtime never owns the trajectory, time stepping, missing observations or loss. Keep arbitrary callbacks local to execution. Check failure, cancellation and repeated independent solves. A direct regression on measured accelerations and a fit to simulated angles optimize different quantities.
 
 ## Deliberate limits
+
+Keep ordinary linear scaling, direct solvers and `ParameterFittingProblem` in scope. Defer generalized variable projection and `solver.AsAlgorithm(creator)`. A solver adapter can be reconsidered when a caller needs to run a specialized numerical solver through the full algorithm infrastructure.
 
 Defer GPU execution, native cross-row expressions, ragged values, recursive learned definitions, automatic unit conversion, grammatical evolution, adaptive libraries, general graph execution, equality saturation, statistical model selection including MDL, and variable-count multi-gene operators. These ideas do not require new public abstractions in this change.

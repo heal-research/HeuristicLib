@@ -38,14 +38,14 @@ This has three adjustable coordinates. Both uses of `a` resolve to one binding. 
 
 ## Authoring and inspection
 
-Use `Symbols.Define` for mathematical compositions and `Symbols.Function` for external computations. Prepare a definition once where possible. Calling a definition again must not register callbacks or mutate a symbol. Use input-first `Call` on the relevant concrete declaration. Keep the typed `ExpressionDraft.Apply<TNodeValue>` entry for custom payloads. Validate arity, types, structural values and declaration resolution. Do not silently choose between ambiguous declarations.
+Use `Symbols.Define` for a composition expressed through other symbols (`FunctionSymbol`). Use `Symbols.Function` for an external calculation supplied by the caller (`ExternalFunctionSymbol`). Prepare a definition once where possible. Calling a definition again must not register callbacks or mutate a symbol. Use input-first `Call` on the relevant concrete declaration. Keep the typed `ExpressionDraft.Apply<TNodeValue>` entry for custom payloads. Validate arity, types, structural values and declaration resolution. Do not silently choose between ambiguous declarations.
 
 ```csharp
 var entries = candidate.GetParameters();
-var selected = gaussian.Parameter("mean").In(f);
+ExpressionParameterSelector selected = gaussian.Parameter("mean").In(f);
 var bothBodies = new[] { f.Parameters, g.Parameters };
 ```
 
-`GetParameters` returns `ValueArray<ExpressionParameter>`. Inspect entries with LINQ. `GetParameter` returns an entry. Preserve canonical binding order when copying values, bounds and gradients, including typed vectors and caller buffers. Selectors resolve by declaration and scope. Union deduplicates bindings, including nested definitions. Reject contradictory scopes or explicitly empty selections. A valid selector with no matching parameter skips the solve. Omitting selectors includes all eligible bindings, including template-owned values. Structural targeting and numerical selection are independent.
+`GetParameters` returns `ValueArray<ExpressionParameter>`. Inspect entries with LINQ. `GetParameter` returns an entry. Preserve canonical binding order when copying values, bounds and gradients, including typed vectors and caller buffers. `ExpressionParameterSelector` identifies bindings by declaration and scope. In the example, select only Gaussian means inside f, or use `bothBodies` to fit all eligible parameters of f and g jointly. Union deduplicates bindings, including nested definitions. Reject contradictory scopes or explicitly empty selections. A valid selector with no matching parameter skips the solve. Omitting selectors includes all eligible bindings, including template-owned values. Structural targeting and numerical selection are independent.
 
 **Migration hazard.** At the base revision, `ExpressionDraft.Constant(double)` creates an evolvable value. Port intended adjustable uses to `Parameter` before changing the meaning of `Constant`. See [migration checks](implementation.md).

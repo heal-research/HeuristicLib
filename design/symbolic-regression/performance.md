@@ -1,6 +1,6 @@
 # Performance and migration evidence
 
-[Overview](README.md) · [Checklist](implementation.md) · [Acceptance](acceptance.md)
+[Overview](README.md) · [Implementation plan](implementation.md) · [Acceptance](acceptance.md)
 
 ## Reference for the ordinary path
 
@@ -16,7 +16,7 @@ One pre-change Release run on revision `ebf194b01650d56d756af54cb1296844a07647de
 | Mutate                          | child                       |    0.3833 |                                      783.06 |
 | GA with refinement              | run                         |   62322.1 |                                   188605296 |
 
-Use a 1,000-tree pool with 13,498 total nodes, maximum length 25 and depth 8, three double features, data seed 1, tree seed 5 and job seed 77. The small GA uses population 100, ten generations, mutation probability 0.25, tournament size three and up to ten refinement iterations. The reference harness is in the private snapshot under `phase-3/checks/pre-overhaul`.
+Use a 1,000-tree pool with 13,498 total nodes, maximum length 25 and depth 8, three double features, data seed 1, tree seed 5 and job seed 77. The small GA uses population 100, ten generations, mutation probability 0.25, tournament size three and up to ten refinement iterations. The [replay below](#replay-the-baseline) runs these jobs against the project in this checkout. The GA settings describe this benchmark only.
 
 ## Measurement protocol
 
@@ -30,3 +30,127 @@ Use a 1,000-tree pool with 13,498 total nodes, maximum length 25 and depth 8, th
 The initial Roslyn syntax scan found 536 candidate sites in 60 files, including 94 calls spelled `Constant`, 142 spelled `FixedConstant`, 116 explicit search space constructions and 36 explicit regression problem constructions. The counts are leads. Resolve symbols before changing callers. Scan aliases, target-typed creation, saved text, documentation and interop separately.
 
 Twenty-one earlier standalone probes completed successfully. They used different generations of the prototypes. No integrated speed, compatibility or correctness claim follows from those runs.
+
+## Replay the baseline
+
+Run the following PowerShell from the repository root with the selected .NET 10 SDK and the pre-overhaul API. It writes the C# workload below to a temporary file and references the local library. For a revision predating this chapter, read `performance.md` from the design checkout and resolve the project in the baseline checkout.
+
+````powershell
+$project = (Resolve-Path 'src/HeuristicLib/HeuristicLib.csproj').Path
+$doc = Get-Content 'design/symbolic-regression/performance.md' -Raw
+$source = [regex]::Match($doc, '(?s)```csharp\s+(.*?)\r?\n```').Groups[1].Value
+if (-not $source) { throw 'Baseline source missing' }
+$probe = Join-Path ([IO.Path]::GetTempPath()) ("sr-" + [guid]::NewGuid() + ".cs")
+"#:project $project`n$source" | Set-Content -LiteralPath $probe -Encoding utf8
+dotnet run --file $probe -c Release -- (git rev-parse --short HEAD)
+````
+
+Expect `pool=1000 totalNodes=13498 rows=500` on the reference revision and seven rows ending in `scenario1`. Record the actual revision and hardware with the output. The original measurements used the same workload with the library sources compiled in a separate project. Re-establish a local reference using the same build path on both sides. Preserve this workload when migrating the caller to new APIs.
+
+<details>
+<summary>Scalar workload for the base revision</summary>
+
+```csharp
+using System.Diagnostics;
+using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Data;
+using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
+using HEAL.HeuristicLib.MachineLearning;
+using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Problems.MachineLearning;
+using HEAL.HeuristicLib.Random;
+
+Console.WriteLine($"runtime={Environment.Version} arch={System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture} logicalCpus={Environment.ProcessorCount} simdDoubles={System.Numerics.Vector<double>.Count}");
+var random = new Random(1);
+const int count = 500;
+var rows = new double[count, 3];
+var y = new double[count];
+for (var i = 0; i < count; i++)
+{
+    rows[i, 0] = 0.5 + 7.5 * random.NextDouble();
+    rows[i, 1] = 0.1 + 19.9 * random.NextDouble();
+    rows[i, 2] = 20 + 380 * random.NextDouble();
+    y[i] = 0.45 * Math.Exp(-0.002 * rows[i, 2]) + 0.01 * rows[i, 0];
+}
+
+var data = new RegressionData(DataFrame.FromMatrix(["pressure", "speed", "temperature"], rows),
+    new Series<double>("friction", y));
+var space = new ExpressionTreeSearchSpace(25, 8, Symbols.DefaultOperations,
+    (IReadOnlyList<string>)["pressure", "speed", "temperature"]);
+var problem = new SymbolicRegressionProblem(data, Metrics.MSE, space, useLinearScaling: true);
+var r = RandomNumberGenerator.Create(5);
+var pool = Enumerable.Range(0, 1000)
+    .Select(_ => new ProbabilisticTreeCreator().CreateCandidate(r, space)).ToArray();
+if (pool.Any(tree => !space.Contains(tree))) throw new InvalidOperationException("Invalid pool");
+Console.WriteLine($"pool={pool.Length} totalNodes={pool.Sum(t => t.Length)} rows={count}");
+Console.WriteLine("commit workload median-us min-us allocated-B-last-batch-per-op");
+
+long sink = 0;
+var compiled = pool.Select(t => t.Compile()).ToArray();
+var destination = new double[count];
+var workspace = new double[compiled.Max(c => ExpressionInterpreter.GetWorkspaceLength(c, data.Inputs))];
+var jobs = new (string Name, int Calls, Action<IRandomNumberGenerator> Run)[]
+{
+    ("compile", 1000, g =>
+    {
+        foreach (var t in pool) { GC.KeepAlive(t.Compile()); sink++; }
+    }),
+    ("compute", 1000, g =>
+    {
+        foreach (var c in compiled)
+        {
+            ExpressionInterpreter.Interpret(c, data.Inputs, destination, workspace);
+            sink++;
+        }
+    }),
+    ("evaluate", 1000, g => sink += problem.Evaluate(pool, g).Count),
+    ("create", 20000, g =>
+    {
+        for (var i = 0; i < 20000; i++)
+            sink += new ProbabilisticTreeCreator().CreateCandidate(g, space).Length;
+    }),
+    ("cross", 40000, g =>
+    {
+        for (var i = 0; i < 40000; i++)
+            sink += new SubtreeCrossover().CrossParents(
+                new Parents<ExpressionTree>(pool[i % 1000], pool[(i * 7 + 13) % 1000]), g, space).Length;
+    }),
+    ("mutate", 40000, g =>
+    {
+        for (var i = 0; i < 40000; i++)
+            sink += new SubtreeMutator().MutateCandidate(pool[i % 1000], g, space).Length;
+    }),
+    ("scenario1", 1, g => sink += GeneticAlgorithm.Create(
+        new RampedHalfAndHalfTreeCreator(), new SubtreeCrossover(),
+        ChoosePerItem.Create(new NodeReplacementMutator(), new SubtreeMutator(), new LocalPerturbationMutator()),
+        refiner: new NumericParameterFittingRefiner { MaximumIterations = 10 },
+        selector: TournamentSelector.For(problem, tournamentSize: 3),
+        populationSize: 100, maximumGenerations: 10, mutationRate: 0.25)
+        .RunToCompletion(problem, g).Population.EvaluatedCandidates.Count),
+};
+
+foreach (var job in jobs)
+{
+    var warm = Stopwatch.StartNew();
+    while (warm.ElapsedMilliseconds < 700) job.Run(RandomNumberGenerator.Create(77));
+    Thread.Sleep(150);
+    var times = new List<double>();
+    long bytes = 0;
+    var watch = Stopwatch.StartNew();
+    while (watch.ElapsedMilliseconds < 1000 || times.Count < 5)
+    {
+        var g = RandomNumberGenerator.Create(77);
+        var before = GC.GetTotalAllocatedBytes(true);
+        var start = Stopwatch.GetTimestamp();
+        job.Run(g);
+        times.Add(Stopwatch.GetElapsedTime(start).TotalMicroseconds / job.Calls);
+        bytes = GC.GetTotalAllocatedBytes(true) - before;
+    }
+    times.Sort();
+    Console.WriteLine(FormattableString.Invariant(
+        $"{args[0]} {job.Name} {times[times.Count / 2]:F4} {times[0]:F4} {(double)bytes / job.Calls:F2}"));
+}
+GC.KeepAlive(sink);
+```
+
+</details>

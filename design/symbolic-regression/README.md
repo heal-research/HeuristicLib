@@ -1,22 +1,20 @@
 # Symbolic regression and genetic programming
 
-**Working specification for [#10](https://github.com/heal-research/HeuristicLib/issues/10) and [#24](https://github.com/heal-research/HeuristicLib/issues/24).** One integration PR. The design is agreed at the level of behavior and ownership. C# fragments describe intended caller experience. They are neither declarations of an implemented API nor compilable examples against the base revision.
+Fit a symbolic formula from training data and use it to predict new observations. Start with ordinary scalar regression. Add a grammar, a fixed formula structure, vector inputs or physical dimensions using the same expression trees and genetic operators. Check how the fitted predictor behaves over the domain you care about.
 
-Start with the [implementation checklist](implementation.md) and [acceptance scenarios](acceptance.md). Download [the offline reader](reader.html) and open it locally for searchable chapters, historical decisions and interactive diagrams.
-
-The Markdown chapters are the source of truth. The reader is a snapshot with 157 diagrams and excerpts from 138 earlier decisions. Some examples show alternatives that were later superseded. The complete investigation, including prototypes and raw measurements, remains in the private archive.
+[Implementation plan](implementation.md) · [Acceptance scenarios](acceptance.md) · [Performance baseline](performance.md) · [Offline reader](reader.html)
 
 ## The ordinary path
 
-A domain user supplies observations and optional restrictions. A fitted predictor owns everything needed to predict on new inputs.
-
 ```csharp
-var estimator = new SymbolicRegressionEstimator(maximumLength: 50);
+var estimator = new SymbolicRegressionEstimator();
 var model = estimator.Fit(trainingData, random);
 var predictions = model.Predict(testInputs);
 ```
 
-An optimization user can take the same specification to an explicit algorithm. The problem binds the training inputs and the target. The algorithm works with immutable candidates. Model creation retains the prediction transform used for scoring.
+By default, use all input columns, infer the vocabulary and result requirements from the data, minimize mean squared error and fit a linear output scale. The model keeps its coefficients and calibration. Prediction needs only the columns the formula reads.
+
+## When you choose the algorithm
 
 ```csharp
 var problem = estimator.CreateProblem(trainingData);
@@ -25,7 +23,14 @@ var winner = SelectWinner(state, problem);
 var model = problem.CreateModel(winner.Candidate);
 ```
 
-`SelectWinner` stands for caller selection, including any final feasibility checks. Use independent random streams for independent runs. Construct `SymbolicRegressionProblem` directly when working with an explicit space. A simulation may use just the compiled mathematical expression.
+Both routes bind the same problem. The explicit algorithm controls its own budget, operators and refinement schedule. `SelectWinner` stands for applying the problem's ordering and any required final checks. Construct `SymbolicRegressionProblem` directly when supplying a search space.
+
+## How the parts fit
+
+1. **Declare.** A symbol describes a calculation or terminal. A draft combines declarations into a formula. An immutable tree holds one candidate and its current parameter values.
+2. **Search.** The space defines legal trees. Creators and variation operators ask it what can fit at a particular position. A template fixes part of the formula and lets the same operators search for the remaining expressions.
+3. **Evaluate.** Compile the tree for batched execution. A regression problem scores predictions. A refiner can return a new candidate with better parameters. Other applications can use the compiled expression directly.
+4. **Select and predict.** Choose a candidate, freeze the training calibration and check the resulting predictor. The [worked example](acceptance.md#s2-constrained-composition) shows why even a perfect training score can violate a requested behavior.
 
 ## Read by responsibility
 
@@ -47,6 +52,10 @@ var model = problem.CreateModel(winner.Candidate);
 4. Bind data and configuration at the relevant boundary. Snapshot collection arguments into value-equal immutable storage such as `ValueArray` and `ValueMap`. Keep mutable buffers, random streams and cancellation in individual calls or runs.
 5. The common path must stay small. A specialist feature needs a concrete caller or a test. Keep optional behavior out of the default execution cost.
 
-## How to use this branch
+## Scope and status
 
-This directory is temporary review material outside the published guide. Update these chapters when implementation evidence changes a decision. Transfer durable contracts, examples, diagrams and regression tests to their maintained homes. Before squash merge remove this directory and check the final diff. Squashing alone keeps files still present at the tip. Retain the private investigation archive separately.
+Working specification for [#10](https://github.com/heal-research/HeuristicLib/issues/10) and [#24](https://github.com/heal-research/HeuristicLib/issues/24). Deliver one integration PR in eight milestones. The C# sketches illustrate intended usage. The [baseline workload](performance.md#replay-the-baseline) uses the existing API.
+
+The [scope limits](applications.md#deliberate-limits) exclude generalized variable projection and the solver-to-algorithm adapter. Resolve the [two remaining estimator examples](regression.md#estimator-integration) during milestone 8, once their underlying APIs exist.
+
+These Markdown chapters take precedence over the reader’s 157 historical diagrams and 138 decision excerpts. Keep this directory on the working branch. Before squash merge, transfer durable examples, diagrams, decisions and tests to their maintained homes, remove the directory and verify the final diff. Keep the investigation archive separately.

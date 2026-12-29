@@ -13,6 +13,8 @@ var space = new ExpressionTreeSearchSpace(
 var stricter = space with { MaximumLength = 15 };
 ```
 
+Here the input schema is known, so the collection spread can expand the defaults immediately. The [estimator](regression.md#estimator-integration) binds its inputs later, during fitting.
+
 An omitted catalogue with known inputs selects the complete data-dependent defaults. An explicit catalogue contains exactly the given declarations, including terminals. A list of only addition and multiplication cannot terminate a tree. The schema describes available columns. It does not silently introduce terminals. Retain the single `symbols` argument. No `FromSymbols` alias or competing lists of operations and additions.
 
 Order matters for deterministic sampling. Keep symbol selection weights separate from weights inside a variable group. Changing sampling weights must not invalidate an admitted tree. Unrestricted membership retains aggregate coverage of operations, inputs and constant kinds. Rebuild dependent samplers when weights change. Reconstruct the catalogue when changing symbols unless dependent weights and indexes can be reconciled safely.

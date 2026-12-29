@@ -28,6 +28,7 @@ Here `polynomial` names formal input `u`. The outer columns are `before`, `after
 | -------------- | ------------ | ---------------------------------------- |
 | f = 7, g = 1   | 9            | Legal                                    |
 | f = 1, g = 7   | 9            | Exceeds g's local limit                  |
+| f = 5, g = 4   | 10           | Exceeds the joint limit by one           |
 | f = 5, g = 5   | 11           | Exceeds the joint limit                  |
 
 ## Bind, initialize and edit
@@ -36,7 +37,15 @@ Here `polynomial` names formal input `u`. The outer columns are `before`, `after
 - Discover functions in deterministic first-use order across outputs. Keep the template root internal. Store one ordinary tree per distinct function under it. A joint ceiling defaults to one plus the sum of local lengths and one plus the greatest local depth. A stricter explicit ceiling intersects with these limits. Fixed scaffold and expanded instruction cost are accounted separately.
 - A local grammar controls that body alone. Validate fixed calls against the outer schema, including reductions on vector inputs. Apply joint rules across stored bodies. Keep behavioral checks in the coordinates where they are declared.
 - `BuildTemplate` retains supplied values. `TryCreateTemplate` completes partial starts with an explicit creator and randomness. Seed complete candidates with ordinary population mechanisms. Preserve inactive bodies genetically while skipping unnecessary prediction and fitting work.
-- Select a distinct function uniformly by default, then a point within it. A structural operator's `Target` restricts editing within the full context. Cross corresponding declarations and retain other material from parent one. Reserve `On(component)` for independent projection and reassembly. Always check the assembled result.
+- Select a distinct function uniformly by default, then a point within it. Cross corresponding declarations and retain other material from parent one. Always check the assembled result.
+
+## Inspect a candidate
+
+The fixed template root counts once. The stored length is one plus the sum of distinct body lengths. Stored depth is one plus the greatest body depth. Repeated calls and the fixed surrounding formula do not add stored children.
+
+Inspect the full tree through `RootPoint`. Traversal follows the stored structure, with the fixed root first and one body per declaration in first-use order. The root is internal to template construction. It cannot be selected as an editable point or donated as a library fragment. To work with one ordinary expression, use `candidate.GetExpression(f)` and traverse its own points. The resulting tree uses formal input u even when f is called with several different arguments.
+
+Use `Target = f` to mutate f while preserving the joint context. Use `On(component)` only when an operation can run independently on a projection and the result can be checked after reassembly.
 
 ## Sharing, evaluation and outputs
 
@@ -44,7 +53,7 @@ Finite calls such as `g.Call(f.Call(x))` and repeated composition are legal. Inl
 
 An ordinary reused draft creates distinct occurrences. `Named(name)` identifies an intermediate for inspection. `Shared(name)` explicitly binds one definition, including its local parameters, across uses. Sharing has mathematical meaning even if evaluation still inlines the definition.
 
-A vector result is one value per observation. Several named results form a system of equations. Only a template root can declare multiple results. Use ordered `TemplateOutput` declarations with unique names. Select the output explicitly for any operation expecting a single result.
+A vector result is one value per observation. Several named results form a system of equations. Only a template root can declare multiple results. Use ordered `TemplateOutput` declarations with unique names. Select the output by its declared name for any operation expecting a single result. Never fall back to the first result. On a fitted multi-target model use `ForTarget(name)`. Output selection preserves all shared dependencies.
 
 Bind one candidate across all outputs, check an edit in every affected context and keep a single canonical parameter order. `CompileOutputs` prepares joint evaluation. Return a frame for named batches and pack positional results by observation in declaration order. Keep the ordinary single-output compilation and evaluation path independent.
 
