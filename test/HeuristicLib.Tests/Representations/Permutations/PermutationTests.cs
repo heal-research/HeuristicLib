@@ -103,6 +103,14 @@ public sealed class PermutationTests
         Permutation.Create(2, 0, 1).Contains(value).ShouldBe(expected);
     }
 
+    [Fact]
+    public void NextPermutation_RejectsNegativeLength()
+    {
+        var random = RandomNumberGenerator.Create(1);
+
+        Should.Throw<ArgumentOutOfRangeException>(() => random.NextPermutation(-1));
+    }
+
     // No shuffle below length two. Choosing index zero at every step rotates the identity left once.
     [Theory]
     [InlineData(0, new int[0])]

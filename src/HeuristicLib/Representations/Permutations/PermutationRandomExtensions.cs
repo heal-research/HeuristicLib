@@ -6,14 +6,19 @@ public static class PermutationRandomExtensions
     {
         public Permutation NextPermutation(int length)
         {
-            var elements = Enumerable.Range(0, length).ToArray();
+            ArgumentOutOfRangeException.ThrowIfNegative(length);
+
+            var elements = new int[length];
+            for (var i = 0; i < elements.Length; i++)
+                elements[i] = i;
+
             for (var i = elements.Length - 1; i > 0; i--)
             {
                 var j = random.NextInt(i + 1);
                 (elements[i], elements[j]) = (elements[j], elements[i]);
             }
 
-            return Permutation.FromOwnedArray(elements);
+            return Permutation.FromRearrangedArray(elements);
         }
     }
 

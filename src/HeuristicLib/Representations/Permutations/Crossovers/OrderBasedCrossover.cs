@@ -1,4 +1,6 @@
+using System.Buffers;
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
@@ -19,27 +21,50 @@ public record OrderBasedCrossover : SingleCandidateCrossover<Permutation>
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator random)
     {
+        if (parent1.Count != parent2.Count)
+            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         if (parent1.Count < 2)
             return parent1;
 
         var length = parent1.Count;
         var count = random.NextInt(length + 1);
-        var pool = Enumerable.Range(0, length).ToList();
-        var selected = new bool[length];
-        for (var i = 0; i < count; i++)
+        if (count == 0)
+            return parent2;
+
+        var p1 = parent1.AsSpan();
+        var rentedBit = StackAllocation.Fits<int>(length + 1) ? null : ArrayPool<int>.Shared.Rent(length + 1);
+        var rentedSelected = StackAllocation.Fits<bool>(length) ? null : ArrayPool<bool>.Shared.Rent(length);
+        try
         {
-            var index = random.NextInt(pool.Count);
-            selected[parent1[pool[index]]] = true;
-            pool.RemoveAt(index);
+            Span<int> bitBuffer = rentedBit is not null ? rentedBit.AsSpan(0, length + 1) : stackalloc int[length + 1];
+            Span<bool> selected = rentedSelected is not null ? rentedSelected.AsSpan(0, length) : stackalloc bool[length];
+            selected.Clear();
+
+            var tree = new FenwickTree(bitBuffer, length);
+            var remaining = length;
+            for (var i = 0; i < count; i++)
+                selected[p1[tree.SelectAndRemove(random.NextInt(remaining--))]] = true;
+
+            var result = parent2.ToArray();
+            var p1Cursor = 0;
+            for (var i = 0; i < result.Length; i++)
+            {
+                if (!selected[result[i]])
+                    continue;
+
+                while (!selected[p1[p1Cursor]])
+                    p1Cursor++;
+                result[i] = p1[p1Cursor++];
+            }
+
+            return Permutation.FromRearrangedArray(result);
         }
-        var ordered = parent1.Where(value => selected[value]).ToArray();
-        var next = 0;
-        int[] result = [.. parent2];
-        for (var i = 0; i < result.Length; i++)
+        finally
         {
-            if (selected[result[i]])
-                result[i] = ordered[next++];
+            if (rentedBit is not null)
+                ArrayPool<int>.Shared.Return(rentedBit);
+            if (rentedSelected is not null)
+                ArrayPool<bool>.Shared.Return(rentedSelected);
         }
-        return Permutation.FromOwnedArray(result);
     }
 }

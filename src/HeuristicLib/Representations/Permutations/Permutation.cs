@@ -41,8 +41,9 @@ public sealed class Permutation : Vector<int>, IEquatable<Permutation>
     /// </summary>
     public static Permutation FromOwnedArray(int[] elements) => new(TakeOwnership(elements));
 
-    // Wraps elements this type rearranged from a valid permutation, which form a valid permutation by construction.
-    private static Permutation FromRearrangedArray(int[] elements) => new(TakeOwnership(elements), validate: false);
+    // Wraps elements this type or trusted internal operators rearranged from a valid permutation,
+    // which form a valid permutation by construction.
+    internal static Permutation FromRearrangedArray(int[] elements) => new(TakeOwnership(elements), validate: false);
 
     private void ValidatePermutation()
     {
@@ -81,7 +82,7 @@ public sealed class Permutation : Vector<int>, IEquatable<Permutation>
         for (var i = 0; i < elements.Length; i++)
             elements[i] = i;
 
-        return FromOwnedArray(elements);
+        return FromRearrangedArray(elements);
     }
 
     public Permutation Swap(int index1, int index2)
@@ -143,20 +144,23 @@ public sealed class Permutation : Vector<int>, IEquatable<Permutation>
             return this;
         }
 
+        var source = Elements.AsSpan();
         var result = new int[Count];
-        var source = 0;
-        for (var i = 0; i < result.Length; i++)
+        var dest = result.AsSpan();
+        if (destination < start)
         {
-            if (i >= destination && i < destination + segmentLength)
-            {
-                result[i] = this[start + i - destination];
-            }
-            else
-            {
-                if (source == start)
-                    source = end + 1;
-                result[i] = this[source++];
-            }
+            source[..destination].CopyTo(dest);
+            source.Slice(start, segmentLength).CopyTo(dest.Slice(destination, segmentLength));
+            source[destination..start].CopyTo(dest.Slice(destination + segmentLength));
+            source[(end + 1)..].CopyTo(dest.Slice(end + 1));
+        }
+        else
+        {
+            source[..start].CopyTo(dest);
+            var shiftedLength = destination - start;
+            source.Slice(end + 1, shiftedLength).CopyTo(dest.Slice(start, shiftedLength));
+            source.Slice(start, segmentLength).CopyTo(dest.Slice(destination, segmentLength));
+            source[(destination + segmentLength)..].CopyTo(dest.Slice(destination + segmentLength));
         }
 
         return FromRearrangedArray(result);

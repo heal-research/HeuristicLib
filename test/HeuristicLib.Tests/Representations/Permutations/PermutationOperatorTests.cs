@@ -149,6 +149,38 @@ public class PermutationOperatorTests
         MaximalPreservativeCrossover.Cross([0, 1, 2], [2, 1, 0], new SequenceRandomNumberGenerator()).ShouldBe(Permutation.Range(3));
     }
 
+    [Fact]
+    public void OptimizedCrossovers_RejectParentsWithDifferentLengths()
+    {
+        Func<Permutation, Permutation, IRandomNumberGenerator, Permutation>[] checkedCrossovers =
+        [
+            CosaCrossover.Cross, CyclicCrossover.Cross, EdgeRecombinationCrossover.Cross,
+            MaximalPreservativeCrossover.Cross, OrderCrossover.Cross, OrderBasedCrossover.Cross,
+            PartiallyMatchedCrossover.Cross, UniformLikeCrossover.Cross
+        ];
+        var longer = Permutation.Range(8);
+        var shorter = Permutation.Range(5);
+        var random = RandomNumberGenerator.Create(7);
+
+        foreach (var crossover in checkedCrossovers)
+        {
+            Should.Throw<ArgumentException>(() => crossover(longer, shorter, random));
+            Should.Throw<ArgumentException>(() => crossover(shorter, longer, random));
+        }
+    }
+
+    [Fact]
+    public void Crossovers_HandleLengthsBeyondStackAllocationBudget()
+    {
+        const int length = 400;
+        var random = RandomNumberGenerator.Create(13);
+        var first = Permutation.CreateRandom(length, random);
+        var second = Permutation.CreateRandom(length, random);
+
+        foreach (var crossover in crossovers)
+            crossover(first, second, random).Order().ShouldBe(Enumerable.Range(0, length));
+    }
+
     // The contract fixtures use length 4; index arithmetic must also hold for every other length.
     [Fact]
     public void Operators_PreservePermutationAndParentsAcrossLengthsAndSeeds()

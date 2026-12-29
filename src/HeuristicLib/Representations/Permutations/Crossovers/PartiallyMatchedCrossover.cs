@@ -1,4 +1,6 @@
+using System.Buffers;
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
@@ -19,26 +21,42 @@ public record PartiallyMatchedCrossover : SingleCandidateCrossover<Permutation>
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator random)
     {
+        if (parent1.Count != parent2.Count)
+            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         if (parent1.Count < 2)
             return parent1;
 
-        var length = parent1.Count;
+        var p1 = parent1.AsSpan();
+        var length = p1.Length;
         var (start, end) = DrawSegment(length, random);
-        int[] result = [.. parent2];
+        var result = parent2.ToArray();
+
         // The position of each value in result, kept current while values are exchanged.
-        var positions = new int[length];
-        for (var i = 0; i < length; i++)
-            positions[result[i]] = i;
-        for (var i = start; i <= end; i++)
+        var rentedPositions = StackAllocation.Fits<int>(length) ? null : ArrayPool<int>.Shared.Rent(length);
+        try
         {
-            var displaced = result[i];
-            var source = positions[parent1[i]];
-            result[i] = parent1[i];
-            result[source] = displaced;
-            positions[displaced] = source;
-            positions[parent1[i]] = i;
+            Span<int> positions = rentedPositions is not null ? rentedPositions.AsSpan(0, length) : stackalloc int[length];
+            for (var i = 0; i < length; i++)
+                positions[result[i]] = i;
+
+            for (var i = start; i <= end; i++)
+            {
+                var p1Val = p1[i];
+                var displaced = result[i];
+                var source = positions[p1Val];
+                result[i] = p1Val;
+                result[source] = displaced;
+                positions[displaced] = source;
+                positions[p1Val] = i;
+            }
+
+            return Permutation.FromRearrangedArray(result);
         }
-        return Permutation.FromOwnedArray(result);
+        finally
+        {
+            if (rentedPositions is not null)
+                ArrayPool<int>.Shared.Return(rentedPositions);
+        }
     }
 
     /// <summary>

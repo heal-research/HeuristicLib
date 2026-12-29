@@ -1,3 +1,4 @@
+using System.Buffers;
 using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators;
@@ -24,6 +25,9 @@ public record OrderCrossover : SingleCandidateCrossover<Permutation, Permutation
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator rng)
     {
+        if (parent1.Count != parent2.Count)
+            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
+
         if (parent1.Count < 2)
             return parent1;
 
@@ -34,44 +38,67 @@ public record OrderCrossover : SingleCandidateCrossover<Permutation, Permutation
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, int start, int end)
     {
+        if (parent1.Count != parent2.Count)
+            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
+
         if (start < 0 || end < 0 || start >= parent1.Count || end >= parent1.Count || start > end)
         {
             throw new ArgumentException("Start and end indices must be within the bounds of the permutation.");
         }
 
         var offspring = new int[parent1.Count];
-        Cross(parent1, parent2, start, end, offspring);
-        return Permutation.FromOwnedArray(offspring);
+        Cross(parent1.AsSpan(), parent2.AsSpan(), start, end, offspring);
+        return Permutation.FromRearrangedArray(offspring);
     }
 
-    private static void Cross(Permutation parent1, Permutation parent2, int start, int end, Span<int> offspring)
+    private static void Cross(ReadOnlySpan<int> parent1, ReadOnlySpan<int> parent2, int start, int end, Span<int> offspring)
     {
-        Span<bool> contains = StackAllocation.Fits<bool>(offspring.Length)
-            ? stackalloc bool[offspring.Length]
-            : new bool[offspring.Length];
-        contains.Clear();
-
-        // 1. copy segment from parent1
-        for (var i = start; i <= end; i++)
+        var length = offspring.Length;
+        var rented = StackAllocation.Fits<bool>(length) ? null : ArrayPool<bool>.Shared.Rent(length);
+        try
         {
-            var value = parent1[i];
-            offspring[i] = value;
-            contains[value] = true;
-        }
+            Span<bool> contains = rented is not null ? rented.AsSpan(0, length) : stackalloc bool[length];
+            contains.Clear();
 
-        // 2. fill the remaining positions from parent2, preserving cyclic order
-        var currentIndex = (end + 1) % offspring.Length;
-        for (var offset = 1; offset <= parent2.Count; offset++)
-        {
-            var value = parent2[(end + offset) % parent2.Count];
-            if (contains[value])
+            // 1. copy segment from parent1
+            for (var i = start; i <= end; i++)
             {
-                continue;
+                var value = parent1[i];
+                offspring[i] = value;
+                contains[value] = true;
             }
 
-            offspring[currentIndex] = value;
-            contains[value] = true;
-            currentIndex = (currentIndex + 1) % offspring.Length;
+            // 2. fill the remaining positions from parent2, preserving cyclic order
+            var currentIndex = end + 1;
+            if (currentIndex == length)
+                currentIndex = 0;
+
+            for (var i = end + 1; i < length; i++)
+            {
+                var value = parent2[i];
+                if (contains[value])
+                    continue;
+
+                offspring[currentIndex] = value;
+                if (++currentIndex == length)
+                    currentIndex = 0;
+            }
+
+            for (var i = 0; i <= end; i++)
+            {
+                var value = parent2[i];
+                if (contains[value])
+                    continue;
+
+                offspring[currentIndex] = value;
+                if (++currentIndex == length)
+                    currentIndex = 0;
+            }
+        }
+        finally
+        {
+            if (rented is not null)
+                ArrayPool<bool>.Shared.Return(rented);
         }
     }
 
