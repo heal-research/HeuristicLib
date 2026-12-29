@@ -19,9 +19,11 @@ Start in order. Preserve the existing scalar workflow throughout. When a public 
 
 ## M1 Freeze the scalar reference
 
-- [ ] Record the integration base, SDK, runtime and hardware. [Replay the workload](performance.md#replay-the-baseline) before changing any declaration. Capture timings, allocations, pool size and validity. Keep a fixed set of trees, bindings, inputs and raw and calibrated predictions for later comparisons.
-- [ ] Pin scaling explicitly. Exercise the existing [API usage specifications](../../test/HeuristicLib.Tests.ApiUsageSpecs/MachineLearning/Supervised/Regression/SymbolicRegressionRedesignSpecs.cs), [vertical scenario](../../test/HeuristicLib.Tests.Scenarios/Core/Problems/MachineLearning/SymbolicRegressionVerticalSliceScenario.cs) and [documentation example](../../test/HeuristicLib.Tests.Docs/Examples/SymbolicRegressionExampleDocumentationSpecs.cs). Reproduce the arithmetic in [S1](acceptance.md#s1-ordinary-regression) with existing APIs.
-- [ ] Confirm the [migration inventory](performance.md#migration-scope) against bound symbols. Include saved text, parsing, formatting, reflection, indirectly constructed spaces, Python integration and samples.
+The fixtures, measurements and bound migration sites are recorded in the [scalar baseline](baseline.md).
+
+- [x] Record the integration base, SDK, runtime and hardware. [Replay the workload](performance.md#replay-the-baseline) before changing any declaration. Capture timings, allocations, pool size and validity. Keep a fixed set of trees, bindings, inputs and raw and calibrated predictions for later comparisons.
+- [x] Pin scaling explicitly. Exercise the existing [API usage specifications](../../test/HeuristicLib.Tests.ApiUsageSpecs/MachineLearning/Supervised/Regression/SymbolicRegressionRedesignSpecs.cs), [vertical scenario](../../test/HeuristicLib.Tests.Scenarios/Core/Problems/MachineLearning/SymbolicRegressionVerticalSliceScenario.cs) and [documentation example](../../test/HeuristicLib.Tests.Docs/Examples/SymbolicRegressionExampleDocumentationSpecs.cs). Reproduce the arithmetic in [S1](acceptance.md#s1-ordinary-regression) with existing APIs.
+- [x] Confirm the [migration inventory](performance.md#migration-scope) against bound symbols. Include saved text, parsing, formatting, reflection, indirectly constructed spaces, Python integration and samples.
 
 **Exit check.** Another checkout of the same revision can replay the fixtures, compute the expected values and run all seven workloads. Keep the fixtures independent of the random sequence of future creators.
 

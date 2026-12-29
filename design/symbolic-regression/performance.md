@@ -27,7 +27,7 @@ Use a 1,000-tree pool with 13,498 total nodes, maximum length 25 and depth 8, th
 
 ## Migration scope
 
-The initial Roslyn syntax scan found 536 candidate sites in 60 files, including 94 calls spelled `Constant`, 142 spelled `FixedConstant`, 116 explicit search space constructions and 36 explicit regression problem constructions. The counts are leads. Resolve symbols before changing callers. Scan aliases, target-typed creation, saved text, documentation and interop separately.
+The initial Roslyn syntax scan found 536 candidate sites in 60 files, including 94 calls spelled `Constant`, 142 spelled `FixedConstant`, 116 explicit search space constructions and 36 explicit regression problem constructions. The counts are leads. Resolve symbols before changing callers. Scan aliases, target-typed creation, saved text, documentation and interop separately. The [scalar baseline](baseline.md#migration-sites) records the bound result.
 
 Twenty-one earlier standalone probes completed successfully. They used different generations of the prototypes. No integrated speed, compatibility or correctness claim follows from those runs.
 
@@ -43,9 +43,10 @@ if (-not $source) { throw 'Baseline source missing' }
 $probe = Join-Path ([IO.Path]::GetTempPath()) ("sr-" + [guid]::NewGuid() + ".cs")
 "#:project $project`n$source" | Set-Content -LiteralPath $probe -Encoding utf8
 dotnet run --file $probe -c Release -- (git rev-parse --short HEAD)
+dotnet run --file $probe -c Release -- (git rev-parse --short HEAD) design/symbolic-regression/baseline/fixed-pool.tsv
 ````
 
-Expect `pool=1000 totalNodes=13498 rows=500` on the reference revision and seven rows ending in `scenario1`. Record the actual revision and hardware with the output. The original measurements used the same workload with the library sources compiled in a separate project. Re-establish a local reference using the same build path on both sides. Preserve this workload when migrating the caller to new APIs.
+Expect `pool=1000 totalNodes=13498 rows=500 source=seeded` on the reference revision and seven rows ending in `scenario1`. To compile, compute, evaluate, cross and mutate the [fixed pool](baseline.md#fixed-pool) instead of the trees this checkout draws, pass its path as the second argument. The `create` and `scenario1` workloads draw their own trees either way, and `mutate` still grows its replacement subtrees with this checkout. Record the actual revision and hardware with the output. The original measurements used the same workload with the library sources compiled in a separate project. Re-establish a local reference using the same build path on both sides. Preserve this workload when migrating the caller to new APIs.
 
 <details>
 <summary>Scalar workload for the base revision</summary>
@@ -60,7 +61,9 @@ using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems.MachineLearning;
 using HEAL.HeuristicLib.Random;
 
-Console.WriteLine($"runtime={Environment.Version} arch={System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture} logicalCpus={Environment.ProcessorCount} simdDoubles={System.Numerics.Vector<double>.Count}");
+if (args.Length is not (1 or 2)) throw new ArgumentException("Pass a label and optionally the path of the fixed pool.");
+var affinity = OperatingSystem.IsWindows() || OperatingSystem.IsLinux() ? $"0x{Process.GetCurrentProcess().ProcessorAffinity:X}" : "unknown";
+Console.WriteLine($"runtime={Environment.Version} arch={System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture} logicalCpus={Environment.ProcessorCount} simdDoubles={System.Numerics.Vector<double>.Count} affinity={affinity}");
 var random = new Random(1);
 const int count = 500;
 var rows = new double[count, 3];
@@ -79,10 +82,13 @@ var space = new ExpressionTreeSearchSpace(25, 8, Symbols.DefaultOperations,
     (IReadOnlyList<string>)["pressure", "speed", "temperature"]);
 var problem = new SymbolicRegressionProblem(data, Metrics.MSE, space, useLinearScaling: true);
 var r = RandomNumberGenerator.Create(5);
-var pool = Enumerable.Range(0, 1000)
-    .Select(_ => new ProbabilisticTreeCreator().CreateCandidate(r, space)).ToArray();
+// The jobs divide by 1,000 trees. The fixed pool must also have its recorded size.
+var pool = args.Length == 2
+    ? File.ReadLines(args[1]).Select(line => InfixExpressionParser.Parse(line.Split('\t')[0], space)).ToArray()
+    : Enumerable.Range(0, 1000).Select(_ => new ProbabilisticTreeCreator().CreateCandidate(r, space)).ToArray();
+if (pool.Length != 1000 || (args.Length == 2 && pool.Sum(t => t.Length) != 13498)) throw new InvalidOperationException("Unexpected pool size");
 if (pool.Any(tree => !space.Contains(tree))) throw new InvalidOperationException("Invalid pool");
-Console.WriteLine($"pool={pool.Length} totalNodes={pool.Sum(t => t.Length)} rows={count}");
+Console.WriteLine($"pool={pool.Length} totalNodes={pool.Sum(t => t.Length)} rows={count} source={(args.Length == 2 ? "fixed" : "seeded")}");
 Console.WriteLine("commit workload median-us min-us allocated-B-last-batch-per-op");
 
 long sink = 0;
