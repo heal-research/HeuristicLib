@@ -14,20 +14,40 @@ public readonly record struct ObjectiveValue(double Value)
     /// </remarks>
     public static int Compare(double left, double right, ObjectiveDirection objectiveDirection)
     {
-        var direction = objectiveDirection switch
+        if (objectiveDirection == ObjectiveDirection.Minimize)
         {
-            ObjectiveDirection.Minimize => +1,
-            ObjectiveDirection.Maximize => -1,
-            _ => throw new InvalidOperationException($"Unsupported objective direction: {objectiveDirection}.")
-        };
+            if (left < right)
+                return -1;
+            if (left > right)
+                return +1;
+#pragma warning disable S1244 // exact comparison detects non-NaN equality after < and > fail
+            if (left == right)
+                return 0;
+#pragma warning restore S1244
+            return CompareNaN(left, right);
+        }
 
-        return (double.IsNaN(left), double.IsNaN(right)) switch
+        if (objectiveDirection == ObjectiveDirection.Maximize)
         {
-            (true, true) => 0,
-            (true, false) => +1,
-            (false, true) => -1,
-            (false, false) => direction * left.CompareTo(right)
-        };
+            if (left > right)
+                return -1;
+            if (left < right)
+                return +1;
+#pragma warning disable S1244 // exact comparison detects non-NaN equality after < and > fail
+            if (left == right)
+                return 0;
+#pragma warning restore S1244
+            return CompareNaN(left, right);
+        }
+
+        throw new InvalidOperationException($"Unsupported objective direction: {objectiveDirection}.");
+    }
+
+    private static int CompareNaN(double left, double right)
+    {
+        if (!double.IsNaN(left))
+            return -1;
+        return double.IsNaN(right) ? 0 : +1;
     }
 
     /// <inheritdoc cref="Compare(double, double, ObjectiveDirection)"/>

@@ -46,19 +46,28 @@ public readonly struct ValueMap<TKey, TValue>
     /// <summary>Returns a map without <paramref name="key"/>, or an equal map when the key is absent.</summary>
     public ValueMap<TKey, TValue> Remove(TKey key) => new(Items.Remove(key));
 
-    public IEnumerator<(TKey Key, TValue Value)> GetEnumerator()
-    {
-        return Items.Select(pair => (pair.Key, pair.Value)).GetEnumerator();
-    }
+    public IEnumerator<(TKey Key, TValue Value)> GetEnumerator() => new Enumerator(Items.GetEnumerator());
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     public bool Equals(ValueMap<TKey, TValue> other)
     {
-        var otherItems = other.Items;
-        return Count == otherItems.Count && Items.All(pair =>
-            otherItems.TryGetValue(pair.Key, out var value)
-            && EqualityComparer<TValue>.Default.Equals(pair.Value, value));
+        if (ReferenceEquals(items, other.items))
+            return true;
+
+        var left = Items;
+        var right = other.Items;
+        if (left.Count != right.Count)
+            return false;
+
+        var valueComparer = EqualityComparer<TValue>.Default;
+        foreach (var pair in left)
+        {
+            if (!right.TryGetValue(pair.Key, out var value) || !valueComparer.Equals(pair.Value, value))
+                return false;
+        }
+
+        return true;
     }
 
     public override bool Equals(object? obj) => obj is ValueMap<TKey, TValue> other && Equals(other);
@@ -66,7 +75,29 @@ public readonly struct ValueMap<TKey, TValue>
     // Summing the entry hashes makes the result independent of enumeration order.
     public override int GetHashCode()
     {
-        return Items.Aggregate(0, (hash, pair) => unchecked(hash + HashCode.Combine(pair.Key, pair.Value)));
+        var hash = 0;
+        foreach (var pair in Items)
+            hash = unchecked(hash + HashCode.Combine(pair.Key, pair.Value));
+        return hash;
+    }
+
+    private sealed class Enumerator(ImmutableDictionary<TKey, TValue>.Enumerator inner) : IEnumerator<(TKey Key, TValue Value)>
+    {
+        private ImmutableDictionary<TKey, TValue>.Enumerator inner = inner;
+
+        public (TKey Key, TValue Value) Current
+        {
+            get
+            {
+                var current = inner.Current;
+                return (current.Key, current.Value);
+            }
+        }
+
+        object IEnumerator.Current => Current;
+        public bool MoveNext() => inner.MoveNext();
+        public void Reset() => inner.Reset();
+        public void Dispose() => inner.Dispose();
     }
 
     public static bool operator ==(ValueMap<TKey, TValue> left, ValueMap<TKey, TValue> right) => left.Equals(right);

@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace HEAL.HeuristicLib.Random;
 
 /// <summary>
@@ -11,14 +13,32 @@ namespace HEAL.HeuristicLib.Random;
 /// </remarks>
 public sealed class Pcg64DxsmEngine : IRandomEngine
 {
+    private Pcg64DxsmState state;
+
+    public Pcg64DxsmEngine(ulong seed)
+    {
+        state = default;
+        Pcg64DxsmState.Initialize(ref state, seed);
+    }
+
+    public ulong NextUInt64() => state.NextUInt64();
+}
+
+// Inline PCG64-DXSM state shared by Pcg64DxsmEngine and RandomNumberGenerator's default-profile path.
+internal struct Pcg64DxsmState
+{
     private const ulong Multiplier = 0xDA942042E4DD58B5UL;
 
     private ulong stateHigh;
     private ulong stateLow;
-    private readonly ulong incrementHigh;
-    private readonly ulong incrementLow;
+    private ulong incrementHigh;
+    // PCG64-DXSM increments are always odd once initialized, so zero uniquely marks an uninitialized state.
+    private ulong incrementLow;
 
-    public Pcg64DxsmEngine(ulong seed)
+    internal readonly bool IsInitialized => incrementLow != 0;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    internal static void Initialize(ref Pcg64DxsmState state, ulong seed)
     {
         var initialStateHigh = SplitMix64(ref seed);
         var initialStateLow = SplitMix64(ref seed);
@@ -26,17 +46,18 @@ public sealed class Pcg64DxsmEngine : IRandomEngine
         var streamLow = SplitMix64(ref seed);
 
         // The increment is the stream selector shifted left by one with the lowest bit set, so it is always odd.
-        incrementHigh = (streamHigh << 1) | (streamLow >> 63);
-        incrementLow = (streamLow << 1) | 1UL;
+        state.incrementHigh = (streamHigh << 1) | (streamLow >> 63);
+        state.incrementLow = (streamLow << 1) | 1UL;
 
-        Step();
-        var low = stateLow + initialStateLow;
-        stateHigh += initialStateHigh + (low < stateLow ? 1UL : 0UL);
-        stateLow = low;
-        Step();
+        state.Step();
+        var low = state.stateLow + initialStateLow;
+        state.stateHigh += initialStateHigh + (low < state.stateLow ? 1UL : 0UL);
+        state.stateLow = low;
+        state.Step();
     }
 
-    public ulong NextUInt64()
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ulong NextUInt64()
     {
         // The output is taken from the state before the step.
         var high = stateHigh;
@@ -50,11 +71,12 @@ public sealed class Pcg64DxsmEngine : IRandomEngine
     }
 
     // state = state * multiplier + increment, modulo 2^128
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void Step()
     {
         unchecked
         {
-            var productHigh = Math.BigMul(stateLow, Multiplier, out var productLow) + stateHigh * Multiplier;
+            var productHigh = Math.BigMul(stateLow, Multiplier, out var productLow) + (stateHigh * Multiplier);
             var low = productLow + incrementLow;
             stateHigh = productHigh + incrementHigh + (low < productLow ? 1UL : 0UL);
             stateLow = low;

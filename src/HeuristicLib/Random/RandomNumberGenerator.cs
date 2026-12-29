@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Random;
 
 namespace HEAL.HeuristicLib;
@@ -35,6 +36,8 @@ public interface IRandomNumberGenerator
 
 public class RandomNumberGenerator : IRandomNumberGenerator
 {
+    private const double DoubleScale = 1.0 / (1UL << 53);
+
     private readonly ulong key;
     private readonly RandomProfile profile;
 
@@ -51,15 +54,22 @@ public class RandomNumberGenerator : IRandomNumberGenerator
     /// <summary>
     /// A shared generator for calls that must not use randomness. It can be forked, but every draw throws.
     /// </summary>
-    public static IRandomNumberGenerator NoRandom { get; } =
-        Create(0, new RandomProfile(new SimpleKeyCombiner(), static _ => new NoRandomEngine()));
+    public static IRandomNumberGenerator NoRandom { get; } = new NoRandomNumberGenerator();
 
-    public static IRandomNumberGenerator Create(ulong seed) => Create(seed, RandomProfile.Default);
-    public static IRandomNumberGenerator Create(int seed) => Create((ulong)seed, RandomProfile.Default);
+    public static IRandomNumberGenerator Create(ulong seed)
+    {
+        return new DefaultRandomNumberGenerator(SplitMix64KeyCombiner.CombineKeys(0, seed));
+    }
+
+    public static IRandomNumberGenerator Create(int seed) => Create((ulong)seed);
 
     // The key combiner hashes the seed, so that the forks of neighboring seeds do not meet.
-    public static IRandomNumberGenerator Create(ulong seed, RandomProfile profile) =>
-        new RandomNumberGenerator(profile.KeyCombiner.Combine(0, seed), profile);
+    public static IRandomNumberGenerator Create(ulong seed, RandomProfile profile)
+    {
+        return ReferenceEquals(profile, RandomProfile.Default)
+            ? new DefaultRandomNumberGenerator(SplitMix64KeyCombiner.CombineKeys(0, seed))
+            : new RandomNumberGenerator(profile.KeyCombiner.Combine(0, seed), profile);
+    }
 
     public IRandomNumberGenerator Fork(ulong forkKey)
     {
@@ -68,9 +78,52 @@ public class RandomNumberGenerator : IRandomNumberGenerator
     }
 
     // The top 53 bits select one of the 2^53 equally spaced doubles in [0, 1), each with the same probability.
-    public double NextDouble() => (NextUInt64() >> 11) * (1.0 / (1UL << 53));
+    public double NextDouble() => (NextUInt64() >> 11) * DoubleScale;
 
-    public ulong NextUInt64() => (engine ??= profile.EngineFactory(key)).NextUInt64();
+    public ulong NextUInt64() => (engine ?? CreateEngine()).NextUInt64();
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private IRandomEngine CreateEngine() => engine = profile.EngineFactory(key);
+
+    // Specialized for RandomProfile.Default (SplitMix64KeyCombiner + Pcg64DxsmEngine): keeps the PCG64-DXSM state
+    // inline so a fork that draws allocates one object instead of two and avoids delegate and interface dispatch.
+    private sealed class DefaultRandomNumberGenerator(ulong key) : IRandomNumberGenerator
+    {
+        private readonly ulong key = key;
+        private Pcg64DxsmState state = default;
+
+        public IRandomNumberGenerator Fork(ulong forkKey)
+        {
+            return new DefaultRandomNumberGenerator(SplitMix64KeyCombiner.CombineKeys(key, forkKey));
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public double NextDouble() => (NextUInt64() >> 11) * DoubleScale;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public ulong NextUInt64()
+        {
+            if (!state.IsInitialized)
+                Pcg64DxsmState.Initialize(ref state, key);
+
+            return state.NextUInt64();
+        }
+    }
+
+    private sealed class NoRandomNumberGenerator : IRandomNumberGenerator
+    {
+        public IRandomNumberGenerator Fork(ulong forkKey) => this;
+
+        public double NextDouble()
+        {
+            throw new InvalidOperationException("No random engine cannot generate values.");
+        }
+
+        public ulong NextUInt64()
+        {
+            throw new InvalidOperationException("No random engine cannot generate values.");
+        }
+    }
 }
 
 public static class RandomNumberGeneratorExtensions

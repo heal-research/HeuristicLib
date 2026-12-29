@@ -8,6 +8,7 @@ public abstract class AlgorithmRun
     private readonly ResolutionScope scope;
     private readonly IConfigurationNode configuration;
     private RunLifecycleState lifecycleState = RunLifecycleState.Ready;
+    private HashSet<IConfigurationNode>? verifiedHeld;
     private bool pauseRequested;
 
     /// <summary>The current state of the run, which can be read from any thread.</summary>
@@ -48,14 +49,7 @@ public abstract class AlgorithmRun
         }
     }
 
-    private protected bool PauseRequested
-    {
-        get
-        {
-            lock (sync)
-                return pauseRequested;
-        }
-    }
+    private protected bool PauseRequested => Volatile.Read(ref pauseRequested);
 
     /// <summary>Returns this run's result of the configuration, such as the accumulator of a counter.</summary>
     /// <remarks>
@@ -77,10 +71,22 @@ public abstract class AlgorithmRun
 
     internal void RequireHeld(IConfigurationNode node)
     {
-        if (node is ISubstitution substitution && substitution.Expand().Count > 0 && !MayHold(configuration, node))
+        if (node is not ISubstitution substitution || substitution.Expand().Count == 0)
+            return;
+
+        lock (sync)
+        {
+            if (verifiedHeld?.Contains(node) == true)
+                return;
+        }
+
+        if (!MayHold(configuration, node))
             throw new InvalidOperationException($"This run's algorithm does not hold the {ExecutionSignature.Name(node.GetType())}, so its result would stay empty. " +
                 "Place it with algorithm.CreateRun(problem, random, [substitution]), or with Substitute for a configuration you keep, " +
                 "and check that the configuration holds what it observes, such as an evaluator of its candidate type.");
+
+        lock (sync)
+            (verifiedHeld ??= new(ReferenceEqualityComparer.Instance)).Add(node);
     }
 
     // Whether a declared parameter reachable from the root holds the value, or a delegate could have placed it unseen.

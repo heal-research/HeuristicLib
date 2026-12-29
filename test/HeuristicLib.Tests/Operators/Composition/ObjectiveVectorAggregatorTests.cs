@@ -76,6 +76,16 @@ public class ObjectiveVectorAggregatorTests
     }
 
     [Fact]
+    public void Median_PreservesInputOrderAmongTiedVectors()
+    {
+        var directions = MultiObjective.WeightedSum([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize], weights: null);
+        // Sums are 3, 3, 3, 3; stable ordering keeps index 2 as the upper middle element.
+        ObjectiveVector[] objectiveVectors = [new(0.0, 3.0), new(1.0, 2.0), new(2.0, 1.0), new(3.0, 0.0)];
+
+        ObjectiveVectorAggregation.Median.Aggregate(objectiveVectors, directions).ShouldBe(new ObjectiveVector(2.0, 1.0));
+    }
+
+    [Fact]
     public void BuiltInAggregators_HaveStructuralValueEquality()
     {
         ObjectiveVectorAggregation.Mean.ShouldBe(new MeanObjectiveVectorAggregator());

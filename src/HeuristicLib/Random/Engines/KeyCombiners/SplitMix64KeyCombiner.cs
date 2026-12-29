@@ -2,7 +2,9 @@ namespace HEAL.HeuristicLib.Random;
 
 public sealed class SplitMix64KeyCombiner : IKeyCombiner
 {
-    public ulong Combine(ulong parentKey, ulong childKey)
+    public ulong Combine(ulong parentKey, ulong childKey) => CombineKeys(parentKey, childKey);
+
+    internal static ulong CombineKeys(ulong parentKey, ulong childKey)
     {
         unchecked
         {
