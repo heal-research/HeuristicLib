@@ -248,7 +248,7 @@ public sealed class RandomExtensionsTests
                 for (var third = 0; third < 2; third++)
                 {
                     var random = new SequenceRandomNumberGenerator((first + 0.5) / 4, (second + 0.5) / 3, (third + 0.5) / 2);
-                    var positions = random.NextPositions(2, 4).ToArray();
+                    var positions = random.NextPositions(2, 4);
                     positions.Length.ShouldBe(2);
                     var pair = (positions[0], positions[1]);
                     counts[pair] = counts.GetValueOrDefault(pair) + 1;
@@ -261,18 +261,23 @@ public sealed class RandomExtensionsTests
     }
 
     [Fact]
-    public void NextPositions_DrawsEachPositionOnlyWhenEnumerated()
+    public void NextPositions_DrawsAllPositionsBeforeItReturns()
     {
-        // The caller's draw of 0.9 between two positions must not be taken by the selection.
-        var random = new SequenceRandomNumberGenerator(0.0, 0.9, 0.4);
-        using var positions = random.NextPositions(2, 4).GetEnumerator();
+        var random = new SequenceRandomNumberGenerator(0.0, 0.4, 0.9);
 
-        positions.MoveNext().ShouldBeTrue();
-        positions.Current.ShouldBe(0);
+        var positions = random.NextPositions(2, 4);
+
         random.NextDouble().ShouldBe(0.9);
-        positions.MoveNext().ShouldBeTrue();
-        positions.Current.ShouldBe(2);
-        positions.MoveNext().ShouldBeFalse();
+        positions.ShouldBe([0, 2]);
+    }
+
+    [Fact]
+    public void NextPositions_RejectsANegativeLength()
+    {
+        var random = new SequenceRandomNumberGenerator();
+
+        Should.Throw<ArgumentOutOfRangeException>(() => random.NextPositions(1, -1)).ParamName.ShouldBe("length");
+        Should.Throw<ArgumentOutOfRangeException>(() => random.NextPositions(0.5, -1)).ParamName.ShouldBe("length");
     }
 
     // An interior fraction takes one strict draw per position: a draw just below the fraction selects, the fraction does not.

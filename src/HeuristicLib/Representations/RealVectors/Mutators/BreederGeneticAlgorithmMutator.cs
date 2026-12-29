@@ -66,12 +66,11 @@ public record BreederGeneticAlgorithmMutator : SingleCandidateMutator<RealVector
     {
         var length = candidate.Count;
         BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(length, minimum, maximum);
-        var selectedPositions = random.NextPositions(positions ?? CountOrFraction.FromFraction(1.0 / length), length);
         if (length == 0 || searchIntervalFactor == 0 || double.IsNaN(searchIntervalFactor))
             return candidate;
 
         double[] result = [.. candidate];
-        foreach (var index in selectedPositions)
+        foreach (var index in random.NextPositions(positions ?? CountOrFraction.FromFraction(1.0 / length), length))
         {
             var delta = 0.0;
             var weight = 1.0;

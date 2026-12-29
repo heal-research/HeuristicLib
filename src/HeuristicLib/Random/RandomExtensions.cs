@@ -89,50 +89,53 @@ public static class RandomExtensions
         }
 
         /// <summary>
-        /// Draws the positions of a vector of <paramref name="length"/> that a position-based operator changes, in
-        /// ascending order.
+        /// Draws distinct positions in <c>[0, length)</c>, in ascending order, such as the elements of a vector that a
+        /// mutator changes.
         /// </summary>
+        /// <param name="positions">
+        /// The positions to draw. A count <c>k</c> selects <c>k</c> positions, uniformly among all subsets of that size. A
+        /// fraction <c>p</c> selects each position independently with probability <c>p</c>, so the number of positions
+        /// varies.
+        /// </param>
+        /// <param name="length">The number of positions to choose from.</param>
         /// <remarks>
-        /// A count <c>k</c> selects exactly <c>min(k, length)</c> distinct positions, uniformly among all subsets of that
-        /// size, so a negative count selects none. A fraction <c>p</c> selects each position independently with
-        /// probability <c>p</c>, following the threshold-rate semantics of the developer guidelines: <c>p</c> at least
-        /// one selects every position, and <c>p</c> at most zero or <c>NaN</c> none. Selecting every position or none
-        /// draws no randomness. The positions are drawn lazily, as they are enumerated.
+        /// A count at most zero, a fraction at most zero and <c>NaN</c> select no position. A count of at least
+        /// <paramref name="length"/> and a fraction of at least one select every position. These cases draw no randomness.
+        /// All draws are made before the method returns, so the caller's own draws follow them.
         /// </remarks>
-        internal IEnumerable<int> NextPositions(CountOrFraction positions, int length)
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative.</exception>
+        public int[] NextPositions(CountOrFraction positions, int length)
         {
-            if (positions.Fraction is { } probability)
-            {
-                for (var index = 0; index < length && probability > 0; index++)
-                {
-                    if (probability >= 1 || random.NextBool(probability))
-                        yield return index;
-                }
+            ArgumentOutOfRangeException.ThrowIfNegative(length);
 
-                yield break;
+            if (positions.Fraction is double probability)
+            {
+                return probability switch
+                {
+                    >= 1 => [.. Enumerable.Range(0, length)],
+                    > 0 => [.. Enumerable.Range(0, length).Where(_ => random.NextBool(probability))],
+                    _ => []
+                };
             }
 
             // Selection sampling: position i is taken with probability remaining / (length - i), which gives every
             // subset of the requested size the same probability. The last remaining position is drawn directly.
-            var remaining = Math.Clamp(positions.Count.GetValueOrDefault(), 0, length);
+            var selected = new int[Math.Clamp(positions.Count.GetValueOrDefault(), 0, length)];
+            var taken = 0;
             var position = 0;
-            while (remaining > 0)
+            while (taken < selected.Length)
             {
+                var remaining = selected.Length - taken;
                 var left = length - position;
                 if (remaining == 1 && left > 1)
-                {
-                    yield return random.NextInt(position, length);
-                    yield break;
-                }
-
-                if (remaining == left || random.NextInt(left) < remaining)
-                {
-                    remaining--;
-                    yield return position;
-                }
+                    selected[taken++] = random.NextInt(position, length);
+                else if (remaining == left || random.NextInt(left) < remaining)
+                    selected[taken++] = position;
 
                 position++;
             }
+
+            return selected;
         }
 
         /// <summary>Samples a value uniformly between <paramref name="low"/> and <paramref name="high"/>.</summary>

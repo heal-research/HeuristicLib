@@ -24,9 +24,9 @@ Run it with `dotnet run`. It prints the best, median and worst result of the twe
 
 ```text
 configuration                best     median      worst  evaluations
-Sphere, GA                9.68E-06   1.92E-05      4E-05        20098
+Sphere, GA                6.41E-06   1.97E-05   6.91E-05        20098
 Sphere, hill climber        0.0122     0.0298     0.0514         4421
-Rastrigin, GA              0.00439       2.99       4.98        20098
+Rastrigin, GA                0.996       2.49       4.98        20098
 Rastrigin, hill climber       42.1        103        167          751
 ```
 
@@ -52,9 +52,9 @@ The budget is checked after each state, so a run can finish the batch that cross
 
 On Sphere both algorithms find the minimum region. The hill climber samples [one batch of 100 neighbors](/guide/fundamentals/algorithms#how-a-hill-climber-chooses-a-neighbor) per step and moves to the best one if it improves. With a fixed mutation strength of `0.1`, improving neighbors become rare close to the minimum: after about 4,420 evaluations on average a whole batch fails to improve and the run ends. Its median objective is about three orders of magnitude larger than the genetic algorithm’s.
 
-On Rastrigin the difference is the point of the example. The hill climber stops after about 750 evaluations in the first local minimum it reaches, with a median of `103`, and leaves the rest of its budget unused. The genetic algorithm keeps a population that can cross between minima. Its median run ends at `2.99`, a local minimum with three coordinates one unit away from the optimum, and its best run ends at `0.00439`, close to the optimum itself.
+On Rastrigin the difference is the point of the example. The hill climber stops after about 750 evaluations in the first local minimum it reaches, with a median of `103`, and leaves the rest of its budget unused. The genetic algorithm keeps a population that can cross between minima. Its median is `2.49`, halfway between local minima with two and with three coordinates one unit away from the optimum. Its best run ends at `0.996`, in a local minimum with one such coordinate.
 
-A baseline such as the hill climber shows whether a population is worth its cost. Here it clearly is on Rastrigin. The spread within one configuration matters too: on Rastrigin the genetic algorithm ends anywhere between `0.00439` and `4.98`, which is why each configuration runs twenty times.
+A baseline such as the hill climber shows whether a population is worth its cost. Here it clearly is on Rastrigin. The spread within one configuration matters too: on Rastrigin the genetic algorithm ends anywhere between `0.996` and `4.98`, which is why each configuration runs twenty times.
 
 ## Next steps
 

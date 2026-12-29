@@ -53,12 +53,12 @@ Check the winning settings on a fresh seed to guard against lucky results.
 <<< ../../test/HeuristicLib.Tests.Docs/Execution/ExperimentDocumentationSpecs.cs#experiment-tunable-check{csharp}
 
 ```text
-mutation rate 0.58, strength 0.01, elites 4
-median before: 0.0033
+mutation rate 0.47, strength 0.53, elites 5
+median before: 0.0068
 median after:  0.0000
 ```
 
-Even this small search costs about 200 inner runs.
+Even this small search costs about 200 inner runs, and it is easily misled. Only about one in five of the tuner seeds 1 to 48 finds settings that improve the median on the fresh seed.
 
 ## Tune an operator
 

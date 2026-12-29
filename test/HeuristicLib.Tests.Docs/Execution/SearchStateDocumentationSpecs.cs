@@ -46,11 +46,11 @@ public sealed class SearchStateDocumentationSpecs
 
         // The page quotes this output.
         PrintedOutput.Lines().ShouldBe([
-            "Generation 10: 3.1857",
-            "Generation 20: 3.1857",
-            "Generation 30: 3.1857",
-            "Generation 40: 2.2827",
-            "Generation 50: 1.4610"
+            "Generation 10: 2.6707",
+            "Generation 20: 2.0236",
+            "Generation 30: 2.0074",
+            "Generation 40: 2.0026",
+            "Generation 50: 1.9944"
         ]);
     }
 
