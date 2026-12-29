@@ -1,9 +1,13 @@
+using System.Runtime.InteropServices;
+
 namespace HEAL.HeuristicLib.TravelingSalesman;
 
 public class TravelingSalesmanCoordinatesData : ITravelingSalesmanProblemData
 {
     private const double GeoPi = 3.141592;
     private const double GeoRadius = 6378.388;
+
+    private readonly (double Lat, double Lon)[]? geoRadians;
 
     public TravelingSalesmanCoordinatesData(IReadOnlyList<(double X, double Y)> coordinates, DistanceMeasure measure = DistanceMeasure.Euclidean)
     {
@@ -12,6 +16,8 @@ public class TravelingSalesmanCoordinatesData : ITravelingSalesmanProblemData
 
         Coordinates = coordinates.ToImmutableArray();
         DistanceMeasure = measure;
+        if (measure == DistanceMeasure.Geo)
+            geoRadians = PrecomputeGeoRadians(Coordinates.AsSpan());
     }
 
     public TravelingSalesmanCoordinatesData(double[,] coordinates, DistanceMeasure measure = DistanceMeasure.Euclidean)
@@ -27,8 +33,10 @@ public class TravelingSalesmanCoordinatesData : ITravelingSalesmanProblemData
             data[i] = (coordinates[i, 0], coordinates[i, 1]);
         }
 
-        Coordinates = data.ToImmutableArray();
+        Coordinates = ImmutableCollectionsMarshal.AsImmutableArray(data);
         DistanceMeasure = measure;
+        if (measure == DistanceMeasure.Geo)
+            geoRadians = PrecomputeGeoRadians(Coordinates.AsSpan());
     }
     public ImmutableArray<(double X, double Y)> Coordinates { get; }
     public DistanceMeasure DistanceMeasure { get; }
@@ -56,7 +64,7 @@ public class TravelingSalesmanCoordinatesData : ITravelingSalesmanProblemData
             DistanceMeasure.Att => AttDistance(x1, y1, x2, y2),
             DistanceMeasure.Direct => throw new ArgumentException("Direct distance measure requires distance matrix for distance calculation."),
             DistanceMeasure.Euclidean => EuclideanDistance(x1, y1, x2, y2),
-            DistanceMeasure.Geo => GeoDistance(x1, y1, x2, y2),
+            DistanceMeasure.Geo => GeoDistanceRadians(geoRadians![fromCity], geoRadians[toCity]),
             DistanceMeasure.Manhattan => ManhattanDistance(x1, y1, x2, y2),
             DistanceMeasure.Maximum => MaximumDistance(x1, y1, x2, y2),
             DistanceMeasure.RoundedEuclidean => Math.Round(EuclideanDistance(x1, y1, x2, y2), MidpointRounding.AwayFromZero),
@@ -66,21 +74,131 @@ public class TravelingSalesmanCoordinatesData : ITravelingSalesmanProblemData
         };
     }
 
+    internal double EvaluateTour(ReadOnlySpan<int> tour)
+    {
+        var n = tour.Length;
+        if (n <= 1)
+        {
+            // Trigger bounds/measure checks on the single city, matching GetDistance(tour[^1], tour[0]).
+            return GetDistance(tour[0], tour[0]);
+        }
+
+        var coords = Coordinates.AsSpan();
+        return DistanceMeasure switch
+        {
+            DistanceMeasure.Euclidean => EvaluateTourCore<EuclideanMeasure>(tour, coords),
+            DistanceMeasure.RoundedEuclidean => EvaluateTourCore<RoundedEuclideanMeasure>(tour, coords),
+            DistanceMeasure.Geo => EvaluateGeoTour(tour, geoRadians!),
+            DistanceMeasure.Att => EvaluateTourCore<AttMeasure>(tour, coords),
+            DistanceMeasure.Manhattan => EvaluateTourCore<ManhattanMeasure>(tour, coords),
+            DistanceMeasure.UpperEuclidean => EvaluateTourCore<UpperEuclideanMeasure>(tour, coords),
+            DistanceMeasure.Maximum => EvaluateTourCore<MaximumMeasure>(tour, coords),
+            DistanceMeasure.Chebyshev => EvaluateTourCore<ChebyshevMeasure>(tour, coords),
+            _ => EvaluateFallback(tour)
+        };
+    }
+
+    private double EvaluateFallback(ReadOnlySpan<int> tour)
+    {
+        var total = 0.0;
+        for (var i = 0; i < tour.Length - 1; i++)
+            total += GetDistance(tour[i], tour[i + 1]);
+        return total + GetDistance(tour[^1], tour[0]);
+    }
+
+    private static double EvaluateTourCore<TMeasure>(ReadOnlySpan<int> tour, ReadOnlySpan<(double X, double Y)> coords)
+        where TMeasure : struct, ICoordinateDistanceMeasure
+    {
+        var total = 0.0;
+        var (fx, fy) = coords[tour[0]];
+        var (px, py) = (fx, fy);
+        for (var i = 1; i < tour.Length; i++)
+        {
+            var (cx, cy) = coords[tour[i]];
+            total += TMeasure.Compute(px, py, cx, cy);
+            px = cx;
+            py = cy;
+        }
+
+        return total + TMeasure.Compute(px, py, fx, fy);
+    }
+
+    private static double EvaluateGeoTour(ReadOnlySpan<int> tour, (double Lat, double Lon)[] rads)
+    {
+        var total = 0.0;
+        var first = rads[tour[0]];
+        var prev = first;
+        for (var i = 1; i < tour.Length; i++)
+        {
+            var curr = rads[tour[i]];
+            total += GeoDistanceRadians(prev, curr);
+            prev = curr;
+        }
+
+        return total + GeoDistanceRadians(prev, first);
+    }
+
+    private interface ICoordinateDistanceMeasure
+    {
+        static abstract double Compute(double x1, double y1, double x2, double y2);
+    }
+
+    private readonly struct EuclideanMeasure : ICoordinateDistanceMeasure
+    {
+        public static double Compute(double x1, double y1, double x2, double y2) => EuclideanDistance(x1, y1, x2, y2);
+    }
+
+    private readonly struct RoundedEuclideanMeasure : ICoordinateDistanceMeasure
+    {
+        public static double Compute(double x1, double y1, double x2, double y2)
+        {
+            return Math.Round(EuclideanDistance(x1, y1, x2, y2), MidpointRounding.AwayFromZero);
+        }
+    }
+
+    private readonly struct AttMeasure : ICoordinateDistanceMeasure
+    {
+        public static double Compute(double x1, double y1, double x2, double y2) => AttDistance(x1, y1, x2, y2);
+    }
+
+    private readonly struct ManhattanMeasure : ICoordinateDistanceMeasure
+    {
+        public static double Compute(double x1, double y1, double x2, double y2) => ManhattanDistance(x1, y1, x2, y2);
+    }
+
+    private readonly struct UpperEuclideanMeasure : ICoordinateDistanceMeasure
+    {
+        public static double Compute(double x1, double y1, double x2, double y2) => Math.Ceiling(EuclideanDistance(x1, y1, x2, y2));
+    }
+
+    private readonly struct MaximumMeasure : ICoordinateDistanceMeasure
+    {
+        public static double Compute(double x1, double y1, double x2, double y2) => MaximumDistance(x1, y1, x2, y2);
+    }
+
+    private readonly struct ChebyshevMeasure : ICoordinateDistanceMeasure
+    {
+        public static double Compute(double x1, double y1, double x2, double y2) => ChebyshevDistance(x1, y1, x2, y2);
+    }
+
+    private static (double Lat, double Lon)[] PrecomputeGeoRadians(ReadOnlySpan<(double X, double Y)> coords)
+    {
+        var rads = new (double Lat, double Lon)[coords.Length];
+        for (var i = 0; i < coords.Length; i++)
+            rads[i] = (ConvertToRadian(coords[i].X), ConvertToRadian(coords[i].Y));
+        return rads;
+    }
+
     private static double AttDistance(double x1, double y1, double x2, double y2) => Math.Ceiling(Math.Sqrt(((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2)) / 10.0));
 
     private static double EuclideanDistance(double x1, double y1, double x2, double y2) => Math.Sqrt((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2));
 
     // The TSPLIB formula for the edge weight type GEO with its constants. It gives one for identical coordinates.
-    private static double GeoDistance(double x1, double y1, double x2, double y2)
+    private static double GeoDistanceRadians((double Lat, double Lon) a, (double Lat, double Lon) b)
     {
-        var latitude1 = ConvertToRadian(x1);
-        var longitude1 = ConvertToRadian(y1);
-        var latitude2 = ConvertToRadian(x2);
-        var longitude2 = ConvertToRadian(y2);
-
-        var q1 = Math.Cos(longitude1 - longitude2);
-        var q2 = Math.Cos(latitude1 - latitude2);
-        var q3 = Math.Cos(latitude1 + latitude2);
+        var q1 = Math.Cos(a.Lon - b.Lon);
+        var q2 = Math.Cos(a.Lat - b.Lat);
+        var q3 = Math.Cos(a.Lat + b.Lat);
 
         return (int)(GeoRadius * Math.Acos(0.5 * ((1.0 + q1) * q2 - (1.0 - q1) * q3)) + 1.0);
     }

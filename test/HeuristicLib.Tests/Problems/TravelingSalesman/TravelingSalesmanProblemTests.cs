@@ -57,6 +57,16 @@ public class TravelingSalesmanProblemTests
         problem.Evaluate(tour, DummyRandomNumberGenerator.Instance, TestContext.Current.CancellationToken)[0].ShouldBe(1800.0);
     }
 
+    [Fact]
+    public void Evaluate_RejectsTourExceedingDistanceMatrixDimensions()
+    {
+        var distances = new RealMatrix(new double[,] { { 0, 1 }, { 1, 0 } });
+        var problem = new TravelingSalesmanProblem(new TravelingSalesmanDistanceMatrixProblemData(distances));
+
+        Should.Throw<ArgumentOutOfRangeException>(() =>
+            problem.Evaluate(Permutation.Create(0, 1, 2), DummyRandomNumberGenerator.Instance, TestContext.Current.CancellationToken));
+    }
+
     private sealed class ConsumerData(RealMatrix distances) : ITravelingSalesmanProblemData
     {
         public int NumberOfCities => distances.Rows;
