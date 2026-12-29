@@ -487,9 +487,14 @@ Treat operator and evaluation cost as part of the design. See [Performance as a 
 - Remove an abstraction whose machinery outweighs the behavior it centralizes.
 - Keep results independent of workers, partitions, scheduling, concurrency limits and CPU core count. Assign random sequences by logical item or key as described in [Randomness](/guide/execution/randomness).
 
-### § 7.2 Add benchmark infrastructure only by accepted decision
+### § 7.2 Compare a performance risk with a revision
 
-Benchmark locally when a change presents a performance risk and report the numbers. Permanent benchmark infrastructure needs a separate accepted decision.
+When a change presents a performance risk or is made for speed, compare it with the revision it starts from, as [Compare performance](/contributing/performance-comparison) describes. Put the report in the pull request when it supports a decision.
+
+- Do not commit measured times or compare them between machines or sessions.
+- Add a workload when no existing one runs the changed code on a hot path.
+- CI only checks that every workload runs. Failing a build because of times needs a separate accepted decision.
+- Keep an exact allocation guarantee in a unit test.
 
 ## § 8 Public API design
 

@@ -79,6 +79,9 @@ jobs:
       - name: Test
         run: dotnet test --configuration "${{ env.CONFIGURATION }}" --no-restore
 
+      - name: Run every benchmark once
+        run: dotnet run --project benchmarks/HeuristicLib.Benchmarks --configuration "${{ env.CONFIGURATION }}" --no-build -- dry
+
   test-python:
     name: Test Python samples
     runs-on: ubuntu-latest
