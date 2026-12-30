@@ -5,7 +5,7 @@ public class OptionsTests
     [Fact]
     public void Compare_HasTenPercentByDefault()
     {
-        var options = Options.Parse(["compare", "--base", "main"]).Value;
+        var options = Parse(["compare", "--base", "main"]);
 
         (options.Rounds, options.Base, options.Threshold, options.UseFastCores).ShouldBe((5, "main", 0.1, false));
         options.Patterns.ShouldBeEmpty();
@@ -14,7 +14,7 @@ public class OptionsTests
     [Fact]
     public void ValuesAndPatterns_AreReadInAnyOrder()
     {
-        var options = Options.Parse(["compare", "*.Add", "Selection*", "--threshold", "2.5", "--fast-cores", "--base", "v1"]).Value;
+        var options = Parse(["compare", "*.Add", "Selection*", "--threshold", "2.5", "--fast-cores", "--base", "v1"]);
 
         options.Base.ShouldBe("v1");
         options.Threshold.ShouldBe(0.025, 1e-15);
@@ -25,6 +25,10 @@ public class OptionsTests
     [Theory]
     [InlineData("compare --help", 0)]
     [InlineData("compare --version", 0)]
+    [InlineData("measure", 2)]
+    [InlineData("measure VectorBenchmarks.Add extra", 2)]
+    [InlineData("catalog extra", 2)]
+    [InlineData("unknown", 2)]
     [InlineData("compare", 2)]
     [InlineData("compare --base", 2)]
     [InlineData("compare --base main --treshold 5", 2)]
@@ -32,7 +36,7 @@ public class OptionsTests
     [InlineData("compare --base main --rounds abc", 2)]
     public void HelpAndParseErrors_ExitBeforeBuilding(string arguments, int expected)
     {
-        Comparison.Run(arguments.Split(' '), "missing-folder", TestContext.Current.CancellationToken).ShouldBe(expected);
+        Commands.Run(arguments.Split(' '), "missing-folder", TestContext.Current.CancellationToken).ShouldBe(expected);
     }
 
     [Theory]
@@ -43,7 +47,7 @@ public class OptionsTests
     [InlineData("compare --base HEAD --rounds 21", "--rounds needs")]
     public void InvalidCalls_AreRejectedWithTheirReason(string arguments, string message)
     {
-        Should.Throw<UsageException>(() => Options.Parse(arguments.Split(' '))).Message.ShouldContain(message);
+        Should.Throw<UsageException>(() => Commands.Parse(arguments.Split(' '))).Message.ShouldContain(message);
     }
 
     [Theory]
@@ -66,9 +70,14 @@ public class OptionsTests
         Should.Throw<UsageException>(() => Select(patterns)).Message.ShouldContain(message);
     }
 
+    private static CompareOptions Parse(string[] arguments)
+    {
+        return Commands.Parse(arguments).Value.ShouldBeOfType<CompareOptions>();
+    }
+
     private static string[] Select(string patterns)
     {
-        var options = Options.Parse(["compare", "--base", "HEAD", .. patterns.Split(' ', StringSplitOptions.RemoveEmptyEntries)]).Value;
+        var options = Parse(["compare", "--base", "HEAD", .. patterns.Split(' ', StringSplitOptions.RemoveEmptyEntries)]);
         return options.Select(["A.Add", "A.Cross(N: 2)", "B.Add"]);
     }
 }
