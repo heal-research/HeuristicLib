@@ -63,7 +63,9 @@ public sealed record EveryNthRetention : TraceRetention
         init
         {
             // A result is also created without a validation of the graph, and a decider cannot count in steps of zero.
+#pragma warning disable S3236 // the exception names the property, not the value keyword
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value, nameof(Interval));
+#pragma warning restore S3236
             field = value;
         }
     }

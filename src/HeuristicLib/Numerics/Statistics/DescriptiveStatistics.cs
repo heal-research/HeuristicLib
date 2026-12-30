@@ -255,7 +255,7 @@ public static class DescriptiveStatistics
 
     /// <summary>Recomputes a nonfinite cross-deviation sum of finite pairs whose deviations overflowed.</summary>
     /// <remarks>A nonfinite value keeps <paramref name="crossDeviationSum"/>.</remarks>
-    private static double CrossDeviationSumAfterOverflow(
+    internal static double CrossDeviationSumAfterOverflow(
         ReadOnlySpan<double> xValues, ReadOnlySpan<double> yValues, double meanX, double meanY, double crossDeviationSum)
     {
         var sum = 0.0;

@@ -132,6 +132,7 @@ public class CancellationTests
 
         thrown.ShouldBeSameAs(failure);
         run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
+        run.Failure.ShouldBeSameAs(failure);
     }
 
     [Fact]

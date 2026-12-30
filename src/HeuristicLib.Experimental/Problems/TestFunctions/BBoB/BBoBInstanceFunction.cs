@@ -27,16 +27,26 @@ internal sealed record BBoBInstanceFunction : BBoBFunction
 
     public override double Evaluate(RealVector solution)
     {
-        // As in COCO, an infinite coordinate makes the value +inf, and otherwise a NaN coordinate makes it NaN.
-        if (solution.Contains(double.PositiveInfinity) || solution.Contains(double.NegativeInfinity))
+        if (solution.Count != Dimension)
         {
-            return double.PositiveInfinity;
+            throw new ArgumentException(
+                $"Expected a vector of length {Dimension}, but received length {solution.Count}.",
+                nameof(solution));
         }
 
-        if (solution.Contains(double.NaN))
+        // As in COCO, an infinite coordinate makes the value +inf, and otherwise a NaN coordinate makes it NaN.
+        var hasNaN = false;
+        for (var i = 0; i < solution.Count; i++)
         {
-            return double.NaN;
+            var v = solution[i];
+            if (double.IsInfinity(v))
+                return double.PositiveInfinity;
+            if (double.IsNaN(v))
+                hasNaN = true;
         }
+
+        if (hasNaN)
+            return double.NaN;
 
         // A transformation of a large finite coordinate can overflow, and the next one can turn the infinity into NaN.
         var value = evaluate(solution);

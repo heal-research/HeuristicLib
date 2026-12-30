@@ -125,11 +125,11 @@ public sealed class OperationCatalogTests
     public void TerminalsAreRecognized(Operation operation, bool expected) =>
         OperationCatalog.GetInfo(operation).IsTerminal.ShouldBe(expected);
 
-    // Only Root and AnalyticQuotient build an intermediate span, and the interpreter sizes its workspace from
+    // Only Root builds an intermediate span, and the interpreter sizes its workspace from
     // this, so a wrong value here would corrupt evaluation rather than merely waste memory.
     [Theory]
     [InlineData(Operation.Root, 1)]
-    [InlineData(Operation.AnalyticQuotient, 1)]
+    [InlineData(Operation.AnalyticQuotient, 0)]
     [InlineData(Operation.Add, 0)]
     [InlineData(Operation.Power, 0)]
     public void ScratchSpanCountMatchesTheOperation(Operation operation, int expected) =>
@@ -180,4 +180,81 @@ public sealed class OperationCatalogTests
     [InlineData(Operation.Abs, -3.0, 3.0)]
     public void UnaryKernelsComputeTheirOperation(Operation operation, double value, double expected) =>
         OperationCatalog.GetUnary(operation).Scalar(value).ShouldBe(expected);
+
+    [Fact]
+    public void Cube_SpanMatchesScalarAcrossValues()
+    {
+        double[] values = [-3.5, -1.0, -0.0, 0.0, 0.1, 1.3, 2.7, double.PositiveInfinity, double.NaN];
+        var spanResult = new double[values.Length];
+        var kernel = OperationCatalog.GetUnary(Operation.Cube);
+
+        kernel.Span(values, spanResult, default);
+
+        for (var i = 0; i < values.Length; i++)
+        {
+            var expected = kernel.Scalar(values[i]);
+            BitConverter.DoubleToInt64Bits(spanResult[i]).ShouldBe(BitConverter.DoubleToInt64Bits(expected));
+        }
+    }
+
+    [Fact]
+    public void AnalyticQuotient_AdjointAvoidsOverflowForExtremeFiniteValues()
+    {
+        var builder = new HEAL.HeuristicLib.Numerics.AutomaticDifferentiation.Builder();
+        var right = builder.Parameter();
+        var expr = builder.Multiply(
+            builder.Constant(1e-200),
+            builder.AnalyticQuotient(builder.Constant(1e308), right));
+        using var execution = builder.Build(expr).CreateExecution([], rowCount: 1);
+
+        var outputs = new double[1];
+        var jacobian = new double[1];
+        execution.EvaluateWithJacobian([2.0], outputs, jacobian);
+
+        var expected = -(((1e-200 * 1e308) * 2.0) / (Math.Sqrt(5.0) * 5.0));
+        double.IsFinite(jacobian[0]).ShouldBeTrue();
+        jacobian[0].ShouldBe(expected);
+    }
+
+    [Fact]
+    public void AnalyticQuotient_AdjointMatchesAllOperandShapes()
+    {
+        double[] x = [1.5, -2.0, 0.25, 3.0, -0.5, 4.0];
+        var builder = new HEAL.HeuristicLib.Numerics.AutomaticDifferentiation.Builder();
+        var input = builder.Input();
+        var p1 = builder.Parameter();
+        var p2 = builder.Parameter();
+
+        var ss = builder.AnalyticQuotient(p1, p2);
+        var vs = builder.AnalyticQuotient(builder.Add(input, p1), p2);
+        var sv = builder.AnalyticQuotient(p1, builder.Add(input, p2));
+        var vv = builder.AnalyticQuotient(builder.Add(input, p1), builder.Add(input, p2));
+        var program = builder.Build(builder.Add(builder.Add(ss, vs), builder.Add(sv, vv)));
+        using var execution = program.CreateExecution([x], x.Length);
+
+        var outputs = new double[x.Length];
+        var jacobian = new double[x.Length * 2];
+        double[] parameters = [1.7, -0.8];
+        execution.EvaluateWithJacobian(parameters, outputs, jacobian);
+
+        for (var row = 0; row < x.Length; row++)
+        {
+            var (g0, g1) = (0.0, 0.0);
+            AddAq(parameters[0], parameters[1], ref g0, ref g1);
+            AddAq(x[row] + parameters[0], parameters[1], ref g0, ref g1);
+            AddAq(parameters[0], x[row] + parameters[1], ref g0, ref g1);
+            AddAq(x[row] + parameters[0], x[row] + parameters[1], ref g0, ref g1);
+
+            jacobian[row].ShouldBe(g0, 1e-13);
+            jacobian[x.Length + row].ShouldBe(g1, 1e-13);
+        }
+
+        static void AddAq(double a, double b, ref double da, ref double db)
+        {
+            var onePlusB2 = 1.0 + (b * b);
+            var root = Math.Sqrt(onePlusB2);
+            da += 1.0 / root;
+            db -= (a * b) / (root * onePlusB2);
+        }
+    }
 }

@@ -14,7 +14,11 @@ public class MultiObjectiveTestFunctionProblem : RealVectorProblem<MultiObjectiv
         TestFunction = testFunction;
     }
 
-    public override ObjectiveVector Evaluate(RealVector solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default) => new(TestFunction.Evaluate(solution));
+    public override ObjectiveVector Evaluate(
+        RealVector solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default)
+    {
+        return new(TestFunction.Evaluate(solution).AsSpan());
+    }
 
     private static BoundedRealVectorSearchSpace CreateSearchSpace(IMultiObjectiveTestFunction testFunction) =>
         new(testFunction.Dimension, testFunction.Min, testFunction.Max);

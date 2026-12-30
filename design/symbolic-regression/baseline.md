@@ -2,7 +2,7 @@
 
 [Overview](README.md) · [Implementation plan](implementation.md#m1-freeze-the-scalar-reference) · [Performance reference](performance.md)
 
-Evidence for milestone 1, recorded on 30 December 2026 after merging `main` at `97947ee34` into this branch. The library is that of `main`, without changes. Later milestones compare against these fixtures, measurements and migration sites. Revision `d1f5a7343` holds the earlier record from before the merge.
+Evidence for milestone 1, recorded on 30 December 2026 after merging `main` at `97947ee34` into this branch. The library is that of `main`, without changes. Later milestones compare against these fixtures and migration sites. They compare costs with `main`, as [Expression core](expression-core.md#limits) explains. Revision `d1f5a7343` holds the earlier record from before the merge.
 
 | Environment | Value                                                                                         |
 | ----------- | --------------------------------------------------------------------------------------------- |

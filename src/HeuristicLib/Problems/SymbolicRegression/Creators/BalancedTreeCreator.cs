@@ -1,3 +1,4 @@
+using System.Buffers;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
@@ -57,72 +58,102 @@ public sealed record BalancedTreeCreator
         if (effectiveRequestedLength <= 0 || effectiveRequestedLength > maximumLength)
             throw new ArgumentOutOfRangeException(nameof(requestedLength));
 
-        var builder = new ExpressionTreeBuilder();
-        var currentLevel = new List<ExpressionTreeBuilder.Position> { builder.Root };
-        var nextLevel = new List<ExpressionTreeBuilder.Position>();
-        var depth = 1;
+        const int stackLevelCapacity = 128;
+        var initialCapacity = Math.Min(effectiveRequestedLength, stackLevelCapacity);
+        using var builder = new ExpressionTreeBuilder(initialCapacity, usePool: true);
 
-        // Pending positions already account for one terminal in the eventual tree.
-        var projectedLength = 1;
-        while (currentLevel.Count > 0)
+        Span<int> currentLevel = stackalloc int[stackLevelCapacity];
+        Span<int> nextLevel = stackalloc int[stackLevelCapacity];
+        int[]? rentedCurrent = null;
+        int[]? rentedNext = null;
+        try
         {
-            var position = TakeRandom(currentLevel, random);
-            var maximumArity = maximumLength - projectedLength;
+            currentLevel[0] = 0;
+            var currentCount = 1;
+            var nextCount = 0;
+            var depth = 1;
 
-            if (projectedLength >= effectiveRequestedLength || depth >= maximumDepth || maximumArity == 0 || !HasSymbolWithArity(searchSpace, 1, maximumArity))
+            // Pending positions already account for one terminal in the eventual tree.
+            var projectedLength = 1;
+            while (currentCount > 0)
             {
-                FillWithTerminal(builder, position, random, searchSpace);
-            }
-            else
-            {
-                var hasOtherExpandablePosition = currentLevel.Count > 0 || (depth + 1 < maximumDepth && nextLevel.Count > 0);
-                var allowTerminal = irregularity > 0.0 && hasOtherExpandablePosition && random.NextDouble() < irregularity;
-                var symbol = searchSpace.SelectSymbol(allowTerminal ? 0 : 1, maximumArity, random);
+                var slotIndex = TakeRandom(currentLevel, ref currentCount, random);
+                var maximumArity = maximumLength - projectedLength;
 
-                if (symbol.Arity == 0)
+                if (projectedLength >= effectiveRequestedLength
+                    || depth >= maximumDepth
+                    || !searchSpace.HasNonTerminalWithMaxArity(maximumArity))
                 {
-                    builder.CompleteWithTerminal(position, symbol.CreateNode(random));
+                    FillWithTerminal(builder, slotIndex, random, searchSpace);
                 }
                 else
                 {
-                    var children = builder.Expand(position, symbol);
-                    projectedLength += children.Length;
-                    nextLevel.AddRange(children);
+                    var hasOtherExpandablePosition = currentCount > 0 || (depth + 1 < maximumDepth && nextCount > 0);
+                    var allowTerminal = irregularity > 0.0 && hasOtherExpandablePosition && random.NextDouble() < irregularity;
+                    var symbol = searchSpace.SelectSymbol(allowTerminal ? 0 : 1, maximumArity, random);
+
+                    if (symbol.Arity == 0)
+                    {
+                        builder.CompleteWithTerminal(slotIndex, symbol.CreateNode(random));
+                    }
+                    else
+                    {
+                        var firstChild = builder.ExpandRange(
+                            new ExpressionTreeBuilder.Position(builder, slotIndex), symbol, out var childCount);
+                        projectedLength += childCount;
+                        var required = checked(nextCount + childCount);
+                        if (required > nextLevel.Length)
+                        {
+                            var newCapacity = Math.Max(required, checked(nextLevel.Length * 2));
+                            var grown = ArrayPool<int>.Shared.Rent(newCapacity);
+                            nextLevel[..nextCount].CopyTo(grown);
+                            if (rentedNext is not null)
+                                ArrayPool<int>.Shared.Return(rentedNext);
+                            rentedNext = grown;
+                            nextLevel = grown;
+                        }
+
+                        for (var i = 0; i < childCount; i++)
+                            nextLevel[nextCount++] = firstChild + i;
+                    }
                 }
+
+                if (currentCount != 0)
+                    continue;
+
+                var tempSpan = currentLevel;
+                currentLevel = nextLevel;
+                nextLevel = tempSpan;
+                (rentedCurrent, rentedNext) = (rentedNext, rentedCurrent);
+                currentCount = nextCount;
+                nextCount = 0;
+                depth++;
             }
 
-            if (currentLevel.Count != 0)
-                continue;
-
-            currentLevel = nextLevel;
-            nextLevel = [];
-            depth++;
+            return builder.Build(random);
         }
-
-        return builder.Build(random);
+        finally
+        {
+            if (rentedCurrent is not null)
+                ArrayPool<int>.Shared.Return(rentedCurrent);
+            if (rentedNext is not null)
+                ArrayPool<int>.Shared.Return(rentedNext);
+        }
     }
 
-    private static ExpressionTreeBuilder.Position TakeRandom(List<ExpressionTreeBuilder.Position> positions, IRandomNumberGenerator random)
+    private static int TakeRandom(Span<int> positions, ref int count, IRandomNumberGenerator random)
     {
-        var index = random.NextInt(positions.Count);
+        var index = random.NextInt(count);
         var position = positions[index];
-        var lastIndex = positions.Count - 1;
-        positions[index] = positions[lastIndex];
-        positions.RemoveAt(lastIndex);
+        count--;
+        positions[index] = positions[count];
         return position;
     }
 
-    private static void FillWithTerminal(ExpressionTreeBuilder builder, ExpressionTreeBuilder.Position position, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
+    private static void FillWithTerminal(
+        ExpressionTreeBuilder builder, int slotIndex, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
     {
         var terminal = searchSpace.SelectSymbol(0, random).CreateNode(random);
-        builder.CompleteWithTerminal(position, terminal);
-    }
-
-    private static bool HasSymbolWithArity(ExpressionTreeSearchSpace searchSpace, int minimumArity, int maximumArity)
-    {
-        if (maximumArity < minimumArity)
-            return false;
-
-        return searchSpace.Symbols.Any(symbol => symbol.Arity >= minimumArity && symbol.Arity <= maximumArity);
+        builder.CompleteWithTerminal(slotIndex, terminal);
     }
 }

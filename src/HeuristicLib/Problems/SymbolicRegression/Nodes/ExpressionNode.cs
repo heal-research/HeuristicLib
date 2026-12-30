@@ -75,6 +75,7 @@ public abstract record ExpressionNode
     /// </exception>
     public abstract ExpressionNode GetChild(int index);
 
+    /// <summary>Returns a copy of the node with another child. It does not compare the children, which could be large.</summary>
     internal abstract ExpressionNode WithChild(int index, ExpressionNode replacement);
 
     /// <summary>Returns the node with all its children replaced, or this node if none of them is another object.</summary>

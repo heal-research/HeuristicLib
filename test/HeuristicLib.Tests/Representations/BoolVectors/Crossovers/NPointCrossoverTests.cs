@@ -79,4 +79,32 @@ public class NPointCrossoverTests
         NPointCrossover.Cross(first, second, new SequenceRandomNumberGenerator(draws), cuts).ToArray().ShouldBe(expected);
         NPointCrossover.Cross(second, first, new SequenceRandomNumberGenerator(draws), cuts).ToArray().ShouldBe(expected.Select(bit => !bit).ToArray());
     }
+
+    [Fact]
+    public void Cross_HandlesManyCutsBeyondStackAllocationBudget()
+    {
+        const int length = 400;
+        const int cuts = 5;
+        var first = new BoolVector(Enumerable.Repeat(false, length));
+        var second = new BoolVector(Enumerable.Repeat(true, length));
+
+        var child = NPointCrossover.Cross(first, second, RandomNumberGenerator.Create(17), cuts);
+
+        child.Count.ShouldBe(length);
+        child[0].ShouldBeFalse();
+        var transitions = Enumerable.Range(1, length - 1).Count(i => child[i] != child[i - 1]);
+        transitions.ShouldBe(cuts);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Cross_WhenSecondParentIsShorter_Throws(int cuts)
+    {
+        BoolVector first = [false, false, false, false, false, false];
+        BoolVector shorter = [true, true];
+
+        Should.Throw<ArgumentOutOfRangeException>(() =>
+            NPointCrossover.Cross(first, shorter, new SequenceRandomNumberGenerator(0.0, 0.5), cuts));
+    }
 }

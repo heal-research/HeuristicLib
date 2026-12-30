@@ -52,14 +52,14 @@ The results and their limits are recorded in [Expression core](expression-core.m
 - [ ] Bind typed overloads, promotions, broadcasting and reductions. Compile compact instructions and external functions. Reuse buffers within a call. Exercise conditional branches, concurrent execution and numerical failures.
 - [ ] Let a function written outside the library emit its own instructions, as `Symbols.Sigmoid` does, and state its complexity score. Agree on the API with the owner before implementing it.
 
-**Exit check.** The spectrum in [S2](acceptance.md#s2-constrained-composition) reduces per row. Shuffling or splitting rows leaves predictions unchanged after restoring order. Run the custom operation in S5 and a single integration step in S6. A copy of `Symbols.Sigmoid` written in a test project gives the same results, derivatives and complexity score. Compare compile and interpret costs with the starting version of M2, because [compile used up its budget there](expression-core.md#speed). Bound the [expanded size of nested definitions](expression-core.md#limits).
+**Exit check.** The spectrum in [S2](acceptance.md#s2-constrained-composition) reduces per row. Shuffling or splitting rows leaves predictions unchanged after restoring order. Run the custom operation in S5 and a single integration step in S6. A copy of `Symbols.Sigmoid` written in a test project gives the same results, derivatives and complexity score. Compare compile and interpret costs with `main`, because [M2 used up the budget for compile](expression-core.md#starting-point-for-milestone-3). Bound the [expanded size of nested definitions](expression-core.md#limits).
 
 ## M4 Constrain creation and variation
 
 - [ ] Implement the [space, placement and builder](search.md). Combine result types, budgets, grammar membership and structural rules. Preserve the unrestricted path. Test correlated alternatives, rejection, undo and bounded failure.
 - [ ] Exercise Grow, Full, population scheduling, crossover, substitution, shrink, insertion, repair and stacked point preferences. Compare complete membership with every successful edit.
 
-**Exit check.** The log grammar in S2 accepts only variable arguments. No illegal point re-enters selection in S5. Compare ordinary creation, mutation and crossover with M1. Run the separate legacy grammar comparison for [#24](https://github.com/heal-research/HeuristicLib/issues/24) without editing legacy code.
+**Exit check.** The log grammar in S2 accepts only variable arguments. No illegal point re-enters selection in S5. Compare ordinary creation, mutation and crossover with `main`, because [M2 slightly exceeded the budget for creation](expression-core.md#starting-point-for-milestone-3). Run the separate legacy grammar comparison for [#24](https://github.com/heal-research/HeuristicLib/issues/24) without editing legacy code.
 
 ## M5 Bind templates and outputs
 
@@ -74,7 +74,7 @@ The results and their limits are recorded in [Expression core](expression-core.m
 - [ ] Add selected joint differentiation, bounded Levenberg–Marquardt and derivative-free coordinate search. Compare gradients with numerical references. Run an existing real-vector optimizer on the same selected residual problem through `ParameterFittingProblem`.
 - [ ] Verify categorical label permutations, missing levels, joint losses, constant-target policy and per-target prediction. Coordinate portable model identity and transforms with [#9](https://github.com/heal-research/HeuristicLib/issues/9).
 
-**Exit check.** The explicit route predicts −17 in S1. S3 fits one shared coordinate across calls. S4 reproduces all predictions without access to training rows. Compare evaluation and the complete GA run with M1.
+**Exit check.** The explicit route predicts −17 in S1. S3 fits one shared coordinate across calls. S4 reproduces all predictions without access to training rows. Compare evaluation and the complete GA run with `main`.
 
 ## M7 Check dimensions and behavior
 

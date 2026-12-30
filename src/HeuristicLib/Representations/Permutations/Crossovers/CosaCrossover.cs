@@ -23,17 +23,33 @@ public record CosaCrossover : SingleCandidateCrossover<Permutation>
         if (parent1.Count < 2)
             return parent1;
 
-        var length = parent1.Count;
+        var p1 = parent1.AsSpan();
+        var p2 = parent2.AsSpan();
+        var length = p1.Length;
         var cut = random.NextInt(length);
-        var inverse1 = parent1.Inverse();
-        var inverse2 = parent2.Inverse();
-        var start = (cut + 1) % length;
-        var successor = parent2[(inverse2[parent1[cut]] + 1) % length];
-        var end = inverse1[successor];
-        var count = (end - start + length) % length + 1;
-        int[] result = [.. parent1];
+        var start = cut + 1;
+        if (start == length)
+            start = 0;
+
+        var posInP2 = p2.IndexOf(p1[cut]) + 1;
+        if (posInP2 == length)
+            posInP2 = 0;
+        var successor = p2[posInP2];
+        var end = p1.IndexOf(successor);
+        var count = ((end - start + length) % length) + 1;
+
+        var result = parent1.ToArray();
+        var left = start;
+        var right = end;
         for (var offset = 0; offset < count; offset++)
-            result[(start + offset) % length] = parent1[(start + count - 1 - offset) % length];
+        {
+            result[left] = p1[right];
+            if (++left == length)
+                left = 0;
+            if (--right < 0)
+                right = length - 1;
+        }
+
         return Permutation.FromOwnedArray(result);
     }
 }

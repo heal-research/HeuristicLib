@@ -72,6 +72,11 @@ internal static class OperationCatalog
         return ref InfoByOperation[(int)operation];
     }
 
+    internal static ref readonly NumericOperationInfo GetInfoUnchecked(Operation operation)
+    {
+        return ref InfoByOperation[(int)operation];
+    }
+
     public static bool TryGetInfo(Operation operation, out NumericOperationInfo info)
     {
         if (!IsDeclared(operation))
@@ -93,12 +98,22 @@ internal static class OperationCatalog
         return ref UnaryByOperation[(int)operation];
     }
 
+    internal static ref readonly UnaryOperationKernels GetUnaryUnchecked(Operation operation)
+    {
+        return ref UnaryByOperation[(int)operation];
+    }
+
     /// <exception cref="ArgumentException"><paramref name="operation"/> is not a binary operation.</exception>
     public static ref readonly BinaryOperationKernels GetBinary(Operation operation)
     {
         if (GetInfo(operation).Arity != 2)
             throw new ArgumentException($"Operation {operation} is not a binary operation.", nameof(operation));
 
+        return ref BinaryByOperation[(int)operation];
+    }
+
+    internal static ref readonly BinaryOperationKernels GetBinaryUnchecked(Operation operation)
+    {
         return ref BinaryByOperation[(int)operation];
     }
 

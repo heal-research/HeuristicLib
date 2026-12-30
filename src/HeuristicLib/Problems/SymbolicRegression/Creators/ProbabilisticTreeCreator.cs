@@ -1,3 +1,4 @@
+using System.Buffers;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
@@ -52,80 +53,93 @@ public sealed record ProbabilisticTreeCreator
         if (effectiveRequestedLength <= 0 || effectiveRequestedLength > maximumLength)
             throw new ArgumentOutOfRangeException(nameof(requestedLength));
 
-        var builder = new ExpressionTreeBuilder();
-        var root = builder.Root;
-        if (effectiveRequestedLength == 1 || maximumDepth == 1 || !HasSymbolWithArity(searchSpace, 1, maximumLength - 1))
+        if (effectiveRequestedLength == 1 || maximumDepth == 1 || !searchSpace.HasNonTerminalWithMaxArity(maximumLength - 1))
+            return ExpressionTree.FromNode(searchSpace.SelectSymbol(0, random).CreateNode(random), random);
+
+        const int stackExtensionCapacity = 64;
+        var initialCapacity = Math.Min(effectiveRequestedLength, 128);
+        using var builder = new ExpressionTreeBuilder(initialCapacity, usePool: true);
+        var rootSymbol = searchSpace.SelectSymbol(1, maximumLength - 1, random);
+        var rootFirstChild = builder.ExpandRange(builder.Root, rootSymbol, out var rootChildCount);
+
+        Span<ExtensionPoint> extensionPoints = stackalloc ExtensionPoint[stackExtensionCapacity];
+        ExtensionPoint[]? rentedPoints = null;
+        try
         {
-            FillWithTerminal(builder, root, random, searchSpace);
-            return builder.Build(random);
-        }
-
-        var rootChildren = Expand(builder, root, random, searchSpace, maximumLength - 1);
-        var extensionPoints = new List<ExtensionPoint>(rootChildren.Length);
-        AddChildren(extensionPoints, rootChildren, depth: 2);
-
-        // Every open position will eventually become at least one terminal node.
-        var projectedLength = 1 + extensionPoints.Count;
-        while (extensionPoints.Count > 0 && projectedLength < effectiveRequestedLength)
-        {
-            var extension = TakeRandom(extensionPoints, random);
-            var maximumArity = maximumLength - projectedLength;
-
-            if (extension.Depth >= maximumDepth || maximumArity == 0 || !HasSymbolWithArity(searchSpace, 1, maximumArity))
+            if (rootChildCount > extensionPoints.Length)
             {
-                FillWithTerminal(builder, extension.Position, random, searchSpace);
-                continue;
+                rentedPoints = ArrayPool<ExtensionPoint>.Shared.Rent(rootChildCount);
+                extensionPoints = rentedPoints;
             }
 
-            var children = Expand(builder, extension.Position, random, searchSpace, maximumArity);
-            projectedLength += children.Length;
-            AddChildren(extensionPoints, children, extension.Depth + 1);
-        }
+            var extensionCount = 0;
+            for (var i = 0; i < rootChildCount; i++)
+                extensionPoints[extensionCount++] = new ExtensionPoint(rootFirstChild + i, Depth: 2);
 
-        while (extensionPoints.Count > 0)
+            // Every open position will eventually become at least one terminal node.
+            var projectedLength = 1 + extensionCount;
+            while (extensionCount > 0 && projectedLength < effectiveRequestedLength)
+            {
+                var extension = TakeRandom(extensionPoints, ref extensionCount, random);
+                var maximumArity = maximumLength - projectedLength;
+
+                if (extension.Depth >= maximumDepth || !searchSpace.HasNonTerminalWithMaxArity(maximumArity))
+                {
+                    FillWithTerminal(builder, extension.SlotIndex, random, searchSpace);
+                    continue;
+                }
+
+                var symbol = searchSpace.SelectSymbol(1, maximumArity, random);
+                var firstChild = builder.ExpandRange(
+                    new ExpressionTreeBuilder.Position(builder, extension.SlotIndex), symbol, out var childCount);
+                projectedLength += childCount;
+                var required = checked(extensionCount + childCount);
+                if (required > extensionPoints.Length)
+                {
+                    var newCapacity = Math.Max(required, checked(extensionPoints.Length * 2));
+                    var grown = ArrayPool<ExtensionPoint>.Shared.Rent(newCapacity);
+                    extensionPoints[..extensionCount].CopyTo(grown);
+                    if (rentedPoints is not null)
+                        ArrayPool<ExtensionPoint>.Shared.Return(rentedPoints);
+                    rentedPoints = grown;
+                    extensionPoints = grown;
+                }
+
+                var childDepth = extension.Depth + 1;
+                for (var i = 0; i < childCount; i++)
+                    extensionPoints[extensionCount++] = new ExtensionPoint(firstChild + i, childDepth);
+            }
+
+            while (extensionCount > 0)
+            {
+                var extension = TakeRandom(extensionPoints, ref extensionCount, random);
+                FillWithTerminal(builder, extension.SlotIndex, random, searchSpace);
+            }
+
+            return builder.Build(random);
+        }
+        finally
         {
-            var extension = TakeRandom(extensionPoints, random);
-            FillWithTerminal(builder, extension.Position, random, searchSpace);
+            if (rentedPoints is not null)
+                ArrayPool<ExtensionPoint>.Shared.Return(rentedPoints);
         }
-
-        return builder.Build(random);
     }
 
-    private static ExpressionTreeBuilder.Position[] Expand(ExpressionTreeBuilder builder, ExpressionTreeBuilder.Position position, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int maximumArity)
-    {
-        var symbol = searchSpace.SelectSymbol(1, maximumArity, random);
-        return builder.Expand(position, symbol);
-    }
-
-    private static void FillWithTerminal(ExpressionTreeBuilder builder, ExpressionTreeBuilder.Position position, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
+    private static void FillWithTerminal(
+        ExpressionTreeBuilder builder, int slotIndex, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
     {
         var terminal = searchSpace.SelectSymbol(0, random).CreateNode(random);
-        builder.CompleteWithTerminal(position, terminal);
+        builder.CompleteWithTerminal(slotIndex, terminal);
     }
 
-    private static void AddChildren(List<ExtensionPoint> extensionPoints, ExpressionTreeBuilder.Position[] children, int depth)
+    private static ExtensionPoint TakeRandom(Span<ExtensionPoint> extensionPoints, ref int count, IRandomNumberGenerator random)
     {
-        for (var i = 0; i < children.Length; i++)
-            extensionPoints.Add(new ExtensionPoint(children[i], depth));
-    }
-
-    private static ExtensionPoint TakeRandom(List<ExtensionPoint> extensionPoints, IRandomNumberGenerator random)
-    {
-        var index = random.NextInt(extensionPoints.Count);
+        var index = random.NextInt(count);
         var extension = extensionPoints[index];
-        var lastIndex = extensionPoints.Count - 1;
-        extensionPoints[index] = extensionPoints[lastIndex];
-        extensionPoints.RemoveAt(lastIndex);
+        count--;
+        extensionPoints[index] = extensionPoints[count];
         return extension;
     }
 
-    private static bool HasSymbolWithArity(ExpressionTreeSearchSpace searchSpace, int minimumArity, int maximumArity)
-    {
-        if (maximumArity < minimumArity)
-            return false;
-
-        return searchSpace.Symbols.Any(symbol => symbol.Arity >= minimumArity && symbol.Arity <= maximumArity);
-    }
-
-    private readonly record struct ExtensionPoint(ExpressionTreeBuilder.Position Position, int Depth);
+    private readonly record struct ExtensionPoint(int SlotIndex, int Depth);
 }

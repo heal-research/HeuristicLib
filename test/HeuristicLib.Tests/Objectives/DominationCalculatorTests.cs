@@ -44,4 +44,38 @@ public class DominationCalculatorTests
         fronts.ShouldHaveSingleItem().ShouldBe(best);
         ranks.ShouldBe([0, 0, 0]);
     }
+
+    [Fact]
+    public void CalculateFrontIndices_LeavesUncollectedCandidatesWithNegativeRank()
+    {
+        var population = Enumerable.Range(0, 5)
+            .Select(i => EvaluatedCandidate.From(i, new ObjectiveVector(i)))
+            .ToArray();
+
+        var fronts = DominationCalculator.CalculateFrontIndices(
+            population, SingleObjective.Minimize, out var ranks, dominateOnEqualQualities: true, maxCount: 2);
+
+        fronts.Count.ShouldBe(2);
+        ranks.ShouldBe([0, 1, -1, -1, -1]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CalculateBestParetoFront_MatchesFirstFrontOfCalculateAllParetoFronts(bool dominateOnEquals)
+    {
+        var rng = RandomNumberGenerator.Create(777);
+        var objective = MultiObjective.Minimize(3);
+        var population = Enumerable.Range(0, 60)
+            .Select(i => EvaluatedCandidate.From(i, new ObjectiveVector(
+                i % 15 == 0 ? double.NaN : rng.NextInt(0, 6),
+                rng.NextInt(0, 6),
+                rng.NextInt(0, 6))))
+            .ToArray();
+
+        var best = DominationCalculator.CalculateBestParetoFront(population, objective, dominateOnEquals);
+        var all = DominationCalculator.CalculateAllParetoFronts(population, objective, out _, dominateOnEquals);
+
+        best.ShouldBe(all[0]);
+    }
 }

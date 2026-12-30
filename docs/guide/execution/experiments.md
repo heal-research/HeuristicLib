@@ -12,13 +12,13 @@ The cookbook runs the four-dimensional Rastrigin problem 20 times with seed `999
 
 ```text
 trials:  20
-best:    0.0004
-median:  0.0033
-worst:   2.9861
-reached below 0.01: 11 of 20
+best:    0.0003
+median:  0.0068
+worst:   1.9929
+reached below 0.01: 12 of 20
 ```
 
-Nine trials missed the target. Seven stopped near the local minimum at 0.995. The best score alone hides this risk.
+Eight trials missed the target. Seven stopped near the local minimum at 0.995. The best score alone hides this risk.
 
 ## Explore a parameter grid
 
@@ -46,11 +46,11 @@ Group trials by population size and mutation rate. Compare the median final scor
 
 ```text
 population  mutation   median      best
-        50       0.1   0.9979    0.0023
-        50       0.3   0.9957    0.0000
-       100       0.1   0.9983    0.0015
-       100       0.3   0.0001    0.0000
-       200       0.1   0.0009    0.0006
+        50       0.1   2.0013    0.0016
+        50       0.3   1.9900    0.0000
+       100       0.1   0.9953    0.0024
+       100       0.3   0.9950    0.0000
+       200       0.1   0.0001    0.0001
        200       0.3   0.0000    0.0000
 ```
 
@@ -61,11 +61,11 @@ import grid from "../../.vitepress/figures/experiments-grid";
 
 <ExperimentGrid v-bind="grid">
 
-Each dot represents one trial. With 200 candidates, four of five trials at each rate finish within 0.002 of the optimum.
+Each dot represents one trial. With 200 candidates, nine of ten trials finish within 0.002 of the optimum.
 
 </ExperimentGrid>
 
-At population 100 the medians differ sharply (0.998 versus 0.0001), yet only two trials at rate 0.1 and three at rate 0.3 came close to the optimum. Repeat more often before ranking the rates.
+At population 100 both medians lie at the local minimum near 0.995, yet two of five trials at each rate came close to the optimum. One more such trial would have moved a median close to zero. Repeat more often before ranking the rates.
 
 ## Combine grids
 
@@ -103,7 +103,7 @@ For a dashboard that can skip intermediate values, use `StartTrials` with `Trace
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-monitor-trials{csharp}
 
-`Latest` is null until a trial records its first observation. Each reading pairs a value with its own iteration number. Trials can be at different iterations when you read them.
+`Latest` is null until a trial records its first observation. Each reading pairs a value with its own iteration number. Trials can be at different iterations when you read them. When the whole search state is enough, read `trial.Run.LastState` without an analyzer.
 
 ## Pause or cancel an experiment
 
@@ -128,7 +128,7 @@ Let the experiment start its trials. If you start a trial directly before the ex
 
 `Stream` and `StartTrials` resolve all executors first. The first stream read reserves the experiment. Trials are reserved on start. Only one consumer can run the experiment. `StartTrials` returns immediately with thread-pool tasks.
 
-A failed trial leaves other trials free to finish. Failures survive pauses. `Stream` and `Complete` throw `AggregateException` in trial order at the end. `StartTrials` reports `ExperimentTrialException` per failed task. Cancellation takes precedence over cleanup failures, cancels active and queued tasks and raises `OperationCanceledException` for stream or completion callers.
+A failed trial leaves other trials free to finish. Failures survive pauses. `Stream` and `Complete` throw `AggregateException` in trial order at the end. `StartTrials` reports `ExperimentTrialException` per failed task. Cancellation takes precedence over cleanup failures, cancels active and queued tasks and raises `OperationCanceledException` for stream or completion callers. After a cancellation, `trial.Run.LastState` still holds the last state of each trial that yielded one, and `trial.Run.Failure` the exception of a trial whose run failed.
 
 Failed and canceled experiments cannot resume. Completed experiments stream nothing and return their final states again from `StartTrials` or `Complete`.
 :::

@@ -51,4 +51,28 @@ public sealed class ExpressionTreeBuilderTests
         Should.Throw<ArgumentException>(() =>
             second.Expand(first.Root, Symbols.Negation));
     }
+
+    [Fact]
+    public void PooledBuilder_GrowsBeyondInitialCapacityAndDisposesCleanly()
+    {
+        var random = RandomNumberGenerator.Create(99);
+        var variable = Symbols.Variable(["x0"]);
+        ExpressionTree expression;
+        using (var builder = new ExpressionTreeBuilder(initialCapacity: 2, usePool: true))
+        {
+            var current = builder.Root;
+            for (var i = 0; i < 40; i++)
+            {
+                var firstChild = builder.ExpandRange(current, Symbols.Addition, out var childCount);
+                childCount.ShouldBe(2);
+                builder.CompleteWithTerminal(firstChild, variable.CreateNode(random));
+                current = new ExpressionTreeBuilder.Position(builder, firstChild + 1);
+            }
+
+            builder.CompleteWithTerminal(current, variable.CreateNode(random));
+            expression = builder.Build(random);
+        }
+
+        expression.Length.ShouldBe(81);
+    }
 }

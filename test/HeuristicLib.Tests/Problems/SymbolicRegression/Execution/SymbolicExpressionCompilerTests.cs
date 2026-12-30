@@ -189,6 +189,103 @@ public sealed class SymbolicExpressionCompilerTests
         payloadIndices.ShouldBe([0, 0]);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void RetainedEmitter_RejectsAllMethodsAfterCompilationEnds(bool failCompilation, bool insideFunction)
+    {
+        IExpressionEmitter? captured = null;
+        var symbol = new CapturingSymbol(emitter => captured = emitter, failCompilation);
+        var function = Symbols.Define("function", x => Apply(symbol, 0.0, x));
+        var tree = (insideFunction ? function.Call(Constant(1.0)) : Apply(symbol, 0.0, Constant(1.0))).Build();
+
+        if (failCompilation)
+            Should.Throw<InvalidOperationException>(() => tree.Compile());
+        else
+            tree.Compile().ShouldNotBeNull();
+
+        captured.ShouldNotBeNull();
+        Should.Throw<InvalidOperationException>(() => captured.EmitConstant(1.0));
+        Should.Throw<InvalidOperationException>(() => captured.EmitVariable("x0"));
+        Should.Throw<InvalidOperationException>(() => captured.EmitOperation(Operation.Negate));
+        Should.Throw<InvalidOperationException>(() => captured.EmitChild(0));
+
+        var bodyWasCompiled = false;
+        var body = Apply(new CapturingSymbol(_ => bodyWasCompiled = true, ThrowDuringEmit: false), 0.0, Constant(1.0)).Build().Root;
+        var internalEmitter = captured.ShouldBeAssignableTo<ISymbolEmitter>().ShouldNotBeNull();
+        Should.Throw<InvalidOperationException>(() => internalEmitter.EmitParameter(1.0));
+        Should.Throw<InvalidOperationException>(() => internalEmitter.EmitSharedParameter("a")).Message.ShouldContain("while compiling"); // not that the name is unknown
+        Should.Throw<InvalidOperationException>(() => internalEmitter.EmitLocalParameter(0));
+        Should.Throw<InvalidOperationException>(() => internalEmitter.EmitArgument(0));
+        Should.Throw<InvalidOperationException>(() => internalEmitter.EmitBody(body, []));
+        Should.Throw<InvalidOperationException>(() => internalEmitter.EmitNestedBody(body, 0));
+        bodyWasCompiled.ShouldBeFalse();
+    }
+
+    // The buffers start at the size of the tree, which has only 21 nodes here.
+    [Theory]
+    [InlineData(false, 1799)] // per term an input, two constants and two operations, and 299 additions of the terms
+    [InlineData(true, 1197)] // 300 inputs, 299 constants, as the first one is 1, 299 multiplications and 299 additions
+    public void Compile_AFunctionMuchLongerThanItsTree_KeepsTheWholeFormula(bool optimize, int expectedLength)
+    {
+        var function = Symbols.Define("weightedSum", 20, inputs =>
+        {
+            var terms = Enumerable.Range(0, 300).Select(i => inputs[i % 20] * (Constant((double)i) + Constant(1.0))).ToArray();
+            return terms[..^1].Reverse().Aggregate(terms[^1], (sum, term) => term + sum);
+        });
+        var tree = function.Call([.. Enumerable.Range(0, 20).Select(i => Variable($"x{i}"))]).Build();
+        var frame = new DataFrame([.. Enumerable.Range(0, 20).Select(i => Series<double>.FromOwnedArray($"x{i}", [i + 1.0]))]);
+
+        var compiled = tree.Compile(optimize);
+
+        tree.Length.ShouldBe(21);
+        compiled.Length.ShouldBe(expectedLength);
+        compiled.VariableReferenceCount.ShouldBe(20);
+        // The inputs 1 to 20 repeat 15 times: the sum of j * (20q + j) is 20 * 105 * 210 + 15 * 2870.
+        ExpressionInterpreter.Interpret(compiled, frame).ShouldBe([484_050.0]);
+    }
+
+    [Fact]
+    public void Compile_AfterASymbolReplacedAFailedArgument_ReadsTheParametersOfTheSameFunction()
+    {
+        var failing = new CapturingSymbol(_ => { }, ThrowDuringEmit: true);
+        var function = Symbols.Define("function", x => Apply(new FallbackSymbol(), 5.0, x) + Parameter("a", 1.0));
+
+        function.Call(Apply(failing, 0.0, Constant(2.0))).Build().EvaluateSingleRow().ShouldBe(6.0);
+    }
+
+    [Theory]
+    [InlineData(15)]
+    [InlineData(16)]
+    [InlineData(17)]
+    public async Task Compile_HandlesVariablesAcrossLinearToDictionaryThresholdWithRollback(int variableCount)
+    {
+        var draft = Constant(0.0) + Variable("x0");
+        for (var i = 1; i < variableCount; i++)
+            draft += Variable($"x{i}");
+        // Add an extra constant-folded term and repeated variable to trigger rollback and variable compaction.
+        draft += (Constant(1.0) + Constant(2.0)) + Variable("x0");
+
+        var compiled = draft.Build().Compile(optimize: true);
+        compiled.VariableReferenceCount.ShouldBe(variableCount);
+        compiled.GetHashCode().ShouldBe(compiled.GetHashCode());
+
+        var series = Enumerable.Range(0, variableCount)
+            .Select(i => Series<double>.FromOwnedArray($"x{i}", [i + 1.0, (i + 1.0) * 2.0]))
+            .ToArray();
+        var frame = new DataFrame(series);
+        var expectedRow0 = 3.0 + 1.0 + Enumerable.Range(1, variableCount).Sum();
+        var expectedRow1 = 3.0 + 2.0 + (2.0 * Enumerable.Range(1, variableCount).Sum());
+
+        var token = TestContext.Current.CancellationToken;
+        var tasks = Enumerable.Range(0, 4).Select(_ => Task.Run(
+            () => ExpressionInterpreter.Interpret(compiled, frame), token)).ToArray();
+        foreach (var result in await Task.WhenAll(tasks))
+            result.ShouldBe([expectedRow0, expectedRow1]);
+    }
+
     private static double[] GetConstants(CompiledExpression expression)
     {
         var constants = new List<double>();
@@ -210,6 +307,37 @@ public sealed class SymbolicExpressionCompilerTests
             emitter.EmitChild(0);
             emitter.EmitConstant(node.Value);
             emitter.EmitOperation(Operation.Multiply);
+        }
+    }
+
+    private sealed record FallbackSymbol() : Symbol<double>("fallback", 1)
+    {
+        protected override double CreateValue(IRandomNumberGenerator random) => 0.0;
+
+        protected override void Emit(ExpressionNode<double> node, IExpressionEmitter emitter)
+        {
+            try
+            {
+                emitter.EmitChild(0);
+            }
+            catch (InvalidOperationException)
+            {
+                emitter.EmitConstant(node.Value);
+            }
+        }
+    }
+
+    private sealed record CapturingSymbol(Action<IExpressionEmitter> Capture, bool ThrowDuringEmit)
+        : Symbol<double>("capture", 1)
+    {
+        protected override double CreateValue(IRandomNumberGenerator random) => 0.0;
+
+        protected override void Emit(ExpressionNode<double> node, IExpressionEmitter emitter)
+        {
+            Capture(emitter);
+            if (ThrowDuringEmit)
+                throw new InvalidOperationException("Simulated emission failure.");
+            emitter.EmitChild(0);
         }
     }
 }

@@ -56,14 +56,19 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
     /// <exception cref="ArgumentException">The nodes declare a named parameter in different ways.</exception>
     public static ExpressionTree FromNode(ExpressionNode root, IRandomNumberGenerator random, ExpressionTree? source = null)
     {
-        if (!root.HasSharedParameters)
-            return new ExpressionTree(root);
+        return root.HasSharedParameters
+            ? new ExpressionTree(root, StartSharedParameters(root, random, source))
+            : new ExpressionTree(root);
+    }
 
+    // A method of its own, because the lambda expression costs an allocation even where it is not used.
+    private static SharedParameters StartSharedParameters(ExpressionNode root, IRandomNumberGenerator random, ExpressionTree? source)
+    {
         var known = source is null ? default : source.SharedParameters;
-        return new ExpressionTree(root, SharedParameters.Create(root, declaration =>
+        return SharedParameters.Create(root, declaration =>
             known.TryGet(declaration.ParameterName, out var parameter) && parameter.Declaration.Equals(declaration)
                 ? parameter.Value
-                : declaration.CreateInitialNumber(random)));
+                : declaration.CreateInitialNumber(random));
     }
 
     public ExpressionNode Root { get; }

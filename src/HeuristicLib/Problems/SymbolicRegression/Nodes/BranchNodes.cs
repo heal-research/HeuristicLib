@@ -22,9 +22,7 @@ internal sealed record UnaryFunctionNode : ExpressionNode
         if (index != 0)
             throw new ArgumentOutOfRangeException(nameof(index));
 
-        return child.Equals(replacement)
-            ? this
-            : new UnaryFunctionNode(Symbol, replacement);
+        return new UnaryFunctionNode(Symbol, replacement);
     }
 
     internal override ExpressionNode WithChildren(ReadOnlySpan<ExpressionNode> children)
@@ -61,9 +59,7 @@ internal sealed record BinaryFunctionNode : ExpressionNode
     {
         return index switch
         {
-            0 when left.Equals(replacement) => this,
             0 => new BinaryFunctionNode(Symbol, replacement, right),
-            1 when right.Equals(replacement) => this,
             1 => new BinaryFunctionNode(Symbol, left, replacement),
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         };
@@ -90,7 +86,7 @@ internal sealed record NaryFunctionNode : ExpressionNode
     public override ExpressionNode GetChild(int index) => children.GetChild(index);
 
     internal override ExpressionNode WithChild(int index, ExpressionNode replacement) =>
-        children.TryReplaceChild(index, replacement, out var changed) ? new NaryFunctionNode(Symbol, changed) : this;
+        new NaryFunctionNode(Symbol, children.ReplaceChild(index, replacement));
 
     internal override ExpressionNode WithChildren(ReadOnlySpan<ExpressionNode> children) =>
         this.children.TryReplaceChildren(children, out var changed) ? new NaryFunctionNode(Symbol, changed) : this;
@@ -110,7 +106,7 @@ internal sealed record BranchValueNode<TNodeValue> : ExpressionNode<TNodeValue>
     public override ExpressionNode GetChild(int index) => children.GetChild(index);
 
     internal override ExpressionNode WithChild(int index, ExpressionNode replacement) =>
-        children.TryReplaceChild(index, replacement, out var changed) ? new BranchValueNode<TNodeValue>(Symbol, Value, changed) : this;
+        new BranchValueNode<TNodeValue>(Symbol, Value, children.ReplaceChild(index, replacement));
 
     internal override ExpressionNode WithChildren(ReadOnlySpan<ExpressionNode> children) =>
         this.children.TryReplaceChildren(children, out var changed) ? new BranchValueNode<TNodeValue>(Symbol, Value, changed) : this;
@@ -136,7 +132,7 @@ internal sealed record ParameterizedFunctionNode : ExpressionNode
     public override ExpressionNode GetChild(int index) => children.GetChild(index);
 
     internal override ExpressionNode WithChild(int index, ExpressionNode replacement) =>
-        children.TryReplaceChild(index, replacement, out var changed) ? new ParameterizedFunctionNode(Symbol, changed, LocalValues) : this;
+        new ParameterizedFunctionNode(Symbol, children.ReplaceChild(index, replacement), LocalValues);
 
     internal override ExpressionNode WithChildren(ReadOnlySpan<ExpressionNode> children) =>
         this.children.TryReplaceChildren(children, out var changed) ? new ParameterizedFunctionNode(Symbol, changed, LocalValues) : this;
@@ -170,15 +166,8 @@ internal static class ChildArrayExtensions
             return children[index];
         }
 
-        internal bool TryReplaceChild(int index, ExpressionNode replacement, out ImmutableArray<ExpressionNode> changed)
-        {
-            changed = children.AsImmutableArray();
-            if (children.GetChild(index).Equals(replacement))
-                return false;
-
-            changed = changed.SetItem(index, replacement);
-            return true;
-        }
+        internal ImmutableArray<ExpressionNode> ReplaceChild(int index, ExpressionNode replacement) =>
+            children.AsImmutableArray().SetItem(index, replacement);
 
         internal bool TryReplaceChildren(ReadOnlySpan<ExpressionNode> replacements, out ImmutableArray<ExpressionNode> changed)
         {

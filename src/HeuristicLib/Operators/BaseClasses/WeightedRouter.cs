@@ -34,9 +34,12 @@ public sealed class WeightedRouter<TChoice>
     /// <remarks>The handler receives a choice, the inputs of its batch and the random source of that batch.</remarks>
     public IReadOnlyList<TOutput> Route<TInput, TOutput>(IReadOnlyList<TInput> inputs, IRandomNumberGenerator random, Func<TChoice, IReadOnlyList<TInput>, IRandomNumberGenerator, IReadOnlyList<TOutput>> handle)
     {
-        var assignments = Assign(inputs.Count, random);
         if (inputs.Count == 0)
             return [];
+        if (sampler.TryGetConstantIndex(out var constantChoice))
+            return CheckCount(handle(choices[constantChoice], inputs, random), inputs.Count);
+
+        var assignments = Assign(inputs.Count, random);
         if (IsSingleChoice(assignments))
             return CheckCount(handle(choices[assignments[0]], inputs, random), inputs.Count);
 
@@ -62,9 +65,17 @@ public sealed class WeightedRouter<TChoice>
     public IReadOnlyList<TOutput> Route<TOutput>(int count, IRandomNumberGenerator random, Func<TChoice, IReadOnlyList<int>, IRandomNumberGenerator, IReadOnlyList<TOutput>> handle)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
-        var assignments = Assign(count, random);
         if (count == 0)
             return [];
+        if (sampler.TryGetConstantIndex(out var constantChoice))
+        {
+            var allPositions = new int[count];
+            for (var i = 0; i < count; i++)
+                allPositions[i] = i;
+            return CheckCount(handle(choices[constantChoice], allPositions, random), count);
+        }
+
+        var assignments = Assign(count, random);
 
         var positions = GroupByChoice(assignments, out var batchStarts);
         if (IsSingleChoice(assignments))

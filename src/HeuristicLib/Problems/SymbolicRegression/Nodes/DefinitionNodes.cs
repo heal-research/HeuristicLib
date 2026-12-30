@@ -38,7 +38,7 @@ internal sealed record NestedFunctionNode : ExpressionNode
     public override ExpressionNode GetChild(int index) => children.GetChild(index);
 
     internal override ExpressionNode WithChild(int index, ExpressionNode replacement) =>
-        children.TryReplaceChild(index, replacement, out var changed) ? new NestedFunctionNode(Symbol, changed, FirstSlot) : this;
+        new NestedFunctionNode(Symbol, children.ReplaceChild(index, replacement), FirstSlot);
 
     internal override ExpressionNode WithChildren(ReadOnlySpan<ExpressionNode> children) =>
         this.children.TryReplaceChildren(children, out var changed) ? new NestedFunctionNode(Symbol, changed, FirstSlot) : this;

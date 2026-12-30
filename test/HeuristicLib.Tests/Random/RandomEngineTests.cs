@@ -93,6 +93,18 @@ public sealed class RandomEngineTests
         Draws(random, 4).ShouldBe(Enumerable.Range(0, 4).Select(_ => engine.NextUInt64()));
     }
 
+    [Fact]
+    public void Default_MatchesExplicitPcg64DxsmProfileAcrossForks()
+    {
+        var customDefault = new RandomProfile(new SplitMix64KeyCombiner(), static seed => new Pcg64DxsmEngine(seed));
+        var fast = RandomNumberGenerator.Create(42);
+        var generic = RandomNumberGenerator.Create(42UL, customDefault);
+
+        Draws(fast, 8).ShouldBe(Draws(generic, 8));
+        Draws(fast.Fork("Crossover").Fork(3), 8).ShouldBe(Draws(generic.Fork("Crossover").Fork(3), 8));
+        fast.Fork(99).NextDouble().ShouldBe(generic.Fork(99).NextDouble());
+    }
+
     // Batches fork a generator for every item, also for operations that draw nothing.
     [Fact]
     public void Engine_IsCreatedByTheFirstDrawOnly()

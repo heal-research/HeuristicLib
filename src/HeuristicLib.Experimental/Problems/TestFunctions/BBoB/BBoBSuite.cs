@@ -1,3 +1,4 @@
+using System.Buffers;
 using HEAL.HeuristicLib.RealVectors;
 
 namespace HEAL.HeuristicLib.TestFunctions.BBoB;
@@ -46,6 +47,8 @@ public static partial class BBoBSuite
     }
 
     // Each evaluation applies the transformations in the order of COCO's f_*_bbob_problem_allocate, outermost first.
+    // Rotated functions reject dimension > 44 in CreateRotationMatrix, so two stackalloc double[dimension] buffers
+    // use at most 704 bytes (within the 1024-byte StackAllocation budget).
     private static Func<RealVector, double> CreateEvaluation(int function, int dimension, int instance)
     {
         // f4 and f18 share the seeds of f3 and f17.
@@ -56,63 +59,126 @@ public static partial class BBoBSuite
         {
             case 1:
                 {
-                    var xOpt = CreateXOpt(dimension, seed);
-
-                    return x => Functions.FSphereRaw(x - xOpt) + fOpt;
-                }
-            case 2:
-                {
-                    var xOpt = CreateXOpt(dimension, seed);
-
-                    return x => Functions.FEllipsoidRaw((x - xOpt).Oscillate()) + fOpt;
-                }
-            case 3:
-                {
-                    var xOpt = CreateXOpt(dimension, seed);
-                    var conditioning = CreateConditioning(dimension, 10.0);
-
-                    return x => Functions.FRastriginRaw((x - xOpt).Oscillate().Asymmetrize(0.2) * conditioning) + fOpt;
-                }
-            case 4:
-                {
-                    var drawn = CreateXOpt(dimension, seed);
-                    var xOpt = new RealVector(drawn.Select((value, i) => i % 2 == 0 ? Math.Abs(value) : value));
-                    var conditioning = CreateConditioning(dimension, 10.0);
+                    var xOpt = CreateXOptArray(dimension, seed);
 
                     return x =>
                     {
-                        var z = (x - xOpt).Oscillate().SteepenPositiveEvenCoordinates() * conditioning;
+                        var sum = 0.0;
+                        for (var i = 0; i < dimension; i++)
+                        {
+                            var d = x[i] - xOpt[i];
+                            sum += d * d;
+                        }
 
-                        return Functions.FBuecheRastriginRaw(z) + fOpt + (100.0 * x.BoundaryPenalty());
+                        return sum + fOpt;
+                    };
+                }
+            case 2:
+                {
+                    var xOpt = CreateXOptArray(dimension, seed);
+
+                    return x =>
+                    {
+                        var rented = dimension <= 128 ? null : ArrayPool<double>.Shared.Rent(dimension);
+                        try
+                        {
+                            Span<double> z = rented is not null ? rented.AsSpan(0, dimension) : stackalloc double[dimension];
+                            Subtract(x, xOpt, z);
+                            OscillateInPlace(z);
+                            return Functions.FEllipsoidRaw(z) + fOpt;
+                        }
+                        finally
+                        {
+                            if (rented is not null)
+                                ArrayPool<double>.Shared.Return(rented);
+                        }
+                    };
+                }
+            case 3:
+                {
+                    var xOpt = CreateXOptArray(dimension, seed);
+                    var conditioning = CreateConditioningArray(dimension, 10.0);
+
+                    return x =>
+                    {
+                        var rented = dimension <= 128 ? null : ArrayPool<double>.Shared.Rent(dimension);
+                        try
+                        {
+                            Span<double> z = rented is not null ? rented.AsSpan(0, dimension) : stackalloc double[dimension];
+                            Subtract(x, xOpt, z);
+                            OscillateInPlace(z);
+                            AsymmetrizeInPlace(z, 0.2);
+                            MultiplyInPlace(z, conditioning);
+                            return Functions.FRastriginRaw(z) + fOpt;
+                        }
+                        finally
+                        {
+                            if (rented is not null)
+                                ArrayPool<double>.Shared.Return(rented);
+                        }
+                    };
+                }
+            case 4:
+                {
+                    var xOpt = CreateXOptArray(dimension, seed);
+                    for (var i = 0; i < dimension; i += 2)
+                        xOpt[i] = Math.Abs(xOpt[i]);
+                    var conditioning = CreateConditioningArray(dimension, 10.0);
+
+                    return x =>
+                    {
+                        var rented = dimension <= 128 ? null : ArrayPool<double>.Shared.Rent(dimension);
+                        try
+                        {
+                            Span<double> z = rented is not null ? rented.AsSpan(0, dimension) : stackalloc double[dimension];
+                            Subtract(x, xOpt, z);
+                            OscillateInPlace(z);
+                            SteepenPositiveEvenCoordinatesInPlace(z);
+                            MultiplyInPlace(z, conditioning);
+                            return Functions.FBuecheRastriginRaw(z) + fOpt + (100.0 * BoundaryPenalty(x));
+                        }
+                        finally
+                        {
+                            if (rented is not null)
+                                ArrayPool<double>.Shared.Return(rented);
+                        }
                     };
                 }
             case 5:
                 {
                     // The optimum is the corner of the domain in the orthant of the drawn point.
-                    double[] corner = [.. CreateXOpt(dimension, seed).Select(value => value < 0.0 ? -5.0 : 5.0)];
+                    var xOpt = CreateXOptArray(dimension, seed);
+                    var corner = new double[dimension];
+                    for (var i = 0; i < dimension; i++)
+                        corner[i] = xOpt[i] < 0.0 ? -5.0 : 5.0;
 
                     return x => Functions.FLinearSlopeRaw(x, corner) + fOpt;
                 }
             case 6:
                 {
-                    var xOpt = CreateXOpt(dimension, seed);
-                    var data = new FAttractiveSectorData([.. xOpt]);
+                    var xOpt = CreateXOptArray(dimension, seed);
+                    var data = new FAttractiveSectorData(xOpt);
                     var rotation1 = CreateRotationMatrix(dimension, seed + 1000000);
                     var rotation2 = CreateRotationMatrix(dimension, seed);
-                    var conditioning = CreateConditioning(dimension, 10.0);
+                    var conditioning = CreateConditioningArray(dimension, 10.0);
 
                     return x =>
                     {
-                        var z = ((x - xOpt).Rotate(rotation2) * conditioning).Rotate(rotation1);
+                        Span<double> a = stackalloc double[dimension];
+                        Span<double> b = stackalloc double[dimension];
+                        Subtract(x, xOpt, a);
+                        Rotate(a, rotation2, b);
+                        MultiplyInPlace(b, conditioning);
+                        Rotate(b, rotation1, a);
 
-                        return Math.Pow(OscillateValue(Functions.FAttractiveSectorRaw(z, data)), 0.9) + fOpt;
+                        return Math.Pow(OscillateValue(Functions.FAttractiveSectorRaw(a, data)), 0.9) + fOpt;
                     };
                 }
             case 7:
                 {
                     // The raw function already applies the transformations, the penalty and fopt.
                     var data = new FStepEllipsoidData(
-                        [.. CreateXOpt(dimension, seed)],
+                        CreateXOptArray(dimension, seed),
                         fOpt,
                         CreateRotationMatrix(dimension, seed + 1000000),
                         CreateRotationMatrix(dimension, seed));
@@ -121,109 +187,191 @@ public static partial class BBoBSuite
                 }
             case 8:
                 {
-                    var xOpt = 0.75 * CreateXOpt(dimension, seed);
+                    var xOpt = CreateXOptArray(dimension, seed);
+                    for (var i = 0; i < dimension; i++)
+                        xOpt[i] *= 0.75;
                     var factor = Math.Max(1.0, Math.Sqrt(dimension) / 8.0);
 
-                    return x => Functions.FRosenbrockRaw((factor * (x - xOpt)) + 1.0) + fOpt;
+                    return x =>
+                    {
+                        var rented = dimension <= 128 ? null : ArrayPool<double>.Shared.Rent(dimension);
+                        try
+                        {
+                            Span<double> z = rented is not null ? rented.AsSpan(0, dimension) : stackalloc double[dimension];
+                            for (var i = 0; i < dimension; i++)
+                                z[i] = (factor * (x[i] - xOpt[i])) + 1.0;
+
+                            return Functions.FRosenbrockRaw(z) + fOpt;
+                        }
+                        finally
+                        {
+                            if (rented is not null)
+                                ArrayPool<double>.Shared.Return(rented);
+                        }
+                    };
                 }
             case 9:
                 {
                     var rotation = CreateRotationMatrix(dimension, seed);
                     var factor = Math.Max(1.0, Math.Sqrt(dimension) / 8.0);
 
-                    return x => Functions.FRosenbrockRaw((factor * x.Rotate(rotation)) + 0.5) + fOpt;
+                    return x =>
+                    {
+                        Span<double> a = stackalloc double[dimension];
+                        Span<double> b = stackalloc double[dimension];
+                        CopyToSpan(x, a);
+                        Rotate(a, rotation, b);
+                        ScaleAndAddInPlace(b, factor, 0.5);
+
+                        return Functions.FRosenbrockRaw(b) + fOpt;
+                    };
                 }
             case 10:
                 {
-                    var xOpt = CreateXOpt(dimension, seed);
+                    var xOpt = CreateXOptArray(dimension, seed);
                     var rotation = CreateRotationMatrix(dimension, seed + 1000000);
 
-                    return x => Functions.FEllipsoidRaw((x - xOpt).Rotate(rotation).Oscillate()) + fOpt;
+                    return x =>
+                    {
+                        Span<double> a = stackalloc double[dimension];
+                        Span<double> b = stackalloc double[dimension];
+                        Subtract(x, xOpt, a);
+                        Rotate(a, rotation, b);
+                        OscillateInPlace(b);
+
+                        return Functions.FEllipsoidRaw(b) + fOpt;
+                    };
                 }
             case 11:
                 {
-                    var xOpt = CreateXOpt(dimension, seed);
+                    var xOpt = CreateXOptArray(dimension, seed);
                     var rotation = CreateRotationMatrix(dimension, seed + 1000000);
 
-                    return x => Functions.FDiscusRaw((x - xOpt).Rotate(rotation).Oscillate()) + fOpt;
+                    return x =>
+                    {
+                        Span<double> a = stackalloc double[dimension];
+                        Span<double> b = stackalloc double[dimension];
+                        Subtract(x, xOpt, a);
+                        Rotate(a, rotation, b);
+                        OscillateInPlace(b);
+
+                        return Functions.FDiscusRaw(b) + fOpt;
+                    };
                 }
             case 12:
                 {
                     // Unlike the other functions, f12 draws its optimum with the seed of the rotation.
-                    var xOpt = CreateXOpt(dimension, seed + 1000000);
+                    var xOpt = CreateXOptArray(dimension, seed + 1000000);
                     var rotation = CreateRotationMatrix(dimension, seed + 1000000);
 
                     return x =>
                     {
-                        var z = (x - xOpt).Rotate(rotation).Asymmetrize(0.5).Rotate(rotation);
+                        Span<double> a = stackalloc double[dimension];
+                        Span<double> b = stackalloc double[dimension];
+                        Subtract(x, xOpt, a);
+                        Rotate(a, rotation, b);
+                        AsymmetrizeInPlace(b, 0.5);
+                        Rotate(b, rotation, a);
 
-                        return Functions.FBentCigarRaw(z) + fOpt;
+                        return Functions.FBentCigarRaw(a) + fOpt;
                     };
                 }
             case 13:
                 {
-                    var xOpt = CreateXOpt(dimension, seed);
+                    var xOpt = CreateXOptArray(dimension, seed);
                     var rotation1 = CreateRotationMatrix(dimension, seed + 1000000);
                     var rotation2 = CreateRotationMatrix(dimension, seed);
-                    var conditioning = CreateConditioning(dimension, 10.0);
+                    var conditioning = CreateConditioningArray(dimension, 10.0);
 
                     return x =>
                     {
-                        var z = ((x - xOpt).Rotate(rotation2) * conditioning).Rotate(rotation1);
+                        Span<double> a = stackalloc double[dimension];
+                        Span<double> b = stackalloc double[dimension];
+                        Subtract(x, xOpt, a);
+                        Rotate(a, rotation2, b);
+                        MultiplyInPlace(b, conditioning);
+                        Rotate(b, rotation1, a);
 
-                        return Functions.FSharpRidgeRaw(z) + fOpt;
+                        return Functions.FSharpRidgeRaw(a) + fOpt;
                     };
                 }
             case 14:
                 {
-                    var xOpt = CreateXOpt(dimension, seed);
+                    var xOpt = CreateXOptArray(dimension, seed);
                     var rotation = CreateRotationMatrix(dimension, seed + 1000000);
-
-                    return x => Functions.FDifferentPowersRaw((x - xOpt).Rotate(rotation)) + fOpt;
-                }
-            case 15:
-                {
-                    var xOpt = CreateXOpt(dimension, seed);
-                    var rotation1 = CreateRotationMatrix(dimension, seed + 1000000);
-                    var rotation2 = CreateRotationMatrix(dimension, seed);
-                    var conditioning = CreateConditioning(dimension, 10.0);
 
                     return x =>
                     {
-                        var y = (x - xOpt).Rotate(rotation1).Oscillate().Asymmetrize(0.2);
-                        var z = (y.Rotate(rotation2) * conditioning).Rotate(rotation1);
+                        Span<double> a = stackalloc double[dimension];
+                        Span<double> b = stackalloc double[dimension];
+                        Subtract(x, xOpt, a);
+                        Rotate(a, rotation, b);
 
-                        return Functions.FRastriginRaw(z) + fOpt;
+                        return Functions.FDifferentPowersRaw(b) + fOpt;
+                    };
+                }
+            case 15:
+                {
+                    var xOpt = CreateXOptArray(dimension, seed);
+                    var rotation1 = CreateRotationMatrix(dimension, seed + 1000000);
+                    var rotation2 = CreateRotationMatrix(dimension, seed);
+                    var conditioning = CreateConditioningArray(dimension, 10.0);
+
+                    return x =>
+                    {
+                        Span<double> a = stackalloc double[dimension];
+                        Span<double> b = stackalloc double[dimension];
+                        Subtract(x, xOpt, a);
+                        Rotate(a, rotation1, b);
+                        OscillateInPlace(b);
+                        AsymmetrizeInPlace(b, 0.2);
+                        Rotate(b, rotation2, a);
+                        MultiplyInPlace(a, conditioning);
+                        Rotate(a, rotation1, b);
+
+                        return Functions.FRastriginRaw(b) + fOpt;
                     };
                 }
             case 16:
                 {
                     var data = CreateWeierstrassData();
-                    var xOpt = CreateXOpt(dimension, seed);
+                    var xOpt = CreateXOptArray(dimension, seed);
                     var rotation1 = CreateRotationMatrix(dimension, seed + 1000000);
                     var rotation2 = CreateRotationMatrix(dimension, seed);
-                    var conditioning = CreateConditioning(dimension, 0.01);
+                    var conditioning = CreateConditioningArray(dimension, 0.01);
 
                     return x =>
                     {
-                        var y = (x - xOpt).Rotate(rotation1).Oscillate();
-                        var z = (y.Rotate(rotation2) * conditioning).Rotate(rotation1);
+                        Span<double> a = stackalloc double[dimension];
+                        Span<double> b = stackalloc double[dimension];
+                        Subtract(x, xOpt, a);
+                        Rotate(a, rotation1, b);
+                        OscillateInPlace(b);
+                        Rotate(b, rotation2, a);
+                        MultiplyInPlace(a, conditioning);
+                        Rotate(a, rotation1, b);
 
-                        return Functions.FWeierstrassRaw(z, data) + fOpt + (10.0 / dimension * x.BoundaryPenalty());
+                        return Functions.FWeierstrassRaw(b, data) + fOpt + (10.0 / dimension * BoundaryPenalty(x));
                     };
                 }
             case 17 or 18:
                 {
-                    var xOpt = CreateXOpt(dimension, seed);
+                    var xOpt = CreateXOptArray(dimension, seed);
                     var rotation1 = CreateRotationMatrix(dimension, seed + 1000000);
                     var rotation2 = CreateRotationMatrix(dimension, seed);
-                    var conditioning = CreateConditioning(dimension, function == 17 ? 10.0 : 1000.0);
+                    var conditioning = CreateConditioningArray(dimension, function == 17 ? 10.0 : 1000.0);
 
                     return x =>
                     {
-                        var z = (x - xOpt).Rotate(rotation1).Asymmetrize(0.5).Rotate(rotation2) * conditioning;
+                        Span<double> a = stackalloc double[dimension];
+                        Span<double> b = stackalloc double[dimension];
+                        Subtract(x, xOpt, a);
+                        Rotate(a, rotation1, b);
+                        AsymmetrizeInPlace(b, 0.5);
+                        Rotate(b, rotation2, a);
+                        MultiplyInPlace(a, conditioning);
 
-                        return Functions.FSchaffersRaw(z) + fOpt + (10.0 * x.BoundaryPenalty());
+                        return Functions.FSchaffersRaw(a) + fOpt + (10.0 * BoundaryPenalty(x));
                     };
                 }
             case 19:
@@ -231,7 +379,16 @@ public static partial class BBoBSuite
                     var rotation = CreateRotationMatrix(dimension, seed);
                     var factor = Math.Max(1.0, Math.Sqrt(dimension) / 8.0);
 
-                    return x => Functions.FGriewankRosenbrockRaw((factor * x.Rotate(rotation)) + 0.5) + fOpt;
+                    return x =>
+                    {
+                        Span<double> a = stackalloc double[dimension];
+                        Span<double> b = stackalloc double[dimension];
+                        CopyToSpan(x, a);
+                        Rotate(a, rotation, b);
+                        ScaleAndAddInPlace(b, factor, 0.5);
+
+                        return Functions.FGriewankRosenbrockRaw(b) + fOpt;
+                    };
                 }
             case 20:
                 {
@@ -240,15 +397,34 @@ public static partial class BBoBSuite
 
                     var draws = new double[dimension];
                     Bbob2009Unif(draws, dimension, seed);
-                    var signs = new RealVector(draws.Select(value => value < 0.5 ? -1.0 : 1.0));
-                    var conditioning = CreateConditioning(dimension, 10.0);
+                    var signs = new double[dimension];
+                    for (var i = 0; i < dimension; i++)
+                        signs[i] = draws[i] < 0.5 ? -2.0 : 2.0;
+                    var conditioning = CreateConditioningArray(dimension, 10.0);
 
                     return x =>
                     {
-                        var y = (2.0 * signs * x).CoupleWithPredecessor(center);
-                        var z = 100.0 * (((y - center) * conditioning) + center);
+                        var rentedA = dimension <= 64 ? null : ArrayPool<double>.Shared.Rent(dimension);
+                        var rentedB = dimension <= 64 ? null : ArrayPool<double>.Shared.Rent(dimension);
+                        try
+                        {
+                            Span<double> a = rentedA is not null ? rentedA.AsSpan(0, dimension) : stackalloc double[dimension];
+                            Span<double> b = rentedB is not null ? rentedB.AsSpan(0, dimension) : stackalloc double[dimension];
+                            for (var i = 0; i < dimension; i++)
+                                a[i] = signs[i] * x[i];
+                            CoupleWithPredecessor(a, center, b);
+                            for (var i = 0; i < dimension; i++)
+                                b[i] = 100.0 * (((b[i] - center) * conditioning[i]) + center);
 
-                        return Functions.FSchwefelRaw(z) + fOpt;
+                            return Functions.FSchwefelRaw(b) + fOpt;
+                        }
+                        finally
+                        {
+                            if (rentedA is not null)
+                                ArrayPool<double>.Shared.Return(rentedA);
+                            if (rentedB is not null)
+                                ArrayPool<double>.Shared.Return(rentedB);
+                        }
                     };
                 }
             case 21 or 22:
@@ -260,16 +436,21 @@ public static partial class BBoBSuite
                 }
             case 23:
                 {
-                    var xOpt = CreateXOpt(dimension, seed);
+                    var xOpt = CreateXOptArray(dimension, seed);
                     var rotation1 = CreateRotationMatrix(dimension, seed + 1000000);
                     var rotation2 = CreateRotationMatrix(dimension, seed);
-                    var conditioning = CreateConditioning(dimension, 100.0);
+                    var conditioning = CreateConditioningArray(dimension, 100.0);
 
                     return x =>
                     {
-                        var z = ((x - xOpt).Rotate(rotation2) * conditioning).Rotate(rotation1);
+                        Span<double> a = stackalloc double[dimension];
+                        Span<double> b = stackalloc double[dimension];
+                        Subtract(x, xOpt, a);
+                        Rotate(a, rotation2, b);
+                        MultiplyInPlace(b, conditioning);
+                        Rotate(b, rotation1, a);
 
-                        return Functions.FKatsuuraRaw(z) + fOpt + x.BoundaryPenalty();
+                        return Functions.FKatsuuraRaw(a) + fOpt + BoundaryPenalty(x);
                     };
                 }
             case 24:
@@ -287,7 +468,7 @@ public static partial class BBoBSuite
     }
 
     // The diagonal of Λ^α: α^(i / (2 (n - 1))) for coordinate i.
-    private static RealVector CreateConditioning(int dimension, double alpha)
+    private static double[] CreateConditioningArray(int dimension, double alpha)
     {
         var factors = new double[dimension];
         for (var i = 0; i < dimension; i++)
@@ -295,7 +476,7 @@ public static partial class BBoBSuite
             factors[i] = Math.Pow(alpha, 0.5 * i / (dimension - 1.0));
         }
 
-        return RealVector.FromOwnedArray(factors);
+        return factors;
     }
 
     private static FWeierstrassData CreateWeierstrassData()
@@ -711,12 +892,12 @@ public static partial class BBoBSuite
         return B;
     }
 
-    private static RealVector CreateXOpt(int dimension, long randomSeed)
+    private static double[] CreateXOptArray(int dimension, long randomSeed)
     {
         var bestParameter = new double[dimension]; // placeholder
         ComputeXOpt(bestParameter, randomSeed);
 
-        return RealVector.FromOwnedArray(bestParameter);
+        return bestParameter;
     }
 
     #endregion

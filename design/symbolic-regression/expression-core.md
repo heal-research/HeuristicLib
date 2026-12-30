@@ -81,6 +81,21 @@ The versions alternated in one session on .NET 10.0.16, pinned to the eight perf
 
 The genetic algorithm with refinement varies too much on eight cores to decide a budget of 5 percent. Limited to one processor with `DOTNET_PROCESSOR_COUNT=1`, six alternating runs gave a median of 227.5 ms (214.2–232.9) before and 228.5 ms (223.7–234.0) after, an increase of 0.4 percent.
 
+### Starting point for milestone 3
+
+After milestone 2, `main` received a faster compiler, faster creators and faster metrics. The branch took them over. `main` at `58a065fe4` and the merged branch alternated in one session of the same kind. The table gives the median and range of six runs in µs.
+
+| Workload              | Main                   | Merged branch          | Change |
+| --------------------- | ---------------------- | ---------------------- | -----: |
+| Compile               | 0.5288 (0.5166–0.5348) | 0.5550 (0.5517–0.5735) |  +5.0% |
+| Interpret             | 1.7338 (1.7228–1.8336) | 1.7490 (1.7012–1.7675) |  +0.9% |
+| Evaluate with scaling | 2.9840 (2.9170–3.1442) | 3.0899 (2.9866–3.1775) |  +3.5% |
+| Create                | 0.5465 (0.5391–0.5870) | 0.5775 (0.5526–0.6081) |  +5.7% |
+| Cross                 | 0.3595 (0.3233–0.4360) | 0.3083 (0.2731–0.3780) | −14.2% |
+| Mutate                | 0.3337 (0.3120–0.3975) | 0.3352 (0.2936–0.3570) |  +0.4% |
+
+Compile takes 26 ns and create 31 ns longer per tree than on `main`. For compile, the difference is about the same as before the merge, but a larger share of the shorter time.
+
 ## Memory
 
 Bytes that stay allocated per object, measured over 200,000 objects of each kind:
@@ -99,13 +114,22 @@ Bytes that stay allocated per object, measured over 200,000 objects of each kind
 
 A symbol of a fixed number creates one node and reuses it. The tree object gained 16 bytes for its shared values and its cached hash code.
 
-Bytes allocated per operation changed from 2168.86 to 2176.86 for compile, 2356.13 to 2364.13 for evaluate, 3204.04 to 3252.04 for create, 379.80 to 395.45 for cross and 783.04 to 870.83 for mutate. Interpret stayed at 51.25.
+Bytes allocated per operation, before and after the merge with the faster `main`:
+
+| Workload              | Starting version | With milestone 2 | Main at `58a065fe4` | Merged branch |
+| --------------------- | ---------------: | ---------------: | ------------------: | ------------: |
+| Compile               |          2168.86 |          2176.86 |              445.51 |        453.51 |
+| Interpret             |            51.25 |            51.25 |                0.00 |          0.00 |
+| Evaluate with scaling |          2356.13 |          2364.13 |              541.54 |        549.54 |
+| Create                |          3204.04 |          3252.04 |              928.73 |        944.73 |
+| Cross                 |           379.80 |           395.45 |              379.79 |        395.45 |
+| Mutate                |           783.04 |           870.83 |              702.77 |        758.56 |
 
 ## Limits
 
 - Nested definitions can grow exponentially, because an argument that a formula uses several times is compiled several times. Fifteen nested calls of `double(x) = x + x` compile to 65,535 instructions. Milestone 3 should bound this. It can check the expanded size before it allocates, or calculate an argument once and reuse the result.
 - A function written outside the library cannot emit its own instructions without storing data, and it cannot state a complexity score. It scores 1 plus the scores of its inputs. [Milestone 3](implementation.md#m3-bind-arrays-and-execute-batches) opens both.
-- Compile is close to the budget of 5 percent and exceeded it in one of three sessions on .NET 10. Milestone 3 changes the compiler and must compare with the starting version of this milestone, not only with its own.
+- Against `main`, compile uses up the budget of 5 percent and create is slightly above it (+5.0% and +5.7%). Before the merge, compile exceeded the budget in one of three sessions. Later milestones must compare with `main`, not only with their [starting point](#starting-point-for-milestone-3).
 - A program outside the repository uses the newest installed SDK. Copy `global.json` beside it, or the measurement runs on another runtime.
 - The programs that alternated both versions and measured memory are not part of the repository. The [replay](performance.md#replay-the-baseline) runs the same workloads on one version.
 - These are results from one machine. Aged populations were not measured.

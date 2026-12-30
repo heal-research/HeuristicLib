@@ -70,17 +70,44 @@ public static class TournamentSelector
         if (tournamentSize.Fraction is double.PositiveInfinity)
             throw new ArgumentOutOfRangeException(nameof(tournamentSize), tournamentSize, "The tournament size must be finite.");
 
-        var participants = tournamentSize.ToCount(population.Count);
+        var popCount = population.Count;
+        var participants = tournamentSize.ToCount(popCount);
 
         // Participants are drawn one at a time, so even the largest tournament needs no participant buffer.
         var selected = new EvaluatedCandidate<TCandidate>[count];
+        if (participants <= 1)
+        {
+            for (var i = 0; i < count; i++)
+                selected[i] = population[random.NextInt(popCount)];
+            return selected;
+        }
+
+        if (objective.HasTotalOrder)
+        {
+            var comparer = objective.TotalOrderComparer;
+            for (var i = 0; i < count; i++)
+            {
+                var best = population[random.NextInt(popCount)];
+                for (var participant = 1; participant < participants; participant++)
+                {
+                    var challenger = population[random.NextInt(popCount)];
+                    if (comparer.Compare(challenger.ObjectiveVector, best.ObjectiveVector) < 0)
+                        best = challenger;
+                }
+
+                selected[i] = best;
+            }
+
+            return selected;
+        }
+
         for (var i = 0; i < count; i++)
         {
-            var best = population[random.NextInt(population.Count)];
+            var best = population[random.NextInt(popCount)];
             for (var participant = 1; participant < participants; participant++)
             {
-                var challenger = population[random.NextInt(population.Count)];
-                if (challenger.ObjectiveVector.IsBetterThan(best.ObjectiveVector, objective))
+                var challenger = population[random.NextInt(popCount)];
+                if (challenger.ObjectiveVector.Dominates(best.ObjectiveVector, objective))
                     best = challenger;
             }
 

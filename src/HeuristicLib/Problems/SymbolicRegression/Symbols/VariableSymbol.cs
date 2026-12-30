@@ -39,7 +39,7 @@ public sealed record VariableSymbol : Symbol<string>
 
     public override bool SupportsLocalPerturbation => true;
 
-    protected override bool AllowsValue(string value) => Variables.Contains(value, StringComparer.Ordinal);
+    protected override bool AllowsValue(string value) => Variables.AsSpan().Contains(value);
 
     protected override string CreateValue(IRandomNumberGenerator random) => sampler.Sample(random);
 
