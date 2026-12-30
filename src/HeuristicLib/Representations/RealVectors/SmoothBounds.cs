@@ -15,24 +15,58 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// margin is the one of pycma.
 /// </para>
 /// </remarks>
-internal sealed class SmoothBounds(BoundedRealVectorSearchSpace searchSpace)
+internal sealed class SmoothBounds
 {
     private const double MarginRatio = 0.05;
 
+    private readonly BoundedRealVectorSearchSpace searchSpace;
+    private readonly double[] lowerMargins;
+    private readonly double[] upperMargins;
+
+    public SmoothBounds(BoundedRealVectorSearchSpace searchSpace)
+    {
+        this.searchSpace = searchSpace;
+        var n = searchSpace.Length;
+        lowerMargins = new double[n];
+        upperMargins = new double[n];
+        for (var i = 0; i < n; i++)
+        {
+            (lowerMargins[i], upperMargins[i]) = GetMargins(searchSpace.GetMinimum(i), searchSpace.GetMaximum(i));
+        }
+    }
+
     public RealVector Map(RealVector point)
     {
-        var mapped = new double[point.Count];
-        for (var i = 0; i < mapped.Length; i++)
-            mapped[i] = Map(point[i], searchSpace.GetMinimum(i), searchSpace.GetMaximum(i));
-        return RealVector.FromOwnedArray(mapped);
+        var span = point.AsSpan();
+        double[]? mapped = null;
+        for (var i = 0; i < span.Length; i++)
+        {
+            var value = span[i];
+            var minimum = searchSpace.GetMinimum(i);
+            var maximum = searchSpace.GetMaximum(i);
+            var lowerMargin = lowerMargins[i];
+            var upperMargin = upperMargins[i];
+            if (value >= minimum + lowerMargin && value <= maximum - upperMargin)
+                continue;
+
+            var transformed = MapOutsideInterior(value, minimum, maximum, lowerMargin, upperMargin);
+            if (!EqualityComparer<double>.Default.Equals(transformed, value))
+            {
+                mapped ??= point.ToArray();
+                mapped[i] = transformed;
+            }
+        }
+
+        return mapped is null ? point : RealVector.FromOwnedArray(mapped);
     }
 
     /// <summary>Finds the point closest to a candidate that <see cref="Map(RealVector)"/> turns into it. A candidate outside the bounds is clamped first.</summary>
     public RealVector Invert(RealVector candidate)
     {
-        var point = new double[candidate.Count];
+        var span = candidate.AsSpan();
+        var point = new double[span.Length];
         for (var i = 0; i < point.Length; i++)
-            point[i] = Invert(candidate[i], searchSpace.GetMinimum(i), searchSpace.GetMaximum(i));
+            point[i] = Invert(span[i], searchSpace.GetMinimum(i), searchSpace.GetMaximum(i), lowerMargins[i], upperMargins[i]);
         return RealVector.FromOwnedArray(point);
     }
 
@@ -42,15 +76,24 @@ internal sealed class SmoothBounds(BoundedRealVectorSearchSpace searchSpace)
     /// </summary>
     public RealVector Recenter(RealVector point)
     {
-        var recentered = new double[point.Count];
-        for (var i = 0; i < recentered.Length; i++)
-            recentered[i] = Recenter(point[i], searchSpace.GetMinimum(i), searchSpace.GetMaximum(i));
-        return RealVector.FromOwnedArray(recentered);
+        var span = point.AsSpan();
+        double[]? recentered = null;
+        for (var i = 0; i < span.Length; i++)
+        {
+            var value = span[i];
+            var updated = Recenter(value, searchSpace.GetMinimum(i), searchSpace.GetMaximum(i), lowerMargins[i], upperMargins[i]);
+            if (!EqualityComparer<double>.Default.Equals(updated, value))
+            {
+                recentered ??= point.ToArray();
+                recentered[i] = updated;
+            }
+        }
+
+        return recentered is null ? point : RealVector.FromOwnedArray(recentered);
     }
 
-    private static double Recenter(double value, double minimum, double maximum)
+    private static double Recenter(double value, double minimum, double maximum, double lowerMargin, double upperMargin)
     {
-        var (lowerMargin, upperMargin) = GetMargins(minimum, maximum);
         var length = maximum - minimum + lowerMargin + upperMargin;
         if (!double.IsFinite(length))
             return value;
@@ -67,12 +110,8 @@ internal sealed class SmoothBounds(BoundedRealVectorSearchSpace searchSpace)
         return start + (remainder < -length / 2 ? remainder + (2 * length) : remainder);
     }
 
-    private static double Map(double value, double minimum, double maximum)
+    private static double MapOutsideInterior(double value, double minimum, double maximum, double lowerMargin, double upperMargin)
     {
-        var (lowerMargin, upperMargin) = GetMargins(minimum, maximum);
-        if (value >= minimum + lowerMargin && value <= maximum - upperMargin)
-            return value;
-
         // The distance from the turning point below the minimum, or above the maximum when only that bound exists.
         // With both bounds, the distance first folds into one pass from the lower to the upper turning point.
         double mapped;
@@ -93,10 +132,9 @@ internal sealed class SmoothBounds(BoundedRealVectorSearchSpace searchSpace)
         return mapped >= minimum ? Math.Min(mapped, maximum) : minimum;
     }
 
-    private static double Invert(double value, double minimum, double maximum)
+    private static double Invert(double value, double minimum, double maximum, double lowerMargin, double upperMargin)
     {
         var clamped = Math.Clamp(value, minimum, maximum);
-        var (lowerMargin, upperMargin) = GetMargins(minimum, maximum);
         if (clamped < minimum + lowerMargin)
             return minimum - lowerMargin + (2 * lowerMargin * Math.Sqrt((clamped - minimum) / lowerMargin));
         if (clamped > maximum - upperMargin)

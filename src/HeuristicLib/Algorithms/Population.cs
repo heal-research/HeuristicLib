@@ -2,10 +2,25 @@ namespace HEAL.HeuristicLib;
 
 public static class Population
 {
-    public static Population<TCandidate> From<TCandidate>(IEnumerable<TCandidate> candidates, IEnumerable<ObjectiveVector> fitnesses) => new([.. candidates.Zip(fitnesses, EvaluatedCandidate.From)]);
+    public static Population<TCandidate> From<TCandidate>(IEnumerable<TCandidate> candidates, IEnumerable<ObjectiveVector> fitnesses)
+    {
+        if (candidates is IReadOnlyList<TCandidate> candidateList && fitnesses is IReadOnlyList<ObjectiveVector> fitnessList)
+        {
+            var count = Math.Min(candidateList.Count, fitnessList.Count);
+            var evaluated = new EvaluatedCandidate<TCandidate>[count];
+            for (var i = 0; i < count; i++)
+                evaluated[i] = new EvaluatedCandidate<TCandidate>(candidateList[i], fitnessList[i]);
+            return new(ValueArray.FromOwnedArray(evaluated));
+        }
+
+        return new(candidates.Zip(fitnesses, EvaluatedCandidate.From).ToValueArray());
+    }
 
     // The constructor keeps the value array without copying it again.
-    public static Population<TCandidate> From<TCandidate>(IEnumerable<EvaluatedCandidate<TCandidate>> evaluatedCandidates) => new(evaluatedCandidates.ToValueArray());
+    public static Population<TCandidate> From<TCandidate>(IEnumerable<EvaluatedCandidate<TCandidate>> evaluatedCandidates)
+    {
+        return new(evaluatedCandidates.ToValueArray());
+    }
 }
 
 public record Population<TCandidate>
@@ -27,5 +42,10 @@ public record Population<TCandidate>
     public Population(params IReadOnlyList<EvaluatedCandidate<TCandidate>> evaluatedCandidates)
     {
         EvaluatedCandidates = evaluatedCandidates.ToValueArray();
+    }
+
+    internal Population(ValueArray<EvaluatedCandidate<TCandidate>> evaluatedCandidates)
+    {
+        EvaluatedCandidates = evaluatedCandidates;
     }
 }

@@ -50,12 +50,46 @@ public static class ObjectiveExtensions
     {
         public ObjectiveVector Best(ObjectiveDirections o)
         {
-            return values.Min(o.GetRequiredTotalOrder()) ?? throw new InvalidOperationException("Sequence contains no elements.");
+            var comparer = o.GetRequiredTotalOrder();
+            if (values is IReadOnlyList<ObjectiveVector> list)
+            {
+                if (list.Count == 0)
+                    throw new InvalidOperationException("Sequence contains no elements.");
+
+                var best = list[0];
+                for (var i = 1; i < list.Count; i++)
+                {
+                    var current = list[i];
+                    if (comparer.Compare(current, best) < 0)
+                        best = current;
+                }
+
+                return best;
+            }
+
+            return values.Min(comparer) ?? throw new InvalidOperationException("Sequence contains no elements.");
         }
 
         public ObjectiveVector Worst(ObjectiveDirections o)
         {
-            return values.Max(o.GetRequiredTotalOrder()) ?? throw new InvalidOperationException("Sequence contains no elements.");
+            var comparer = o.GetRequiredTotalOrder();
+            if (values is IReadOnlyList<ObjectiveVector> list)
+            {
+                if (list.Count == 0)
+                    throw new InvalidOperationException("Sequence contains no elements.");
+
+                var worst = list[0];
+                for (var i = 1; i < list.Count; i++)
+                {
+                    var current = list[i];
+                    if (comparer.Compare(current, worst) > 0)
+                        worst = current;
+                }
+
+                return worst;
+            }
+
+            return values.Max(comparer) ?? throw new InvalidOperationException("Sequence contains no elements.");
         }
 
         public ObjectiveVector Median(ObjectiveDirections o)
@@ -69,18 +103,63 @@ public static class ObjectiveExtensions
 
         public ObjectiveVector Mean()
         {
+            if (values is IReadOnlyList<ObjectiveVector> list)
+                return MeanList(list);
+
             var arr = values.ToArray();
-            if (arr.Length == 0)
-                throw new InvalidOperationException("Sequence contains no elements.");
+            return MeanList(arr);
+        }
+    }
 
-            var dimension = arr.Max(v => v.Count);
-            return new ObjectiveVector(Enumerable.Range(0, dimension).Select(CoordinateMean));
+    private static ObjectiveVector MeanList(IReadOnlyList<ObjectiveVector> list)
+    {
+        var count = list.Count;
+        if (count == 0)
+            throw new InvalidOperationException("Sequence contains no elements.");
 
-            double CoordinateMean(int index)
+        var dimension = 0;
+        for (var i = 0; i < count; i++)
+        {
+            var c = list[i].Count;
+            if (c > dimension)
+                dimension = c;
+        }
+
+        if (dimension == 1)
+        {
+            var sum = 0.0;
+            for (var i = 0; i < count; i++)
+                sum += list[i][0];
+            var mean = sum / count;
+            if (double.IsFinite(mean))
+                return ObjectiveVector.FromScalar(mean);
+
+            var overflow = new double[count];
+            for (var i = 0; i < count; i++)
+                overflow[i] = list[i][0];
+            return ObjectiveVector.FromScalar(DescriptiveStatistics.MeanAfterOverflow(overflow));
+        }
+
+        var result = new double[dimension];
+        for (var d = 0; d < dimension; d++)
+        {
+            var sum = 0.0;
+            for (var i = 0; i < count; i++)
+                sum += list[i][d];
+            var mean = sum / count;
+            if (double.IsFinite(mean))
             {
-                var mean = arr.Average(vector => vector[index]);
-                return double.IsFinite(mean) ? mean : DescriptiveStatistics.MeanAfterOverflow(arr.Select(vector => vector[index]).ToArray());
+                result[d] = mean;
+            }
+            else
+            {
+                var overflow = new double[count];
+                for (var i = 0; i < count; i++)
+                    overflow[i] = list[i][d];
+                result[d] = DescriptiveStatistics.MeanAfterOverflow(overflow);
             }
         }
+
+        return ObjectiveVector.FromOwnedArray(result);
     }
 }

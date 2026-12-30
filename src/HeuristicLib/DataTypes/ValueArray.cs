@@ -34,7 +34,7 @@ public readonly struct ValueArray<T> : IEquatable<ValueArray<T>>, IReadOnlyList<
 
     public T this[Index index] => Items[index];
 
-    public ReadOnlySpan<T> AsSpan() => Items.AsSpan();
+    public ReadOnlySpan<T> AsSpan() => items.AsSpan();
 
     public ImmutableArray<T> AsImmutableArray() => Items;
 
@@ -46,7 +46,7 @@ public readonly struct ValueArray<T> : IEquatable<ValueArray<T>>, IReadOnlyList<
 
     public static implicit operator ValueArray<T>(ImmutableArray<T> items) => new(items);
 
-    public bool Equals(ValueArray<T> other) => AsSpan().SequenceEqual(other.AsSpan(), EqualityComparer<T>.Default);
+    public bool Equals(ValueArray<T> other) => items == other.items || AsSpan().SequenceEqual(other.AsSpan(), EqualityComparer<T>.Default);
 
     public override bool Equals(object? obj) => obj is ValueArray<T> other && Equals(other);
 

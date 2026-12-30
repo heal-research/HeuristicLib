@@ -159,6 +159,24 @@ public sealed record WeightedIndexSampler : IDistribution<int>
         return random.NextInt(Count);
     }
 
+    internal bool TryGetConstantIndex(out int constantIndex)
+    {
+        if (Count == 1)
+        {
+            constantIndex = 0;
+            return true;
+        }
+
+        if (cumulativeWeights.Length == 0 && selectableIndices.Length == 1)
+        {
+            constantIndex = selectableIndices[0];
+            return true;
+        }
+
+        constantIndex = 0;
+        return false;
+    }
+
     private int SampleWeightedIndex(double sample)
     {
         var scaledSample = sample * totalWeight;

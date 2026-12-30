@@ -83,6 +83,10 @@ public abstract class Vector<T> : Vector, IReadOnlyList<T>
 
     public T this[Index index] => Elements[index];
 
+    internal ReadOnlySpan<T> AsSpan() => Elements.AsSpan();
+
+    internal T[] ToArray() => Elements.ToArray();
+
     /// <summary>
     /// The element at a coordinate, where a vector of length 1 supplies its only element for every coordinate.
     /// </summary>

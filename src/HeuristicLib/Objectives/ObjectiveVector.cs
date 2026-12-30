@@ -1,56 +1,159 @@
 using System.Collections;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace HEAL.HeuristicLib;
 
 [CollectionBuilder(typeof(ObjectiveVector), nameof(Create))]
 public sealed class ObjectiveVector : IReadOnlyList<double>, IEquatable<ObjectiveVector>
 {
-    private readonly double[] values;
+    private readonly double singleValue;
+    // Null represents the single-objective case stored inline in singleValue, avoiding a double[1] heap allocation.
+    private readonly double[]? values;
+
+    private ObjectiveVector(double value)
+    {
+        singleValue = value;
+        values = null;
+    }
 
     public ObjectiveVector(params IEnumerable<double> values)
     {
-        this.values = values.ToArray();
+        if (values is ICollection<double> collection)
+        {
+            if (collection.Count == 1)
+            {
+                using var enumerator = collection.GetEnumerator();
+                enumerator.MoveNext();
+                singleValue = enumerator.Current;
+                this.values = null;
+                return;
+            }
+
+            if (collection.Count == 0)
+            {
+                this.values = [];
+                return;
+            }
+        }
+
+        var array = values.ToArray();
+        if (array.Length == 1)
+        {
+            singleValue = array[0];
+            this.values = null;
+        }
+        else
+        {
+            this.values = array;
+        }
     }
 
     public ObjectiveVector(params ReadOnlySpan<double> values)
     {
-        this.values = values.ToArray();
+        if (values.Length == 1)
+        {
+            singleValue = values[0];
+            this.values = null;
+        }
+        else
+        {
+            this.values = values.Length == 0 ? [] : values.ToArray();
+        }
+    }
+
+    private ObjectiveVector(double[] ownedValues)
+    {
+        if (ownedValues.Length == 1)
+        {
+            singleValue = ownedValues[0];
+            values = null;
+        }
+        else
+        {
+            values = ownedValues;
+        }
     }
 
     public static ObjectiveVector Create(ReadOnlySpan<double> values) => new(values);
 
-    public bool IsSingleObjective => Count == 1;
-    public ObjectiveValue? SingleObjectiveValue => Count == 1 ? new ObjectiveValue(values[0]) : null;
+    internal static ObjectiveVector FromScalar(double value) => new(value);
 
-    public IEnumerator<double> GetEnumerator() => ((IEnumerable<double>)values).GetEnumerator();
+    internal static ObjectiveVector FromOwnedArray(double[] values) => new(values);
+
+    internal ReadOnlySpan<double> AsSpan()
+    {
+        return values is null
+            ? MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in singleValue), 1)
+            : values;
+    }
+
+    public bool IsSingleObjective => values is null;
+    public ObjectiveValue? SingleObjectiveValue => values is null ? new ObjectiveValue(singleValue) : null;
+
+    public IEnumerator<double> GetEnumerator()
+    {
+        return values is null
+            ? new SingleValueEnumerator(singleValue)
+            : ((IEnumerable<double>)values).GetEnumerator();
+    }
+
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-    public int Count => values.Length;
-    public double this[int index] => values[index];
+    public int Count => values?.Length ?? 1;
 
-    public static implicit operator ObjectiveVector(double[] values) => new(values);
+    public double this[int index]
+    {
+        get
+        {
+            if (values is not null)
+                return values[index];
+            if (index == 0)
+                return singleValue;
+            return AsSpan()[index];
+        }
+    }
+
+    public static implicit operator ObjectiveVector(double[] values) => new(values.AsSpan());
     public static implicit operator ObjectiveVector(double value) => new(value);
 
     public bool Equals(ObjectiveVector? other)
     {
-        return other is not null && (ReferenceEquals(this, other) || values.AsSpan().SequenceEqual(other.values));
+        if (other is null)
+            return false;
+        if (ReferenceEquals(this, other))
+            return true;
+        if (values is null)
+            return other.values is null && EqualityComparer<double>.Default.Equals(singleValue, other.singleValue);
+
+        return other.values is not null && values.AsSpan().SequenceEqual(other.values);
     }
 
     public override bool Equals(object? obj) => Equals(obj as ObjectiveVector);
-    public override int GetHashCode() => values.Aggregate(0, HashCode.Combine);
+
+    public override int GetHashCode()
+    {
+        if (values is null)
+            return HashCode.Combine(0, singleValue);
+
+        var hash = 0;
+        for (var i = 0; i < values.Length; i++)
+            hash = HashCode.Combine(hash, values[i]);
+        return hash;
+    }
 
     /// <summary>
     /// Determines the Pareto relation of this vector to <paramref name="other"/> under the given objective directions.
     /// </summary>
     public DominanceRelation CompareTo(ObjectiveVector other, ObjectiveDirections objective)
     {
-        if (Count != other.Count)
+        var count = Count;
+        if (count != other.Count)
         {
             throw new ArgumentException("Objective values must have the same length");
         }
 
-        if (Count != objective.Directions.Length)
+        if (count != objective.Directions.Length)
         {
             throw new ArgumentException("An objective vector must have one value for each direction of the problem's objective.");
         }
@@ -61,18 +164,40 @@ public sealed class ObjectiveVector : IReadOnlyList<double>, IEquatable<Objectiv
             return DominanceRelation.Equal;
         }
 
+        return CompareToUnchecked(other, objective.Directions.AsSpan());
+    }
+
+    internal DominanceRelation CompareToUnchecked(ObjectiveVector other, ReadOnlySpan<ObjectiveDirection> directions)
+    {
+        if (ReferenceEquals(this, other))
+            return DominanceRelation.Equal;
+
+        if (values is null)
+        {
+            var comparison = ObjectiveValue.Compare(singleValue, other.singleValue, directions[0]);
+            if (comparison < 0)
+                return DominanceRelation.Dominates;
+            return comparison > 0 ? DominanceRelation.IsDominatedBy : DominanceRelation.Equal;
+        }
+
+        var left = values;
+        var right = other.values!;
         var thisNotWorse = true;
         var otherNotWorse = true;
-        for (var i = 0; i < Count; i++)
+        for (var i = 0; i < left.Length; i++)
         {
-            var comparison = ObjectiveValue.Compare(this[i], other[i], objective.Directions[i]);
+            var comparison = ObjectiveValue.Compare(left[i], right[i], directions[i]);
             if (comparison < 0)
             {
                 otherNotWorse = false;
+                if (!thisNotWorse)
+                    return DominanceRelation.Incomparable;
             }
             else if (comparison > 0)
             {
                 thisNotWorse = false;
+                if (!otherNotWorse)
+                    return DominanceRelation.Incomparable;
             }
         }
 
@@ -112,15 +237,41 @@ public sealed class ObjectiveVector : IReadOnlyList<double>, IEquatable<Objectiv
             : Dominates(other, objective);
     }
 
-    public override string ToString() =>
-        $"[{string.Join(", ", values.Select(v => v.ToString(CultureInfo.InvariantCulture)))}]";
+    public override string ToString()
+    {
+        if (values is null)
+            return $"[{singleValue.ToString(CultureInfo.InvariantCulture)}]";
+
+        return $"[{string.Join(", ", values.Select(v => v.ToString(CultureInfo.InvariantCulture)))}]";
+    }
 
     /// <exception cref="ArgumentException">The vectors have different lengths.</exception>
     public ObjectiveVector Add(ObjectiveVector apply)
     {
-        if (Count != apply.Count)
+        var count = Count;
+        if (count != apply.Count)
             throw new ArgumentException("Objective vectors must have the same length.", nameof(apply));
 
-        return this.Zip(apply, (a, b) => a + b).ToArray();
+        if (values is null)
+            return new ObjectiveVector(singleValue + apply.singleValue);
+
+        var left = values;
+        var right = apply.values!;
+        var sum = new double[left.Length];
+        for (var i = 0; i < sum.Length; i++)
+            sum[i] = left[i] + right[i];
+
+        return new ObjectiveVector(sum);
+    }
+
+    private sealed class SingleValueEnumerator(double value) : IEnumerator<double>
+    {
+        private int state = -1;
+
+        public double Current => value;
+        object IEnumerator.Current => value;
+        public bool MoveNext() => ++state == 0;
+        public void Reset() => state = -1;
+        public void Dispose() { }
     }
 }
