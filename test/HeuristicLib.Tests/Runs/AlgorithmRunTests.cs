@@ -356,6 +356,7 @@ public class AlgorithmRunTests
 
         thrown.ShouldBeSameAs(failure);
         run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
+        run.Failure.ShouldBeSameAs(failure);
         Should.Throw<InvalidOperationException>(() => run.Stream());
         run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
     }
@@ -373,6 +374,7 @@ public class AlgorithmRunTests
         thrown.CancellationToken.ShouldBe(cancellation.Token);
         thrown.InnerException.ShouldBeSameAs(failure);
         run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
+        run.Failure.ShouldBeNull();
         Should.Throw<InvalidOperationException>(() => run.Stream());
     }
 
@@ -491,6 +493,7 @@ public class AlgorithmRunTests
 
         thrown.ShouldBeSameAs(failure);
         run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
+        run.Failure.ShouldBeSameAs(failure);
         disposalCount.ShouldBe(1);
         Should.Throw<InvalidOperationException>(() => run.Stream());
         disposalCount.ShouldBe(1);
@@ -519,6 +522,7 @@ public class AlgorithmRunTests
         thrown.ShouldBeSameAs(failure);
         disposalCount.ShouldBe(1);
         run.LifecycleState.ShouldBe(RunLifecycleState.Failed);
+        run.Failure.ShouldBeSameAs(failure);
         Should.Throw<InvalidOperationException>(() => run.Stream());
         disposalCount.ShouldBe(1);
         run.LifecycleState.ShouldBe(RunLifecycleState.Failed);

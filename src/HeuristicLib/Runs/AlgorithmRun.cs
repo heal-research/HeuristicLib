@@ -8,6 +8,7 @@ public abstract class AlgorithmRun
     private readonly ResolutionScope scope;
     private readonly IConfigurationNode configuration;
     private RunLifecycleState lifecycleState = RunLifecycleState.Ready;
+    private Exception? failure;
     private bool pauseRequested;
 
     /// <summary>The current state of the run, which can be read from any thread.</summary>
@@ -22,6 +23,20 @@ public abstract class AlgorithmRun
         {
             lock (sync)
                 return lifecycleState;
+        }
+    }
+
+    /// <summary>The exception that ended the run as <see cref="RunLifecycleState.Failed"/>, or null in every other state.</summary>
+    /// <remarks>
+    /// The caller who starts or reads the stream gets the same exception, and an experiment wraps it in an
+    /// <c>ExperimentTrialException</c>. Can be read from any thread.
+    /// </remarks>
+    public Exception? Failure
+    {
+        get
+        {
+            lock (sync)
+                return failure;
         }
     }
 
@@ -146,16 +161,18 @@ public abstract class AlgorithmRun
         }
     }
 
-    protected void ExecutionFailed() => TransitionFromRunning(RunLifecycleState.Failed);
+    protected void ExecutionFailed(Exception exception) => TransitionFromRunning(RunLifecycleState.Failed, exception);
 
     protected void ExecutionPaused() => TransitionFromRunning(RunLifecycleState.Paused);
 
-    private void TransitionFromRunning(RunLifecycleState next)
+    private void TransitionFromRunning(RunLifecycleState next, Exception? exception = null)
     {
         lock (sync)
         {
-            if (lifecycleState == RunLifecycleState.Running)
-                lifecycleState = next;
+            if (lifecycleState != RunLifecycleState.Running)
+                return;
+            lifecycleState = next;
+            failure = exception;
         }
     }
 }
@@ -169,7 +186,7 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
     private readonly CancellationToken cancellationToken;
     private IAlgorithmExecutor<TSearchState>? executor;
     private IAsyncEnumerator<TSearchState>? execution;
-    private TSearchState? lastState;
+    private volatile TSearchState? lastState;
 
     // Kept for the next stream when one ends before its first iteration.
     private TSearchState? startState;
@@ -180,8 +197,13 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
 
     public IRandomNumberGenerator Random { get; }
 
-    // The last state the run yielded, which an experiment reports for a trial that has ended.
-    internal TSearchState? LastState => lastState;
+    /// <summary>The last state the run yielded, or null before the first one.</summary>
+    /// <remarks>
+    /// Can be read from any thread, also while the run executes. It stays readable after a pause, a cancellation and a
+    /// failure, so it can be a state of an unfinished search. <see cref="CompleteAsync"/> throws instead when the run is
+    /// canceled or fails.
+    /// </remarks>
+    public TSearchState? LastState => lastState;
 
     /// <summary>Creates a ready run without placing substitutions or validating configuration contracts.</summary>
     /// <param name="algorithm">The algorithm to run.</param>
@@ -272,7 +294,7 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
         catch (Exception exception)
         {
             var canceled = IsCancellation(exception);
-            ExecutionEnded(canceled);
+            ExecutionEnded(exception, canceled);
             if (canceled)
                 ThrowWithRunToken(exception);
             throw;
@@ -324,12 +346,12 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
         return exception is OperationCanceledException && cancellationToken.IsCancellationRequested;
     }
 
-    private void ExecutionEnded(bool canceled)
+    private void ExecutionEnded(Exception exception, bool canceled)
     {
         if (canceled)
             ExecutionCanceled();
         else
-            ExecutionFailed();
+            ExecutionFailed(exception);
     }
 
     // An operator can observe the run's token through a token linked to it. The caller sees the run's own token.
@@ -409,7 +431,7 @@ public sealed class AlgorithmRun<TCandidate, TSearchSpace, TProblem, TSearchStat
                     // Classified before the cleanup: a cancellation during it does not turn a failure into one.
                     var canceled = IsCancellation(exception);
                     await DisposeIteratorAsync().AsTask().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-                    ExecutionEnded(canceled);
+                    ExecutionEnded(exception, canceled);
                     if (canceled)
                         ThrowWithRunToken(exception);
                     throw;
