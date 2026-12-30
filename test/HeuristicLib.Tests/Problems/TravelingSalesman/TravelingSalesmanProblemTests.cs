@@ -67,9 +67,58 @@ public class TravelingSalesmanProblemTests
             problem.Evaluate(Permutation.Create(0, 1, 2), DummyRandomNumberGenerator.Instance, TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public void Evaluate_HonorsDerivedCoordinatesDataCustomGetDistance()
+    {
+        var coordinates = new double[,] { { 0, 0 }, { 3, 4 } };
+        var problem = new TravelingSalesmanProblem(new ConstantTollCoordinatesData(coordinates, edgeCost: 7.0));
+
+        var score = problem.Evaluate(
+            Permutation.Create(0, 1), DummyRandomNumberGenerator.Instance, TestContext.Current.CancellationToken);
+
+        score[0].ShouldBe(14.0);
+    }
+
+    [Fact]
+    public void Evaluate_BuiltInCoordinatesMatchesSummedGetDistanceForEveryMeasure()
+    {
+        var coordinates = new double[,]
+        {
+            { 10.25, 20.5 }, { 42.1, 13.7 }, { -5.3, 88.9 }, { 19.4, -31.2 }, { 73.6, 51.8 }
+        };
+        var tour = Permutation.Create(2, 0, 4, 1, 3);
+
+        foreach (var measure in Enum.GetValues<DistanceMeasure>())
+        {
+            var data = new TravelingSalesmanCoordinatesData(coordinates, measure);
+            var problem = new TravelingSalesmanProblem(data);
+            if (measure == DistanceMeasure.Direct)
+            {
+                Should.Throw<ArgumentException>(() =>
+                    problem.Evaluate(tour, DummyRandomNumberGenerator.Instance, TestContext.Current.CancellationToken));
+                continue;
+            }
+
+            var expected = 0.0;
+            for (var i = 0; i < tour.Count - 1; i++)
+                expected += data.GetDistance(tour[i], tour[i + 1]);
+            expected += data.GetDistance(tour[^1], tour[0]);
+
+            var actual = problem.Evaluate(tour, DummyRandomNumberGenerator.Instance, TestContext.Current.CancellationToken);
+
+            actual[0].ShouldBe(expected);
+        }
+    }
+
     private sealed class ConsumerData(RealMatrix distances) : ITravelingSalesmanProblemData
     {
         public int NumberOfCities => distances.Rows;
         public double GetDistance(int fromCity, int toCity) => distances[fromCity, toCity];
+    }
+
+    private sealed class ConstantTollCoordinatesData(double[,] coordinates, double edgeCost)
+        : TravelingSalesmanCoordinatesData(coordinates), ITravelingSalesmanProblemData
+    {
+        double ITravelingSalesmanProblemData.GetDistance(int fromCity, int toCity) => fromCity == toCity ? 0.0 : edgeCost;
     }
 }

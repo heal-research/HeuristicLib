@@ -498,11 +498,10 @@ public static class Functions
             if (double.IsInfinity(tmp) && double.IsNaN(s))
                 return tmp;
 
-            result += Math.Pow(tmp, 0.25) * (1.0 + (s * s));
+            result += Math.Pow(tmp, 0.25) * (1.0 + Math.Pow(s, 2.0));
         }
 
-        var mean = result / (x.Length - 1.0);
-        return mean * mean;
+        return Math.Pow(result / (x.Length - 1.0), 2.0);
     }
 
     public static double FSchwefelRaw(IReadOnlyList<double> x) => Invoke(x, FSchwefelRaw);

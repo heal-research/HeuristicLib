@@ -109,7 +109,7 @@ public sealed class QuadraticAssignmentProblem
         return true;
     }
 
-    private static void BuildSparseFlows(RealMatrix flows, out int[] rowStarts, out int[] cols, out double[] values)
+    private static void BuildSparseFlows(RealMatrix flows, out int[]? rowStarts, out int[]? cols, out double[]? values)
     {
         var n = flows.Rows;
         var nonZeroCount = 0;
@@ -123,6 +123,14 @@ public sealed class QuadraticAssignmentProblem
 #pragma warning restore S1244
                     nonZeroCount++;
             }
+        }
+
+        if ((long)nonZeroCount * 2 >= (long)n * n)
+        {
+            rowStarts = null;
+            cols = null;
+            values = null;
+            return;
         }
 
         rowStarts = new int[n + 1];

@@ -21,8 +21,6 @@ public record PartiallyMatchedCrossover : SingleCandidateCrossover<Permutation>
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator random)
     {
-        if (parent1.Count != parent2.Count)
-            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         if (parent1.Count < 2)
             return parent1;
 
@@ -50,7 +48,7 @@ public record PartiallyMatchedCrossover : SingleCandidateCrossover<Permutation>
                 positions[p1Val] = i;
             }
 
-            return Permutation.FromRearrangedArray(result);
+            return Permutation.FromOwnedArray(result);
         }
         finally
         {

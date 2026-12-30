@@ -58,9 +58,6 @@ public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedReal
 
     public static RealVector Mutate(RealVector candidate, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace, double eta, CountOrFraction? positions = null)
     {
-        if (candidate.Count == searchSpace.Length && searchSpace.HasFiniteBounds)
-            return MutateValidated(candidate, random, searchSpace.Minimum, searchSpace.Maximum, eta, positions);
-
         return Mutate(candidate, random, searchSpace.Minimum, searchSpace.Maximum, eta, positions);
     }
 

@@ -20,8 +20,6 @@ public record CosaCrossover : SingleCandidateCrossover<Permutation>
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator random)
     {
-        if (parent1.Count != parent2.Count)
-            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         if (parent1.Count < 2)
             return parent1;
 
@@ -52,6 +50,6 @@ public record CosaCrossover : SingleCandidateCrossover<Permutation>
                 right = length - 1;
         }
 
-        return Permutation.FromRearrangedArray(result);
+        return Permutation.FromOwnedArray(result);
     }
 }

@@ -16,13 +16,13 @@ namespace HEAL.HeuristicLib.Permutations;
 [Configuration("Permutation.OrderBasedCrossover")]
 public record OrderBasedCrossover : SingleCandidateCrossover<Permutation>
 {
+    private const int FenwickThreshold = 256;
+
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>
         Cross(parents.Parent1, parents.Parent2, random);
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator random)
     {
-        if (parent1.Count != parent2.Count)
-            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         if (parent1.Count < 2)
             return parent1;
 
@@ -32,18 +32,39 @@ public record OrderBasedCrossover : SingleCandidateCrossover<Permutation>
             return parent2;
 
         var p1 = parent1.AsSpan();
-        var rentedBit = StackAllocation.Fits<int>(length + 1) ? null : ArrayPool<int>.Shared.Rent(length + 1);
-        var rentedSelected = StackAllocation.Fits<bool>(length) ? null : ArrayPool<bool>.Shared.Rent(length);
+        var useFenwick = length > FenwickThreshold;
+        var fitsOnStack = !useFenwick && (length * (sizeof(int) + sizeof(bool))) <= StackAllocation.MaximumBytes;
+        var poolLength = useFenwick ? length + 1 : length;
+        var rentedPool = fitsOnStack ? null : ArrayPool<int>.Shared.Rent(poolLength);
+        var rentedSelected = fitsOnStack ? null : ArrayPool<bool>.Shared.Rent(length);
         try
         {
-            Span<int> bitBuffer = rentedBit is not null ? rentedBit.AsSpan(0, length + 1) : stackalloc int[length + 1];
             Span<bool> selected = rentedSelected is not null ? rentedSelected.AsSpan(0, length) : stackalloc bool[length];
             selected.Clear();
 
-            var tree = new FenwickTree(bitBuffer, length);
             var remaining = length;
-            for (var i = 0; i < count; i++)
-                selected[p1[tree.SelectAndRemove(random.NextInt(remaining--))]] = true;
+            if (useFenwick)
+            {
+                var tree = new FenwickTree(rentedPool!.AsSpan(0, length + 1), length);
+                for (var i = 0; i < count; i++)
+                    selected[p1[tree.SelectAndRemove(random.NextInt(remaining--))]] = true;
+            }
+            else
+            {
+                Span<int> pool = rentedPool is not null ? rentedPool.AsSpan(0, length) : stackalloc int[length];
+                for (var i = 0; i < length; i++)
+                    pool[i] = i;
+
+                for (var i = 0; i < count; i++)
+                {
+                    var index = random.NextInt(remaining);
+                    selected[p1[pool[index]]] = true;
+                    remaining--;
+                    var tail = remaining - index;
+                    if (tail > 0)
+                        pool.Slice(index + 1, tail).CopyTo(pool.Slice(index));
+                }
+            }
 
             var result = parent2.ToArray();
             var p1Cursor = 0;
@@ -57,12 +78,12 @@ public record OrderBasedCrossover : SingleCandidateCrossover<Permutation>
                 result[i] = p1[p1Cursor++];
             }
 
-            return Permutation.FromRearrangedArray(result);
+            return Permutation.FromOwnedArray(result);
         }
         finally
         {
-            if (rentedBit is not null)
-                ArrayPool<int>.Shared.Return(rentedBit);
+            if (rentedPool is not null)
+                ArrayPool<int>.Shared.Return(rentedPool);
             if (rentedSelected is not null)
                 ArrayPool<bool>.Shared.Return(rentedSelected);
         }

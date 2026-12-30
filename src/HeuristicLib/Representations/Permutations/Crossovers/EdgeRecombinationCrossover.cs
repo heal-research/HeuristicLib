@@ -25,8 +25,6 @@ public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator random)
     {
-        if (parent1.Count != parent2.Count)
-            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         if (parent1.Count < 2)
             return parent1;
 
@@ -37,9 +35,11 @@ public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
         var edgeSlots = length * 4;
         var wordCount = (length + 63) >> 6;
 
-        var rentedEdges = StackAllocation.Fits<int>(edgeSlots) ? null : ArrayPool<int>.Shared.Rent(edgeSlots);
-        var rentedCounts = StackAllocation.Fits<byte>(length) ? null : ArrayPool<byte>.Shared.Rent(length);
-        var rentedBits = StackAllocation.Fits<ulong>(wordCount) ? null : ArrayPool<ulong>.Shared.Rent(wordCount);
+        var totalStackBytes = (edgeSlots * sizeof(int)) + length + (wordCount * sizeof(ulong));
+        var fitsOnStack = totalStackBytes <= StackAllocation.MaximumBytes;
+        var rentedEdges = fitsOnStack ? null : ArrayPool<int>.Shared.Rent(edgeSlots);
+        var rentedCounts = fitsOnStack ? null : ArrayPool<byte>.Shared.Rent(length);
+        var rentedBits = fitsOnStack ? null : ArrayPool<ulong>.Shared.Rent(wordCount);
         try
         {
             Span<int> edgeList = rentedEdges is not null ? rentedEdges.AsSpan(0, edgeSlots) : stackalloc int[edgeSlots];
@@ -177,7 +177,7 @@ public record EdgeRecombinationCrossover : SingleCandidateCrossover<Permutation>
                 }
             }
 
-            return Permutation.FromRearrangedArray(result);
+            return Permutation.FromOwnedArray(result);
         }
         finally
         {

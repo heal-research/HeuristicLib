@@ -95,4 +95,16 @@ public class NPointCrossoverTests
         var transitions = Enumerable.Range(1, length - 1).Count(i => child[i] != child[i - 1]);
         transitions.ShouldBe(cuts);
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Cross_WhenSecondParentIsShorter_Throws(int cuts)
+    {
+        BoolVector first = [false, false, false, false, false, false];
+        BoolVector shorter = [true, true];
+
+        Should.Throw<ArgumentOutOfRangeException>(() =>
+            NPointCrossover.Cross(first, shorter, new SequenceRandomNumberGenerator(0.0, 0.5), cuts));
+    }
 }

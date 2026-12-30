@@ -7,7 +7,7 @@ public record BoundedRealVectorSearchSpace : SearchSpace<RealVector>
     public int Length { get; }
     public RealVector Minimum { get; }
     public RealVector Maximum { get; }
-    internal bool HasFiniteBounds { get; }
+    private bool HasFiniteBounds { get; }
 
     public BoundedRealVectorSearchSpace(int length, double minimum, double maximum) : this(length, [minimum], [maximum]) { }
 

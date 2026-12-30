@@ -23,8 +23,6 @@ public record CyclicCrossover : SingleCandidateCrossover<Permutation>
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator random)
     {
-        if (parent1.Count != parent2.Count)
-            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         if (parent1.Count < 2)
             return parent1;
 
@@ -33,8 +31,9 @@ public record CyclicCrossover : SingleCandidateCrossover<Permutation>
         var length = p1.Length;
         var result = new int[length];
 
-        var rentedInv1 = StackAllocation.Fits<int>(length) ? null : ArrayPool<int>.Shared.Rent(length);
-        var rentedVisited = StackAllocation.Fits<bool>(length) ? null : ArrayPool<bool>.Shared.Rent(length);
+        var fitsOnStack = (length * (sizeof(int) + sizeof(bool))) <= StackAllocation.MaximumBytes;
+        var rentedInv1 = fitsOnStack ? null : ArrayPool<int>.Shared.Rent(length);
+        var rentedVisited = fitsOnStack ? null : ArrayPool<bool>.Shared.Rent(length);
         try
         {
             Span<int> inverse1 = rentedInv1 is not null ? rentedInv1.AsSpan(0, length) : stackalloc int[length];
@@ -74,7 +73,7 @@ public record CyclicCrossover : SingleCandidateCrossover<Permutation>
                 takeFirst = !takeFirst;
             }
 
-            return Permutation.FromRearrangedArray(result);
+            return Permutation.FromOwnedArray(result);
         }
         finally
         {

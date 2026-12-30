@@ -58,7 +58,7 @@ public record NPointCrossover : SingleCandidateCrossover<BoolVector>, IOperatorC
         {
             var cut = 1 + random.NextInt(interiorPositions);
             p1[..cut].CopyTo(dst);
-            p2[cut..].CopyTo(dst[cut..]);
+            p2[cut..length].CopyTo(dst[cut..]);
             return BoolVector.FromOwnedArray(result);
         }
 
@@ -77,8 +77,9 @@ public record NPointCrossover : SingleCandidateCrossover<BoolVector>, IOperatorC
             return BoolVector.FromOwnedArray(result);
         }
 
-        var rentedBit = StackAllocation.Fits<int>(interiorPositions + 1) ? null : ArrayPool<int>.Shared.Rent(interiorPositions + 1);
-        var rentedCuts = StackAllocation.Fits<bool>(length) ? null : ArrayPool<bool>.Shared.Rent(length);
+        var fitsOnStack = ((interiorPositions + 1) * sizeof(int)) + length <= StackAllocation.MaximumBytes;
+        var rentedBit = fitsOnStack ? null : ArrayPool<int>.Shared.Rent(interiorPositions + 1);
+        var rentedCuts = fitsOnStack ? null : ArrayPool<bool>.Shared.Rent(length);
         try
         {
             Span<int> bitBuffer = rentedBit is not null

@@ -38,8 +38,11 @@ public class TravelingSalesmanProblem(ITravelingSalesmanProblemData problemData)
             return Evaluate(solution.AsSpan(), data.Distances);
         }
 
-        if (ProblemData is TravelingSalesmanCoordinatesData coords)
+        if (ProblemData is TravelingSalesmanCoordinatesData coords
+            && coords.GetType() == typeof(TravelingSalesmanCoordinatesData))
+        {
             return coords.EvaluateTour(solution.AsSpan());
+        }
 
         var tour = solution.AsSpan();
         var totalDistance = 0.0;

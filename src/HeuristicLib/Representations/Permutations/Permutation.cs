@@ -41,9 +41,8 @@ public sealed class Permutation : Vector<int>, IEquatable<Permutation>
     /// </summary>
     public static Permutation FromOwnedArray(int[] elements) => new(TakeOwnership(elements));
 
-    // Wraps elements this type or trusted internal operators rearranged from a valid permutation,
-    // which form a valid permutation by construction.
-    internal static Permutation FromRearrangedArray(int[] elements) => new(TakeOwnership(elements), validate: false);
+    // Wraps elements this type rearranged from a valid permutation, which form a valid permutation by construction.
+    private static Permutation FromRearrangedArray(int[] elements) => new(TakeOwnership(elements), validate: false);
 
     private void ValidatePermutation()
     {

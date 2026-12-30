@@ -25,9 +25,6 @@ public record OrderCrossover : SingleCandidateCrossover<Permutation, Permutation
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator rng)
     {
-        if (parent1.Count != parent2.Count)
-            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
-
         if (parent1.Count < 2)
             return parent1;
 
@@ -48,7 +45,7 @@ public record OrderCrossover : SingleCandidateCrossover<Permutation, Permutation
 
         var offspring = new int[parent1.Count];
         Cross(parent1.AsSpan(), parent2.AsSpan(), start, end, offspring);
-        return Permutation.FromRearrangedArray(offspring);
+        return Permutation.FromOwnedArray(offspring);
     }
 
     private static void Cross(ReadOnlySpan<int> parent1, ReadOnlySpan<int> parent2, int start, int end, Span<int> offspring)

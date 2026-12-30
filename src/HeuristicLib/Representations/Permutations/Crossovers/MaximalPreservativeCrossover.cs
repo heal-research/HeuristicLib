@@ -21,8 +21,6 @@ public record MaximalPreservativeCrossover : SingleCandidateCrossover<Permutatio
 
     public static Permutation Cross(Permutation parent1, Permutation parent2, IRandomNumberGenerator random)
     {
-        if (parent1.Count != parent2.Count)
-            throw new ArgumentException("Both parents must have the same length.", nameof(parent2));
         var length = parent1.Count;
         if (length < 4)
             return parent1;
@@ -33,9 +31,10 @@ public record MaximalPreservativeCrossover : SingleCandidateCrossover<Permutatio
         var p2 = parent2.AsSpan();
         var result = new int[length];
 
-        var rentedUsed = StackAllocation.Fits<bool>(length) ? null : ArrayPool<bool>.Shared.Rent(length);
-        var rentedInv1 = StackAllocation.Fits<int>(length) ? null : ArrayPool<int>.Shared.Rent(length);
-        var rentedInv2 = StackAllocation.Fits<int>(length) ? null : ArrayPool<int>.Shared.Rent(length);
+        var fitsOnStack = (length * ((2 * sizeof(int)) + sizeof(bool))) <= StackAllocation.MaximumBytes;
+        var rentedUsed = fitsOnStack ? null : ArrayPool<bool>.Shared.Rent(length);
+        var rentedInv1 = fitsOnStack ? null : ArrayPool<int>.Shared.Rent(length);
+        var rentedInv2 = fitsOnStack ? null : ArrayPool<int>.Shared.Rent(length);
         try
         {
             Span<bool> used = rentedUsed is not null ? rentedUsed.AsSpan(0, length) : stackalloc bool[length];
@@ -103,7 +102,7 @@ public record MaximalPreservativeCrossover : SingleCandidateCrossover<Permutatio
                     index = 0;
             }
 
-            return Permutation.FromRearrangedArray(result);
+            return Permutation.FromOwnedArray(result);
         }
         finally
         {

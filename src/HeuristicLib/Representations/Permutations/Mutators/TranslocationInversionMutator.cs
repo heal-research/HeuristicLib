@@ -50,6 +50,6 @@ public record TranslocationInversionMutator : SingleCandidateMutator<Permutation
         }
 
         dest.Slice(destination, segmentLength).Reverse();
-        return Permutation.FromRearrangedArray(result);
+        return Permutation.FromOwnedArray(result);
     }
 }

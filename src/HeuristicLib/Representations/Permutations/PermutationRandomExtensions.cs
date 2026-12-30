@@ -18,7 +18,7 @@ public static class PermutationRandomExtensions
                 (elements[i], elements[j]) = (elements[j], elements[i]);
             }
 
-            return Permutation.FromRearrangedArray(elements);
+            return Permutation.FromOwnedArray(elements);
         }
     }
 
