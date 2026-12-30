@@ -268,6 +268,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     items: [
                         { text: "Start contributing", link: "/contributing/" },
                         { text: "Writing documentation", link: "/contributing/writing-documentation" },
+                        { text: "Compare performance", link: "/contributing/performance-comparison" },
                     ],
                 },
                 {

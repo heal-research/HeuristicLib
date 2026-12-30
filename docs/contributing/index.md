@@ -8,6 +8,7 @@ Start here to change the library, tests or documentation. To add a component to 
 | An operator or algorithm     | [Operator implementation](/contributing/architecture/operator-implementation) |
 | Execution or state ownership | [Architecture overview](/contributing/architecture/)                          |
 | A public API or design       | [Developer guidelines](/contributing/developer-guidelines)                    |
+| The speed of the library     | [Compare performance](/contributing/performance-comparison)                   |
 
 ## Set up
 
@@ -28,6 +29,7 @@ dotnet build --configuration Release --no-restore
 | `src/HeuristicLib.Experimental`  | Experimental problems, workflows and features                          |
 | `src/HeuristicLib.PythonInterop` | The Python integration                                                 |
 | `test`                           | Unit, scenario, API usage, documentation and packaging suites          |
+| `benchmarks`                     | Workloads and the program that compares their speed with a revision    |
 | `analyzers`                      | Roslyn analyzers for the repository's API rules                        |
 | `docs`                           | This site                                                              |
 | `python-samples`                 | Python demonstrations with their own environment and validation        |

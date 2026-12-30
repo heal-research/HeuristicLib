@@ -18,6 +18,7 @@ Read the guidance relevant to the task. The developer guidelines are long, so re
 | Test placement, API usage specs and suite selection | [Test suite guide](test/README.md)                                                                                                                      |
 | Writing or reworking tests, choosing test values    | [Writing tests](test/README.md#writing-tests)                                                                                                           |
 | Writing or changing documentation pages             | [Writing documentation](docs/contributing/writing-documentation.md)                                                                                     |
+| Performance risks, benchmarks and their workloads   | [Compare performance](docs/contributing/performance-comparison.md) and developer guidelines § 7                                                         |
 
 ## Work tracking
 
@@ -51,7 +52,8 @@ A requested public rename, move or removal is an authorized breaking change: mig
 - `src/HeuristicLib`: core public contracts and library implementations.
 - `src/HeuristicLib.Experimental`: experimental problems, workflows and features. Its `Problems/SymbolicRegression/Legacy` and `Problems/MachineLearning/Legacy` folders and their tests are scheduled for removal: change them only when the task requires it, and otherwise only report findings there.
 - `src/HeuristicLib.PythonInterop`: Python integration and adapters.
-- `test`: core, Experimental, scenario, API usage and documentation suites.
+- `test`: core, Experimental, scenario, API usage, documentation and benchmark runner suites.
+- `benchmarks`: benchmark workloads and the program that compares their speed with a Git revision.
 - `analyzers`: Roslyn analyzers and code fixes for repository-specific API usage rules.
 - `docs`: published VitePress documentation.
 - `samples`: runnable C# applications in the solution, referencing `src` projects.
@@ -76,6 +78,7 @@ Run `npm ci` once per checkout before the `npm` and `npx` commands.
 - Documentation: `npm run docs:build`.
 - Markdown, which CI does not check: `npx --no-install prettier --check <files>`.
 - Packaging: `dotnet pack --configuration Release --no-restore`.
+- Benchmarks: `dotnet run --project benchmarks/HeuristicLib.Benchmarks --configuration Release -- --job dry --inProcess --filter "*"` checks every workload, and `compare --base origin/main` measures. Measure only while no other program uses the processor.
 - Python samples: `uv run pytest` in `python-samples`, after `dotnet publish src/HeuristicLib.PythonInterop --configuration Release`.
 
 Select tests by the [validation order](test/README.md#validation-order). For prose-only changes, run the relevant documentation and formatting checks; validate tooling and build changes through the affected workflows.
