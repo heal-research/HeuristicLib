@@ -1,23 +1,5 @@
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
-/// <summary>Refers to an argument within the formula of a defined function.</summary>
-internal sealed record ArgumentNode : ExpressionNode
-{
-    internal ArgumentNode(int index)
-        : base(ArgumentSymbol.Instance)
-    {
-        Index = index;
-    }
-
-    internal int Index { get; }
-
-    public override ExpressionNode GetChild(int index) => throw new ArgumentOutOfRangeException(nameof(index));
-
-    internal override ExpressionNode WithChild(int index, ExpressionNode replacement) => throw new ArgumentOutOfRangeException(nameof(index));
-
-    internal override ExpressionNode WithChildren(ReadOnlySpan<ExpressionNode> children) => this;
-}
-
 /// <summary>Refers to a parameter within the formula of a defined function by its position in the values of an occurrence.</summary>
 internal sealed record LocalParameterNode : ExpressionNode
 {

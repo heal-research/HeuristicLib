@@ -42,7 +42,7 @@ A formula written in C# is an `ExpressionDraft`. It says for each number whether
 
 - `Constant(2.0)` is fixed.
 - `Parameter(0.0)` is adjustable. Mutation and [numeric fitting](/guide/domains/symbolic-regression#numeric-parameter-fitting) may change it. Every use of the draft has its own value, starting at 0.
-- `Parameter("a", 1.0)` is adjustable and shared. All uses of the name in the formula have one value.
+- `Parameter("a", 1.0)` is adjustable and shared. All uses of the name in the formula have one value. Write the parameter once and reuse the variable. If you repeat it, every use must state the same type, bounds, start and declaration.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#write-draft{csharp}
 
@@ -64,7 +64,13 @@ Give a parameter bounds with `minimum` and `maximum`. Both are inclusive. A star
 
 ### Compose a function
 
-`Symbols.Define` builds a function from other symbols. The function stays one node of an expression, and every occurrence has its own values for the parameters in its formula:
+`Symbols.Define` builds a function from other symbols, and the function stays one node of an expression. The bell curve exp(−x²) takes one line:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#define-gaussian{csharp}
+
+`Symbols.Gaussian` is this function and no more than that. Like your own functions, it is used by a search and read from text only if the search space contains it. `Symbols.Sigmoid` is one of the functions that the library computes with instructions of its own. It belongs to `ExtendedOperations`, and `sigmoid(x)` can be read without a search space.
+
+A formula can have parameters. Every occurrence of the function has its own values for them:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#define-function{csharp}
 
@@ -86,7 +92,7 @@ Use points from the tree you are editing. `Replace` checks that a point belongs 
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#numeric-literals{csharp}
 
-Write `param(name, value)` for a shared parameter and repeat it at every use. A constant with a display name is `fixed(name, value)`. An integer is `int(value)` inside either marker. The values inside a composed function follow its arguments, as in `gaussian(x, param(mean, 0), param(width, 1))`.
+Write `param(name, value)` for a shared parameter and repeat it at every use. A constant with a display name is `fixed(name, value)`. An integer is `int(value)` inside either marker. The values inside a composed function follow its arguments, as in `peak(x, param(mean, 0), param(width, 1))`.
 
 Operators bind as in Python. A power binds tighter than the sign before it, so `-x^2` is `-(x^2)`. The exponent takes a sign of its own and groups to the right, so `2^-x^2` is `2^(-(x^2))`.
 

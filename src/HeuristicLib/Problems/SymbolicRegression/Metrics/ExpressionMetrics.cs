@@ -47,13 +47,16 @@ public sealed class ExpressionComplexityMetric : IExpressionMetric
     {
         if (node.Arity == 0)
             return node.Symbol is VariableSymbol ? 2.0 : 1.0;
+        if (node.Symbol is SigmoidSymbol)
+            return Math.Pow(2.0, EvaluateChild(0));
 
         // A function of the user counts like any other operation, also if it has the name of a built-in one.
         return (node.Symbol as BuiltInFunctionSymbol)?.Function switch
         {
             BuiltInFunction.Negation =>
                 EvaluateChild(0),
-            BuiltInFunction.Exponential or BuiltInFunction.Logarithm or BuiltInFunction.Sine or BuiltInFunction.Cosine or BuiltInFunction.Tangent or BuiltInFunction.HyperbolicTangent or BuiltInFunction.Sigmoid =>
+            BuiltInFunction.Exponential or BuiltInFunction.Logarithm or BuiltInFunction.Sine or BuiltInFunction.Cosine
+                or BuiltInFunction.Tangent or BuiltInFunction.HyperbolicTangent =>
                 Math.Pow(2.0, EvaluateChild(0)),
             BuiltInFunction.Square =>
                 Math.Pow(EvaluateChild(0), 2.0),

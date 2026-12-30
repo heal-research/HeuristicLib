@@ -279,18 +279,24 @@ public sealed class SharedParameterTests
     }
 
     [Fact]
-    public void AConflict_NamesTheDifferenceInOneSentence()
+    public void AConflict_NamesTheDifference()
     {
         var previousCulture = CultureInfo.CurrentCulture;
         try
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-AT");
 
-            GetConflict(Parameter("n", 2), Parameter("n", 2.0)).ShouldBe("The declarations of the parameter 'n' differ in their type: Int32 and Float64.");
-            GetConflict(Parameter("n", 2.5, minimum: 0.5), Parameter("n", 2.5, maximum: 3.0)).ShouldBe("The declarations of the parameter 'n' differ in their bounds: at least 0.5 and at most 3.");
-            GetConflict(Parameter(Symbols.Parameter("n", 0.5)), Parameter(Symbols.Parameter("n", 1.5))).ShouldBe("The declarations of the parameter 'n' differ in their start: 0.5 and 1.5.");
-            GetConflict(Parameter(Symbols.Parameter("n", 0.5)), Parameter(Symbols.Parameter("n", new UniformDoubleDistribution(0.0, 1.0)))).ShouldBe("The declarations of the parameter 'n' differ in their start.");
-            GetConflict(Parameter(Symbols.Parameter("n", 0.5)), Parameter(Symbols.Parameter("n", 0.5, perturbation: new ResampleInitialNumericPerturbation()))).ShouldBe("The declarations of the parameter 'n' differ in their mutation.");
+            GetConflict(Parameter("n", 2), Parameter("n", 2.0))
+                .ShouldStartWith("The declarations of the parameter 'n' differ in their type: Int32 and Float64.");
+            GetConflict(Parameter("n", 2.5, minimum: 0.5), Parameter("n", 2.5, maximum: 3.0))
+                .ShouldStartWith("The declarations of the parameter 'n' differ in their bounds: at least 0.5 and at most 3.");
+            GetConflict(Parameter(Symbols.Parameter("n", 0.5)), Parameter(Symbols.Parameter("n", 1.5)))
+                .ShouldStartWith("The declarations of the parameter 'n' differ in their start: 0.5 and 1.5.");
+            GetConflict(Parameter(Symbols.Parameter("n", 0.5)), Parameter(Symbols.Parameter("n", new UniformDoubleDistribution(0.0, 1.0))))
+                .ShouldStartWith("The declarations of the parameter 'n' differ in their start.");
+            var resampled = Symbols.Parameter("n", 0.5, perturbation: new ResampleInitialNumericPerturbation());
+            GetConflict(Parameter(Symbols.Parameter("n", 0.5)), Parameter(resampled))
+                .ShouldStartWith("The declarations of the parameter 'n' differ in their mutation.");
         }
         finally
         {

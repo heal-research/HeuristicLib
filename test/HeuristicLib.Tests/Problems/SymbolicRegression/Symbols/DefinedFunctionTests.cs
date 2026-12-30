@@ -26,6 +26,46 @@ public sealed class DefinedFunctionTests
     }
 
     [Fact]
+    public void Gaussian_IsTheBellCurveAUserWouldDefine()
+    {
+        var gaussian = Symbols.Define("gaussian", x => Exp(Negate(Square(x))));
+        var expression = Symbols.Gaussian.Call(X).Build();
+
+        Symbols.Gaussian.ShouldBe(gaussian);
+        expression.Length.ShouldBe(2);
+        expression.EvaluateSingleRow(("x", 0.0)).ShouldBe(1.0);
+        expression.EvaluateSingleRow(("x", -2.0)).ShouldBe(Math.Exp(-4.0), 1e-15);
+        ExpressionMetrics.Complexity.Evaluate(expression).ShouldBe(3.0); // 1 + 2 for the variable, as for any defined function
+        Symbols.ExtendedOperations.ShouldNotContain(Symbols.Gaussian);
+    }
+
+    [Fact]
+    public void Gaussian_IsParsedOnlyWithASearchSpaceThatContainsIt()
+    {
+        var space = new ExpressionTreeSearchSpace(5, 3, [Symbols.Gaussian, Symbols.Variable(["x"])]);
+        var expression = Symbols.Gaussian.Call(X).Build(space);
+
+        expression.ToInfixString().ShouldBe("gaussian(x)");
+        InfixExpressionParser.Parse("gaussian(x)", space).ShouldBe(expression);
+        InfixExpressionParser.TryParse("gaussian(x)", out _).ShouldBeFalse();
+    }
+
+    // Both functions show their name bare or in backticks, although their formulas are the same.
+    [Fact]
+    public void AUserFunctionNamedSigmoid_DiffersFromTheLibraryOne()
+    {
+        var own = Symbols.Define("sigmoid", x => Constant(1.0) / (Constant(1.0) + Exp(Negate(x))));
+        var space = new ExpressionTreeSearchSpace(5, 3, [Symbols.Sigmoid, own, Symbols.Variable(["x"])]);
+
+        own.ShouldNotBe(Symbols.Sigmoid);
+        Sigmoid(X).Build(space).ToInfixString().ShouldBe("sigmoid(x)");
+        InfixExpressionParser.Parse("Sigmoid(x)", space).Root.Symbol.ShouldBe(Symbols.Sigmoid);
+        InfixExpressionParser.Parse("`sigmoid`(x)", space).Root.Symbol.ShouldBe(own);
+        ExpressionMetrics.Complexity.Evaluate(Sigmoid(X).Build()).ShouldBe(4.0); // 2^2
+        ExpressionMetrics.Complexity.Evaluate(own.Call(X).Build()).ShouldBe(3.0); // 1 + 2
+    }
+
+    [Fact]
     public void Define_RunsTheDefinitionOnce()
     {
         var runs = 0;
@@ -95,6 +135,16 @@ public sealed class DefinedFunctionTests
     }
 
     [Fact]
+    public void ARepeatedName_MeansTheOuterParameterAfterANestedOneOfTheSameName()
+    {
+        var outer = Symbols.Define("outer", x => Scaled.Call(x) + Parameter("slope", 100.0) * x + Parameter("slope", 100.0));
+        var expression = outer.Call(X).Build();
+
+        expression.GetParameters<double>().GetValues().ShouldBe([2.0, 100.0]);
+        expression.EvaluateSingleRow(("x", 4.0)).ShouldBe(510.0); // (2 * 4 + 2) + (100 * 4 + 100)
+    }
+
+    [Fact]
     public void Edits_CarryTheNumbersOfAnOccurrence()
     {
         var donor = (Scaled.Call(X) + Constant(1.0)).Build().WithParameterValues([9.0]);
@@ -158,7 +208,8 @@ public sealed class DefinedFunctionTests
         Symbols.Define("other", x => Parameter("slope", 2.0) * x + Parameter("slope", 2.0)).ShouldNotBe(Scaled);
         Symbols.Define("scaled", x => Parameter("slope", 3.0) * x + Parameter("slope", 3.0)).ShouldNotBe(Scaled);
         Symbols.Define("scaled", x => Parameter(2.0) * x + Parameter(2.0)).ShouldNotBe(Scaled);
-        Symbols.Define("scaled", x => Parameter("slope", 2.0, minimum: 0.0) * x + Parameter("slope", 2.0)).ShouldNotBe(Scaled);
+        Symbols.Define("scaled", x => Parameter("slope", 2.0, minimum: 0.0) * x + Parameter("slope", 2.0, minimum: 0.0))
+            .ShouldNotBe(Scaled);
     }
 
     [Fact]
@@ -170,6 +221,8 @@ public sealed class DefinedFunctionTests
         Should.Throw<ArgumentException>(() => Symbols.Define("reads", x => x + Variable("y"))).Message.ShouldContain("'y'");
         Should.Throw<ArgumentException>(() => Symbols.Define("borrows", x => x + foreignArgument!)).Message.ShouldContain("another definition");
         Should.Throw<ArgumentException>(() => Symbols.Define("conflicts", x => x * Parameter("k", 1.0) + Parameter("k", 2.0))).Message.ShouldContain("'k'");
+        Should.Throw<ArgumentException>(() => Symbols.Define("conflicts", x => x * Parameter("k", 1.0) + Parameter("k", 1.0, minimum: 0.0)))
+            .Message.ShouldContain("bounds");
         Should.Throw<InvalidOperationException>(() => (foreignArgument! + Constant(1.0)).Build());
     }
 
@@ -213,6 +266,8 @@ public sealed class DefinedFunctionTests
     [InlineData("sin", "`sin`(x)")]
     [InlineData("Sin", "`Sin`(x)")]
     [InlineData("aq", "`aq`(x)")]
+    [InlineData("sigmoid", "`sigmoid`(x)")]
+    [InlineData("gaussian", "gaussian(x)")]
     [InlineData("other", "other(x)")]
     public void AFunctionNamedLikeABuiltInOne_IsQuotedInText(string name, string text)
     {

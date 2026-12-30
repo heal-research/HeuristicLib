@@ -19,7 +19,8 @@ public static class ExpressionTreeQueries
             foreach (var point in expression.RootPoint.TraversePreOrder())
             {
                 var symbol = point.Node.Symbol;
-                if (symbol.SupportsLocalPerturbation && (symbol is not IParameterSymbol { ParameterName: string name } || sharedNames.Add(name)))
+                if (symbol.SupportsLocalPerturbation
+                    && (symbol is not ParameterSymbol { ParameterName: string name } || sharedNames.Add(name)))
                     yield return point;
             }
         }

@@ -17,7 +17,7 @@ internal static class DifferentiableExpressionCompiler
     private sealed class Compilation : ISymbolEmitter
     {
         private readonly ExpressionTree expression;
-        private readonly ParameterLayout layout;
+        private readonly ParameterList parameterList;
         private readonly AD.Builder builder = new();
         private readonly List<AD.Value> valueStack = [];
         private readonly Dictionary<string, AD.Value> inputsByName = new(StringComparer.Ordinal);
@@ -31,8 +31,8 @@ internal static class DifferentiableExpressionCompiler
         internal Compilation(ExpressionTree expression)
         {
             this.expression = expression;
-            layout = new ParameterLayout(expression);
-            parameterValues = new AD.Value?[layout.Coordinates.Count];
+            parameterList = new ParameterList(expression);
+            parameterValues = new AD.Value?[parameterList.Entries.Count];
         }
 
         internal bool TryRun([NotNullWhen(true)] out DifferentiableExpression? differentiableExpression, [NotNullWhen(false)] out ExpressionCompilationFailure? compilationFailure)
@@ -131,14 +131,15 @@ internal static class DifferentiableExpressionCompiler
             }
 
             AD.Value value;
-            if (NumericParameterFitter.IsFittable(layout.Coordinates[index].Declaration))
+            var entry = parameterList.Entries[index];
+            if (entry is ExpressionParameter<double> parameter && NumericParameterFitter.IsFittable(parameter.Declaration))
             {
                 value = builder.Parameter();
-                parameters.Add(layout.CreateEntry(index).As<double>());
+                parameters.Add(parameter);
             }
             else
             {
-                value = builder.Constant(layout.Coordinates[index].Value);
+                value = builder.Constant(entry.Number);
             }
 
             parameterValues[index] = value;
@@ -179,7 +180,7 @@ internal static class DifferentiableExpressionCompiler
             {
                 (NestedFunctionNode nested, not null) => call.FirstParameterIndex + nested.FirstSlot,
                 (_, not null) => -1,
-                _ => layout.GetFirstIndex(position)
+                _ => parameterList.GetFirstIndex(position)
             };
             var frame = new EmissionFrame(node, position, call, firstParameterIndex, valueStack.Count);
             currentFrame = frame;

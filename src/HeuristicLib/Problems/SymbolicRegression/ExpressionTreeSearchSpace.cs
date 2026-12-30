@@ -19,7 +19,7 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
     private readonly HashSet<string> allowedVariableNames;
     private readonly bool allowsVariables;
     private readonly bool allowsParameters;
-    private readonly ImmutableArray<IParameterSymbol> parameters;
+    private readonly ImmutableArray<ParameterSymbol> parameters;
 
     /// <summary>Creates a search space of symbols with children, of variables, and of unnamed parameters that start between -1 and 1.</summary>
     public ExpressionTreeSearchSpace(int maximumLength, int maximumDepth, IReadOnlyList<Symbol> operations, IReadOnlyList<string> variables)
@@ -80,7 +80,7 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
             .SelectMany(symbol => symbol.Variables)
             .ToHashSet(StringComparer.Ordinal);
         allowsVariables = allowedVariableNames.Count > 0;
-        parameters = [.. Symbols.OfType<IParameterSymbol>()];
+        parameters = [.. Symbols.OfType<ParameterSymbol>()];
         allowsParameters = !parameters.IsEmpty || Symbols.OfType<FunctionSymbol>().Any(function => !function.LocalParameters.IsEmpty);
         var conflict = parameters
             .Where(parameter => parameter.ParameterName is not null)
@@ -220,13 +220,16 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
         return true;
     }
 
-    private bool ContainsNode(ExpressionNode node) => node.Symbol switch
+    private bool ContainsNode(ExpressionNode node)
     {
-        VariableSymbol variable => variable.Variables.All(allowedVariableNames.Contains),
-        IParameterSymbol { ParameterName: null } parameter => parameters.Any(allowed =>
-            allowed.ParameterName is null && allowed.IsInteger == parameter.IsInteger && Nullable.Equals(allowed.Minimum, parameter.Minimum) && Nullable.Equals(allowed.Maximum, parameter.Maximum)),
-        _ => Symbols.Contains(node.Symbol)
-    };
+        return node.Symbol switch
+        {
+            VariableSymbol variable => variable.Variables.All(allowedVariableNames.Contains),
+            ParameterSymbol { ParameterName: null } parameter => parameters.Any(allowed =>
+                allowed.ParameterName is null && allowed.IsInteger == parameter.IsInteger && allowed.HasSameBounds(parameter)),
+            _ => Symbols.Contains(node.Symbol)
+        };
+    }
 
     private WeightedItemSampler<Symbol> CreateRangeSampler(int minimumArity, int maximumArity)
     {

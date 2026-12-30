@@ -77,6 +77,15 @@ public sealed class ConstantSymbolTests
         Should.Throw<FormatException>(() => InfixExpressionParser.Parse(text));
     }
 
+    // A text has no variables to reuse, so the message must say what to write in it.
+    [Fact]
+    public void Text_WithAParameterWrittenDifferentlyTellsHowToWriteIt()
+    {
+        var message = Should.Throw<FormatException>(() => InfixExpressionParser.Parse("param(k, 1) * x + param(k, 2)")).Message;
+
+        message.ShouldContain("differ in their start: 1 and 2. Write it in the same way at every use.");
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData(" ")]

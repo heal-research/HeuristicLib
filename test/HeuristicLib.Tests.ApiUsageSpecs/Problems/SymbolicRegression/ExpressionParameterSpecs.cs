@@ -58,19 +58,19 @@ public class ExpressionParameterSpecs
     [Fact]
     public void ComposingAFunctionWithItsOwnParameters()
     {
-        var gaussian = Symbols.Define("gaussian", x =>
+        var peak = Symbols.Define("peak", x =>
         {
             var distance = (x - Parameter("mean", 0.0)) / Parameter("width", 1.0, minimum: 0.01);
             return Exp(Constant(-0.5) * Square(distance));
         });
 
-        var expression = (gaussian.Call(Variable("x")) + gaussian.Call(Variable("x"))).Build();
+        var expression = (peak.Call(Variable("x")) + peak.Call(Variable("x"))).Build();
         var second = expression.RootPoint.Child(1);
 
         // Each call has its own mean and width.
         var moved = expression.WithParameter(second, "mean", 3.0);
 
-        moved.ToInfixString().ShouldBe("(gaussian(x, 0, 1) + gaussian(x, 3, 1))");
+        moved.ToInfixString().ShouldBe("(peak(x, 0, 1) + peak(x, 3, 1))");
         moved.EvaluateSingleRow(("x", 3.0)).ShouldBe(Math.Exp(-4.5) + 1.0, tolerance: 1e-12);
     }
 

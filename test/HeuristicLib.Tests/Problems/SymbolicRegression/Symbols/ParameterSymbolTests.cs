@@ -85,9 +85,25 @@ public sealed class ParameterSymbolTests
         Should.Throw<InvalidOperationException>(() => Symbols.Parameter("k", 1.0).CreateNode(1.0)).Message.ShouldContain("'k'");
     }
 
+    // Bounds of 0 and -0 allow the same values, so the order of the uses must not decide which one is reported.
+    [Fact]
+    public void ABound_HasNoSignOfZero()
+    {
+        var positive = ExpressionDraft.Parameter("k", 1.0, minimum: 0.0);
+        var negative = ExpressionDraft.Parameter("k", 1.0, minimum: -0.0);
+
+        foreach (var draft in new[] { positive + negative, negative + positive })
+        {
+            var minimum = draft.Build().GetParameter<double>("k").Minimum.ShouldNotBeNull();
+            double.IsNegative(minimum).ShouldBeFalse();
+        }
+
+        double.IsNegative(Symbols.Parameter(-1.0, maximum: -0.0).Maximum.ShouldNotBeNull()).ShouldBeFalse();
+    }
+
     // At a bound, the only possible step leads inside. Otherwise a draw decides.
     [Theory]
-    [InlineData(0, 0.0, 1)]
+    [InlineData(0, 0.5, 1)]
     [InlineData(2, 0.0, 1)]
     [InlineData(1, 0.0, 2)]
     [InlineData(1, 0.5, 0)]

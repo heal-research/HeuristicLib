@@ -72,7 +72,7 @@ internal static class ExpressionCompiler
 
         public void EmitParameter(double value) => EmitConstant(value);
 
-        public void EmitSharedParameter(string name) => EmitConstant(expression.GetSharedValue(name));
+        public void EmitSharedParameter(string name) => EmitConstant(expression.SharedParameters.GetValue(name));
 
         public void EmitLocalParameter(int slot) => EmitConstant(call!.LocalValues[call.FirstSlot + slot]);
 

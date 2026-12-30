@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
 /// <summary>Represents an immutable node in an <see cref="ExpressionTree"/>.</summary>
@@ -63,8 +65,8 @@ public abstract record ExpressionNode
     /// <summary>Gets whether the node or a descendant is an occurrence of a named parameter of the expression.</summary>
     internal bool HasSharedParameters => depthAndFlag < 0;
 
-    /// <summary>Gets the value of an <see cref="ExpressionNode{TNodeValue}"/>, or <see langword="null"/> for a node without one.</summary>
-    internal virtual object? StoredValue => null;
+    /// <summary>Gets the text of the value an <see cref="ExpressionNode{TNodeValue}"/> stores. It is empty for any other node.</summary>
+    internal virtual string ValueText => "";
 
     /// <summary>Returns the child at <paramref name="index"/>.</summary>
     /// <param name="index">A child index in the range <c>[0, Arity)</c>.</param>
@@ -119,6 +121,7 @@ public abstract record ExpressionNode
 /// <summary>Represents an occurrence that stores a value of its own.</summary>
 /// <typeparam name="TNodeValue">The type of the stored value, which may differ from the type of the computed result.</typeparam>
 public abstract record ExpressionNode<TNodeValue> : ExpressionNode
+    where TNodeValue : IEquatable<TNodeValue>
 {
     private protected ExpressionNode(Symbol symbol, TNodeValue value)
         : base(symbol)
@@ -135,7 +138,7 @@ public abstract record ExpressionNode<TNodeValue> : ExpressionNode
     /// <summary>Gets the stored value, such as the name of a variable or the current value of an unnamed parameter.</summary>
     public TNodeValue Value { get; }
 
-    internal sealed override object? StoredValue => Value;
+    internal sealed override string ValueText => Convert.ToString(Value, CultureInfo.InvariantCulture) ?? "";
 
     internal abstract ExpressionNode WithValue(TNodeValue value);
 

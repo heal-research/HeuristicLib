@@ -92,29 +92,51 @@ public sealed class ExpressionDraftTests
     }
 
     [Fact]
-    public void Build_AcceptsUsesOfANameThatLeaveTheDeclarationOpen()
+    public void Build_AcceptsUsesOfANameThatAreWrittenTheSameWay()
     {
-        var expression = (Parameter("k", 1.0) * Variable("x") + Parameter("k", 1.0, minimum: 0.0, maximum: 2.0)).Build();
-
-        var parameter = expression.GetParameters<double>().ShouldHaveSingleItem();
-        parameter.Minimum.ShouldBe(0.0);
-        parameter.Maximum.ShouldBe(2.0);
+        (Parameter("k", 1.0, minimum: 0.0) * Variable("x") + Parameter("k", 1.0, minimum: 0.0)).Build().GetParameters().Count.ShouldBe(1);
+        var draft = Parameter(Symbols.Parameter("k", 1.0)) * Variable("x") + Parameter(Symbols.Parameter("k", 1.0));
+        draft.Build().GetParameters().Count.ShouldBe(1);
     }
 
     [Fact]
-    public void Build_RejectsConflictingUsesOfAName()
+    public void Build_RejectsUsesOfANameThatAreWrittenDifferently()
     {
-        ExpressionDraft[] conflicts =
+        var symbol = Symbols.Parameter("k", 1.0);
+        (ExpressionDraft First, ExpressionDraft Second, string Difference)[] conflicts =
         [
-            Parameter("k", 1.0) + Parameter("k", 2.0),
-            Parameter("k", 1.0) + Parameter("k", 1),
-            Parameter("k", 1.0, minimum: 0.0) + Parameter("k", 1.0, minimum: 0.5),
-            Parameter(Symbols.Parameter("k", 1.0, maximum: 5.0)) + Parameter("k", 1.0, maximum: 4.0),
-            Parameter("k", 9.0) + Parameter(Symbols.Parameter("k", 1.0, maximum: 5.0))
+            (Parameter("k", 1.0), Parameter("k", 1), "type"),
+            (Parameter("k", 1.0), Parameter("k", 1.0, minimum: 0.0), "bounds"),
+            (Parameter("k", 1.0, minimum: 0.0), Parameter("k", 1.0, minimum: 0.5), "bounds"),
+            (Parameter("k", 1.0), Parameter("k", 2.0), "start"),
+            (Parameter("k", 0.0), Parameter("k", -0.0), "start"),
+            (Parameter(symbol), Parameter(symbol, 1.0), "start"),
+            (Parameter(symbol), Parameter("k", 1.0), "declaration"),
+            (Parameter(symbol), Parameter(Symbols.Parameter("k", 1.0, perturbation: new ResampleInitialNumericPerturbation())), "mutation")
         ];
 
-        foreach (var conflict in conflicts)
-            Should.Throw<InvalidOperationException>(() => conflict.Build()).Message.ShouldContain("'k'");
+        foreach (var (first, second, difference) in conflicts)
+        {
+            foreach (var draft in new[] { first + second, second + first })
+            {
+                var message = Should.Throw<InvalidOperationException>(() => draft.Build()).Message;
+                message.ShouldContain("'k'");
+                message.ShouldContain(difference);
+                message.ShouldEndWith("Write it in the same way at every use. In C#, write it once and reuse the variable.");
+            }
+        }
+    }
+
+    // The search space declares the bounds that one use leaves out, which does not make the uses alike.
+    [Fact]
+    public void Build_RejectsUsesOfANameThatDifferEvenIfTheSearchSpaceHasOneMatch()
+    {
+        var space = new ExpressionTreeSearchSpace(10, 5, [Symbols.Addition, Symbols.Parameter("k", 1.0, minimum: 0.0)]);
+
+        (Parameter("k", 1.0) + Parameter("k", 1.0)).TryBuild(space, out _).ShouldBeTrue();
+        (Parameter("k", 1.0, minimum: 0.0) + Parameter("k", 1.0, minimum: 0.0)).TryBuild(space, out _).ShouldBeTrue();
+        (Parameter("k", 1.0) + Parameter("k", 1.0, minimum: 0.0)).TryBuild(space, out _).ShouldBeFalse();
+        (Parameter("k", 1.0, minimum: 0.0) + Parameter("k", 1.0)).TryBuild(space, out _).ShouldBeFalse();
     }
 
     [Fact]
@@ -123,7 +145,7 @@ public sealed class ExpressionDraftTests
         var symbol = Symbols.Parameter("k", 1.0, maximum: 5.0);
 
         Parameter(symbol).Build().GetParameter<double>("k").Value.ShouldBe(1.0);
-        (Parameter(symbol) + Parameter("k", 4.0)).Build().GetParameters<double>().GetValues().ShouldBe([4.0]);
+        (Parameter(symbol, 4.0) + Parameter(symbol, 4.0)).Build().GetParameters<double>().GetValues().ShouldBe([4.0]);
         Parameter(symbol, 2.0).Build().GetParameter<double>("k").Declaration.ShouldBeSameAs(symbol);
         Should.Throw<ArgumentException>(() => Parameter(symbol, 6.0)).Message.ShouldContain("'k'");
     }

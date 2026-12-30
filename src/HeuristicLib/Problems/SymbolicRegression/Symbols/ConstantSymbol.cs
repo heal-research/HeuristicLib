@@ -3,35 +3,57 @@ using System.Globalization;
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
 /// <summary>Declares a fixed value that neither mutation nor fitting changes.</summary>
+/// <remarks>Use <see cref="ConstantSymbol{T}"/> for the value.</remarks>
+public abstract record ConstantSymbol : Symbol
+{
+    private protected ConstantSymbol(string valueText, string? displayName)
+        : base(displayName ?? valueText, arity: 0)
+    {
+        if (displayName is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
+
+        DisplayName = displayName;
+    }
+
+    /// <summary>Gets the name shown for the constant, which also tells it from an unnamed constant of the same value.</summary>
+    public string? DisplayName { get; }
+
+    /// <summary>Gets the value as the number an evaluation uses, or <see langword="null"/> for a Boolean.</summary>
+    internal abstract double? Number { get; }
+}
+
+/// <summary>Declares a fixed value of type <typeparamref name="T"/> that neither mutation nor fitting changes.</summary>
 /// <remarks>
 /// <see cref="Symbols"/> creates Boolean, <see cref="int"/> and <see cref="double"/> constants. The type of the value is
 /// part of the declaration, so the integer 2 differs from the floating-point number 2. So does the sign of a zero,
 /// because it can change a result.
 /// </remarks>
-public sealed record ConstantSymbol<T> : Symbol, IConstantSymbol
-    where T : struct
+public sealed record ConstantSymbol<T> : ConstantSymbol
+    where T : struct, IEquatable<T>
 {
     private readonly TerminalNode node;
 
     internal ConstantSymbol(T value, string? displayName)
-        : base(displayName ?? Format(value), arity: 0)
+        : base(Format(value), displayName)
     {
-        if (displayName is not null)
-            ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
-
         Value = value;
-        DisplayName = displayName;
         node = new TerminalNode(this);
     }
 
     public T Value { get; }
 
-    /// <summary>Gets the name shown for the constant, which also tells it from an unnamed constant of the same value.</summary>
-    public string? DisplayName { get; }
-
-    double? IConstantSymbol.Number => Number;
-
-    object IConstantSymbol.Value => Value;
+    internal override double? Number
+    {
+        get
+        {
+            return Value switch
+            {
+                double number => number,
+                int number => number,
+                _ => null
+            };
+        }
+    }
 
     /// <summary>Creates an occurrence of the constant.</summary>
     public ExpressionNode CreateNode() => node;
@@ -58,13 +80,6 @@ public sealed record ConstantSymbol<T> : Symbol, IConstantSymbol
         emitter.EmitConstant(number);
     }
 
-    private double? Number => Value switch
-    {
-        double number => number,
-        int number => number,
-        _ => null
-    };
-
     private static string Format(T value) => value switch
     {
         double number => number.ToString("G", CultureInfo.InvariantCulture),
@@ -72,15 +87,4 @@ public sealed record ConstantSymbol<T> : Symbol, IConstantSymbol
         IFormattable formattable => formattable.ToString(format: null, CultureInfo.InvariantCulture),
         _ => value.ToString()!
     };
-}
-
-/// <summary>Gives the library the value of a constant of any type.</summary>
-internal interface IConstantSymbol
-{
-    string? DisplayName { get; }
-
-    object Value { get; }
-
-    /// <summary>Gets the value as the number an evaluation uses, or <see langword="null"/> for a Boolean.</summary>
-    double? Number { get; }
 }

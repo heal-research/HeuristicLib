@@ -92,8 +92,14 @@ public sealed class ExpressionPoint
     /// </summary>
     public ValueArray<ExpressionParameter> GetParameters()
     {
-        var layout = new ParameterLayout(Tree);
-        return GetParameterIndexes(layout).Select(layout.CreateEntry).ToValueArray();
+        var count = Node switch
+        {
+            ParameterizedFunctionNode occurrence => occurrence.LocalValues.Count,
+            { Symbol: ParameterSymbol } => 1,
+            _ => 0
+        };
+        var parameters = new ParameterList(Tree);
+        return parameters.Entries.Skip(parameters.GetFirstIndex(GetPosition())).Take(count).ToValueArray();
     }
 
     /// <summary>Returns the parameter that this occurrence of a defined function declares, or the shared parameter it is an occurrence of.</summary>
@@ -111,24 +117,13 @@ public sealed class ExpressionPoint
 
     public bool TryGetParameter(string name, [NotNullWhen(true)] out ExpressionParameter? parameter)
     {
-        var layout = new ParameterLayout(Tree);
-        parameter = GetParameterIndexes(layout)
-            .Where(index => !layout.Coordinates[index].IsNested && string.Equals(layout.Coordinates[index].Declaration.ParameterName, name, StringComparison.Ordinal))
-            .Select(layout.CreateEntry)
+        parameter = GetParameters()
+            .Where((entry, slot) => !IsNested(slot) && string.Equals(entry.Name, name, StringComparison.Ordinal))
             .FirstOrDefault();
         return parameter is not null;
     }
 
-    private IEnumerable<int> GetParameterIndexes(ParameterLayout layout)
-    {
-        var count = Node switch
-        {
-            ParameterizedFunctionNode occurrence => occurrence.LocalValues.Count,
-            { Symbol: IParameterSymbol } => 1,
-            _ => 0
-        };
-        return Enumerable.Range(layout.GetFirstIndex(GetPosition()), count);
-    }
+    private bool IsNested(int slot) => Node.Symbol is FunctionSymbol function && function.LocalParameters[slot].IsNested;
 
     /// <summary>Returns the number of nodes before this one in the order from the root.</summary>
     internal int GetPosition()

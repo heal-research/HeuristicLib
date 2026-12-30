@@ -50,8 +50,9 @@ The results and their limits are recorded in [Expression core](expression-core.m
 
 - [ ] Implement [NDArray, Series and input schemas](execution.md) with scalar, categorical, vector and zero-column examples. Coordinate with [#14](https://github.com/heal-research/HeuristicLib/issues/14).
 - [ ] Bind typed overloads, promotions, broadcasting and reductions. Compile compact instructions and external functions. Reuse buffers within a call. Exercise conditional branches, concurrent execution and numerical failures.
+- [ ] Let a function written outside the library emit its own instructions, as `Symbols.Sigmoid` does, and state its complexity score. Agree on the API with the owner before implementing it.
 
-**Exit check.** The spectrum in [S2](acceptance.md#s2-constrained-composition) reduces per row. Shuffling or splitting rows leaves predictions unchanged after restoring order. Run the custom operation in S5 and a single integration step in S6. Compare compile and interpret costs with the starting version of M2, because [compile used up its budget there](expression-core.md#speed). Bound the [expanded size of nested definitions](expression-core.md#limits).
+**Exit check.** The spectrum in [S2](acceptance.md#s2-constrained-composition) reduces per row. Shuffling or splitting rows leaves predictions unchanged after restoring order. Run the custom operation in S5 and a single integration step in S6. A copy of `Symbols.Sigmoid` written in a test project gives the same results, derivatives and complexity score. Compare compile and interpret costs with the starting version of M2, because [compile used up its budget there](expression-core.md#speed). Bound the [expanded size of nested definitions](expression-core.md#limits).
 
 ## M4 Constrain creation and variation
 

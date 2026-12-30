@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Numerics;
+using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
@@ -27,6 +28,10 @@ public static class Symbols
     public static FunctionSymbol AnalyticQuotient { get; } = new BuiltInFunctionSymbol(BuiltInFunction.AnalyticQuotient, "aq", Operation.AnalyticQuotient);
     public static FunctionSymbol Sigmoid { get; } = new SigmoidSymbol();
 
+    // Defined after the functions in its formula, because static properties are initialized in this order.
+    /// <summary>Gets the bell curve exp(-x²), a function like any other that <c>Define</c> composes.</summary>
+    public static FunctionSymbol Gaussian { get; } = Define("gaussian", x => Exp(Negate(Square(x))));
+
     public static IReadOnlyList<FunctionSymbol> MinimalOperations { get; } =
         [Addition, Subtraction, Multiplication, Division];
 
@@ -43,6 +48,12 @@ public static class Symbols
         Power, Root, AnalyticQuotient,
         Sigmoid
     ];
+
+    /// <summary>Returns whether <paramref name="name"/> without backticks means one of these functions in text.</summary>
+    internal static bool IsReservedName(string name)
+    {
+        return ExtendedOperations.Any(function => string.Equals(function.Name, name, StringComparison.OrdinalIgnoreCase));
+    }
 
     public static VariableSymbol Variable(IReadOnlyList<string> variables, IReadOnlyList<double>? selectionWeights = null) => new(variables, selectionWeights);
 
@@ -142,7 +153,7 @@ public static class Symbols
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(arity);
 
-        return ExpressionBinder.Define(name, arity, definition);
+        return DefinitionDraftBuilder.Define(name, arity, definition);
     }
 
     private static string RequireName(string name)

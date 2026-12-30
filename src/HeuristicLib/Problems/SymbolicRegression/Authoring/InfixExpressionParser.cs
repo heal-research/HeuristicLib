@@ -24,7 +24,7 @@ public enum NumericLiteralInterpretation
 /// share one value, so they must state the same one. <c>fixed(name, value)</c> is a constant with a display name. Within
 /// these forms, <c>int(value)</c> is an integer and <c>fixed(true)</c> a truth value.
 /// A function made by <c>Symbols.Define</c> needs a search space that contains it. The values of the parameters inside it
-/// follow its arguments, as in <c>gaussian(x, param(mean, 0.5))</c>. A value with a marker must state the name and type of
+/// follow its arguments, as in <c>scaled(x, param(slope, 0.5))</c>. A value with a marker must state the name and type of
 /// its parameter.
 /// Identifiers containing punctuation, whitespace, or reserved names can be enclosed in backticks;
 /// a backtick within a quoted identifier is escaped by doubling it. A quoted function name always means a defined
@@ -216,7 +216,7 @@ public static class InfixExpressionParser
             return Variable(identifier.Name);
 
         var fixedConstants = symbols
-            .Where(symbol => symbol is IConstantSymbol)
+            .OfType<ConstantSymbol>()
             .Where(symbol => string.Equals(symbol.Name, identifier.Name, StringComparison.Ordinal))
             .ToArray();
         var variableSymbols = symbols
@@ -256,7 +256,7 @@ public static class InfixExpressionParser
         if (!function.WasQuoted && function.Name.Equals("param", StringComparison.OrdinalIgnoreCase))
             return BindParameter(function);
 
-        if (!function.WasQuoted && BuiltInFunctionSymbol.IsBuiltInName(function.Name))
+        if (!function.WasQuoted && Symbols.IsReservedName(function.Name))
         {
             return ApplyBuiltInFunction(function.Name, [.. function.Arguments.Select(argument => Bind(argument, symbols, numericLiterals))])
                 ?? throw new InvalidOperationException($"The built-in function '{function.Name}' does not take {function.Arguments.Count} arguments. Write the name of a defined function in backticks.");
@@ -345,7 +345,7 @@ public static class InfixExpressionParser
         return values.Zip(symbol.LocalParameters, (syntax, parameter) => ReadLocalValue(symbol, syntax, parameter.Declaration)).ToValueArray();
     }
 
-    private static double ReadLocalValue(FunctionSymbol symbol, SyntaxNode syntax, IParameterSymbol declaration)
+    private static double ReadLocalValue(FunctionSymbol symbol, SyntaxNode syntax, ParameterSymbol declaration)
     {
         NumberLiteral literal;
         bool isExpected;
@@ -374,8 +374,15 @@ public static class InfixExpressionParser
 
     private static bool TryGetLiteral(SyntaxNode syntax, out NumberLiteral literal)
     {
-        var isInteger = syntax is FunctionSyntax { WasQuoted: false, Arguments.Count: 1 } marker && marker.Name.Equals("int", StringComparison.OrdinalIgnoreCase);
-        var number = isInteger ? ((FunctionSyntax)syntax).Arguments[0] : syntax;
+        var number = syntax;
+        var isInteger = false;
+        if (syntax is FunctionSyntax { WasQuoted: false, Arguments: [var argument] } marker
+            && marker.Name.Equals("int", StringComparison.OrdinalIgnoreCase))
+        {
+            number = argument;
+            isInteger = true;
+        }
+
         if (!TryGetSignedNumber(number, out var value) || (isInteger && (!double.IsInteger(value) || value < int.MinValue || value > int.MaxValue)))
         {
             literal = default;

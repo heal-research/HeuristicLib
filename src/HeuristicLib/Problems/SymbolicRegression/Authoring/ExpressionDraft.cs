@@ -10,6 +10,10 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// <c>Parameter</c> gets an independent value at each. Give the parameter a name to share one value.
 /// </para>
 /// <para>
+/// Write a named parameter once and reuse the draft. If the formula writes the name several times, the number type, the
+/// bounds, the start and the declaration must be the same at every use.
+/// </para>
+/// <para>
 /// Building without a search space uses the declarations of the draft. Building with a search space or a list of symbols
 /// takes the matching declarations from there: a variable matches by name, a constant and a function by value, and a
 /// parameter by its name and number type. Exactly one symbol must match. If several do, name the wanted declaration in
@@ -23,11 +27,16 @@ public abstract record ExpressionDraft
     /// Initializes the parameters for which neither the draft nor the declaration gives a start. Without them, no random
     /// number generator is needed.
     /// </param>
-    /// <exception cref="InvalidOperationException">The draft cannot be built, for example because uses of one name conflict.</exception>
-    public ExpressionTree Build(IRandomNumberGenerator? random = null) => ExpressionBinder.Bind(this, symbols: null, random);
+    /// <exception cref="InvalidOperationException">
+    /// The draft cannot be built, for example because it writes one parameter name in different ways.
+    /// </exception>
+    public ExpressionTree Build(IRandomNumberGenerator? random = null) => ExpressionDraftBuilder.Build(this, symbols: null, random);
 
     /// <inheritdoc cref="Build(IRandomNumberGenerator?)"/>
-    public ExpressionTree Build(ExpressionTreeSearchSpace searchSpace, IRandomNumberGenerator? random = null) => ExpressionBinder.Bind(this, searchSpace.Symbols, random);
+    public ExpressionTree Build(ExpressionTreeSearchSpace searchSpace, IRandomNumberGenerator? random = null)
+    {
+        return ExpressionDraftBuilder.Build(this, searchSpace.Symbols, random);
+    }
 
     /// <inheritdoc cref="Build(IRandomNumberGenerator?)"/>
     public ExpressionTree Build(IReadOnlyList<Symbol> symbols, IRandomNumberGenerator? random = null)
@@ -63,10 +72,7 @@ public abstract record ExpressionDraft
         }
     }
 
-    /// <summary>Gets the drafts of the inputs, in order.</summary>
-    internal virtual ValueArray<ExpressionDraft> Children => [];
-
-    internal abstract ExpressionNode BuildNode(ExpressionBinder binder);
+    internal abstract ExpressionNode BuildNode(DraftBuilder builder);
 
     /// <summary>Reads an input column.</summary>
     /// <param name="name">The name of the column.</param>
@@ -92,8 +98,10 @@ public abstract record ExpressionDraft
 
     /// <summary>Writes a declared constant.</summary>
     public static ExpressionDraft Constant<T>(ConstantSymbol<T> symbol)
-        where T : struct =>
-        new ConstantDraft(symbol);
+        where T : struct, IEquatable<T>
+    {
+        return new ConstantDraft(symbol);
+    }
 
     /// <summary>Writes an adjustable number that starts at <paramref name="value"/>. Every use of the draft has its own value.</summary>
     /// <param name="value">The start, which must lie within the bounds.</param>
@@ -140,6 +148,7 @@ public abstract record ExpressionDraft
 
     /// <summary>Writes an occurrence of a symbol that stores <paramref name="value"/>.</summary>
     public static ExpressionDraft Apply<TNodeValue>(Symbol<TNodeValue> symbol, TNodeValue value, params ReadOnlySpan<ExpressionDraft> children)
+        where TNodeValue : IEquatable<TNodeValue>
     {
         ThrowIfWrongChildCount(symbol, children);
         symbol.ThrowIfInvalidValue(value);
@@ -181,22 +190,22 @@ public abstract record ExpressionDraft
 
 internal sealed record VariableDraft(string Name, VariableSymbol? Symbol) : ExpressionDraft
 {
-    internal override ExpressionNode BuildNode(ExpressionBinder binder) => binder.BuildVariable(this);
+    internal override ExpressionNode BuildNode(DraftBuilder builder) => builder.BuildVariable(this);
 }
 
-internal sealed record ConstantDraft(Symbol Symbol) : ExpressionDraft
+internal sealed record ConstantDraft(ConstantSymbol Symbol) : ExpressionDraft
 {
-    internal override ExpressionNode BuildNode(ExpressionBinder binder) => new TerminalNode(binder.Resolve(Symbol, Symbol.Name));
+    internal override ExpressionNode BuildNode(DraftBuilder builder) => builder.BuildConstant(this);
 }
 
 /// <param name="Symbol">The declaration, which describes the wanted one unless it is explicit.</param>
 /// <param name="Start">The start the formula gives, or <see langword="null"/> to initialize as declared.</param>
 /// <param name="IsExplicit">Whether exactly this declaration is wanted.</param>
-internal sealed record ParameterDraft(IParameterSymbol Symbol, double? Start, bool IsExplicit) : ExpressionDraft
+internal sealed record ParameterDraft(ParameterSymbol Symbol, double? Start, bool IsExplicit) : ExpressionDraft
 {
-    internal bool HasBounds => Symbol.Minimum is not null || Symbol.Maximum is not null;
+    internal bool HasBounds => Symbol.LowerBound is not null || Symbol.UpperBound is not null;
 
-    internal static ParameterDraft Create(IParameterSymbol symbol, double? start, bool isExplicit = false)
+    internal static ParameterDraft Create(ParameterSymbol symbol, double? start, bool isExplicit = false)
     {
         if (start is double value && !symbol.IsValidNumber(value))
             throw new ArgumentException($"{symbol.Description} cannot start at {value.ToString(CultureInfo.InvariantCulture)}. {symbol.ValidValues}", nameof(start));
@@ -204,28 +213,48 @@ internal sealed record ParameterDraft(IParameterSymbol Symbol, double? Start, bo
         return new ParameterDraft(symbol, start, isExplicit);
     }
 
-    internal override ExpressionNode BuildNode(ExpressionBinder binder) => binder.BuildParameter(this);
+    public bool Equals(ParameterDraft? other)
+    {
+        return other is not null
+            && IsExplicit == other.IsExplicit
+            && Symbol.Equals(other.Symbol)
+            && ExactValueComparer<double?>.Instance.Equals(Start, other.Start);
+    }
+
+    public override int GetHashCode() => HashCode.Combine(Symbol, ExactValueComparer<double?>.Instance.GetHashCode(Start), IsExplicit);
+
+    /// <summary>Returns a sentence that names what distinguishes this use of a name from one that is written differently.</summary>
+    internal string DescribeDifference(ParameterDraft other)
+    {
+        if (IsExplicit != other.IsExplicit)
+            return $"Only some uses of the parameter '{Symbol.ParameterName}' state its declaration.";
+        if (!Symbol.Equals(other.Symbol))
+            return Symbol.DescribeDifference(other.Symbol);
+
+        return $"The uses of the parameter '{Symbol.ParameterName}' differ in their start: {FormatStart()} and {other.FormatStart()}.";
+    }
+
+    internal override ExpressionNode BuildNode(DraftBuilder builder) => builder.BuildParameter(this);
+
+    private string FormatStart() => Start is double start ? start.ToString(CultureInfo.InvariantCulture) : "as declared";
 }
 
 // Without values, the parameters inside the function start as its formula says.
 internal sealed record FunctionDraft(FunctionSymbol Symbol, ValueArray<ExpressionDraft> Inputs, ValueArray<double> LocalValues = default) : ExpressionDraft
 {
-    internal override ValueArray<ExpressionDraft> Children => Inputs;
-
-    internal override ExpressionNode BuildNode(ExpressionBinder binder) => binder.BuildFunction(this);
+    internal override ExpressionNode BuildNode(DraftBuilder builder) => builder.BuildFunction(this);
 }
 
 internal sealed record ValueDraft<TNodeValue>(Symbol<TNodeValue> Symbol, TNodeValue Value, ValueArray<ExpressionDraft> Inputs) : ExpressionDraft
+    where TNodeValue : IEquatable<TNodeValue>
 {
-    internal override ValueArray<ExpressionDraft> Children => Inputs;
-
-    internal override ExpressionNode BuildNode(ExpressionBinder binder) => binder.BuildValue(this);
+    internal override ExpressionNode BuildNode(DraftBuilder builder) => builder.BuildValue(this);
 }
 
 /// <summary>An argument of a function being defined.</summary>
-/// <param name="Owner">Identifies the definition, because another definition cannot use the argument.</param>
+/// <param name="Definition">The definition, because another one cannot use the argument.</param>
 /// <param name="Index">The position of the argument.</param>
-internal sealed record ArgumentDraft(object Owner, int Index) : ExpressionDraft
+internal sealed record ArgumentDraft(DefinitionDraftBuilder Definition, int Index) : ExpressionDraft
 {
-    internal override ExpressionNode BuildNode(ExpressionBinder binder) => binder.BuildArgument(this);
+    internal override ExpressionNode BuildNode(DraftBuilder builder) => builder.BuildArgument(this);
 }

@@ -4,46 +4,187 @@ using System.Numerics;
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
 /// <summary>Declares an adjustable number that mutation and fitting may change.</summary>
-/// <remarks>
-/// <para>
-/// <see cref="Symbols"/> creates <see cref="int"/> and <see cref="double"/> parameters. The declaration holds the rules
-/// for the value: how it starts, its bounds and how it mutates. The current value belongs to the expression.
-/// </para>
-/// <para>
-/// A parameter without a name has its own value at every occurrence. All occurrences of a <see cref="ParameterName"/>
-/// share one value within an expression, or within one occurrence of a function made by <c>Symbols.Define</c>.
-/// </para>
-/// <para>The parameters of an expression are not the settings of a configuration that <c>GetParameters</c> lists.</para>
-/// </remarks>
-public sealed record ParameterSymbol<T> : Symbol, IParameterSymbol
-    where T : struct, INumber<T>, IMinMaxValue<T>
+/// <remarks>Use <see cref="ParameterSymbol{T}"/> for the bounds and the start.</remarks>
+public abstract record ParameterSymbol : Symbol
 {
-    // Half of the draws of a distribution that is centered on a bound are valid, so this many failures mean a wrong declaration.
-    private const int MaximumInitialDraws = 100;
-
-    internal ParameterSymbol(string? parameterName, IDistribution<T> initialDistribution, T? minimum, T? maximum, NumericPerturbation? perturbation)
+    private protected ParameterSymbol(string? parameterName)
         : base("parameter", arity: 0)
     {
         if (parameterName is not null)
             ArgumentException.ThrowIfNullOrWhiteSpace(parameterName);
 
         ParameterName = parameterName;
-        InitialDistribution = initialDistribution;
-        Minimum = minimum;
-        Maximum = maximum;
-        Perturbation = perturbation;
-
-        var description = ((IParameterSymbol)this).Description;
-        if ((minimum is T low && !T.IsFinite(low)) || (maximum is T high && !T.IsFinite(high)))
-            throw new ArgumentException($"The bounds of {description} must be finite. Leave out a bound to allow any value on that side.");
-        if (minimum > maximum)
-            throw new ArgumentException($"The minimum of {description} must not exceed its maximum.");
-        if (initialDistribution is FixedStart<T>(var start) && !IsValidValue(start))
-            throw new ArgumentException($"{description} cannot start at {Format(start)}. {((IParameterSymbol)this).ValidValues}");
     }
 
     /// <summary>Gets the name under which occurrences share one value, or <see langword="null"/> if each has its own.</summary>
     public string? ParameterName { get; }
+
+    public override bool SupportsLocalPerturbation => true;
+
+    // The internal members handle a parameter of either type through double, which holds every int exactly.
+    internal abstract bool IsInteger { get; }
+
+    internal abstract double? LowerBound { get; }
+
+    internal abstract double? UpperBound { get; }
+
+    /// <summary>Gets the subject of an error message, starting with a capital letter.</summary>
+    internal string Description
+    {
+        get
+        {
+            return ParameterName is null ? $"The unnamed {TypeName} parameter" : $"The {TypeName} parameter '{ParameterName}'";
+        }
+    }
+
+    /// <summary>Gets the sentence of an error message that tells which values are allowed.</summary>
+    internal string ValidValues
+    {
+        get
+        {
+            return (LowerBound, UpperBound) switch
+            {
+                _ when IsInteger =>
+                    $"Its values are integers between {Format(LowerBound ?? int.MinValue)} and {Format(UpperBound ?? int.MaxValue)}.",
+                (double minimum, double maximum) => $"Its values lie between {Format(minimum)} and {Format(maximum)}.",
+                (double minimum, null) => $"Its values are finite and at least {Format(minimum)}.",
+                (null, double maximum) => $"Its values are finite and at most {Format(maximum)}.",
+                _ => "Its values are finite."
+            };
+        }
+    }
+
+    private string TypeName => IsInteger ? "Int32" : "Float64";
+
+    internal bool HasSameBounds(ParameterSymbol other)
+    {
+        return Nullable.Equals(LowerBound, other.LowerBound) && Nullable.Equals(UpperBound, other.UpperBound);
+    }
+
+    internal bool IsValidNumber(double value)
+    {
+        return double.IsFinite(value)
+            && !(value < LowerBound)
+            && !(value > UpperBound)
+            && (!IsInteger || (double.IsInteger(value) && value is >= int.MinValue and <= int.MaxValue));
+    }
+
+    /// <summary>Returns a valid number as the type of the parameter holds it. An <see cref="int"/> has no negative zero.</summary>
+    internal double ToStoredNumber(double value) => IsInteger && value == 0.0 ? 0.0 : value;
+
+    /// <summary>Returns a start. Only a declaration with a fixed start works without a random number generator.</summary>
+    internal abstract double CreateInitialNumber(IRandomNumberGenerator? random);
+
+    /// <summary>Creates an occurrence of an unnamed parameter.</summary>
+    internal abstract ExpressionNode CreateOccurrence(double value);
+
+    /// <summary>Returns the value a node holds, or <see langword="null"/> for a named parameter.</summary>
+    internal abstract double? GetStoredNumber(ExpressionNode node);
+
+    internal abstract ExpressionParameter CreateEntry(ExpressionTree expression, int index, double value);
+
+    /// <summary>Returns a sentence that names what distinguishes this declaration from an unequal one of the same name.</summary>
+    internal string DescribeDifference(ParameterSymbol other)
+    {
+        string difference;
+        if (IsInteger != other.IsInteger)
+            difference = $"type: {TypeName} and {other.TypeName}";
+        else if (!HasSameBounds(other))
+            difference = $"bounds: {FormatBounds()} and {other.FormatBounds()}";
+        else
+            difference = DescribeOtherDifference(other);
+
+        return $"The declarations of the parameter '{ParameterName}' differ in their {difference}.";
+    }
+
+    /// <summary>Names the difference from a declaration of the same type and bounds.</summary>
+    private protected abstract string DescribeOtherDifference(ParameterSymbol other);
+
+    /// <summary>
+    /// Derives another valid number. A <see cref="double"/> follows the perturbation of its declaration. An
+    /// <see cref="int"/> moves by one within its bounds.
+    /// </summary>
+    internal bool TryPerturbNumber(double value, IRandomNumberGenerator random, out double perturbed)
+    {
+#pragma warning disable S3060 // The subclass is generic, so it cannot treat double and int differently without a type test either.
+        if (this is ParameterSymbol<double> { Perturbation: NumericPerturbation perturbation } continuous)
+#pragma warning restore S3060
+            return perturbation.TryApply(value, continuous, random, out perturbed) && IsValidNumber(perturbed);
+
+        var canDecrease = value > (LowerBound ?? int.MinValue);
+        var canIncrease = value < (UpperBound ?? int.MaxValue);
+        if (!canDecrease && !canIncrease)
+        {
+            perturbed = value;
+            return false;
+        }
+
+        var increases = canIncrease && (!canDecrease || random.NextInt(2) == 0);
+        perturbed = increases ? value + 1.0 : value - 1.0;
+        return true;
+    }
+
+    internal sealed override bool TryPerturb(ExpressionNode node, IRandomNumberGenerator random, out ExpressionNode perturbed)
+    {
+        if (GetStoredNumber(node) is double value && TryPerturbNumber(value, random, out var changed))
+        {
+            perturbed = CreateOccurrence(changed);
+            return true;
+        }
+
+        perturbed = node;
+        return false;
+    }
+
+    private protected static string Format(double value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private string FormatBounds()
+    {
+        return (LowerBound, UpperBound) switch
+        {
+            (double minimum, double maximum) => $"{Format(minimum)} to {Format(maximum)}",
+            (double minimum, null) => $"at least {Format(minimum)}",
+            (null, double maximum) => $"at most {Format(maximum)}",
+            _ => "none"
+        };
+    }
+}
+
+/// <summary>Declares an adjustable number of type <typeparamref name="T"/> that mutation and fitting may change.</summary>
+/// <remarks>
+/// <para>
+/// <see cref="Symbols"/> creates <see cref="int"/> and <see cref="double"/> parameters. The declaration holds the rules
+/// for the value: how it starts, its bounds and how it mutates. The current value belongs to the expression.
+/// </para>
+/// <para>
+/// A parameter without a name has its own value at every occurrence. All occurrences of a
+/// <see cref="ParameterSymbol.ParameterName"/> share one value within an expression, or within one occurrence of a
+/// function made by <c>Symbols.Define</c>.
+/// </para>
+/// <para>The parameters of an expression are not the settings of a configuration that <c>GetParameters</c> lists.</para>
+/// </remarks>
+public sealed record ParameterSymbol<T> : ParameterSymbol
+    where T : struct, INumber<T>, IMinMaxValue<T>
+{
+    // Half of the draws of a distribution that is centered on a bound are valid, so this many failures mean a wrong declaration.
+    private const int MaximumInitialDraws = 100;
+
+    internal ParameterSymbol(string? parameterName, IDistribution<T> initialDistribution, T? minimum, T? maximum, NumericPerturbation? perturbation)
+        : base(parameterName)
+    {
+        InitialDistribution = initialDistribution;
+        // Adding zero turns -0 into 0. A bound of either sign allows the same values, so the declaration keeps only one.
+        Minimum = minimum + T.Zero;
+        Maximum = maximum + T.Zero;
+        Perturbation = perturbation;
+
+        if ((minimum is T low && !T.IsFinite(low)) || (maximum is T high && !T.IsFinite(high)))
+            throw new ArgumentException($"The bounds of {Description} must be finite. Leave out a bound to allow any value on that side.");
+        if (minimum > maximum)
+            throw new ArgumentException($"The minimum of {Description} must not exceed its maximum.");
+        if (initialDistribution is FixedStart<T>(var start) && !IsValidValue(start))
+            throw new ArgumentException($"{Description} cannot start at {Format(double.CreateChecked(start))}. {ValidValues}");
+    }
 
     /// <summary>Gets the distribution of the value of a new occurrence. A declaration with a fixed start always returns it.</summary>
     public IDistribution<T> InitialDistribution { get; }
@@ -60,35 +201,23 @@ public sealed record ParameterSymbol<T> : Symbol, IParameterSymbol
     /// </summary>
     public NumericPerturbation? Perturbation { get; }
 
-    public override bool SupportsLocalPerturbation => true;
+    internal override bool IsInteger => typeof(T) == typeof(int);
 
-    bool IParameterSymbol.IsInteger => IsInteger;
+    internal override double? LowerBound => Minimum is T minimum ? double.CreateChecked(minimum) : null;
 
-    double? IParameterSymbol.Minimum => Minimum is T minimum ? double.CreateChecked(minimum) : null;
-
-    double? IParameterSymbol.Maximum => Maximum is T maximum ? double.CreateChecked(maximum) : null;
-
-    double? IParameterSymbol.FixedStart => InitialDistribution is FixedStart<T>(var start) ? double.CreateChecked(start) : null;
-
-    string IParameterSymbol.Description
-    {
-        get
-        {
-            var type = GetTypeName(IsInteger);
-            return ParameterName is null ? $"The unnamed {type} parameter" : $"The {type} parameter '{ParameterName}'";
-        }
-    }
-
-    private static bool IsInteger => typeof(T) == typeof(int);
+    internal override double? UpperBound => Maximum is T maximum ? double.CreateChecked(maximum) : null;
 
     /// <summary>Returns whether <paramref name="value"/> is finite and within the bounds.</summary>
-    public bool IsValidValue(T value) => T.IsFinite(value) && !(value < Minimum) && !(value > Maximum);
+    public bool IsValidValue(T value) => IsValidNumber(double.CreateChecked(value));
 
     /// <summary>Throws unless <see cref="IsValidValue"/> accepts <paramref name="value"/>.</summary>
     public void ThrowIfInvalidValue(T value)
     {
-        if (!IsValidValue(value))
-            throw new ArgumentOutOfRangeException(nameof(value), $"{((IParameterSymbol)this).Description} does not allow the value {Format(value)}. {((IParameterSymbol)this).ValidValues}");
+        if (IsValidValue(value))
+            return;
+
+        var text = Format(double.CreateChecked(value));
+        throw new ArgumentOutOfRangeException(nameof(value), $"{Description} does not allow the value {text}. {ValidValues}");
     }
 
     /// <summary>
@@ -109,55 +238,32 @@ public sealed record ParameterSymbol<T> : Symbol, IParameterSymbol
     public ExpressionNode<T> CreateNode(T value)
     {
         if (ParameterName is not null)
-            throw new InvalidOperationException($"{((IParameterSymbol)this).Description} is shared, so its value belongs to the expression and not to an occurrence.");
+            throw new InvalidOperationException($"{Description} is shared, so its value belongs to the expression, not to an occurrence.");
 
         ThrowIfInvalidValue(value);
         return new TerminalValueNode<T>(this, value);
     }
 
-    ExpressionNode IParameterSymbol.CreateNode(double value) => CreateNode(T.CreateChecked(value));
+    internal override ExpressionNode CreateOccurrence(double value) => CreateNode(T.CreateChecked(value));
 
-    double IParameterSymbol.GetValue(ExpressionNode node) => double.CreateChecked(((ExpressionNode<T>)node).Value);
-
-    bool IParameterSymbol.IsValidNumber(double value) => (!IsInteger || (double.IsInteger(value) && value is >= int.MinValue and <= int.MaxValue)) && IsValidValue(T.CreateChecked(value));
-
-    double IParameterSymbol.ToStoredNumber(double value) => double.CreateChecked(T.CreateChecked(value));
-
-    double IParameterSymbol.CreateInitialNumber(IRandomNumberGenerator? random)
+    internal override double? GetStoredNumber(ExpressionNode node)
     {
-        if (((IParameterSymbol)this).FixedStart is double start)
-            return start;
+        return node is ExpressionNode<T> occurrence ? double.CreateChecked(occurrence.Value) : null;
+    }
+
+    internal override double CreateInitialNumber(IRandomNumberGenerator? random)
+    {
+        if (InitialDistribution is FixedStart<T>(var start))
+            return double.CreateChecked(start);
         if (random is null)
-            throw new InvalidOperationException($"{((IParameterSymbol)this).Description} starts at a random value, so creating it needs a random number generator.");
+            throw new InvalidOperationException($"{Description} starts at a random value, so creating it needs a random number generator.");
 
         return double.CreateChecked(SampleInitialValue(random));
     }
 
-    bool IParameterSymbol.TryPerturbNumber(double value, IRandomNumberGenerator random, out double perturbed)
+    internal override ExpressionParameter CreateEntry(ExpressionTree expression, int index, double value)
     {
-        if (TryPerturbValue(T.CreateChecked(value), random, out var changed))
-        {
-            perturbed = double.CreateChecked(changed);
-            return true;
-        }
-
-        perturbed = value;
-        return false;
-    }
-
-    ExpressionParameter IParameterSymbol.CreateEntry(ExpressionTree expression, int index, double value) =>
-        new ExpressionParameter<T>(expression, index, this, T.CreateChecked(value));
-
-    internal override bool TryPerturb(ExpressionNode node, IRandomNumberGenerator random, out ExpressionNode perturbed)
-    {
-        if (node is ExpressionNode<T> valueNode && TryPerturbValue(valueNode.Value, random, out var value))
-        {
-            perturbed = new TerminalValueNode<T>(this, value);
-            return true;
-        }
-
-        perturbed = node;
-        return false;
+        return new ExpressionParameter<T>(expression, index, this, T.CreateChecked(value));
     }
 
     internal override void EmitNode(ExpressionNode node, ISymbolEmitter emitter)
@@ -176,6 +282,16 @@ public sealed record ParameterSymbol<T> : Symbol, IParameterSymbol
         }
     }
 
+    private protected override string DescribeOtherDifference(ParameterSymbol other)
+    {
+        if (other is not ParameterSymbol<T> same || InitialDistribution.Equals(same.InitialDistribution))
+            return "mutation";
+
+        return (InitialDistribution, same.InitialDistribution) is (FixedStart<T>(var start), FixedStart<T>(var otherStart))
+            ? $"start: {Format(double.CreateChecked(start))} and {Format(double.CreateChecked(otherStart))}"
+            : "start";
+    }
+
     private T SampleInitialValue(IRandomNumberGenerator random)
     {
         for (var draw = 0; draw < MaximumInitialDraws; draw++)
@@ -185,107 +301,8 @@ public sealed record ParameterSymbol<T> : Symbol, IParameterSymbol
                 return value;
         }
 
-        throw new InvalidOperationException($"{((IParameterSymbol)this).Description} drew no valid start in {MaximumInitialDraws} attempts. {((IParameterSymbol)this).ValidValues}");
+        throw new InvalidOperationException($"{Description} drew no valid start in {MaximumInitialDraws} attempts. {ValidValues}");
     }
-
-    private bool TryPerturbValue(T value, IRandomNumberGenerator random, out T perturbed)
-    {
-        if ((Symbol)this is ParameterSymbol<double> { Perturbation: not null } continuous)
-        {
-            var isChanged = continuous.Perturbation.TryApply(double.CreateChecked(value), continuous, random, out var changed) && continuous.IsValidValue(changed);
-            perturbed = isChanged ? T.CreateChecked(changed) : value;
-            return isChanged;
-        }
-
-        var canDecrease = value > (Minimum ?? T.MinValue);
-        var canIncrease = value < (Maximum ?? T.MaxValue);
-        if (!canDecrease && !canIncrease)
-        {
-            perturbed = value;
-            return false;
-        }
-
-        var increases = canIncrease && (!canDecrease || random.NextInt(2) == 0);
-        perturbed = increases ? value + T.One : value - T.One;
-        return true;
-    }
-
-    string IParameterSymbol.ValidValues => (Minimum, Maximum) switch
-    {
-        _ when IsInteger => $"Its values are integers between {Format(Minimum ?? T.MinValue)} and {Format(Maximum ?? T.MaxValue)}.",
-        (T minimum, T maximum) => $"Its values lie between {Format(minimum)} and {Format(maximum)}.",
-        (T minimum, null) => $"Its values are finite and at least {Format(minimum)}.",
-        (null, T maximum) => $"Its values are finite and at most {Format(maximum)}.",
-        _ => "Its values are finite."
-    };
-
-    string IParameterSymbol.DescribeDifference(IParameterSymbol other)
-    {
-        var difference = other switch
-        {
-            not ParameterSymbol<T> => $"type: {GetTypeName(IsInteger)} and {GetTypeName(other.IsInteger)}",
-            ParameterSymbol<T> same when !Nullable.Equals(Minimum, same.Minimum) || !Nullable.Equals(Maximum, same.Maximum) => $"bounds: {FormatBounds()} and {same.FormatBounds()}",
-            ParameterSymbol<T> { InitialDistribution: FixedStart<T>(var otherStart) } when InitialDistribution is FixedStart<T>(var start) && !ExactValueComparer<T>.Instance.Equals(start, otherStart) => $"start: {Format(start)} and {Format(otherStart)}",
-            ParameterSymbol<T> same when !InitialDistribution.Equals(same.InitialDistribution) => "start",
-            _ => "mutation"
-        };
-        return $"The declarations of the parameter '{ParameterName}' differ in their {difference}.";
-    }
-
-    private string FormatBounds() => (Minimum, Maximum) switch
-    {
-        (T minimum, T maximum) => $"{Format(minimum)} to {Format(maximum)}",
-        (T minimum, null) => $"at least {Format(minimum)}",
-        (null, T maximum) => $"at most {Format(maximum)}",
-        _ => "none"
-    };
-
-    private static string GetTypeName(bool isInteger) => isInteger ? "Int32" : "Float64";
-
-    private static string Format(T value) => value.ToString(format: null, CultureInfo.InvariantCulture);
-}
-
-/// <summary>
-/// Gives the library access to a parameter declaration of either type. Every <see cref="int"/> is exact as a
-/// <see cref="double"/>, so values pass through as <see cref="double"/>.
-/// </summary>
-internal interface IParameterSymbol
-{
-    string? ParameterName { get; }
-
-    bool IsInteger { get; }
-
-    double? Minimum { get; }
-
-    double? Maximum { get; }
-
-    /// <summary>Gets the start that needs no random draw, if the declaration has one.</summary>
-    double? FixedStart { get; }
-
-    /// <summary>Gets the subject of an error message, starting with a capital letter.</summary>
-    string Description { get; }
-
-    /// <summary>Gets the sentence of an error message that tells which values are allowed.</summary>
-    string ValidValues { get; }
-
-    /// <summary>Returns a sentence that names what distinguishes this declaration from an unequal one of the same name.</summary>
-    string DescribeDifference(IParameterSymbol other);
-
-    bool IsValidNumber(double value);
-
-    /// <summary>Returns a valid number as the type of the parameter holds it. An <see cref="int"/> has no negative zero.</summary>
-    double ToStoredNumber(double value);
-
-    /// <summary>Returns a start. Only a declaration with a fixed start works without a random number generator.</summary>
-    double CreateInitialNumber(IRandomNumberGenerator? random);
-
-    bool TryPerturbNumber(double value, IRandomNumberGenerator random, out double perturbed);
-
-    double GetValue(ExpressionNode node);
-
-    ExpressionNode CreateNode(double value);
-
-    ExpressionParameter CreateEntry(ExpressionTree expression, int index, double value);
 }
 
 /// <summary>Starts every occurrence at the same value without consuming a random draw.</summary>

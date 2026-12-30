@@ -47,11 +47,15 @@ public abstract record Symbol
 
 /// <summary>Declares a symbol that stores a typed value at each occurrence, such as the name of a variable.</summary>
 /// <typeparam name="TNodeValue">
-/// The type of the stored value. It must be immutable and compare by value, because it takes part in the equality of
-/// expressions. The result of evaluating the occurrence may have another type.
+/// The type of the stored value, which takes part in the equality of expressions. It must be immutable and compare by
+/// value. The compiler only rules out types without an <see cref="IEquatable{T}"/> of their own, such as arrays, lists and
+/// enums. It accepts an <see cref="ImmutableArray{T}"/> or a record that holds an array, which compare by reference. Use a
+/// <see cref="ValueArray{T}"/> for a collection and a small record around an enum. The result of evaluating the
+/// occurrence may have another type.
 /// </typeparam>
 /// <remarks>Explicit, sampled and perturbed values all pass <see cref="IsValidValue"/>.</remarks>
 public abstract record Symbol<TNodeValue> : Symbol
+    where TNodeValue : IEquatable<TNodeValue>
 {
     protected Symbol(string name, int arity)
         : base(name, arity)

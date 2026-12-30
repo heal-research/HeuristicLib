@@ -9,10 +9,9 @@ internal sealed class ExactValueComparer<T> : IEqualityComparer<T>
 
     internal static ExactValueComparer<T> Instance { get; } = new();
 
-    public bool Equals(T? x, T? y)
-    {
-        return EqualityComparer<T>.Default.Equals(x, y) && (x is not 0.0 || double.IsNegative((double)(object)x) == double.IsNegative((double)(object)y!));
-    }
+    public bool Equals(T? x, T? y) => EqualityComparer<T>.Default.Equals(x, y) && IsNegativeZero(x) == IsNegativeZero(y);
 
-    public int GetHashCode(T obj) => obj is 0.0 ? BitConverter.DoubleToInt64Bits((double)(object)obj).GetHashCode() : obj?.GetHashCode() ?? 0;
+    public int GetHashCode(T obj) => IsNegativeZero(obj) ? int.MinValue : obj?.GetHashCode() ?? 0;
+
+    private static bool IsNegativeZero(T? value) => value is double number && number == 0.0 && double.IsNegative(number);
 }

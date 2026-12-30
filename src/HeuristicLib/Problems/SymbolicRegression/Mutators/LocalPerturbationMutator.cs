@@ -103,9 +103,9 @@ public sealed record LocalPerturbationMutator
         foreach (var point in points.DistinctBy(GetTarget))
         {
             var symbol = point.Node.Symbol;
-            if (symbol is IParameterSymbol { ParameterName: string name } shared)
+            if (symbol is ParameterSymbol { ParameterName: string name } shared)
             {
-                if (shared.TryPerturbNumber(parent.GetSharedValue(name), random, out var value))
+                if (shared.TryPerturbNumber(parent.SharedParameters.GetValue(name), random, out var value))
                     sharedValues.Add((parent.GetParameter(name), value));
             }
             else if (symbol.TryPerturb(point.Node, random, out var perturbed) && !point.Node.Equals(perturbed))
@@ -119,6 +119,8 @@ public sealed record LocalPerturbationMutator
     }
 
     // All occurrences of a shared parameter are one target. Any other target is a position in the expression.
-    private static (string? SharedName, int Position) GetTarget(ExpressionPoint point) =>
-        point.Node.Symbol is IParameterSymbol { ParameterName: string name } ? (name, -1) : (null, point.GetPosition());
+    private static (string? SharedName, int Position) GetTarget(ExpressionPoint point)
+    {
+        return point.Node.Symbol is ParameterSymbol { ParameterName: string name } ? (name, -1) : (null, point.GetPosition());
+    }
 }

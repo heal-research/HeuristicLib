@@ -22,20 +22,12 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// </remarks>
 public sealed class ExpressionTree : IEquatable<ExpressionTree>
 {
-    // Default if the expression has no named parameters. Otherwise ordered by the first occurrence of each name.
-    private readonly ImmutableArray<SharedParameterBinding> sharedBindings;
     private int hashCode;
 
-    /// <summary>Creates an expression from nodes without named parameters.</summary>
-    internal ExpressionTree(ExpressionNode root)
+    internal ExpressionTree(ExpressionNode root, SharedParameters sharedParameters = default)
     {
         Root = root;
-    }
-
-    internal ExpressionTree(ExpressionNode root, ImmutableArray<SharedParameterBinding> sharedBindings)
-    {
-        Root = root;
-        this.sharedBindings = sharedBindings.IsEmpty ? default : sharedBindings;
+        SharedParameters = sharedParameters;
     }
 
     /// <summary>Creates an expression from manually assembled nodes.</summary>
@@ -47,7 +39,7 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
     {
         if (root.HasSharedParameters)
         {
-            var names = GetSharedDeclarations(root).Select(declaration => $"'{declaration.ParameterName}'");
+            var names = SharedParameters.GetDeclarations(root).Select(declaration => $"'{declaration.ParameterName}'");
             throw new ArgumentException($"The nodes hold no value for the named parameters {string.Join(", ", names)}. Pass a random number generator to start them, or extract the expression from its source.", nameof(root));
         }
 
@@ -67,11 +59,11 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
         if (!root.HasSharedParameters)
             return new ExpressionTree(root);
 
-        var bindings = GetSharedDeclarations(root)
-            .Select(declaration => source is not null && source.TryGetSharedBinding(declaration.ParameterName!, out var binding) && binding.Declaration.Equals(declaration)
-                ? binding
-                : new SharedParameterBinding(declaration, declaration.CreateInitialNumber(random)));
-        return new ExpressionTree(root, [.. bindings]);
+        var known = source is null ? default : source.SharedParameters;
+        return new ExpressionTree(root, SharedParameters.Create(root, declaration =>
+            known.TryGet(declaration.ParameterName, out var parameter) && parameter.Declaration.Equals(declaration)
+                ? parameter.Value
+                : declaration.CreateInitialNumber(random)));
     }
 
     public ExpressionNode Root { get; }
@@ -79,7 +71,7 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
     public int Length => Root.Length;
     public int Depth => Root.Depth;
 
-    internal ImmutableArray<SharedParameterBinding> SharedBindings => sharedBindings.IsDefault ? [] : sharedBindings;
+    internal SharedParameters SharedParameters { get; }
 
     public IEnumerable<ExpressionNode> TraversePreOrder() => Root.TraversePreOrder();
     public IEnumerable<ExpressionNode> TraversePostOrder() => Root.TraversePostOrder();
@@ -119,19 +111,17 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
 
     /// <summary>Returns the expression with the occurrence at <paramref name="point"/> replaced by a fixed value.</summary>
     public ExpressionTree WithConstant<T>(ExpressionPoint point, ConstantSymbol<T> symbol)
-        where T : struct =>
-        Replace(point, new ExpressionTree(symbol.CreateNode()));
+        where T : struct, IEquatable<T>
+    {
+        return Replace(point, new ExpressionTree(symbol.CreateNode()));
+    }
 
     /// <summary>Returns all adjustable numbers with their current values. Each shared number appears once.</summary>
     /// <remarks>
     /// The order follows the nodes from the root, each before its children, and is the order of every list of values. A
     /// shared number counts at its first occurrence.
     /// </remarks>
-    public ValueArray<ExpressionParameter> GetParameters()
-    {
-        var layout = new ParameterLayout(this);
-        return Enumerable.Range(0, layout.Coordinates.Count).Select(layout.CreateEntry).ToValueArray();
-    }
+    public ValueArray<ExpressionParameter> GetParameters() => new ParameterList(this).Entries.ToValueArray();
 
     /// <summary>Returns the adjustable numbers of one type, <see cref="int"/> or <see cref="double"/>, in the same order.</summary>
     /// <inheritdoc cref="GetParameters()"/>
@@ -154,8 +144,7 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
 
     public bool TryGetParameter(string name, [NotNullWhen(true)] out ExpressionParameter? parameter)
     {
-        var layout = new ParameterLayout(this);
-        parameter = layout.TryGetSharedIndex(name, out var index) ? layout.CreateEntry(index) : null;
+        parameter = new ParameterList(this).FindShared(name);
         return parameter is not null;
     }
 
@@ -214,8 +203,8 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
         if (edits.Count == 0)
             return this;
 
-        var layout = new ParameterLayout(this);
-        var values = layout.Coordinates.Select(coordinate => coordinate.Value).ToArray();
+        var parameters = new ParameterList(this);
+        var values = parameters.Entries.Select(entry => entry.Number).ToArray();
         var isEdited = new bool[values.Length];
         foreach (var (parameter, value) in edits)
         {
@@ -230,7 +219,7 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
             values[parameter.Index] = parameter.Symbol.ToStoredNumber(value);
         }
 
-        return layout.WithValues(values);
+        return parameters.WithValues(values);
     }
 
     /// <summary>Replaces an occurrence by a node of <paramref name="source"/>, which holds the values of its named parameters.</summary>
@@ -238,7 +227,7 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
     {
         ThrowIfForeign(point, nameof(point));
         if (Root.HasSharedParameters || replacement.HasSharedParameters)
-            return ReplaceWithSharedParameters(point, replacement, source);
+            return WithReplacedParts(ReplaceNode(point, replacement), GetRemainingParts(point), [source.SharedParameters]);
         if (point.Node.Equals(replacement))
             return this;
 
@@ -254,13 +243,13 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
         if (changes.Count == 0)
             return this;
         if (changes.Count == 1)
-            return new ExpressionTree(ReplaceNode(changes[0].Point, changes[0].Node), SharedBindings);
+            return new ExpressionTree(ReplaceNode(changes[0].Point, changes[0].Node), SharedParameters);
 
         var patch = new PatchNode();
         foreach (var (point, node) in changes)
             FindPatch(patch, point, out _).Replacement = node;
 
-        return new ExpressionTree(ApplyPatch(Root, patch), SharedBindings);
+        return new ExpressionTree(ApplyPatch(Root, patch), SharedParameters);
     }
 
     private ExpressionTree ReplaceMany(ImmutableArray<(ExpressionPoint Point, ExpressionTree Replacement)> replacements)
@@ -279,9 +268,8 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
         if (!Root.HasSharedParameters && !root.HasSharedParameters)
             return Root.Equals(root) ? this : new ExpressionTree(root);
 
-        var retainedNames = new HashSet<string>(StringComparer.Ordinal);
-        AddRetainedNames(Root, patch, retainedNames);
-        return Reconcile(root, retainedNames, replacements.Select(replacement => replacement.Replacement));
+        var donors = replacements.Select(replacement => replacement.Replacement.SharedParameters).ToArray();
+        return WithReplacedParts(root, GetRemainingParts(Root, patch), donors);
     }
 
     /// <summary>Returns an occurrence with the values it needs as an expression of its own.</summary>
@@ -290,108 +278,51 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
         if (!node.HasSharedParameters)
             return new ExpressionTree(node);
 
-        return new ExpressionTree(node, [.. GetSharedDeclarations(node).Select(declaration => GetSharedBinding(declaration.ParameterName!))]);
+        return new ExpressionTree(node, SharedParameters.Extract(node));
     }
 
     /// <summary>Returns the current number of a constant or parameter, or <see langword="null"/> for any other node.</summary>
-    internal double? GetNumber(ExpressionNode node) => node.Symbol switch
+    internal double? GetNumber(ExpressionNode node)
     {
-        IConstantSymbol constant => constant.Number,
-        IParameterSymbol { ParameterName: string name } => GetSharedValue(name),
-        IParameterSymbol parameter => parameter.GetValue(node),
-        _ => null
-    };
-
-    internal double GetSharedValue(string name) => GetSharedBinding(name).Value;
-
-    private SharedParameterBinding GetSharedBinding(string name) =>
-        TryGetSharedBinding(name, out var binding) ? binding : throw new InvalidOperationException($"The expression holds no value for the named parameter '{name}'.");
-
-    private bool TryGetSharedBinding(string name, out SharedParameterBinding binding)
-    {
-        binding = SharedBindings.FirstOrDefault(candidate => string.Equals(candidate.Name, name, StringComparison.Ordinal));
-        return binding.Declaration is not null;
+        return node.Symbol switch
+        {
+            ConstantSymbol constant => constant.Number,
+            ParameterSymbol { ParameterName: string name } => SharedParameters.GetValue(name),
+            ParameterSymbol parameter => parameter.GetStoredNumber(node),
+            _ => null
+        };
     }
 
-    private ExpressionTree ReplaceWithSharedParameters(ExpressionPoint point, ExpressionNode replacement, ExpressionTree source)
+    private ExpressionTree WithReplacedParts(
+        ExpressionNode root, IEnumerable<ExpressionNode> remainingParts, IReadOnlyList<SharedParameters> donors)
     {
-        var retainedNames = new HashSet<string>(StringComparer.Ordinal);
+        // Equal nodes can still hold another value, so the values are compared as well.
+        var changed = new ExpressionTree(root, SharedParameters.Edit(root, remainingParts, donors));
+        return Equals(changed) ? this : changed;
+    }
+
+    /// <summary>Returns the subtrees beside the path from the root to <paramref name="point"/>.</summary>
+    private static IEnumerable<ExpressionNode> GetRemainingParts(ExpressionPoint point)
+    {
         for (var current = point; current.Parent is ExpressionPoint parent; current = parent)
         {
             for (var i = 0; i < parent.Node.Arity; i++)
             {
                 if (i != current.ChildIndexValue)
-                    AddNames(parent.Node.GetChild(i), retainedNames);
+                    yield return parent.Node.GetChild(i);
             }
         }
-
-        return Reconcile(ReplaceNode(point, replacement), retainedNames, [source]);
     }
 
-    private ExpressionTree Reconcile(ExpressionNode root, HashSet<string> retainedNames, IEnumerable<ExpressionTree> sources)
-    {
-        var bindings = ImmutableArray.CreateBuilder<SharedParameterBinding>();
-        foreach (var declaration in GetSharedDeclarations(root))
-        {
-            var name = declaration.ParameterName!;
-            bindings.Add(retainedNames.Contains(name)
-                ? GetSharedBinding(name)
-                : sources.First(source => source.TryGetSharedBinding(name, out _)).GetSharedBinding(name));
-        }
-
-        // Equal nodes can still hold another value, so the values are compared as well.
-        var changed = new ExpressionTree(root, bindings.ToImmutable());
-        return Equals(changed) ? this : changed;
-    }
-
-    /// <summary>Returns the named parameters in the order of their first occurrence.</summary>
-    /// <exception cref="ArgumentException">Two declarations use one name.</exception>
-    internal static IReadOnlyList<IParameterSymbol> GetSharedDeclarations(ExpressionNode root)
-    {
-        var declarations = new List<IParameterSymbol>();
-        foreach (var node in GetSharedOccurrences(root))
-        {
-            var declaration = (IParameterSymbol)node.Symbol;
-            var known = declarations.Find(other => string.Equals(other.ParameterName, declaration.ParameterName, StringComparison.Ordinal));
-            if (known is null)
-                declarations.Add(declaration);
-            else if (!known.Equals(declaration))
-                throw new ArgumentException(known.DescribeDifference(declaration));
-        }
-
-        return declarations;
-    }
-
-    private static IEnumerable<ExpressionNode> GetSharedOccurrences(ExpressionNode node)
-    {
-        if (!node.HasSharedParameters)
-            yield break;
-        if (node.Arity == 0)
-            yield return node;
-
-        for (var i = 0; i < node.Arity; i++)
-        {
-            foreach (var occurrence in GetSharedOccurrences(node.GetChild(i)))
-                yield return occurrence;
-        }
-    }
-
-    private static void AddNames(ExpressionNode node, HashSet<string> names) =>
-        names.UnionWith(GetSharedOccurrences(node).Select(occurrence => ((IParameterSymbol)occurrence.Symbol).ParameterName!));
-
-    private static void AddRetainedNames(ExpressionNode node, PatchNode? patch, HashSet<string> names)
+    /// <summary>Returns the subtrees of <paramref name="node"/> that hold no replacement.</summary>
+    private static IEnumerable<ExpressionNode> GetRemainingParts(ExpressionNode node, PatchNode? patch)
     {
         if (patch is null)
-        {
-            AddNames(node, names);
-            return;
-        }
-
+            return [node];
         if (patch.Replacement is not null)
-            return;
+            return [];
 
-        for (var i = 0; i < node.Arity; i++)
-            AddRetainedNames(node.GetChild(i), patch.Children?.GetValueOrDefault(i), names);
+        return Enumerable.Range(0, node.Arity).SelectMany(i => GetRemainingParts(node.GetChild(i), patch.Children?.GetValueOrDefault(i)));
     }
 
     private static ExpressionNode ReplaceNode(ExpressionPoint point, ExpressionNode replacement)
@@ -426,7 +357,8 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
         if (other is null)
             return false;
 
-        return ReferenceEquals(this, other) || ((ReferenceEquals(Root, other.Root) || Root.Equals(other.Root)) && SharedBindings.SequenceEqual(other.SharedBindings));
+        return ReferenceEquals(this, other)
+            || ((ReferenceEquals(Root, other.Root) || Root.Equals(other.Root)) && SharedParameters.Equals(other.SharedParameters));
     }
 
     public override bool Equals(object? obj) => obj is ExpressionTree other && Equals(other);
@@ -439,8 +371,8 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
 
         var hash = new HashCode();
         hash.Add(Root);
-        foreach (var binding in SharedBindings)
-            hash.Add(binding.Value, ExactValueComparer<double>.Instance);
+        foreach (var parameter in SharedParameters.Items)
+            hash.Add(parameter.Value, ExactValueComparer<double>.Instance);
 
         return hashCode = hash.ToHashCode();
     }

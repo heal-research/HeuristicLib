@@ -1,4 +1,7 @@
+using System.Globalization;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
 namespace HEAL.HeuristicLib.Tests.SymbolicRegression;
@@ -45,6 +48,80 @@ public sealed class CustomSymbolTests
         changed.Root.ShouldBeAssignableTo<ExpressionNode<int>>().Value.ShouldBe(3);
         changed.Root.GetChild(0).ShouldBeSameAs(parent.Root.GetChild(0));
         unchanged.ShouldBeSameAs(changed);
+    }
+
+    // An enum does not compare through IEquatable, so it needs a record around it.
+    [Fact]
+    public void AnEnumInARecord_IsStoredComparedAndWritten()
+    {
+        var symbol = new RoundingSymbol();
+        var expression = Apply(symbol, new Rounding(MidpointRounding.ToZero), Constant(2.0)).Build();
+
+        expression.ShouldBe(Apply(symbol, new Rounding(MidpointRounding.ToZero), Constant(2.0)).Build());
+        expression.ShouldNotBe(Apply(symbol, new Rounding(MidpointRounding.ToEven), Constant(2.0)).Build());
+        expression.ToInfixString().ShouldBe("round(to zero, 2)");
+    }
+
+    [Fact]
+    public void AStoredNumber_KeepsTheSignOfZeroAndIsWrittenIndependentlyOfTheCulture()
+    {
+        var symbol = new NumberSymbol();
+        var previousCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-AT");
+
+            Apply(symbol, 0.5).Build().ToInfixString().ShouldBe("number(0.5)");
+            Apply(symbol, 0.0).Build().ShouldNotBe(Apply(symbol, -0.0).Build());
+            Apply(symbol, double.NaN).Build().ShouldBe(Apply(symbol, double.NaN).Build());
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
+        }
+    }
+
+    [Theory]
+    [InlineData("string")]
+    [InlineData("double")]
+    [InlineData("(int, string)")]
+    [InlineData("int[]", "CS0311")]
+    [InlineData("System.Collections.Generic.List<int>", "CS0311")]
+    [InlineData("System.DayOfWeek", "CS0315")]
+    public void AStoredValue_MustImplementIEquatable(string type, params string[] expectedErrors)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var source = $"class Probe {{ HEAL.HeuristicLib.SymbolicRegression.Symbol<{type}> symbol; }}";
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+            .Append(typeof(Symbol).Assembly.Location)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(path => MetadataReference.CreateFromFile(path));
+        var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary);
+        var syntax = CSharpSyntaxTree.ParseText(source, cancellationToken: token);
+        var compilation = CSharpCompilation.Create("Probe", [syntax], references, options);
+
+        var errors = compilation.GetDiagnostics(token).Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+
+        errors.Select(error => error.Id).ShouldBe(expectedErrors);
+    }
+
+    private readonly record struct Rounding(MidpointRounding Mode)
+    {
+        public override string ToString() => Mode == MidpointRounding.ToZero ? "to zero" : "other";
+    }
+
+    private sealed record RoundingSymbol() : Symbol<Rounding>("round", 1)
+    {
+        protected override Rounding CreateValue(IRandomNumberGenerator random) => default;
+
+        protected override void Emit(ExpressionNode<Rounding> node, IExpressionEmitter emitter) => emitter.EmitChild(0);
+    }
+
+    private sealed record NumberSymbol() : Symbol<double>("number", 0)
+    {
+        protected override double CreateValue(IRandomNumberGenerator random) => 0.0;
+
+        protected override void Emit(ExpressionNode<double> node, IExpressionEmitter emitter) => emitter.EmitConstant(node.Value);
     }
 
     private sealed record ShiftSymbol(int Limit) : Symbol<int>("shift", 1)

@@ -90,21 +90,33 @@ public sealed class SymbolicExpressionDocumentationSpecs
     }
 
     [Fact]
+    public void AFunctionIsComposedInOneLine()
+    {
+        #region define-gaussian
+        var gaussian = Symbols.Define("gaussian", x => Exp(Negate(Square(x))));
+        #endregion define-gaussian
+
+        gaussian.ShouldBe(Symbols.Gaussian);
+        InfixExpressionParser.TryParse("gaussian(x)", out _).ShouldBeFalse();
+        InfixExpressionParser.TryParse("sigmoid(x)", out _).ShouldBeTrue();
+    }
+
+    [Fact]
     public void AFunctionIsComposedFromOtherSymbols()
     {
         #region define-function
-        var gaussian = Symbols.Define("gaussian", x =>
+        var peak = Symbols.Define("peak", x =>
         {
             var distance = (x - Parameter("mean", 0.0)) / Parameter("width", 1.0, minimum: 0.01);
             return Exp(Constant(-0.5) * Square(distance));
         });
 
-        var expression = (gaussian.Call(Variable("x")) + gaussian.Call(Variable("x"))).Build();
+        var expression = (peak.Call(Variable("x")) + peak.Call(Variable("x"))).Build();
         var secondPeak = expression.RootPoint.Child(1);
         var moved = expression.WithParameter(secondPeak, "mean", 3.0);
         #endregion define-function
 
-        moved.ToInfixString().ShouldBe("(gaussian(x, 0, 1) + gaussian(x, 3, 1))");
+        moved.ToInfixString().ShouldBe("(peak(x, 0, 1) + peak(x, 3, 1))");
     }
 
     [Theory]

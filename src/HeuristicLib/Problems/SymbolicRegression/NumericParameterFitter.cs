@@ -7,7 +7,10 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 internal static class NumericParameterFitter
 {
     /// <summary>Returns whether fitting may change the number, which its type or its bounds can prevent.</summary>
-    internal static bool IsFittable(IParameterSymbol parameter) => !parameter.IsInteger && (parameter.Minimum is null || !Nullable.Equals(parameter.Minimum, parameter.Maximum));
+    internal static bool IsFittable(ParameterSymbol parameter)
+    {
+        return !parameter.IsInteger && (parameter.LowerBound is null || !Nullable.Equals(parameter.LowerBound, parameter.UpperBound));
+    }
 
     internal static ExpressionTree Fit(ExpressionTree expression, RegressionData data, int maximumIterations, CancellationToken cancellationToken = default)
     {

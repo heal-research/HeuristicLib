@@ -40,7 +40,7 @@ Prepare history vectors using only observations available at prediction time. Co
 
 For `f(before) − f(after) + g(p)`, share one f. With local length caps 7 and 5 and joint cap 9, accept lengths (7, 1) and reject (1, 7). Widening a limit must retain valid candidates and lookup. Reject conflicting signatures. Count each stored definition once.
 
-Fit two Gaussian occurrences independently, then jointly. Compare explicitly shared parameters to independent same-named locals in different scopes. Check reverse derivatives against central differences at smooth interior points. Select a subset, retain unselected values and enforce inclusive bounds. Verify the resulting coordinate order after extraction and transfer. Include the case of a retained shared recipient binding with a different donor value.
+Fit two occurrences of a peak function with its own mean and width independently, then jointly. Compare explicitly shared parameters to independent same-named locals in different scopes. Check reverse derivatives against central differences at smooth interior points. Select a subset, retain unselected values and enforce inclusive bounds. Verify the resulting coordinate order after extraction and transfer. Include the case of a shared parameter that stays in the recipient while the donor has a different value.
 
 ## S4 Categories and outputs
 

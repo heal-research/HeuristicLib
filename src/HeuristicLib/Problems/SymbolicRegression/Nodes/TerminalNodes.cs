@@ -1,10 +1,10 @@
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
-/// <summary>An occurrence of a constant or of a named parameter, whose value is found on the symbol or the expression.</summary>
+/// <summary>An occurrence that stores nothing. A constant has its value on the symbol, a named parameter on the expression.</summary>
 internal sealed record TerminalNode : ExpressionNode
 {
     internal TerminalNode(Symbol symbol)
-        : base(symbol, isSharedParameter: symbol is IParameterSymbol)
+        : base(symbol, isSharedParameter: symbol is ParameterSymbol)
     {
     }
 
@@ -16,6 +16,7 @@ internal sealed record TerminalNode : ExpressionNode
 }
 
 internal sealed record TerminalValueNode<TNodeValue> : ExpressionNode<TNodeValue>
+    where TNodeValue : IEquatable<TNodeValue>
 {
     internal TerminalValueNode(Symbol symbol, TNodeValue value)
         : base(symbol, value)

@@ -97,6 +97,7 @@ internal sealed record NaryFunctionNode : ExpressionNode
 }
 
 internal sealed record BranchValueNode<TNodeValue> : ExpressionNode<TNodeValue>
+    where TNodeValue : IEquatable<TNodeValue>
 {
     private readonly ValueArray<ExpressionNode> children;
 

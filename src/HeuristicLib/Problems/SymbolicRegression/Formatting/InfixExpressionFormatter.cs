@@ -64,16 +64,18 @@ public sealed class InfixExpressionFormatter : ExpressionFormatter
         return QuoteIdentifier(variableName);
     }
 
-    protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children) =>
-        (symbol as BuiltInFunctionSymbol)?.Function switch
+    protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children)
+    {
+        return (symbol as BuiltInFunctionSymbol)?.Function switch
         {
             BuiltInFunction.Addition => FormatInfix(children, "+"),
             BuiltInFunction.Subtraction => FormatInfix(children, "-"),
             BuiltInFunction.Multiplication => FormatInfix(children, "*"),
             BuiltInFunction.Division => FormatInfix(children, "/"),
-            null => FormatFunction(children, FormatOperationName(symbol.Name)),
-            _ => FormatFunction(children, symbol.Name)
+            _ when Symbols.ExtendedOperations.Contains(symbol) => FormatFunction(children, symbol.Name),
+            _ => FormatFunction(children, FormatOperationName(symbol.Name))
         };
+    }
 
     private string Mark(string marker, string? name, string value, bool isInteger)
     {
@@ -81,13 +83,13 @@ public sealed class InfixExpressionFormatter : ExpressionFormatter
         return name is null ? $"{marker}({markedValue})" : $"{marker}({FormatVariable(name)}, {markedValue})";
     }
 
-    private static string FormatOperationName(string name) =>
-        IsIdentifier(name) &&
-        !BuiltInFunctionSymbol.IsBuiltInName(name) &&
-        !name.Equals("fixed", StringComparison.OrdinalIgnoreCase) &&
-        !name.Equals("param", StringComparison.OrdinalIgnoreCase)
-            ? name
-            : QuoteIdentifier(name);
+    private static string FormatOperationName(string name)
+    {
+        var hasOtherMeaning = Symbols.IsReservedName(name)
+            || name.Equals("fixed", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("param", StringComparison.OrdinalIgnoreCase);
+        return IsIdentifier(name) && !hasOtherMeaning ? name : QuoteIdentifier(name);
+    }
 
     private static string QuoteIdentifier(string name) => $"`{name.Replace("`", "``", StringComparison.Ordinal)}`";
 

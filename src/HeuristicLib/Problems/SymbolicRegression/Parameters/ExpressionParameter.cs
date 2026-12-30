@@ -28,7 +28,10 @@ public abstract class ExpressionParameter : IEquatable<ExpressionParameter>
     /// <summary>Gets the position among all adjustable numbers of the expression.</summary>
     internal int Index { get; }
 
-    internal abstract IParameterSymbol Symbol { get; }
+    internal abstract ParameterSymbol Symbol { get; }
+
+    /// <summary>Gets the current value, whatever the type of the parameter.</summary>
+    internal abstract double Number { get; }
 
     /// <summary>Returns this entry with the type of its value.</summary>
     /// <exception cref="ArgumentException">The parameter has the other type.</exception>
@@ -71,7 +74,9 @@ public sealed class ExpressionParameter<T> : ExpressionParameter
     /// <summary>Gets the largest allowed value, or <see langword="null"/> if there is none.</summary>
     public T? Maximum => Declaration.Maximum;
 
-    internal override IParameterSymbol Symbol => Declaration;
+    internal override ParameterSymbol Symbol => Declaration;
+
+    internal override double Number => double.CreateChecked(Value);
 
     /// <inheritdoc cref="ParameterSymbol{T}.IsValidValue"/>
     public bool IsValidValue(T value) => Declaration.IsValidValue(value);

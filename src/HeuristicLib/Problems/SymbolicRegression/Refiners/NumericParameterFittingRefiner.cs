@@ -115,7 +115,8 @@ public sealed record NumericParameterFittingRefiner
 
         var branches = searchSpace.Symbols.Where(symbol => symbol.Arity > 0 && symbol.Arity < searchSpace.MaximumLength).ToArray();
         return branches.OfType<FunctionSymbol>().Any(function => function.LocalParameters.Any(parameter => NumericParameterFitter.IsFittable(parameter.Declaration)))
-            || (branches.Any(symbol => symbol.Arity >= 2) && searchSpace.Symbols.OfType<IParameterSymbol>().Any(NumericParameterFitter.IsFittable));
+            || (branches.Any(symbol => symbol.Arity >= 2)
+                && searchSpace.Symbols.OfType<ParameterSymbol>().Any(NumericParameterFitter.IsFittable));
     }
 
     protected override IRefinementExecutor<ExpressionTree> CreateExecutor<TRunSearchState>(ResolutionScope<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem, TRunSearchState> scope) =>
