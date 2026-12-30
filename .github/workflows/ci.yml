@@ -80,7 +80,7 @@ jobs:
         run: dotnet test --configuration "${{ env.CONFIGURATION }}" --no-restore
 
       - name: Run every benchmark once
-        run: dotnet run --project benchmarks/HeuristicLib.Benchmarks --configuration "${{ env.CONFIGURATION }}" --no-build -- dry
+        run: dotnet run --project benchmarks/HeuristicLib.Benchmarks --configuration "${{ env.CONFIGURATION }}" --no-build -- --job dry --inProcess --filter "*"
 
   test-python:
     name: Test Python samples

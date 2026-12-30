@@ -11,7 +11,6 @@ public sealed class Options
     public Options(IReadOnlyList<string> arguments)
     {
         Arguments = string.Join(' ', arguments);
-        IsDry = arguments[0] == "dry";
         var rest = new Queue<string>(arguments.Skip(1));
         while (rest.TryDequeue(out var argument))
         {
@@ -20,12 +19,17 @@ public sealed class Options
                 case "--base":
                     Base = Value();
                     break;
-                case "--threshold" when !IsDry:
+                case "--threshold":
                     Threshold = double.TryParse(Value(), out var percent) && percent > 0 && double.IsFinite(percent)
                         ? percent / 100
                         : throw new UsageException("--threshold needs a positive percentage, such as 2.5.");
                     break;
-                case "--fast-cores" when !IsDry:
+                case "--rounds":
+                    Rounds = int.TryParse(Value(), out var rounds) && rounds is >= 4 and <= 20
+                        ? rounds
+                        : throw new UsageException("--rounds needs an integer from 4 to 20.");
+                    break;
+                case "--fast-cores":
                     UseFastCores = true;
                     break;
                 default:
@@ -40,13 +44,13 @@ public sealed class Options
                 return rest.TryDequeue(out var value) ? value : throw new UsageException($"{argument} needs a value.");
             }
         }
-        if (!IsDry && Base is null)
+        if (Base is null)
             throw new UsageException("compare needs --base <revision>.");
     }
 
     public string Arguments { get; }
-    public bool IsDry { get; }
-    public string? Base { get; }
+    public int Rounds { get; } = 5;
+    public string Base { get; }
     public double Threshold { get; } = 0.1;
     public bool UseFastCores { get; }
     public List<string> Patterns { get; } = [];

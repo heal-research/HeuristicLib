@@ -1,130 +1,97 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
 
 namespace HEAL.HeuristicLib.Benchmarks;
 
-/// <summary>Measures a workload in a build, or throws a <see cref="MeasurementException"/>.</summary>
-public delegate Measurement Measure(Build build, string workload);
-
-/// <summary>A workload that could not be measured. The other workloads continue.</summary>
-public sealed class MeasurementException(string message) : Exception(message);
-
-/// <summary>One process. The second pass repeats the workloads that were slower or inconclusive in the first.</summary>
-public sealed record Sample(string Build, string Workload, int Pass, int Round, Measurement Measurement);
-
-public sealed record Result(
-    string Workload, double BaseNanoseconds, double CandidateNanoseconds, Ratio Ratio, long BaseBytes, long CandidateBytes,
-    bool AllocatesMore, Agreement Agreement, Verdict Verdict, int Pass);
-
-/// <summary>Measures the builds in turn, in rounds, and judges the times.</summary>
-/// <param name="builds">The base and the candidate, or the candidate alone for a dry run.</param>
-/// <param name="measure">Starts one process.</param>
-/// <param name="lines">Receives each sample as one line of JSON.</param>
-public sealed class Comparison(IReadOnlyList<Build> builds, Measure measure, TextWriter lines)
+public static class Comparison
 {
-    private const int FirstRounds = 5;
-    private const int SecondRounds = 10;
-
-    private readonly List<Sample> samples = [];
-    private readonly ConcurrentDictionary<string, string> failures = [];
-
-    public IReadOnlyList<Sample> Samples => samples;
-
-    /// <summary>The workloads that could not be measured, with the reason. They have no result.</summary>
-    public IReadOnlyDictionary<string, string> Failures => failures;
-
-    /// <summary>
-    /// Runs every workload once in each build and returns those whose results differ. The times mean nothing, so the
-    /// processes may disturb each other.
-    /// </summary>
-    public string[] Check(IReadOnlyList<string> workloads, CancellationToken stop)
+    public static int Run(Options options, string folder, CancellationToken stop)
     {
-        var degree = Math.Max(1, Environment.ProcessorCount / 2);
-        var parallel = new ParallelOptions { MaxDegreeOfParallelism = degree, CancellationToken = stop };
-        Parallel.ForEach(
-            workloads.SelectMany(workload => builds.Select(build => (build, workload))), parallel,
-            run => MeasureOnce(run.build, run.workload, pass: 1, round: 1));
-        return [.. workloads.Where(workload => AgreementOf(workload) == Agreement.Different)];
-    }
-
-    /// <summary>
-    /// Measures every workload. Slower and inconclusive ones are measured again from scratch, and that second measurement
-    /// decides alone: adding rounds until the answer looks clear would inflate false alarms. A faster one is not repeated, so
-    /// the report calls it unconfirmed.
-    /// </summary>
-    public IReadOnlyList<Result> Run(IReadOnlyList<string> workloads, double threshold)
-    {
-        MeasureRounds(workloads, pass: 1, FirstRounds);
-        var results = Judge(workloads, pass: 1, threshold);
-        string[] unclear =
-        [
-            .. results.Where(result => result.Verdict is Verdict.Slower or Verdict.Inconclusive).Select(result => result.Workload)
-        ];
-        if (unclear.Length == 0)
-            return results;
-        Console.WriteLine($"Measuring {unclear.Length} of {workloads.Count} workloads again");
-        MeasureRounds(unclear, pass: 2, SecondRounds);
-        return [.. results.Where(result => !unclear.Contains(result.Workload)), .. Judge(unclear, pass: 2, threshold)];
-    }
-
-    private void MeasureRounds(IReadOnlyList<string> workloads, int pass, int rounds)
-    {
-        for (var round = 1; round <= rounds; round++)
-        {
-            Console.WriteLine($"Round {round} of {rounds}, {workloads.Count} workloads");
-            foreach (var (i, workload) in workloads.Index())
-            {
-                // Which build goes first alternates per workload and round, so a drift hits both builds alike.
-                foreach (var build in (round + i) % 2 == 0 ? builds : builds.Reverse())
-                    MeasureOnce(build, workload, pass, round);
-            }
-        }
-    }
-
-    private void MeasureOnce(Build build, string workload, int pass, int round)
-    {
-        if (failures.ContainsKey(workload))
-            return;
+        var root = Builds.Git(folder, "rev-parse", "--show-toplevel");
+        var commit = Builds.Resolve(root, options.Base);
+        var work = Directory.CreateTempSubdirectory("hlib-benchmarks-").FullName;
         try
         {
-            var sample = new Sample(build.Name, workload, pass, round, measure(build, workload));
-            lock (samples)
-                samples.Add(sample);
-            lines.WriteLine(JsonSerializer.Serialize(sample));
+            var candidate = Builds.Candidate(root, work, stop);
+            var baseline = Builds.Base(root, commit, work, stop);
+            var (code, catalog, error) = Builds.Execute(work, "dotnet", [candidate.Program, "catalog"], stop);
+            if (code != 0)
+                throw new UsageException($"Cannot list benchmarks. {error}");
+            var workloads = options.Select(JsonSerializer.Deserialize<string[]>(catalog)!);
+            var affinity = FastCores.Pin(options.UseFastCores);
+            var output = Path.Combine(root, "artifacts", "benchmarks", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            Directory.CreateDirectory(output);
+            using var report = new StreamWriter(Path.Combine(output, "report.md")) { AutoFlush = true };
+            using var samples = new StreamWriter(Path.Combine(output, "measurements.jsonl")) { AutoFlush = true };
+
+            void Write(string line)
+            {
+                Console.WriteLine(line);
+                report.WriteLine(line);
+            }
+
+            Console.WriteLine(output);
+            Write($"`{options.Arguments}`");
+            Write($"\nBase {baseline.Source}, candidate {candidate.Source}, {options.Rounds} rounds, affinity {affinity}.");
+            Write($"Runtime {Environment.Version}, {Environment.OSVersion}, threshold {options.Threshold:P2}.\n");
+            Write("| Workload | Base ns | Candidate ns | Ratio (95% interval) | Bytes/op | Verdict |");
+            Write("| --- | ---: | ---: | --- | --- | --- |");
+            var slower = false;
+            foreach (var workload in workloads)
+            {
+                var before = new List<Measurement>();
+                var after = new List<Measurement>();
+                for (var round = 1; round <= options.Rounds; round++)
+                {
+                    // Reverse the order each round to share drift between the two builds.
+                    foreach (var build in round % 2 == 1 ? new[] { baseline, candidate } : new[] { candidate, baseline })
+                    {
+                        var value = Measure(build, workload, stop);
+                        if (affinity != "inherited" && value.Affinity != affinity)
+                            throw new UsageException($"Expected affinity {affinity}, got {value.Affinity}.");
+                        samples.WriteLine(JsonSerializer.Serialize(new { build.Name, workload, round, value }));
+                        (build == baseline ? before : after).Add(value);
+                    }
+                }
+                double[] first = [.. before.Select(m => m.Nanoseconds)];
+                double[] second = [.. after.Select(m => m.Nanoseconds)];
+                var ratio = Statistics.Compare(first, second);
+                var verdict = Statistics.Judge(ratio, options.Threshold);
+                slower |= verdict == Verdict.Slower;
+                Write($"| {workload} | {Statistics.Median(first):F2} | {Statistics.Median(second):F2} | " +
+                    $"{ratio.Estimate:F3} ({ratio.Low:F3} to {ratio.High:F3}) | {Bytes(before)} to {Bytes(after)} | {verdict} |");
+            }
+            return slower ? 1 : 0;
         }
-        catch (MeasurementException exception)
+        finally
         {
-            failures[workload] = $"{build.Name}: {exception.Message}";
-            Console.WriteLine($"{workload} failed in the {build.Name}: {exception.Message}");
+            Directory.Delete(work, recursive: true);
         }
     }
 
-    // Uses both passes, because results that vary can do so at any time.
-    private Agreement AgreementOf(string workload)
+    private static string Bytes(List<Measurement> values)
     {
-        return ResultDigest.Compare(samples.Where(sample => sample.Workload == workload).Select(sample => sample.Measurement.Results));
+        return values.Any(m => m.Bytes is null) ? "?" : Statistics.Median(values.Select(m => (double)m.Bytes!.Value)).ToString();
     }
 
-    private Result[] Judge(IEnumerable<string> workloads, int pass, double threshold)
+    private static Measurement Measure(Build build, string workload, CancellationToken stop)
     {
-        return [.. workloads.Where(workload => !failures.ContainsKey(workload)).Select(workload => Judge(workload, pass, threshold))];
-    }
-
-    private Result Judge(string workload, int pass, double threshold)
-    {
-        var measurements = samples.Where(sample => sample.Workload == workload && sample.Pass == pass)
-            .ToLookup(sample => sample.Build, sample => sample.Measurement);
-        double[] baseTimes = [.. measurements["base"].Select(measurement => measurement.Nanoseconds)];
-        double[] candidateTimes = [.. measurements["candidate"].Select(measurement => measurement.Nanoseconds)];
-        long[] baseBytes = [.. measurements["base"].Select(measurement => measurement.Bytes).Order()];
-        long[] candidateBytes = [.. measurements["candidate"].Select(measurement => measurement.Bytes).Order()];
-        var ratio = Statistics.Compare(baseTimes, candidateTimes);
-        var agreement = AgreementOf(workload);
-        // Most workloads allocate the same bytes in each process, but a few vary by up to 1%, so a fixed tolerance would hide
-        // small increases elsewhere. The margin of eight bytes covers rounding.
-        return new Result(
-            workload, Statistics.Median(baseTimes), Statistics.Median(candidateTimes), ratio, baseBytes[baseBytes.Length / 2],
-            candidateBytes[candidateBytes.Length / 2], candidateBytes[0] >= baseBytes[^1] + 8, agreement,
-            agreement == Agreement.Different ? Verdict.DifferentResults : Statistics.Judge(ratio, threshold), pass);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        limit.CancelAfter(TimeSpan.FromMinutes(2));
+        try
+        {
+            var (code, output, error) = Builds.Execute(
+                Path.GetDirectoryName(build.Program)!, "dotnet", [build.Program, "measure", workload], limit.Token);
+            if (code == 0 && JsonSerializer.Deserialize<Measurement>(output) is { Nanoseconds: > 0 } value)
+                return value;
+            throw new UsageException($"{build.Name} failed to measure {workload}. {error}");
+        }
+        catch (OperationCanceledException) when (!stop.IsCancellationRequested)
+        {
+            throw new UsageException($"{build.Name} timed out measuring {workload}.");
+        }
+        catch (JsonException)
+        {
+            throw new UsageException($"{build.Name} wrote invalid output measuring {workload}.");
+        }
     }
 }

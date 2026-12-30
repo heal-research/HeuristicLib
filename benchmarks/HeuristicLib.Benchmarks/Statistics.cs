@@ -7,10 +7,7 @@ public enum Verdict
     Within,
     Faster,
     Inconclusive,
-    Slower,
-
-    /// <summary>The processes did not all compute the same, so the times say nothing about speed.</summary>
-    DifferentResults
+    Slower
 }
 
 /// <summary>The candidate's time divided by the base's time, with a 95% confidence interval.</summary>

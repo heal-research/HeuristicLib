@@ -96,7 +96,8 @@ public static class Builds
         // Build servers would outlive the build, keep files of the temporary folder open and take time from the measurements.
         string[] arguments =
         [
-            "publish", Project, "--configuration", "Release", "--output", target, "-p:RunAnalyzers=false",
+            "publish", Project, "--configuration", "Release", "--output", target, "--artifacts-path", Path.Combine(work, name + "-build"),
+            "-p:RunAnalyzers=false",
             "--disable-build-servers", "--nologo", "--verbosity", "quiet"
         ];
         var (code, output, error) = Execute(folder, "dotnet", arguments, stop);

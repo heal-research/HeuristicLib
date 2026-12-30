@@ -7,7 +7,7 @@ public class OptionsTests
     {
         var options = new Options(["compare", "--base", "main"]);
 
-        (options.IsDry, options.Base, options.Threshold, options.UseFastCores).ShouldBe((false, "main", 0.1, false));
+        (options.Rounds, options.Base, options.Threshold, options.UseFastCores).ShouldBe((5, "main", 0.1, false));
         options.Patterns.ShouldBeEmpty();
     }
 
@@ -23,14 +23,6 @@ public class OptionsTests
         options.Arguments.ShouldBe("compare *.Add Selection* --threshold 2.5 --fast-cores --base v1");
     }
 
-    [Fact]
-    public void Dry_NeedsNoBase()
-    {
-        var options = new Options(["dry", "*.Add"]);
-
-        (options.IsDry, options.Base).ShouldBe((true, null));
-    }
-
     // threshold: positive and finite.
     [Theory]
     [InlineData("compare", "needs --base")]
@@ -40,8 +32,8 @@ public class OptionsTests
     [InlineData("compare --base main --threshold NaN", "--threshold needs")]
     [InlineData("compare --base main --threshold Infinity", "--threshold needs")]
     [InlineData("compare --base main --threshold 5%", "--threshold needs")]
-    [InlineData("dry --threshold 5", "no option --threshold")]
-    [InlineData("dry --fast-cores", "no option --fast-cores")]
+    [InlineData("compare --base HEAD --rounds 3", "--rounds needs")]
+    [InlineData("compare --base HEAD --rounds 21", "--rounds needs")]
     public void InvalidCalls_AreRejectedWithTheirReason(string arguments, string message)
     {
         Should.Throw<UsageException>(() => new Options(arguments.Split(' '))).Message.ShouldContain(message);
@@ -69,7 +61,7 @@ public class OptionsTests
 
     private static string[] Select(string patterns)
     {
-        var options = new Options(["dry", .. patterns.Split(' ', StringSplitOptions.RemoveEmptyEntries)]);
+        var options = new Options(["compare", "--base", "HEAD", .. patterns.Split(' ', StringSplitOptions.RemoveEmptyEntries)]);
         return options.Select(["A.Add", "A.Cross(N: 2)", "B.Add"]);
     }
 }

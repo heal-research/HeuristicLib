@@ -78,7 +78,7 @@ Run `npm ci` once per checkout before the `npm` and `npx` commands.
 - Documentation: `npm run docs:build`.
 - Markdown, which CI does not check: `npx --no-install prettier --check <files>`.
 - Packaging: `dotnet pack --configuration Release --no-restore`.
-- Benchmarks: `dotnet run --project benchmarks/HeuristicLib.Benchmarks --configuration Release -- dry` runs each workload once, and `compare --base origin/main` measures. Measure only while no other program uses the processor.
+- Benchmarks: `dotnet run --project benchmarks/HeuristicLib.Benchmarks --configuration Release -- --job dry --inProcess --filter "*"` checks every workload, and `compare --base origin/main` measures. Measure only while no other program uses the processor.
 - Python samples: `uv run pytest` in `python-samples`, after `dotnet publish src/HeuristicLib.PythonInterop --configuration Release`.
 
 Select tests by the [validation order](test/README.md#validation-order). For prose-only changes, run the relevant documentation and formatting checks; validate tooling and build changes through the affected workflows.

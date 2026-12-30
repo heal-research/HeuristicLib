@@ -1,6 +1,6 @@
 namespace HEAL.HeuristicLib.Tests.Benchmarks;
 
-// Runs whole calls of dry and compare in a temporary Git repository. Its benchmark program is called like the real one, but
+// Runs whole calls of compare in a temporary Git repository. Its benchmark program is called like the real one, but
 // multiplies its own work with a factor from the library instead of measuring. Each call builds up to two programs, so these
 // tests are explicit.
 public sealed class SessionTests : IDisposable
@@ -10,6 +10,7 @@ public sealed class SessionTests : IDisposable
 
     private readonly string root = Directory.CreateTempSubdirectory("hlib-benchmark-tests-").FullName;
     private readonly string commit;
+    private readonly nint affinity = OperatingSystem.IsWindows() ? System.Diagnostics.Process.GetCurrentProcess().ProcessorAffinity : 0;
 
     public SessionTests()
     {
@@ -17,8 +18,14 @@ public sealed class SessionTests : IDisposable
         Write(Library, LibraryWith(factor: 1));
         Write(Work, "public static class Work { public const int Nanoseconds = 100; }");
         Write($"{Builds.Project}/Program.cs", """
-            var results = new { Exact = Library.Result, Rounded = Library.Result };
-            var measurement = new { Nanoseconds = Work.Nanoseconds * Library.Factor, Bytes = 8, Results = results };
+            if (args[0] == "catalog")
+            {
+                Console.WriteLine("[\"VectorBenchmarks.Add\"]");
+                return;
+            }
+            using var process = System.Diagnostics.Process.GetCurrentProcess();
+            var affinity = OperatingSystem.IsWindows() ? $"0x{process.ProcessorAffinity:X}" : "inherited";
+            var measurement = new { Nanoseconds = Work.Nanoseconds * Library.Factor, Bytes = 8, Affinity = affinity };
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(measurement));
             """);
         Write($"{Builds.Project}/HeuristicLib.Benchmarks.csproj", """
@@ -39,6 +46,8 @@ public sealed class SessionTests : IDisposable
 
     public void Dispose()
     {
+        if (OperatingSystem.IsWindows())
+            System.Diagnostics.Process.GetCurrentProcess().ProcessorAffinity = affinity;
         // Git writes its objects read-only.
         foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
             File.SetAttributes(file, FileAttributes.Normal);
@@ -53,14 +62,14 @@ public sealed class SessionTests : IDisposable
         File.Delete(Path.Combine(root, Work));
         Write($"{Builds.Project}/Workloads/Größe.cs", "public static class Work { public const int Nanoseconds = 300; }");
 
-        Run("compare", "--base", "HEAD", "VectorBenchmarks.Add").ShouldBe(1);
+        Run("compare", "--base", "HEAD", "--rounds", "4", "VectorBenchmarks.Add").ShouldBe(1);
 
         var folder = Reports().ShouldHaveSingleItem();
         var report = File.ReadAllText(Path.Combine(folder, "report.md"));
-        report.ShouldContain($"- Base {commit}, candidate {commit} with uncommitted changes\n");
-        report.ShouldContain("| VectorBenchmarks.Add | 300.0 ns | 600.0 ns | 2.000 (2.000 to 2.000) | 8 | **slower**, measured again |");
-        // Five rounds, then ten, with two versions.
-        File.ReadAllLines(Path.Combine(folder, "measurements.jsonl")).Length.ShouldBe(30);
+        report.ShouldContain($"Base {commit}, candidate {commit} with uncommitted changes, 4 rounds");
+        report.ShouldContain("| VectorBenchmarks.Add | 300.00 | 600.00 | 2.000 (2.000 to 2.000) | 8 to 8 | Slower |");
+        // Four rounds, with two versions.
+        File.ReadAllLines(Path.Combine(folder, "measurements.jsonl")).Length.ShouldBe(8);
     }
 
     [Fact(Explicit = true)]
@@ -77,29 +86,18 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact(Explicit = true)]
-    public void Dry_FailsWhenTheResultsDifferOrAWorkloadFails()
-    {
-        Write(Library, LibraryWith(factor: 1).Replace("\"a\"", "\"b\""));
-        Run("dry", "--base", "HEAD", "VectorBenchmarks.Add").ShouldBe(2);
-        Write(Library, LibraryWith(factor: 1, "static Library() { Console.WriteLine(\"noise\"); }"));
-        Run("dry", "--base", "HEAD", "VectorBenchmarks.Add").ShouldBe(2);
-
-        Reports().ShouldBeEmpty();
-    }
-
-    [Fact(Explicit = true)]
     public void UnknownRevisionAndBrokenWorkingTree_AreRejected()
     {
         Write(Library, "broken");
 
-        Should.Throw<UsageException>(() => Run("dry", "--base", "missing")).Message.ShouldContain("no revision 'missing'");
-        Should.Throw<UsageException>(() => Run("dry", "--base", "HEAD"))
+        Should.Throw<UsageException>(() => Run("compare", "--base", "missing")).Message.ShouldContain("no revision 'missing'");
+        Should.Throw<UsageException>(() => Run("compare", "--base", "HEAD"))
             .Message.ShouldMatch("(?s)The working tree does not build:.*Library\\.cs");
     }
 
     private static string LibraryWith(int factor, string members = "")
     {
-        return $"public static class Library {{ public static int Factor = {factor}; public static string Result = \"a\"; {members} }}";
+        return $"public static class Library {{ public static int Factor = {factor}; {members} }}";
     }
 
     private void Write(string file, string text)
@@ -111,7 +109,7 @@ public sealed class SessionTests : IDisposable
 
     private int Run(params string[] arguments)
     {
-        return Session.Run(new Options(arguments), root, TestContext.Current.CancellationToken);
+        return Comparison.Run(new Options(arguments), root, TestContext.Current.CancellationToken);
     }
 
     private string[] Reports()
