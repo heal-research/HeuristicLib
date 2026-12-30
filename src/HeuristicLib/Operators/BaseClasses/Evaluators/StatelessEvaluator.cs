@@ -16,6 +16,16 @@ public abstract record StatelessEvaluator<TCandidate, TSearchSpace, TProblem> : 
     private sealed class Executor(StatelessEvaluator<TCandidate, TSearchSpace, TProblem> configuration, TProblem problem) : EvaluationExecutor<TCandidate>
     {
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) => configuration.Evaluate(candidates, random, problem.SearchSpace, problem);
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return null;
+        }
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            return Evaluate(candidates, random);
+        }
     }
 }
 
@@ -32,6 +42,16 @@ public abstract record StatelessEvaluator<TCandidate, TSearchSpace> : Evaluator<
     private sealed class Executor(StatelessEvaluator<TCandidate, TSearchSpace> configuration, TSearchSpace searchSpace) : EvaluationExecutor<TCandidate>
     {
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) => configuration.Evaluate(candidates, random, searchSpace);
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return null;
+        }
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            return Evaluate(candidates, random);
+        }
     }
 }
 
@@ -43,4 +63,15 @@ public abstract record StatelessEvaluator<TCandidate> : Evaluator<TCandidate>, I
     private protected virtual IEvaluationExecutor<TCandidate> CreateExecutor(CancellationToken cancellationToken) => this;
 
     public abstract IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random);
+
+    // Hidden, because an evaluator that cannot wrap another one has no use for it.
+    IReadOnlyList<ObjectiveVector>? IEvaluationExecutor<TCandidate>.TryScore(
+        Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+    {
+        return null;
+    }
+    public IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+    {
+        return Evaluate(candidates, random);
+    }
 }

@@ -21,7 +21,7 @@ namespace HEAL.HeuristicLib.BoolVectors;
 /// </remarks>
 [Configuration("BoolVector.BitSwapMutator")]
 public record BitSwapMutator
-    : SingleCandidateMutator<BoolVector, FixedCardinalityBoolVectorSearchSpace>, IOperatorContract<BoolVector>
+    : MoveMutator<BoolVector, FixedCardinalityBoolVectorSearchSpace, BitSwapMove>, IOperatorContract<BoolVector>
 {
     /// <summary>
     /// A swap keeps the length, and a candidate that already has the search space's cardinality keeps that too.
@@ -32,11 +32,11 @@ public record BitSwapMutator
         _ => null
     };
 
-    public override BoolVector MutateCandidate(
-        BoolVector parent,
-        IRandomNumberGenerator random,
-        FixedCardinalityBoolVectorSearchSpace searchSpace) =>
-        Mutate(parent, random, searchSpace);
+    public override bool TryDrawMove(
+        BoolVector current, IRandomNumberGenerator random, FixedCardinalityBoolVectorSearchSpace searchSpace, out BitSwapMove move)
+    {
+        return TryDraw(current, random, searchSpace.Cardinality, out move);
+    }
 
     /// <summary>
     /// Swaps one set and one cleared element, moving the result to the search space's cardinality when the input does
@@ -58,6 +58,12 @@ public record BitSwapMutator
     /// </remarks>
     public static BoolVector Mutate(BoolVector candidate, IRandomNumberGenerator random, int cardinality)
     {
+        return TryDraw(candidate, random, cardinality, out var move) ? move.Apply(candidate) : candidate;
+    }
+
+    private static bool TryDraw(BoolVector candidate, IRandomNumberGenerator random, int cardinality, out BitSwapMove move)
+    {
+        move = default;
         var setCount = FixedCardinalityBoolVectorSearchSpace.CountSetElements(candidate);
         var clearedCount = candidate.Count - setCount;
 
@@ -66,23 +72,12 @@ public record BitSwapMutator
         var clearOne = setCount >= cardinality;
         var setOne = setCount <= cardinality;
         if ((clearOne && setCount == 0) || (setOne && clearedCount == 0))
-        {
-            return candidate;
-        }
+            return false;
 
-        bool[] elements = [.. candidate];
-
-        if (clearOne)
-        {
-            elements[FindNthMatch(candidate, value: true, random.NextInt(setCount))] = false;
-        }
-
-        if (setOne)
-        {
-            elements[FindNthMatch(candidate, value: false, random.NextInt(clearedCount))] = true;
-        }
-
-        return BoolVector.FromOwnedArray(elements);
+        int? cleared = clearOne ? FindNthMatch(candidate, value: true, random.NextInt(setCount)) : null;
+        int? set = setOne ? FindNthMatch(candidate, value: false, random.NextInt(clearedCount)) : null;
+        move = new BitSwapMove(cleared, set);
+        return true;
     }
 
     private static int FindNthMatch(BoolVector candidate, bool value, int n)

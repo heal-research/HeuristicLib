@@ -205,6 +205,17 @@ public sealed class EvaluationResolutionTests
                 var call = ++invocations;
                 return candidates.Select(candidate => new ObjectiveVector(candidate + 100 * call)).ToArray();
             }
+
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<int> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<int> candidates, IRandomNumberGenerator random)
+            {
+                return Evaluate(candidates, random);
+            }
         }
     }
 
@@ -233,6 +244,19 @@ public sealed class EvaluationResolutionTests
             {
                 var result = child.Evaluate(candidates, random);
                 report(candidates);
+                return result;
+            }
+
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<int> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<int> candidates, IRandomNumberGenerator random)
+            {
+                var result = child.EvaluateWithinLimit(candidates, random);
+                report([.. candidates.Take(result.Count)]);
                 return result;
             }
         }

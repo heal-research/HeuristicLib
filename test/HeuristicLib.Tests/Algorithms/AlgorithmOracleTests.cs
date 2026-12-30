@@ -71,7 +71,13 @@ public sealed class AlgorithmOracleTests
         var problem = new TestFunctionProblem(new SphereFunction(3));
         double best;
         if (name == "HillClimber")
-            best = (AlgorithmTrial.Climber(problem.SearchSpace) with { Mutator = new GaussianMutator(1.0, 1), MaxNeighbors = 128, BatchSize = 128, Direction = LocalSearchDirection.BestImprovement }).TerminatedAfterIterations(100)
+            best = (AlgorithmTrial.Climber(problem.SearchSpace) with
+            {
+                Neighborhood = new GaussianMutator(1.0, 1).Sampled(128),
+                BatchSize = 128,
+                Direction = LocalSearchDirection.BestImprovement
+            })
+                .TerminatedAfterIterations(100)
                 .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).EvaluatedCandidate.ObjectiveVector[0];
         else
         {

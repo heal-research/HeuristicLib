@@ -44,6 +44,16 @@ public abstract record SingleCandidateEvaluator<TCandidate, TSearchSpace, TProbl
     private sealed class Executor(SingleCandidateEvaluator<TCandidate, TSearchSpace, TProblem> configuration, TProblem problem, CancellationToken cancellationToken) : EvaluationExecutor<TCandidate>
     {
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) => configuration.Evaluate(candidates, random, problem.SearchSpace, problem, cancellationToken);
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return null;
+        }
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            return Evaluate(candidates, random);
+        }
     }
 }
 
@@ -88,6 +98,16 @@ public abstract record SingleCandidateEvaluator<TCandidate, TSearchSpace>
     private sealed class Executor(SingleCandidateEvaluator<TCandidate, TSearchSpace> configuration, TSearchSpace searchSpace, CancellationToken cancellationToken) : EvaluationExecutor<TCandidate>
     {
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) => configuration.Evaluate(candidates, random, searchSpace, cancellationToken);
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return null;
+        }
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            return Evaluate(candidates, random);
+        }
     }
 }
 
@@ -131,5 +151,15 @@ public abstract record SingleCandidateEvaluator<TCandidate>
     private sealed class Executor(SingleCandidateEvaluator<TCandidate> configuration, CancellationToken cancellationToken) : EvaluationExecutor<TCandidate>
     {
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) => configuration.Evaluate(candidates, random, cancellationToken);
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return null;
+        }
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            return Evaluate(candidates, random);
+        }
     }
 }

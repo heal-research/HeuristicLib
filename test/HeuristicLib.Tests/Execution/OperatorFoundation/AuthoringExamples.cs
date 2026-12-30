@@ -92,6 +92,15 @@ public sealed record SharedOperations(ProbeLog Log) : IOperator<Mutation, RealVe
         public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random) =>
             candidates.Select(_ => (ObjectiveVector)(double)Value).ToArray();
         public bool IsTerminalState(ISearchState state, IRandomNumberGenerator random) => Value >= 10;
+        public IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<RealVector> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return null;
+        }
+        public IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random)
+        {
+            return Evaluate(candidates, random);
+        }
     }
 
 }

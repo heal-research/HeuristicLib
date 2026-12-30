@@ -50,6 +50,23 @@ Then consider how useful solutions differ from nearby solutions. Small Gaussian 
 
 Change one policy at a time when comparing configurations and repeat each configuration across seeds.
 
+## Moves
+
+A mutator returns a changed candidate. A **move** is the change itself, such as "reverse the stops 3 to 7". `InversionMove`, `SwapMove` and `TranslocationMove` are moves for permutations, and `BitFlipMove` is one for Boolean vectors. `move.Apply(candidate)` returns the changed candidate.
+
+Naming the change makes two things possible:
+
+- **List all of them.** `InversionNeighborhood` lists every segment reversal of a route, so a local search can tell that none of them helps. `InversionMutator` draws one at random.
+- **Score them faster.** Reversing a segment of a route changes two of its connections. With symmetric distances, `TravelingSalesmanProblem` adds up those two instead of the whole trip.
+
+A genetic algorithm needs only a mutator:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/MoveDocumentationSpecs.cs#move-mutator{csharp}
+
+A **neighborhood** fills the slot of a local search such as the hill climber. Every mutator becomes one when you say how many neighbors to draw, as in `new ScrambleMutator().Sampled(200)`.
+
+[Search with moves](../algorithms/hill-climber#search-with-moves) shows a hill climber that uses both, and [Write a move](/extend/writing-moves) adds one of your own.
+
 ## Choose the positions an operator changes
 
 Most vector mutators and the uniform arithmetic crossovers take a `Positions` setting. An integer is an exact count of positions, chosen uniformly without repetition, and a count above the vector length changes every position. A fraction is a per-position probability: each position changes independently with that probability, so `1.0` means all positions and `0.05` changes one position in twenty on average. `1` and `1.0` are therefore different settings.

@@ -7,7 +7,7 @@ namespace HEAL.HeuristicLib.Tests.Operators;
 /// Every role's resolution check, over one bound operator per role.
 /// </summary>
 /// <remarks>
-/// The nine roles share one migration shape, and each declares its own <c>TryResolve</c> next to itself. That the
+/// The twelve roles share one migration shape, and each declares its own <c>TryResolve</c> next to itself. That the
 /// shape is identical is what makes the roles interchangeable to reason about, so it is worth a test rather than an
 /// assumption: an operator written for a search space and problem resolves over exactly those, is reported over
 /// anything else, and never throws out of the check.
@@ -46,7 +46,7 @@ public class BoundRoleResolutionTests
     /// The typed form is the same check with the binding named once, so it must agree with the untyped form.
     /// </summary>
     /// <remarks>
-    /// All nine have one, including the two state-aware roles: their scope carries the search state as a fourth
+    /// All twelve have one, including the two state-aware roles: their scope carries the search state as a fourth
     /// type argument and derives from the triple scope, so one object serves every role an algorithm resolves and
     /// no call site names anything.
     /// </remarks>

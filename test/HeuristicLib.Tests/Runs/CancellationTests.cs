@@ -191,14 +191,16 @@ public class CancellationTests
     private static Task RunOnItsOwnThread(Action action) =>
         Task.Factory.StartNew(action, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
-    private static HillClimber<int> CreateAlgorithm() => new()
+    private static HillClimber<int> CreateAlgorithm()
     {
-        Creator = new ActingCreator(static () => { }),
-        Mutator = new ActingMutator(static () => { }),
-        Direction = LocalSearchDirection.FirstImprovement,
-        BatchSize = 1,
-        MaxNeighbors = 1
-    };
+        return new()
+        {
+            Creator = new ActingCreator(static () => { }),
+            Neighborhood = new ActingMutator(static () => { }).Sampled(1),
+            Direction = LocalSearchDirection.FirstImprovement,
+            BatchSize = 1
+        };
+    }
 
     // Evaluates at once until the given evaluation, which waits until it is canceled.
     private sealed class WaitingProblem() : SingleSolutionProblem<WaitingProblem, int, DummySearchSpace<int>>(SingleObjective.Minimize, DummySearchSpace<int>.Instance)

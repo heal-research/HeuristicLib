@@ -26,6 +26,8 @@ For a **real vector** with ten coordinates, suppose `MutationRate` and the Gauss
 
 If many children are identical, inspect the parents and mutation settings. If a run produces promising children that rarely improve on their own parents, try [offspring selection](./offspring-selection) and count its extra evaluations.
 
+If the children are promising but unfinished, let a [local search improve each one](./hill-climber#improve-the-children-of-another-algorithm).
+
 [Configure the real-vector example](../fundamentals/algorithms#configure-a-genetic-algorithm) or [solve a routing problem](/examples/traveling-salesperson).
 
 ## References

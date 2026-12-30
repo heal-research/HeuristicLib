@@ -69,6 +69,21 @@ Fork the step's generator by the name of the operator, as the example does with 
 
 Keep the keys fixed. Renaming an operator property changes the results of seeded runs. A key that depends on thread IDs or completion order makes runs irreproducible. Runs of child algorithms and evaluations of a problem count as calls too. The `HLib0008` analyzer reports a generator that one method passes to several of these calls.
 
+## Search through neighbors
+
+A local search declares an `IOperator<Exploration, TCandidate>` when it goes through neighbors and an `IOperator<Mutation, TCandidate>` when it draws one at a time. Resolved, they return batches from `Explore(current, batchSize, random)` and `DrawNeighbors(current, count, random)`. Pass each batch to the evaluator:
+
+- `evaluator.Examine(neighbors, current, random, problem)` gives the quality of every neighbor, from scores when the problem has them. `Confirm(index)` returns one neighbor with its full evaluation and fails when the score contradicts it. It returns null when a limit of evaluations has nothing left for it, and then the search stays where it is. Publish only confirmed neighbors.
+- `Accept(index)` returns the neighbor with its score, without a full evaluation. It is for a search that moves many times between two published states, such as simulated annealing.
+- `Examine` leaves out neighbors that a limit of evaluations has nothing left for. `examined.Neighbors` can therefore be shorter than the batch, or empty. A search that does not end by itself ends when it is empty, because a limit can stop one evaluation below the budget that would end the run.
+- `evaluator.EvaluateWithinLimit([candidate], random)` evaluates any other solution of a step, such as a shaken one. When a limit is used up it returns nothing, while `Evaluate` returns a fallback that looks like a quality.
+- `evaluator.FindImprovement(...)` is one complete step of a descent.
+- `evaluator.TryScore(neighbors, quality, random)` only asks for scores and returns null when there are none.
+
+`HillClimber` uses nothing else. A search that remembers moves, such as tabu search, reads them with `neighbors.GetMove(index)`.
+
+An algorithm that runs another local search inside, such as an iterated local search, must expect a call without any state: a climber that starts in a local optimum publishes nothing. Keep the start then, with `await localSearch.RunStreamingAsync(random, start, cancellationToken).LastOrDefaultAsync(cancellationToken) ?? start`. Give both the same evaluator, because the inner search scores from the quality of the start.
+
 ## An objective that changes during a run
 
 A problem's objective is fixed for the lifetime of the problem object, and a selector or replacer reads it from the problem it is bound to. An algorithm whose ranking changes while it runs does not pass that objective to a selector or a replacer. MOEA/D (Zhang and Li, 2007), for example, compares under a scalarization whose ideal point can move after every evaluation. That ranking is the algorithm's own value strategy over objective vectors: an immutable value that holds what is configured, such as the weights of the scalarization, while what changes, such as the ideal point, is executor state. MOEA/D is not in the library, so this sketch shows only the pattern:
@@ -89,7 +104,7 @@ In the example `b` wins while the ideal point sits where the two candidates put 
 
 ## Recommend operators
 
-Recommendation discovery uses `IRecommends<TOperator>`, where `TOperator` is the requested operator role. `TryCreateRecommendedOperator` returns `true` with a fresh, nonnull operator. It returns `false` with `null` when the source declines for its current state. A problem or search space can implement this contract for built in or consumer defined roles. Consumer algorithms can use `OperatorRecommendationResolution` to apply the same precedence. Its `GetOrRecommend` fills one parameter, and `ThrowIfIncomplete` reports every parameter left unresolved in one exception. [Use operator recommendations](/guide/fundamentals/algorithms#use-operator-recommendations) describes the precedence from the user's side.
+Recommendation discovery uses `IRecommends<TOperator>`, where `TOperator` is the requested operator role. `TryCreateRecommendedOperator` returns `true` with a fresh, nonnull operator. It returns `false` with `null` when the source declines for its current state. A problem or search space can implement this contract for built in or consumer defined roles. Consumer algorithms can use `OperatorRecommendationResolution` to apply the same precedence. Its `GetOrRecommend` fills one parameter, and `ThrowIfIncomplete` reports every parameter left unresolved in one exception. `GetOrRecommendOptional` returns null instead of reporting a parameter. Use it only for an operator that saves time and leaves the search as it is. [Use operator recommendations](/guide/fundamentals/algorithms#use-operator-recommendations) describes the precedence from the user's side.
 
 ## Preserve run behavior
 

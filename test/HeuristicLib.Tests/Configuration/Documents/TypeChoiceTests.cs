@@ -52,6 +52,7 @@ public sealed class TypeChoiceTests
             [typeof(EvaluationObservation<>)] = "Evaluation",
             [typeof(InterceptionObservation<,>)] = "Interception",
             [typeof(MutationObservation<>)] = "Mutation",
+            [typeof(ExplorationObservation<>)] = "Exploration",
             [typeof(RefinementObservation<>)] = "Refinement",
             [typeof(ReplacementObservation<>)] = "Replacement",
             [typeof(SelectionObservation<>)] = "Selection",

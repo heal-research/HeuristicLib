@@ -13,11 +13,22 @@ namespace HEAL.HeuristicLib.TravelingSalesman;
 /// Traveling Salesman Problem: A Guided Tour of Combinatorial Optimization, Wiley. The distances come from the problem
 /// data, which can follow the TSPLIB conventions of Reinelt (1991), TSPLIB: A Traveling Salesman Problem Library, ORSA
 /// Journal on Computing 3(4).
+/// <para>
+/// Inversions (the 2-opt moves of Croes (1958), A Method for Solving Traveling-Salesman Problems, Operations Research
+/// 6(6)), swaps and translocations (Or-opt moves for short segments) are scored by the change of the tour length. With
+/// coordinates or a symmetric distance matrix each score reads a constant number of distances. Reversing a segment with
+/// other data also reads the distances inside it. A derived problem that evaluates a tour in the same way overrides
+/// <see cref="IMoveScoreProvider{TCandidate}.FindMoveScores{TMove}"/> to use the scores.
+/// </para>
 /// </remarks>
 public class TravelingSalesmanProblem(ITravelingSalesmanProblemData problemData)
     : PermutationProblem<TravelingSalesmanProblem>(SingleObjective.Minimize, CreateSearchSpace(problemData)),
-      IRecommends<IOperator<Crossover, Permutation>>
+      IRecommends<IOperator<Crossover, Permutation>>,
+      IScoresMoves<Permutation, InversionMove>,
+      IScoresMoves<Permutation, SwapMove>,
+      IScoresMoves<Permutation, TranslocationMove>
 {
+    private readonly TourScores scores = new(problemData);
 
     public TravelingSalesmanProblem() : this(new TravelingSalesmanCoordinatesData(DefaultProblemCoordinates)) { }
     public ITravelingSalesmanProblemData ProblemData { get; } = problemData;
@@ -26,6 +37,23 @@ public class TravelingSalesmanProblem(ITravelingSalesmanProblemData problemData)
     {
         recommendation = new OrderCrossover();
         return true;
+    }
+
+    public virtual IReadOnlyList<ObjectiveVector> ScoreMoves(
+        Permutation current, ObjectiveVector quality, IReadOnlyList<InversionMove> moves)
+    {
+        return scores.GetChanges(current, moves).Select(change => new ObjectiveVector(quality[0] + change)).ToArray();
+    }
+
+    public virtual IReadOnlyList<ObjectiveVector> ScoreMoves(Permutation current, ObjectiveVector quality, IReadOnlyList<SwapMove> moves)
+    {
+        return moves.Select(move => new ObjectiveVector(quality[0] + scores.GetChange(current, move))).ToArray();
+    }
+
+    public virtual IReadOnlyList<ObjectiveVector> ScoreMoves(
+        Permutation current, ObjectiveVector quality, IReadOnlyList<TranslocationMove> moves)
+    {
+        return moves.Select(move => new ObjectiveVector(quality[0] + scores.GetChange(current, move))).ToArray();
     }
 
     public override ObjectiveVector Evaluate(Permutation solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default)

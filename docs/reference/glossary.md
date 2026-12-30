@@ -82,6 +82,20 @@ Related terms:
 
 See [Configuration](#configuration), [Executor](#executor), [Iteration](#iteration), [Meta-algorithm](#meta-algorithm), [Operator](#operator), [Run](#run), [Search state](#search-state).
 
+### Move
+
+A move is a small change of a candidate, held as data, such as reversing the segment between two positions. Applying a move to a candidate gives a neighbor of it.
+
+A neighborhood lists the moves of a candidate, a mutator draws one at random, and a move can be scored before it is applied. All randomness belongs to drawing a move. Applying it is deterministic.
+
+Related terms:
+
+- `Neighbor`: the candidate that a move or a mutation leads to.
+- `Score`: the objective vector of a neighbor that is known without a full evaluation.
+- `Delta evaluation`: scoring a neighbor from the current objective vector and the parts that a move changes. The problem does this for each kind of move it knows, and an evaluator can add scores for others.
+
+See [Candidate](#candidate), [Evaluator](#evaluator), [Mutator](#mutator), [Neighborhood](#neighborhood).
+
 ### Operator
 
 An operator is a reusable building block that an algorithm or another operator calls to perform one named operation in the search process.
@@ -96,7 +110,7 @@ Operator roles are the named categories of work that operators perform inside al
 
 Use operator role names when discussing the responsibility of an operator. Use concrete operator type names only when discussing a specific implementation.
 
-See [Creator](#creator), [Crossover](#crossover), [Evaluator](#evaluator), [Interceptor](#interceptor), [Mutator](#mutator), [Operator](#operator), [Refiner](#refiner), [Replacer](#replacer), [Selector](#selector), [Terminator](#terminator).
+See [Creator](#creator), [Crossover](#crossover), [Evaluator](#evaluator), [Interceptor](#interceptor), [Mutator](#mutator), [Neighborhood](#neighborhood), [Operator](#operator), [Refiner](#refiner), [Replacer](#replacer), [Selector](#selector), [Terminator](#terminator).
 
 #### Creator
 
@@ -107,6 +121,8 @@ See [Candidate](#candidate), [Operator](#operator), [Search space](#search-space
 #### Evaluator
 
 An evaluator is the operator role that obtains one objective vector for each input candidate, in input order. Pairing the objective vectors with the input candidates produces evaluated candidates.
+
+An evaluator can also score neighbors that are not built yet, when their moves have scores.
 
 See [Candidate](#candidate), [Evaluation](#evaluation), [Objective](#objective), [Operator](#operator), [Refiner](#refiner).
 
@@ -128,15 +144,23 @@ See [Mutator](#mutator), [Operator](#operator), [Selector](#selector).
 
 #### Mutator
 
-A mutator is the operator role that perturbs candidates to create variation.
+A mutator is the operator role that changes a candidate into one of its neighbors, drawn at random.
 
 Use mutator for changes derived from existing candidates. Use creator when candidates are generated without depending on parent candidates.
 
-See [Creator](#creator), [Crossover](#crossover), [Operator](#operator).
+See [Creator](#creator), [Crossover](#crossover), [Move](#move), [Neighborhood](#neighborhood), [Operator](#operator).
+
+#### Neighborhood
+
+A neighborhood is the operator role that goes through the neighbors a local search may move to from a candidate. The operation is exploration.
+
+It can list every neighbor of one kind or draw a number of them from a mutator. Use mutator when an operator returns one random neighbor.
+
+See [Move](#move), [Mutator](#mutator), [Operator](#operator).
 
 #### Refiner
 
-A refiner is the operator role that works on existing candidates to improve a chosen aspect of them, such as fitting candidate parameters, repairing invalid candidates, simplifying representations or applying local improvement.
+A refiner is the operator role that works on existing candidates to improve a chosen aspect of them, such as fitting candidate parameters, repairing invalid candidates, simplifying representations or improving them by a local search.
 
 A refiner may use an evaluator when objective values guide the refinement. Continuing the search with the refined candidate is Lamarckian refinement. Refinement evaluation instead evaluates a temporary refined candidate and associates its objective vector with the original candidate, providing Baldwinian refinement.
 

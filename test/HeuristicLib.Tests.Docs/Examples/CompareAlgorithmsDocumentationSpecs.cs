@@ -95,8 +95,8 @@ public sealed class CompareAlgorithmsDocumentationSpecs
     private static readonly string[] Expected =
     [
         "Sphere, GA                9.68E-06   1.92E-05      4E-05        20098",
-        "Sphere, hill climber        0.0122     0.0298     0.0514         4421",
+        "Sphere, hill climber        0.0165     0.0279     0.0492         4496",
         "Rastrigin, GA              0.00439       2.99       4.98        20098",
-        "Rastrigin, hill climber       42.1        103        167          751"
+        "Rastrigin, hill climber       34.2        102        165          731"
     ];
 }

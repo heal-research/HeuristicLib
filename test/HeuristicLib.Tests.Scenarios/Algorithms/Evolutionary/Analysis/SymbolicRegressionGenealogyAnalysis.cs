@@ -105,14 +105,15 @@ public class GenealogyGraphTests
     public void GenealogyGraphOnLocalSearch()
     {
         var problem = CreateTestSymbolicRegressionProblem();
+        var mutator = CreateSymRegAllMutator();
         var algorithm = new HillClimber<SymbolicExpressionTree>
         {
             Creator = new ProbabilisticTreeCreator(),
-            Mutator = CreateSymRegAllMutator()
+            Neighborhood = mutator.Sampled(100)
         };
         var genealogy =
             new GenealogyAnalyzer<SymbolicExpressionTree, SingleSolutionState<SymbolicExpressionTree>>(
-                mutators: [algorithm.Mutator], algorithms: [algorithm]);
+                mutators: [mutator], algorithms: [algorithm]);
         var run = algorithm.TerminatedAfterIterations(8).CreateRun(problem, RandomNumberGenerator.Create(AlgorithmRandomSeed), [genealogy], cancellationToken: TestContext.Current.CancellationToken);
         var res = run.Complete();
         var gres = run.Result(genealogy);

@@ -37,7 +37,11 @@ public class BuiltInConfigurationChecksTests
     private static readonly EvolutionStrategy<RealVector> Strategy = new() { Creator = new UniformRealCreator(), Mutator = Mutator, Selector = Selector };
     private static readonly CMAEvolutionStrategy Cma = new() { Creator = new NormalRealCreator(0.0, 1.0) };
     private static readonly ParticleSwarmOptimization Swarm = new() { Creator = new UniformRealCreator() };
-    private static readonly HillClimber<RealVector> Climber = new() { Creator = new UniformRealCreator(), Mutator = Mutator };
+    private static readonly HillClimber<RealVector> Climber = new()
+    {
+        Creator = new UniformRealCreator(),
+        Neighborhood = Mutator.Sampled(100)
+    };
 
     // Name, rejected configuration, parameter it is reported for and accepted neighbor.
     private static readonly Dictionary<string, (Func<ValidationReport> Rejected, string Path, Func<ValidationReport> Accepted)> Settings = new()

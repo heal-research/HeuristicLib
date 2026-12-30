@@ -54,6 +54,17 @@ public class RepeatedEvaluatorTests
                 var calls = Interlocked.Increment(ref invocations);
                 return candidates.Select(_ => problem.Evaluate(calls, random)).ToArray();
             }
+
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<int> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<int> candidates, IRandomNumberGenerator random)
+            {
+                return Evaluate(candidates, random);
+            }
         }
     }
 }

@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Experiments;
 using HEAL.HeuristicLib.IntegerVectors;
@@ -473,10 +474,9 @@ public class PractitionerUsageSpecs
         var algorithm = new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
+            Neighborhood = new GaussianMutator(positions: 0.2, mutationStrength: 0.15).Sampled(12),
             Direction = LocalSearchDirection.FirstImprovement,
-            BatchSize = 4,
-            MaxNeighbors = 12
+            BatchSize = 4
         }.TerminatedAfterIterations(10);
 
         var finalState = await algorithm.RunToCompletionAsync(
@@ -494,10 +494,9 @@ public class PractitionerUsageSpecs
         var algorithm = new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = NoChangeMutator.For(problem),
+            Neighborhood = NoChangeMutator.For(problem).Sampled(12),
             Direction = LocalSearchDirection.FirstImprovement,
-            BatchSize = 4,
-            MaxNeighbors = 12
+            BatchSize = 4
         };
 
         var states = algorithm.RunStreaming(
@@ -516,10 +515,9 @@ public class PractitionerUsageSpecs
         var algorithm = new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
+            Neighborhood = new GaussianMutator(positions: 0.2, mutationStrength: 0.15).Sampled(12),
             Direction = LocalSearchDirection.FirstImprovement,
-            BatchSize = 4,
-            MaxNeighbors = 12
+            BatchSize = 4
         }.TerminatedAfterIterations(6);
         var repeated = algorithm.Repeat(3);
 

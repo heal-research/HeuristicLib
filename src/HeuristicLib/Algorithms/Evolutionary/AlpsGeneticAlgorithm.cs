@@ -332,8 +332,13 @@ public record AlpsGeneticAlgorithm<TCandidate>
                 if (members.IsEmpty)
                     continue;
 
-                var scores = evaluator.Evaluate([.. members.Select(member => member.Candidate)], random.Fork(layer));
-                refreshed[layer] = Population.From(members.ToEvaluated(scores));
+                // Members that a limit has no evaluation left for keep their old quality.
+                var scores = evaluator.EvaluateWithinLimit([.. members.Select(member => member.Candidate)], random.Fork(layer));
+                refreshed[layer] = Population.From([
+                    .. layers[layer].EvaluatedCandidates.Select((member, i) => i < scores.Count
+                        ? member.Candidate.ToEvaluated(scores[i])
+                        : member)
+                ]);
             }
 
             return [.. refreshed];

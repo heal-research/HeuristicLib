@@ -18,7 +18,7 @@ The examples of this section build one search: a genetic algorithm for `IAlgorit
 
 The core assembly exposes these entries:
 
-- **Algorithms:** `GeneticAlgorithm`, `OffspringSelectionGeneticAlgorithm`, `EvolutionStrategy`, `NSGA2`, `AlpsGeneticAlgorithm`, `IslandGeneticAlgorithm`, `CMAEvolutionStrategy`, `ParticleSwarmOptimization`, `RandomSearch`, `CycleAlgorithm`, `PipelineAlgorithm`, `SharingAlgorithm`, `StateTerminatedAlgorithm`, `OperatorCountBudgetAlgorithm`, `OperatorDurationBudgetAlgorithm`, `AlgorithmDurationBudgetAlgorithm`, `CountedAlgorithm`, `TimedAlgorithm`, `NamedAlgorithm`, `ObservedAlgorithm`.
+- **Algorithms:** `GeneticAlgorithm`, `OffspringSelectionGeneticAlgorithm`, `EvolutionStrategy`, `NSGA2`, `AlpsGeneticAlgorithm`, `IslandGeneticAlgorithm`, `CMAEvolutionStrategy`, `ParticleSwarmOptimization`, `RandomSearch`, `HillClimber`, `CycleAlgorithm`, `PipelineAlgorithm`, `SharingAlgorithm`, `StateTerminatedAlgorithm`, `OperatorCountBudgetAlgorithm`, `OperatorDurationBudgetAlgorithm`, `AlgorithmDurationBudgetAlgorithm`, `CountedAlgorithm`, `TimedAlgorithm`, `NamedAlgorithm`, `ObservedAlgorithm`.
 - **Real-vector creators:** `RealVector.NormalDistributedCreator`, `RealVector.UniformDistributedCreator`.
 - **Real-vector crossovers:** `RealVector.BlendAlphaBetaCrossover`, `RealVector.BlendAlphaCrossover`, `RealVector.BoundedSimulatedBinaryCrossover`, `RealVector.DiscreteCrossover`, `RealVector.HeuristicCrossover`, `RealVector.LocalCrossover`, `RealVector.RandomConvexCrossover`, `RealVector.SimulatedBinaryCrossover`, `RealVector.SinglePointCrossover`, `RealVector.UniformArithmeticCrossover`.
 - **Real-vector mutators:** `RealVector.BreederGeneticAlgorithmMutator`, `RealVector.GaussianMutator`, `RealVector.NonUniformMutator`, `RealVector.PolynomialMutator`, `RealVector.UniformMutator`.
@@ -29,10 +29,11 @@ The core assembly exposes these entries:
 - **Permutation creator:** `Permutation.RandomPermutationCreator`.
 - **Permutation crossovers:** `Permutation.CosaCrossover`, `Permutation.CyclicCrossover`, `Permutation.CyclicCrossover2`, `Permutation.EdgeRecombinationCrossover`, `Permutation.MaximalPreservativeCrossover`, `Permutation.OrderBasedCrossover`, `Permutation.OrderCrossover`, `Permutation.OrderCrossover2`, `Permutation.PartiallyMatchedCrossover`, `Permutation.PositionBasedCrossover`, `Permutation.UniformLikeCrossover`.
 - **Permutation mutators:** `Permutation.InsertionMutator`, `Permutation.InversionMutator`, `Permutation.ScrambleMutator`, `Permutation.Swap3Mutator`, `Permutation.SwapMutator`, `Permutation.TranslocationInversionMutator`, `Permutation.TranslocationMutator`.
+- **Neighborhoods:** `BoolVector.BitFlipNeighborhood`, `BoolVector.BitSwapNeighborhood`, `IntegerVector.SetElementNeighborhood`, `Permutation.InsertionNeighborhood`, `Permutation.InversionNeighborhood`, `Permutation.SwapNeighborhood`, `SampledNeighborhood`, `ShuffledNeighborhood`, `UnionNeighborhood`.
 - **Selectors:** `BestSelector`, `WorstSelector`, `RandomSelector`, `TournamentSelector`, `ProportionalSelector`, `LinearRankSelector`, `GeneralizedRankSelector`, `ParetoCrowdingTournamentSelector`, `EliteSelector`, `GenderSpecificSelector`, `ObjectiveProjectingSelector`, `OrderedParentPairsSelector`, `DistinctParentPairsSelector`.
 - **Replacers:** `CommaSelectionReplacer`, `PlusSelectionReplacer`, `ElitismReplacer`, `ParetoCrowdingReplacer`.
 - **Crossovers and mutators for any candidate:** `RandomCrossover`, `SelectFirstParentCrossover`, `SelectSecondParentCrossover`, `NoChangeMutator`, `PipelineMutator`.
-- **Evaluators and refiners:** `ProblemEvaluator`, `RefinementEvaluator`, `LimitEvaluator`, `RelativeQualityEvaluator`, `RepeatingEvaluator`, `CachingEvaluator`, `KeyedCachingEvaluator`, `NoChangeRefiner`, `IteratedRefiner`, `PipelineRefiner`, `ImprovementCheckingRefiner`.
+- **Evaluators and refiners:** `ProblemEvaluator`, `RefinementEvaluator`, `LimitEvaluator`, `RelativeQualityEvaluator`, `RepeatingEvaluator`, `CachingEvaluator`, `KeyedCachingEvaluator`, `ScoreVerifyingEvaluator`, `NoChangeRefiner`, `IteratedRefiner`, `PipelineRefiner`, `ImprovementCheckingRefiner`, `LocalSearchRefiner`.
 - **Terminators:** `AfterIterationsTerminator`, `AfterOperatorCountTerminator`, `AfterElapsedTimeTerminator`, `AfterOperatorDurationTerminator`, `TargetTerminator`, `StagnationTerminator`, `NeverTerminator`, `AllTerminator`, `AnyTerminator`.
 - **Interceptors:** `IdentityInterceptor`, `PipelineInterceptor`.
 - **Wrappers for any operator:** `CountedOperator`, `TimedOperator`, `NamedOperator`, `RetryOperator`, `ObservedOperator`.
@@ -48,7 +49,7 @@ The core assembly exposes these entries:
 - **Migration topologies for islands:** `RingMigrationTopology`, `FullyConnectedMigrationTopology`.
 - **Topologies for particle swarms:** `GlobalSwarmTopology`, `RingSwarmTopology`, `RandomSwarmTopology`.
 - **Cache key selector:** `IdentityCacheKeySelector`.
-- **Options:** `Calls` and `Iterations`, the observations that a `CountedAlgorithm` counts and an `ObservedAlgorithm` records, and `Creation`, `Crossover`, `Evaluation`, `Interception`, `Mutation`, `Refinement`, `Replacement`, `Selection` and `Termination`, the observations that an `ObservedOperator` records.
+- **Options:** `Calls` and `Iterations`, the observations that a `CountedAlgorithm` counts and an `ObservedAlgorithm` records, and `Creation`, `Crossover`, `Evaluation`, `Exploration`, `Interception`, `Mutation`, `Refinement`, `Replacement`, `Selection` and `Termination`, the observations that an `ObservedOperator` records.
 
 `CachingEvaluator` uses the candidate itself as the cache key, unless its `KeySelector` maps it to another candidate. `KeyedCachingEvaluator` is the `CachingEvaluator<TCandidate, TKey>`, whose required key selector can return a key of any type and is usually one of your own.
 

@@ -49,6 +49,19 @@ public sealed record DecodingEvaluator<TGenotype, TGenotypeSearchSpace, TCandida
         {
             return evaluator.Evaluate(problem.Decode(candidates, cancellationToken), random);
         }
+
+        // The other evaluator scores neighbors of a decoded candidate, and these are neighbors of its genotype.
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TGenotype> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return null;
+        }
+
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TGenotype> candidates, IRandomNumberGenerator random)
+        {
+            return evaluator.EvaluateWithinLimit(problem.Decode(candidates, cancellationToken), random);
+        }
     }
 }
 

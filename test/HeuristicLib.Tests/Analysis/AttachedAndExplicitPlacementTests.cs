@@ -338,6 +338,17 @@ public sealed class AttachedAndExplicitPlacementTests
                     throw new RetryableOperationException("First attempt failed.");
                 return [.. candidates.Select(candidate => new ObjectiveVector(candidate))];
             }
+
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<int> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<int> candidates, IRandomNumberGenerator random)
+            {
+                return Evaluate(candidates, random);
+            }
         }
     }
 

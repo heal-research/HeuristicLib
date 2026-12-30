@@ -376,6 +376,24 @@ public class ParticleSwarmOptimizationTests
         run.Result(evaluations).CurrentCount.ShouldBe(2 + 4);
     }
 
+    // A limit of two evaluations refreshes the first two particles and leaves none for the moves.
+    [Fact]
+    public void Reevaluation_WithAUsedUpLimit_LeavesPersonalBestsTheirOldQuality()
+    {
+        var known = new[] { At(ShiftedSphere, 1, 1, 1), At(ShiftedSphere, 2, 2, 2), At(ShiftedSphere, 3, 3, 3) };
+        var outdated = known.Select(static best => EvaluatedCandidate.From(best.Candidate, new ObjectiveVector(1000.0))).ToArray();
+        var start = Swarm(outdated.Select(static best => new Particle(best, Still, best)), [[1], [2], [0]]);
+        var algorithm = new ParticleSwarmOptimization
+        {
+            Evaluator = new ProblemEvaluator<RealVector>().LimitEvaluations(2, enforceLimitWithinBatch: true),
+            Reevaluation = Trigger.EveryIteration()
+        };
+
+        var swarm = Run(algorithm, ShiftedSphere, 1, start: start)[0];
+
+        swarm.PersonalBests.EvaluatedCandidates.ShouldBe([known[0], known[1], outdated[2]]);
+    }
+
     // The objective gets worse by far in every iteration, so only a comparison with the refreshed bests finds improvements.
     [Fact]
     public void Links_AfterAReevaluation_AreRenewedByTheRefreshedBests()

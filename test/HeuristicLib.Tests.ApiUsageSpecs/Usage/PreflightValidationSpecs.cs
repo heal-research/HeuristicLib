@@ -143,7 +143,7 @@ public class PreflightValidationSpecs
         var algorithm = new HillClimber<BoolVector>
         {
             Creator = new RandomBoolVectorCreator(),
-            Mutator = new FlipOneBitMutator()
+            Neighborhood = new FlipOneBitMutator().Sampled(100)
         };
 
         var failure = Should.Throw<InvalidOperationException>(() =>
@@ -166,7 +166,7 @@ public class PreflightValidationSpecs
         var algorithm = new HillClimber<BoolVector>
         {
             Creator = new RandomBoolVectorCreator(),
-            Mutator = new FlipOneBitMutator()
+            Neighborhood = new FlipOneBitMutator().Sampled(100)
         };
 
         var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1), validate: false, cancellationToken: TestContext.Current.CancellationToken);
@@ -185,7 +185,7 @@ public class PreflightValidationSpecs
         var algorithm = new HillClimber<BoolVector>
         {
             Creator = new FixedCardinalityCreator(),
-            Mutator = new BitSwapMutator()
+            Neighborhood = new BitSwapMutator().Sampled(100)
         };
 
         Should.NotThrow(() => algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1)));
@@ -207,7 +207,7 @@ public class PreflightValidationSpecs
         var algorithm = new HillClimber<BoolVector>
         {
             Creator = new RandomBoolVectorCreator(),
-            Mutator = new BitSwapMutator()
+            Neighborhood = new BitSwapMutator().Sampled(100)
         };
 
         var failure = Should.Throw<InvalidOperationException>(
@@ -235,7 +235,7 @@ public class PreflightValidationSpecs
         var stage = new HillClimber<BoolVector>
         {
             Creator = new RandomBoolVectorCreator(),
-            Mutator = new BitSwapMutator()
+            Neighborhood = new BitSwapMutator().Sampled(100)
         };
 
         var cycled = stage.CycleWith(stage with { }, maximumCycles: 2);

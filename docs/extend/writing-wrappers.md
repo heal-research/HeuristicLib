@@ -60,6 +60,44 @@ A wrapper record serves one operation, so place one for each operator, typed by 
 
 An algorithm wrapper derives from `WrappingAlgorithm<TCandidate, TSearchState>` and returns its executor from `CreateExecutor`. Its executor derives from `WrappingAlgorithmExecutor<TSearchState>`. A wrapper of a consumer-defined role implements that role and declares the child it holds, so that later substitutions can reach through it.
 
+## Decide about scores in an evaluator
+
+A local search asks its evaluator for [scores](/extend/writing-moves#score-a-move) before it builds a neighbor. A wrapper around an evaluator stands in between, so `EvaluationExecutor<TCandidate>` makes you write `TryScore`. There is no default, because a wrong choice is expensive: with scores that do not fit, the search goes astray, and without scores it evaluates every neighbor in full.
+
+| Your wrapper                                       | `TryScore`                                                  |
+| -------------------------------------------------- | ----------------------------------------------------------- |
+| Returns the qualities of its child unchanged       | Passes the call on                                          |
+| Changes qualities and can undo the change          | Asks the child with the child's quality, changes the scores |
+| Cannot undo the change, or evaluates anything else | Returns null                                                |
+
+The three executors below belong to records that derive from `WrappingOperator<Evaluation, TCandidate>`, as in the first example. The first one reports the number of evaluated candidates and changes nothing, so it passes the call on:
+
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/ScoreWrapperDocumentationSpecs.cs#passing-scores-on{csharp}
+
+The executor of `LateDepotEvaluator` adds a penalty for each stop of a route before stop 0. `quality` is what this evaluator gave the current solution, with the penalty. The child needs its own quality, so the penalty is taken off first and added to every score afterwards:
+
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/ScoreWrapperDocumentationSpecs.cs#changing-scores{csharp}
+
+The penalty depends on the whole route, so each neighbor is built. That still saves its evaluation by the problem. A change that only depends on the quality needs no neighbor, see `OptimumGapEvaluator` [below](#read-only-an-interface-of-the-problem).
+
+The last one rounds. Nobody can tell the quality before rounding, so it must return null:
+
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/ScoreWrapperDocumentationSpecs.cs#answering-null{csharp}
+
+Null is also right when the wrapper evaluates another candidate than it was given, as after a repair, or combines several evaluations of the same candidate. When in doubt, return null. The result stays right and the search is slower.
+
+All three also override `EvaluateWithinLimit`. When a [limit of evaluations](/guide/fundamentals/operator-composition#budgets-on-operator-work) is used up, `Evaluate` answers with a fallback, and `EvaluateWithinLimit` returns the qualities of the first candidates only. A local search calls the second one, so it never moves to a fallback. Your override does the same as `Evaluate`, but calls `EvaluateWithinLimit` of the child. It has no default either, because a forgotten one would hide the limit and let a search end on a fallback. `TryScore` returns fewer scores in the same way, so change as many scores as you get.
+
+To find out whether a wrapper loses the scores, put [`WithMoveScores`](/extend/writing-moves#add-scores-to-a-problem-you-cannot-change) around all other evaluators. It ends the run when a neighbor with a move gets no scores. The scores can be those of the problem itself:
+
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/ScoreWrapperDocumentationSpecs.cs#demanding-scores{csharp}
+
+It judges only what reaches it. Inside a wrapper that returns null it notices nothing.
+
+While you test a wrapper, use `VerifyingScores()` in the same place. It compares every score with the full evaluation, so a forgotten change shows at the first neighbor it affects. An ordinary run compares only the neighbors it moves to and the best one of the last step.
+
+A wrapper built with `operation.Wrap`, as in the section before, needs none of this. Its `Invoke` runs for `TryScore` and `EvaluateWithinLimit` as well.
+
 ## Read only an interface of the problem
 
 A wrapper that needs one capability of the problem, not one particular problem, stays agnostic in the search space and the problem. Its configuration is written for the candidate alone, like every wrapper above. Three parts carry the pattern:
@@ -68,7 +106,7 @@ A wrapper that needs one capability of the problem, not one particular problem, 
 - `CreateExecutor` reads `scope.Problem` as that interface. `Supports` has already accepted the run, so a problem that is not the interface can only be a mismatch, which `ExecutionSignature.Mismatch` reports.
 - The private nested `Executor` receives the interface as its own constructor parameter and keeps nothing else of the problem.
 
-This `OptimumGapEvaluator` subtracts the known optimum of the problem from the objective its child evaluator returns. The optimum is one number, so the wrapper serves single-objective problems only and returns a one-component vector for each candidate. `Supports` sees types, not the objective count of the problem, so `Validate` checks the count and rejects a problem with several objectives. The wrapper works with any single-objective problem that implements `IHasKnownOptimum`, whatever its search space. Use these imports in a C# project with implicit system usings enabled:
+This `OptimumGapEvaluator` subtracts the known optimum of the problem from the objective its child evaluator returns, and from every [score](#decide-about-scores-in-an-evaluator). The optimum is one number, so the wrapper serves single-objective problems only and returns a one-component vector for each candidate. `Supports` sees types, not the objective count of the problem, so `Validate` checks the count and rejects a problem with several objectives. The wrapper works with any single-objective problem that implements `IHasKnownOptimum`, whatever its search space. Use these imports in a C# project with implicit system usings enabled:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/AgnosticWrapperDocumentationSpecs.cs#agnostic-wrapper-imports{csharp}
 

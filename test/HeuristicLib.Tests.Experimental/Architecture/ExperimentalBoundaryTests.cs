@@ -29,10 +29,9 @@ public sealed class ExperimentalBoundaryTests
         typeof(CompositeSearchSpace<,,,>).Namespace.ShouldBe("HEAL.HeuristicLib.CompositeCandidates");
         typeof(EmptyGenotype).Namespace.ShouldBe("HEAL.HeuristicLib.EmptyGenotypes");
         typeof(EmptySearchSpace).Namespace.ShouldBe("HEAL.HeuristicLib.EmptyGenotypes");
-        experimental.GetType("HEAL.HeuristicLib.BoolVectors.BoolVectorNeighborhood`1").ShouldNotBeNull();
-        experimental.GetType("HEAL.HeuristicLib.IntegerVectors.IntegerVectorNeighborhood`1").ShouldNotBeNull();
-        experimental.GetType("HEAL.HeuristicLib.Permutations.PermutationNeighborhood`1").ShouldNotBeNull();
-        experimental.GetType("HEAL.HeuristicLib.RealVectors.RealVectorNeighborhood`1").ShouldNotBeNull();
+        experimental.GetType("HEAL.HeuristicLib.BoolVectors.BoolVectorAppendMove").ShouldNotBeNull();
+        experimental.GetType("HEAL.HeuristicLib.IntegerVectors.IntegerVectorAppendMove").ShouldNotBeNull();
+        experimental.GetType("HEAL.HeuristicLib.RealVectors.RealVectorAppendMove").ShouldNotBeNull();
         experimental.GetType("HEAL.HeuristicLib.SymbolicRegression.Legacy.SymbolicExpressionTree").ShouldNotBeNull();
         experimental.GetType("HEAL.HeuristicLib.MachineLearning.Legacy.Dataset").ShouldNotBeNull();
         experimental.GetType("HEAL.HeuristicLib.TravelingSalesman.TravelingSalesmanMoveProblem").ShouldNotBeNull();

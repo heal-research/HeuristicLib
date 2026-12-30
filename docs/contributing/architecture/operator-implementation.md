@@ -21,6 +21,32 @@ A single-candidate base owns its batch operation and seals it. A subclass that r
 
 `SingleCandidateMutator` is the reference implementation of this rule. `SingleCandidateCrossover`, `SingleCandidateCreator`, `SingleCandidateRefiner` and `SingleCandidateEvaluator` follow it.
 
+`MoveMutator<...>` does the same for one move, with the method `TryDrawMove`. It derives from `SingleCandidateMutator<...>` and seals `MutateCandidate`.
+
+## Moves
+
+A move is a value that implements `IMove<TCandidate>`. It is not a configuration and resolves nothing, so applying one is a method of the move and not an operation. Everything random about a move is decided when it is drawn. Applying it twice to the same candidate gives equal results, which is what lets a search score a move first and apply it later.
+
+Drawing and listing are two operations. `Mutation` draws random neighbors, and `Exploration` goes through the neighbors of a local search. An algorithm declares the one it needs. Both hand out `Neighbors<TCandidate>`, a batch that builds a neighbor only on request.
+
+`IMutationExecutor<TCandidate>.DrawNeighbors` with a count of n builds the candidates that `Mutate` returns for n copies of the parent and the same random number generator. Its default mutates, so an executor that only implements `Mutate` stays valid.
+
+`IExplorationExecutor<TCandidate>.Explore` creates its batches while the search reads them. A wrapper sees one call per batch and one that finds the end. All calls of one exploration receive an equal random number generator, so a random choice stays the same within it. A wrapper that draws passes another stream on, so nested choices are independent.
+
+A problem implements `IScoresMoves<TCandidate, TMove>` for each kind of move it can score. A score is the objective vector of the neighbor, not the difference. Algorithms ask their evaluator through `IEvaluationExecutor<TCandidate>.TryScore`. On null the algorithm builds and evaluates the neighbors. The member has no default, so that an evaluator around another one cannot lose the scores unnoticed: it passes the call on, changes the scores as it changes objective vectors, or returns null on purpose. The stateless and single-candidate evaluator bases return null for their authors. The wrappers of `Evaluation` pass it on already.
+
+Algorithms evaluate a neighbor in full before they publish it, so rounding in the scores never adds up over a run and a wrong score ends it. `evaluator.Examine(...)` does both and compares the two values. `IMoveScoreProvider<TCandidate>.FindMoveScores<TMove>()` tells who scores a kind of move. The problem base answers with the problem itself, but only for the exact type named as `TSelf`. A derived problem overrides it to use the inherited scores or to add its own, and a problem that wraps another one overrides it to pass the scores on.
+
+`MoveScoringEvaluator` adds scores from outside the problem. It wraps the batch, so that the added scores travel with the neighbors down to the evaluator that asks the problem. Limits, observers and evaluators that change qualities therefore handle both kinds alike, wherever the scores were added. Once scores are added, a kind of move that nobody scores is an error at the first batch that contains it. Validation cannot report it, because an algorithm sees its neighborhood as `IOperator<Exploration, TCandidate>` without the type of its moves.
+
+An algorithm that takes many steps between two published states, such as simulated annealing, moves with `Accept(index)`, which keeps the score, and publishes only what `Confirm(index)` returns.
+
+`IEvaluationExecutor<TCandidate>.EvaluateWithinLimit` returns only the qualities of the first candidates when a limit is used up, and `TryScore` returns only the scores of the first neighbors. `Examine` uses both and leaves the other neighbors out, so a search never moves to the fallback of a limit. `Evaluate` keeps returning the fallback, because a population needs a quality for every candidate. Like `TryScore`, `EvaluateWithinLimit` has no default. An evaluator around another one calls the same method of its child, and one that evaluates by itself returns `Evaluate`, as the stateless and single-candidate bases do for their authors. A separate question for the number of evaluations left would not do: a cache cannot answer it before the neighbors are built, a choice of evaluators does not know its child yet, and another thread can use up the limit in between.
+
+A limit gives scores for all evaluations left but one, which it keeps for the full evaluation of the neighbor the search moves to. That one is gone when the search confirms a second neighbor, examines a batch without scores in between, or when another thread or `VerifyingScores()` takes it. `Confirm(index)` then returns null and the search stays where it is, so it never publishes an unchecked score. An empty batch tells whether its neighbors have scores at all, so a problem without scores loses no evaluation.
+
+A search that finds nothing better can end with the kept evaluation unused, one below the limit. A run that waits for a budget of the same size would then go on forever. A search that does not end by itself, such as simulated annealing, therefore ends when `Examine` leaves out every neighbor.
+
 ## Arities
 
 Every ordinary arity of a role uses the same executor base. The arity lives in the authoring bases: the base performs the type check when a run supplies types the operator was not written for, and the stateless helper supplies the bound search space and problem to the typed author override. A consumer, field or child property never names them.
@@ -65,7 +91,7 @@ An operator with a published origin cites it in a paragraph of its type-level `<
 
 Coding agents are useful optional aids for the repetitive parts of operator authoring. Adding a concrete operator to an existing role is usually small work, because deriving from an existing authoring base is most of it. A new operator role is not: it brings a whole family with it, including a configuration arity ladder and an executor base, stateless bases, applicable single-candidate bases, wrapping and multi topologies, construction companions, tests and API usage specs. A new cross-cutting concern brings one role-specific adapter for every applicable role. That expansion is mechanical enough for an agent to draft and large enough to make agent assistance worthwhile.
 
-Agent-produced code is normal contributor-owned source. Inspect and refactor it normally, review every public member as a deliberate API addition, and validate it with the compiler, analyzers, focused behavior tests and API usage specs. Point the agent at the current contracts and guidelines in addition to the closest accepted role family: all nine current roles follow the accepted topology, but their operation inputs, applicability and lifecycle semantics still differ.
+Agent-produced code is normal contributor-owned source. Inspect and refactor it normally, review every public member as a deliberate API addition, and validate it with the compiler, analyzers, focused behavior tests and API usage specs. Point the agent at the current contracts and guidelines in addition to the closest accepted role family: all twelve current roles follow the accepted topology, but their operation inputs, applicability and lifecycle semantics still differ.
 
 An agent will not settle a concern's semantics for you. Implement and review the concern for one representative role first, then state its lifecycle and applicability independently of that role before expanding it. Similar signatures do not prove identical semantics: duration measurement records failed calls because it updates in `finally`, while counting updates only after a successful child call. Candidate-count conveniences apply only when the role produces an appropriate candidate collection.
 

@@ -63,15 +63,37 @@ public sealed record RepeatingEvaluator<TCandidate>
     {
         public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
         {
-            var repetitionResults = BatchExecution.Execute(
+            return Aggregate(
+                Repeat(candidates, random, static (itemRandom, state) => state.childEvaluator.Evaluate(state.candidates, itemRandom)),
+                candidates.Count);
+        }
+
+        // A candidate counts when every repetition had an evaluation for it.
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            var repetitionResults = Repeat(
+                candidates, random, static (itemRandom, state) => state.childEvaluator.EvaluateWithinLimit(state.candidates, itemRandom));
+            return Aggregate(repetitionResults, repetitionResults.Min(static results => results.Count));
+        }
+
+        private IReadOnlyList<IReadOnlyList<ObjectiveVector>> Repeat(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random,
+            Func<IRandomNumberGenerator, (IEvaluationExecutor<TCandidate> childEvaluator, IReadOnlyList<TCandidate> candidates),
+                IReadOnlyList<ObjectiveVector>> evaluate)
+        {
+            return BatchExecution.Execute(
                 repetitions,
                 (childEvaluator, candidates),
-                static (itemRandom, state) => state.childEvaluator.Evaluate(state.candidates, itemRandom),
+                evaluate,
                 random,
                 maxDegreeOfParallelism,
                 cancellationToken);
+        }
 
-            return Enumerable.Range(0, candidates.Count)
+        private ObjectiveVector[] Aggregate(IReadOnlyList<IReadOnlyList<ObjectiveVector>> repetitionResults, int count)
+        {
+            return Enumerable.Range(0, count)
                 .Select(candidateIndex =>
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -82,6 +104,13 @@ public sealed record RepeatingEvaluator<TCandidate>
                     return aggregator.Aggregate(objectiveVectors, problem.Objective);
                 })
                 .ToArray();
+        }
+
+        // Repetitions are for evaluations that differ, and their average has no score.
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return null;
         }
     }
 }

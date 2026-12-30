@@ -64,8 +64,7 @@ public class HillClimberTests
         var algorithm = new HillClimber<int>
         {
             Creator = new ConstantCreator(0),
-            Mutator = new RandomStepMutator(Low: 1, High: 1_000_000),
-            MaxNeighbors = 4,
+            Neighborhood = new RandomStepMutator(Low: 1, High: 1_000_000).Sampled(4),
             BatchSize = 2
         };
 
@@ -90,8 +89,7 @@ public class HillClimberTests
         var algorithm = new HillClimber<int>
         {
             Creator = new ConstantCreator(0),
-            Mutator = new RandomStepMutator(Low: 1, High: 1_000_000),
-            MaxNeighbors = maxNeighbors,
+            Neighborhood = new RandomStepMutator(Low: 1, High: 1_000_000).Sampled(maxNeighbors),
             BatchSize = 2
         };
 
@@ -108,9 +106,8 @@ public class HillClimberTests
         var algorithm = new HillClimber<int>
         {
             Creator = new ConstantCreator(0),
-            Mutator = new PositionStepMutator(),
+            Neighborhood = new PositionStepMutator().Sampled(8),
             Direction = LocalSearchDirection.FirstImprovement,
-            MaxNeighbors = 8,
             BatchSize = 2
         };
 
@@ -130,9 +127,8 @@ public class HillClimberTests
         var algorithm = new HillClimber<int>
         {
             Creator = new ConstantCreator(0),
-            Mutator = new RandomStepMutator(Low: -1_000, High: 0),
+            Neighborhood = new RandomStepMutator(Low: -1_000, High: 0).Sampled(8),
             Direction = LocalSearchDirection.BestImprovement,
-            MaxNeighbors = 8,
             BatchSize = 2
         };
 
@@ -163,7 +159,12 @@ public class HillClimberTests
             },
             DummySearchSpace<int>.Instance,
             MultiObjective.Minimize(2));
-        var algorithm = new HillClimber<int> { Creator = new ConstantCreator(0), Mutator = new PositionStepMutator(), MaxNeighbors = 4, BatchSize = 4 };
+        var algorithm = new HillClimber<int>
+        {
+            Creator = new ConstantCreator(0),
+            Neighborhood = new PositionStepMutator().Sampled(4),
+            BatchSize = 4
+        };
 
         var states = algorithm.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList();
 
@@ -199,9 +200,8 @@ public class HillClimberTests
         return new HillClimber<int>
         {
             Creator = new ConstantCreator(initialValue),
-            Mutator = new OffsetMutator(mutationOffset),
+            Neighborhood = new OffsetMutator(mutationOffset).Sampled(4),
             Direction = LocalSearchDirection.FirstImprovement,
-            MaxNeighbors = 4,
             BatchSize = 2
         };
     }

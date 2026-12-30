@@ -256,15 +256,16 @@ public class AlgorithmRefinementTests
             MaximumGenerations = Generations
         };
 
-    private static HillClimber<RealVector> CreateHillClimber(TestFunctionProblem problem) =>
-        new()
+    private static HillClimber<RealVector> CreateHillClimber(TestFunctionProblem problem)
+    {
+        return new()
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(0.1, 0.1),
+            Neighborhood = new GaussianMutator(0.1, 0.1).Sampled(4),
             Direction = LocalSearchDirection.BestImprovement,
-            MaxNeighbors = 4,
             BatchSize = 2
         };
+    }
 
     private static RandomSearch<RealVector> CreateRandomSearch(TestFunctionProblem problem) =>
         new()

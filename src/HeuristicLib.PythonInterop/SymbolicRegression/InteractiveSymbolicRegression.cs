@@ -32,6 +32,18 @@ public sealed record VisualizationCallbackEvaluator(Func<ExpressionTree[], Objec
 
             return PopulationCallbackScores.Convert(callbackObjectives, candidates.Count, problem.Objective.Directions.Length);
         }
+
+        // The callback decides about the result, and it takes finished candidates.
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<ExpressionTree> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            return null;
+        }
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<ExpressionTree> candidates, IRandomNumberGenerator random)
+        {
+            return Evaluate(candidates, random);
+        }
     }
 }
 

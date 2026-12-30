@@ -28,4 +28,10 @@ public abstract class MutationExecutor<TCandidate>
     : IMutationExecutor<TCandidate>
 {
     public abstract IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random);
+
+    /// <inheritdoc/>
+    public virtual Neighbors<TCandidate> DrawNeighbors(TCandidate current, int count, IRandomNumberGenerator random)
+    {
+        return Neighbors.FromBuilt(current, Mutate(Enumerable.Repeat(current, count).ToArray(), random));
+    }
 }

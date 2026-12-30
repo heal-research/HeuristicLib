@@ -210,18 +210,34 @@ public sealed class AlgorithmRandomStreamTests
         var algorithm = new HillClimber<RealVector>
         {
             Creator = recorder.Record(new UniformDistributedCreator()),
-            Mutator = recorder.Record(new NoChangeMutator<RealVector>()),
+            Neighborhood = recorder.Record(new NoChangeMutator<RealVector>()).Sampled(6),
             Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
-            MaxNeighbors = 6,
             BatchSize = 2
         };
 
         Run(algorithm, new TestFunctionProblem(new SphereFunction(3)));
 
         // Initialization: create, refine, evaluate. The only step finds no improvement in three batches: mutate, refine,
-        // evaluate.
-        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (3 * 3));
+        // ask for scores, evaluate.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (3 * 4));
+    }
+
+    [Fact]
+    public void HillClimberOverAListOfNeighbors_GivesTheExplorationAndEveryBatchTheirOwnStreams()
+    {
+        var algorithm = new HillClimber<RealVector>
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Neighborhood = new RecordingNeighborhood(recorder, Count: 6),
+            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
+            BatchSize = 2
+        };
+
+        Run(algorithm, new TestFunctionProblem(new SphereFunction(3)));
+
+        // Initialization: create, evaluate. The step: explore, and for each of the three batches ask for scores and evaluate.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 2 + 1 + (3 * 2));
     }
 
     [Fact]
@@ -265,4 +281,31 @@ public sealed class AlgorithmRandomStreamTests
 
     private static void Run<TState>(IAlgorithm<RealVector, TState> algorithm, MultiObjectiveTestFunctionProblem problem) where TState : class, ISearchState =>
         algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+
+    // Leads to a neighbor that the sphere function scores like the candidate itself.
+    private readonly record struct NegationMove : IMove<RealVector>
+    {
+        public RealVector Apply(RealVector candidate) => new(candidate.Select(static element => -element));
+    }
+
+    // A wrapper gets the same stream for every batch of an exploration, so this one records the exploration itself.
+    private sealed record RecordingNeighborhood(StreamRecorder Recorder, int Count) : Neighborhood<RealVector>
+    {
+        protected override IExplorationExecutor<RealVector> CreateExecutor<TRunSearchState>(
+            ResolutionScope<RealVector, ISearchSpace<RealVector>, IProblem<RealVector, ISearchSpace<RealVector>>, TRunSearchState> scope)
+        {
+            return new Executor(this);
+        }
+
+        private sealed class Executor(RecordingNeighborhood neighborhood) : ExplorationExecutor<RealVector>
+        {
+            public override IEnumerable<Neighbors<RealVector>> Explore(RealVector current, int batchSize, IRandomNumberGenerator random)
+            {
+                neighborhood.Recorder.Record(random);
+                return Enumerable.Repeat(default(NegationMove), neighborhood.Count)
+                    .Chunk(batchSize)
+                    .Select(moves => Neighbors.FromMoves(current, moves));
+            }
+        }
+    }
 }

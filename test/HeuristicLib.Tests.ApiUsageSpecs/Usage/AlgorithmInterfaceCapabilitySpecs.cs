@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.LocalSearch;
@@ -44,7 +45,7 @@ public class AlgorithmInterfaceCapabilitySpecs
         var hillClimber = new HillClimber<Permutation>
         {
             Creator = new RandomPermutationCreator(),
-            Mutator = new InversionMutator()
+            Neighborhood = new InversionMutator().Sampled(100)
         };
 
         List<IAlgorithm<Permutation>> algorithms = [geneticAlgorithm, hillClimber];

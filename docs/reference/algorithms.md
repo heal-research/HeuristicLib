@@ -16,7 +16,7 @@ The algorithms of the core package, the operators each one requires and the valu
 | `CMAEvolutionStrategy`                  | `CMAEvolutionStrategyState`  | none                              | `Creator`, `Evaluator`, `Interceptor`                                                                    | Hansen and Ostermeier (2001)       |
 | `ParticleSwarmOptimization`             | `ParticleSwarmState`         | none                              | `Creator`, `Evaluator`, `Interceptor`                                                                    | Kennedy and Eberhart (1995)        |
 | `NSGA2<T>`                              | `PopulationState<T>`         | `Creator`, `Crossover`, `Mutator` | `Selector`, `Replacer`, `Evaluator`, `Refiner`, `Interceptor`                                            | Deb et al. (2002)                  |
-| `HillClimber<T>`                        | `SingleSolutionState<T>`     | `Creator`, `Mutator`              | `Evaluator`, `Refiner`, `Interceptor`                                                                    |                                    |
+| `HillClimber<T>`                        | `SingleSolutionState<T>`     | `Creator`, `Neighborhood`         | `Evaluator`, `Refiner`, `Interceptor`                                                                    |                                    |
 | `RandomSearch<T>`                       | `SingleSolutionState<T>`     | `Creator`                         | `Evaluator`, `Refiner`, `Interceptor`                                                                    | Brooks (1958)                      |
 
 `For(problem, ...)` and `For(searchSpace, ...)` fill missing required operators from [recommendations](#operator-recommendations). Optional operators are never filled from recommendations. `CMAEvolutionStrategy` and `ParticleSwarmOptimization` optimize real vectors only. They require no operators, so they have neither `Create(...)` nor `For(...)`.
@@ -145,7 +145,7 @@ All values except the iteration limit follow standard particle swarm optimizatio
 | `BatchSize`    | 100                |
 | `Evaluator`    | `ProblemEvaluator` |
 
-With `BatchSize` equal to `MaxNeighbors`, both directions inspect the full neighborhood of 100 sampled candidates. [Compare the two directions with smaller batches](/guide/fundamentals/algorithms#how-a-hill-climber-chooses-a-neighbor).
+`MaxNeighbors` applies when a factory gets a mutator instead of a neighborhood, or neither. The climber then draws that many mutants per step, as with `mutator.Sampled(100)`. The argument `maxNeighbors` changes the number. [Compare the two directions with smaller batches](/guide/fundamentals/algorithms#how-a-hill-climber-chooses-a-neighbor).
 
 ### `RandomSearchDefaults`
 
@@ -184,7 +184,7 @@ Each Cycle turn or Pipeline stage normally starts with a fresh trigger. It resta
 
 When the trigger fires, the configured evaluator scores retained candidates before selection. Selection, adaptation and replacement use the refreshed scores. Offspring selection reuses them across all batches. Earlier published states keep their original scores.
 
-Reevaluation counts toward evaluation budgets and can advance an evaluation-based epoch schedule sooner. If evaluating parents and offspring together exhausts an epoch, the trigger can fire again at the next generation.
+Reevaluation counts toward evaluation budgets. When an evaluation limit is used up, the candidates it leaves out keep their old scores. Reevaluation can also advance an evaluation-based epoch schedule sooner. If evaluating parents and offspring together exhausts an epoch, the trigger can fire again at the next generation.
 
 With comma selection, random parent selection and no mutation strength adaptation, Evolution Strategy makes no decisions using parent scores. Reevaluation still costs evaluations in this configuration. Plus selection uses refreshed scores when parents compete with their offspring.
 
@@ -211,6 +211,13 @@ A cache can return an old score. Choose a cache that invalidates entries when th
 
 A problem's recommendation wins over its search space's.
 
+These problems score moves without a full evaluation:
+
+| Problem                      | Kinds of moves                                   | Source                           |
+| ---------------------------- | ------------------------------------------------ | -------------------------------- |
+| `TravelingSalesmanProblem`   | `InversionMove`, `SwapMove`, `TranslocationMove` | Croes (1958) for `InversionMove` |
+| `QuadraticAssignmentProblem` | `SwapMove`                                       | Burkard and Rendl (1984)         |
+
 ## Algorithms that wrap or combine algorithms
 
 | Algorithm                          | Created with                                                    | Does                                                                  |
@@ -229,7 +236,9 @@ A problem's recommendation wins over its search space's.
 
 - Affenzeller, M. and Wagner, S. (2005). [Offspring selection: A new self-adaptive selection scheme for genetic algorithms](https://doi.org/10.1007/3-211-27389-1_52). Adaptive and Natural Computing Algorithms, 218–221.
 - Brooks, S. H. (1958). [A discussion of random methods for seeking maxima](https://doi.org/10.1287/opre.6.2.244). Operations Research 6(2), 244–251.
+- Burkard, R. E. and Rendl, F. (1984). [A thermodynamically motivated simulation procedure for combinatorial optimization problems](<https://doi.org/10.1016/0377-2217(84)90231-5>). European Journal of Operational Research 17(2), 169–174.
 - Clerc, M. (2012). [Standard particle swarm optimisation](https://hal.science/hal-00764996). HAL hal-00764996.
+- Croes, G. A. (1958). [A method for solving traveling-salesman problems](https://doi.org/10.1287/opre.6.6.791). Operations Research 6(6), 791–812.
 - Deb, K., Pratap, A., Agarwal, S. and Meyarivan, T. (2002). [A fast and elitist multiobjective genetic algorithm: NSGA-II](https://doi.org/10.1109/4235.996017). IEEE Transactions on Evolutionary Computation 6(2), 182–197.
 - Hansen, N. (2016). [The CMA evolution strategy: A tutorial](https://arxiv.org/abs/1604.00772). arXiv:1604.00772.
 - Hansen, N. and Ostermeier, A. (2001). [Completely derandomized self-adaptation in evolution strategies](https://doi.org/10.1162/106365601750190398). Evolutionary Computation 9(2), 159–195.

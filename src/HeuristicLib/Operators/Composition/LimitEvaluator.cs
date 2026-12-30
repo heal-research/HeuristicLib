@@ -36,6 +36,10 @@ public sealed record LimitEvaluator<TCandidate>
     /// Gets whether <see cref="MaximumEvaluations"/> is enforced within a batch that would cross the limit.
     /// When <see langword="false"/>, a batch that starts below the limit is evaluated completely.
     /// </summary>
+    /// <remarks>
+    /// Scores of neighbors never cross the limit, whatever this value is. They leave one evaluation for the neighbor the
+    /// search moves to, so a search may end with one evaluation unused.
+    /// </remarks>
     public bool EnforceLimitWithinBatch { get; init; }
 
     public static Parameter<LimitEvaluator<TCandidate>, int> MaximumEvaluationsParameter { get; } =
@@ -98,6 +102,34 @@ public sealed record LimitEvaluator<TCandidate>
             var result = childEvaluator.Evaluate(candidates, random);
             counter.IncrementBy(candidates.Count);
             return result;
+        }
+
+        public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+            IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            var remainingEvaluations = maximumEvaluations - counter.CurrentCount;
+            if (remainingEvaluations <= 0)
+                return [];
+
+            var covered = enforceLimitWithinBatch ? (int)Math.Min(candidates.Count, remainingEvaluations) : candidates.Count;
+            var evaluated = childEvaluator.EvaluateWithinLimit(
+                covered == candidates.Count ? candidates : candidates.Take(covered).ToArray(), random);
+            counter.IncrementBy(evaluated.Count);
+            return evaluated;
+        }
+
+        // A scored neighbor takes one evaluation from the allowance, like a neighbor that is built. Scores never take the last
+        // one, which stays for the full evaluation of the neighbor the search moves to. When no other one is left, the child
+        // is asked about no neighbors, which tells whether it has scores at all. Without scores, a cache around the limit
+        // can still know the evaluations.
+        public override IReadOnlyList<ObjectiveVector>? TryScore(
+            Neighbors<TCandidate> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+        {
+            var remainingEvaluations = maximumEvaluations - counter.CurrentCount;
+            var scores = childEvaluator.TryScore(
+                neighbors.Take((int)Math.Clamp(remainingEvaluations - 1, 0, neighbors.Count)), quality, random);
+            counter.IncrementBy(scores?.Count ?? 0);
+            return scores;
         }
     }
 }

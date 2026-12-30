@@ -42,9 +42,16 @@ public sealed record ReevaluationInterceptor<TCandidate, TSearchSpace, TProblem,
                 return currentState;
             }
 
-            var candidates = currentState.Population.Candidates.ToArray();
-            var objectiveVectors = evaluator.Evaluate(candidates, random);
-            return currentState with { Population = Population.From(candidates.ToEvaluated(objectiveVectors)) };
+            // Members that a limit has no evaluation left for keep their old quality.
+            var qualities = evaluator.EvaluateWithinLimit(currentState.Population.Candidates.ToArray(), random);
+            return currentState with
+            {
+                Population = Population.From([
+                    .. currentState.Population.EvaluatedCandidates.Select((member, i) => i < qualities.Count
+                        ? member.Candidate.ToEvaluated(qualities[i])
+                        : member)
+                ])
+            };
         }
     }
 }

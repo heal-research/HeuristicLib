@@ -187,7 +187,7 @@ public sealed class RoleResolutionTests
         var source = new HillClimber<BoolVector>
         {
             Creator = new RandomBoolVectorCreator(),
-            Mutator = new BitFlipMutator()
+            Neighborhood = new BitFlipMutator().Sampled(100)
         };
 
         ResolutionScope.Create(TestContext.Current.CancellationToken).TryResolve<BoolVector, FixedCardinalityBoolVectorSearchSpace, IProblem<BoolVector, FixedCardinalityBoolVectorSearchSpace>, SingleSolutionState<BoolVector>>(
@@ -196,7 +196,8 @@ public sealed class RoleResolutionTests
         executor.ShouldBeNull();
         reason.ShouldNotBeNull();
         reason.ShouldContain($"{nameof(HillClimber<>.Creator)}: {nameof(RandomBoolVectorCreator)} was not written for an execution over {nameof(FixedCardinalityBoolVectorSearchSpace)}");
-        reason.ShouldContain($"{nameof(HillClimber<>.Mutator)}: {nameof(BitFlipMutator)} was not written for an execution over {nameof(FixedCardinalityBoolVectorSearchSpace)}");
+        reason.ShouldContain($"{nameof(HillClimber<>.Neighborhood)}.{nameof(SampledNeighborhood<>.Mutator)}: {nameof(BitFlipMutator)} " +
+            $"was not written for an execution over {nameof(FixedCardinalityBoolVectorSearchSpace)}");
         reason.Split(Environment.NewLine).Count(line => line.StartsWith("  - ", StringComparison.Ordinal)).ShouldBe(2);
     }
 

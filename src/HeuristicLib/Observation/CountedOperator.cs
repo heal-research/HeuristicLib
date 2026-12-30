@@ -39,13 +39,16 @@ public sealed record CountedOperator<TOperation, TCandidate> : WrappingOperator<
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {
         var operation = OperationInfo.For<TOperation, TCandidate, TSearchState>();
-        if (Metric == OperatorCountMetric.Candidates)
+        if (Metric != OperatorCountMetric.Invocations)
             operation.RequireCandidateWork(ChildOperator, "Counting candidates");
         var counter = scope.Resolve(Counter);
         var child = scope.ResolveOperator(ChildOperator);
-        return Metric == OperatorCountMetric.Invocations
-            ? operation.Wrap(child, new InvocationCountingWrapper(counter))
-            : operation.Wrap(child, new CandidateCountingWrapper(counter));
+        return Metric switch
+        {
+            OperatorCountMetric.Invocations => operation.Wrap(child, new InvocationCountingWrapper(counter)),
+            OperatorCountMetric.ScoredNeighbors => operation.Wrap(child, new ScoreCountingWrapper(counter)),
+            _ => operation.Wrap(child, new CandidateCountingWrapper(counter))
+        };
     }
 }
 
@@ -80,7 +83,21 @@ internal readonly struct InvocationCountingWrapper(CountAccumulator counter) : I
     public TResult Invoke<TInvocation, TResult>(TInvocation invocation) where TInvocation : struct, IInvocation<TResult>
     {
         var result = invocation.Proceed();
-        counter.IncrementBy(1);
+
+        // Null is no result: an evaluator without scores, whose evaluation follows, or the end of an exploration.
+        if (result is not null)
+            counter.IncrementBy(1);
+        return result;
+    }
+}
+
+/// <summary>Counts the neighbors that an evaluator scored without a full evaluation.</summary>
+internal readonly struct ScoreCountingWrapper(CountAccumulator counter) : IInvocationWrapper
+{
+    public TResult Invoke<TInvocation, TResult>(TInvocation invocation) where TInvocation : struct, IInvocation<TResult>
+    {
+        var result = invocation.Proceed();
+        counter.IncrementBy(invocation.CountScoredNeighbors(result));
         return result;
     }
 }

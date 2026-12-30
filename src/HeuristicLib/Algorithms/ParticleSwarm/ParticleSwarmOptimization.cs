@@ -195,9 +195,10 @@ public record ParticleSwarmOptimization
             var particles = swarm.Particles;
             if (reevaluation?.IsDue() == true)
             {
-                var remembered = particles.Select(static particle => particle.PersonalBest.Candidate).ToArray();
-                particles = particles.Zip(remembered.ToEvaluated(evaluator.Evaluate(remembered, random.Fork(nameof(Reevaluation)))),
-                    static (particle, refreshed) => particle with { PersonalBest = refreshed }).ToValueArray();
+                particles = particles
+                    .Zip(evaluator.Reevaluate(swarm.PersonalBests, random.Fork(nameof(Reevaluation))),
+                        static (particle, refreshed) => particle with { PersonalBest = refreshed })
+                    .ToValueArray();
             }
 
             var moveRandom = random.Fork("Move");

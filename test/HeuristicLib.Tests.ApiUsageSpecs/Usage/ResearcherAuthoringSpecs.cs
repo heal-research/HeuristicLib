@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.LocalSearch;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.RealVectors;
@@ -15,10 +16,9 @@ public class ResearcherAuthoringSpecs
         var algorithm = new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new PullTowardZeroMutator(),
+            Neighborhood = new PullTowardZeroMutator().Sampled(12),
             Direction = LocalSearchDirection.FirstImprovement,
-            BatchSize = 4,
-            MaxNeighbors = 12
+            BatchSize = 4
         }.TerminatedAfterIterations(5);
 
         var finalState = await algorithm.RunToCompletionAsync(
@@ -36,10 +36,9 @@ public class ResearcherAuthoringSpecs
         var innerAlgorithm = new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
+            Neighborhood = new GaussianMutator(positions: 0.2, mutationStrength: 0.15).Sampled(12),
             Direction = LocalSearchDirection.FirstImprovement,
-            BatchSize = 4,
-            MaxNeighbors = 12
+            BatchSize = 4
         };
 
         var algorithm = innerAlgorithm.TerminatedBy(new FirstEvaluatedStateTerminator());
@@ -61,10 +60,9 @@ public class ResearcherAuthoringSpecs
         var innerAlgorithm = new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
+            Neighborhood = new GaussianMutator(positions: 0.2, mutationStrength: 0.15).Sampled(12),
             Direction = LocalSearchDirection.FirstImprovement,
-            BatchSize = 4,
-            MaxNeighbors = 12
+            BatchSize = 4
         };
 
         var algorithm = innerAlgorithm.TerminatedBy(CancellationTokenTerminator.For(problem, stopAfterCurrentState.Token));
@@ -85,10 +83,9 @@ public class ResearcherAuthoringSpecs
         var innerAlgorithm = new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
+            Neighborhood = new GaussianMutator(positions: 0.2, mutationStrength: 0.15).Sampled(12),
             Direction = LocalSearchDirection.FirstImprovement,
-            BatchSize = 4,
-            MaxNeighbors = 12
+            BatchSize = 4
         };
 
         var algorithm = innerAlgorithm.TerminatedBy(AfterElapsedTimeTerminator.For(problem, TimeSpan.Zero));
@@ -109,10 +106,9 @@ public class ResearcherAuthoringSpecs
         var algorithm = new HillClimber<RealVector>
         {
             Creator = new TestFunctionOriginCreator(),
-            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
+            Neighborhood = new GaussianMutator(positions: 0.2, mutationStrength: 0.15).Sampled(12),
             Direction = LocalSearchDirection.FirstImprovement,
-            BatchSize = 4,
-            MaxNeighbors = 12
+            BatchSize = 4
         };
 
         var finalState = await algorithm.RunToCompletionAsync(

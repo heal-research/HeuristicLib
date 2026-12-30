@@ -70,6 +70,17 @@ public class EvaluatorConfigurationEqualityTests
         {
             public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random) =>
                 childEvaluators[0].Evaluate(candidates, random);
+
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<int> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<int> candidates, IRandomNumberGenerator random)
+            {
+                return childEvaluators[0].EvaluateWithinLimit(candidates, random);
+            }
         }
     }
     private sealed record IdentityEvaluator : WrappingOperator<Evaluation, int>

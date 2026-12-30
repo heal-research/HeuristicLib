@@ -72,10 +72,9 @@ public class CompositionSpecs
         return new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),
+            Neighborhood = new GaussianMutator(positions: 0.2, mutationStrength: 0.15).Sampled(maxNeighbors),
             Direction = LocalSearchDirection.FirstImprovement,
-            BatchSize = batchSize,
-            MaxNeighbors = maxNeighbors
+            BatchSize = batchSize
         };
     }
 }

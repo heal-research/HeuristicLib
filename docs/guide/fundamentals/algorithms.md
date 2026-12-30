@@ -98,7 +98,7 @@ These extra calls consume the evaluation budget. For an `IDynamicProblem` from `
 
 ## How a hill climber chooses a neighbor
 
-`FirstImprovement` stops after the first improving batch. `BestImprovement` checks all batches. [Compare both rules](../algorithms/hill-climber) on identical scores. In a real run, changing batches can also change the [random streams](../execution/randomness#streams-that-algorithms-pass-to-operators).
+`FirstImprovement` stops after the first improving batch. `BestImprovement` checks all batches. [Compare both rules](../algorithms/hill-climber) on identical scores. In a real run, changing batches can also change the [random streams](../execution/randomness#streams-that-algorithms-pass-to-operators). The neighbors are drawn from a mutator, or come from a [neighborhood](../algorithms/hill-climber#search-with-moves) when the search should try every small change of one kind.
 
 <script setup>
 import Reevaluation from "../../.vitepress/theme/figures/Reevaluation.vue";

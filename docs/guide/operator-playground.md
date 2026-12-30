@@ -24,7 +24,7 @@ Use `SwapMutator` to exchange two assignments. Use `InversionMutator` to reverse
 
 Both operators preserve the permutation. Neither guarantees a shorter route. The [hill climber](./algorithms/hill-climber) decides whether to accept the result.
 
-The figure computes distances for six illustrative stops in your browser and rounds only for display. In C#, both operators draw two distinct positions uniformly at random. Try them in the [traveling salesperson example](/examples/traveling-salesperson), or return to [operators](./fundamentals/operators).
+The figure computes distances for six illustrative stops in your browser and rounds only for display. In C#, both operators draw two distinct positions uniformly at random. To try every pair of positions instead, search with [moves](./algorithms/hill-climber#search-with-moves). Try them in the [traveling salesperson example](/examples/traveling-salesperson), or return to [operators](./fundamentals/operators).
 
 ## References
 

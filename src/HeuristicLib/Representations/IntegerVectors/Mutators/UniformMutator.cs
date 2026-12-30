@@ -11,10 +11,14 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 /// <remarks>
 /// Described as uniform mutation by Michalewicz (1992), Genetic Algorithms + Data Structures = Evolution Programs,
 /// Springer.
+/// <para>
+/// With <see cref="Positions"/> set to the count 1, the default, the mutator changes a vector by one
+/// <see cref="SetElementMove"/>, which a problem can score.
+/// </para>
 /// </remarks>
 [Configuration("IntegerVector.UniformMutator")]
 public record UniformMutator
-    : SingleCandidateMutator<IntegerVector, IntegerVectorSearchSpace>
+    : MoveMutator<IntegerVector, IntegerVectorSearchSpace, SetElementMove>
 {
     /// <summary>
     /// The positions to change. An integer is an exact count, which is expected to be nonnegative. A fraction is a
@@ -33,8 +37,26 @@ public record UniformMutator
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    public override IntegerVector MutateCandidate(IntegerVector parent, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
-        Mutate(parent, random, searchSpace, Positions);
+    protected override bool UsesMoves => Positions.Count == 1;
+
+    public override bool TryDrawMove(
+        IntegerVector current, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace, out SetElementMove move)
+    {
+        move = default;
+        IntegerVectorSearchSpace.ThrowIfInvalidBounds(current.Count, searchSpace.Minimum, searchSpace.Maximum);
+        if (current.Count == 0)
+            return false;
+
+        var position = random.NextPositions(1, current.Count).Single();
+        move = new SetElementMove(position, random.NextIntegerVectorUniformAt(searchSpace.Minimum, searchSpace.Maximum, position));
+        return true;
+    }
+
+    protected override IntegerVector MutateWithoutMove(
+        IntegerVector parent, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace)
+    {
+        return Mutate(parent, random, searchSpace, Positions);
+    }
 
     public static IntegerVector Mutate(IntegerVector candidate, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace, CountOrFraction positions) =>
         Mutate(candidate, random, searchSpace.Minimum, searchSpace.Maximum, positions);

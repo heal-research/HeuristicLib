@@ -80,6 +80,23 @@ public sealed class ProblemMatchTests
             .ShouldBe((Incompatible, ValidationCodes.UnsupportedExecution));
     }
 
+    // The refiner replaces only the search state, for its search as well as for the evaluator of the starts.
+    [Theory]
+    [InlineData("Search.Neighborhood.Mutator")]
+    [InlineData("Evaluator.Refiner.Search.Neighborhood.Mutator")]
+    public void ALocalSearchKeepsTheProblemOfTheRoot(string path)
+    {
+        var search = new ConfigurationDefinition("HillClimber", [("Neighborhood", new ConfigurationDefinition("SampledNeighborhood"))]);
+        var evaluator = new ConfigurationDefinition(
+            "RefinementEvaluator", [("Refiner", new ConfigurationDefinition("LocalSearchRefiner", [("Search", search)]))]);
+        var draft = Draft("LocalSearchRefiner", ("Search", search), ("Evaluator", evaluator));
+
+        Decision(Library.FindCompatible<IOperator<Refinement, RealVector>>(draft, path, Bounded), "RealVector.GaussianMutator")
+            .ShouldBe((Compatible, null));
+        Decision(Library.FindCompatible<IOperator<Refinement, RealVector>>(draft, path, Broad), "RealVector.GaussianMutator")
+            .ShouldBe((Incompatible, ValidationCodes.UnsupportedExecution));
+    }
+
     // Until every type argument of the wrapper is known, the catalog cannot read what it passes on.
     [Fact]
     public void AWrapperWithAnOpenChoiceLeavesTheSlotsBelowOpen()

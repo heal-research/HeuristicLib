@@ -264,10 +264,9 @@ public class OperatorAuthoringSpecs
         var algorithm = new HillClimber<RealVector>
         {
             Creator = new PrefixingWrappingCreator(new ConstantOriginCreator()),
-            Mutator = new NoChangeMutator(),
+            Neighborhood = new NoChangeMutator().Sampled(3),
             Direction = LocalSearchDirection.FirstImprovement,
-            BatchSize = 3,
-            MaxNeighbors = 3
+            BatchSize = 3
         };
 
         var finalState = await algorithm.RunToCompletionAsync(
@@ -737,14 +736,13 @@ public class OperatorAuthoringSpecs
         var algorithm = new HillClimber<RealVector>
         {
             Creator = new ConstantOneCreator(),
-            Mutator = new PreferFirstMultiMutator(
+            Neighborhood = new PreferFirstMultiMutator(
                 [
                     new PullTowardZeroMutator(),
                     new PushAwayFromZeroMutator()
-                ]),
+                ]).Sampled(2),
             Direction = LocalSearchDirection.FirstImprovement,
-            BatchSize = 2,
-            MaxNeighbors = 2
+            BatchSize = 2
         }.TerminatedAfterIterations(1);
 
         var finalState = await algorithm.RunToCompletionAsync(
@@ -875,6 +873,18 @@ public class OperatorAuthoringSpecs
                 invocations++;
                 return candidates.Select(candidate => new ObjectiveVector(invocations)).ToArray();
             }
+
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<RealVector> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+                IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random)
+            {
+                return Evaluate(candidates, random);
+            }
         }
     }
 
@@ -892,6 +902,18 @@ public class OperatorAuthoringSpecs
         {
             public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random) =>
                 inner.Evaluate(candidates, random);
+
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<RealVector> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+                IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random)
+            {
+                return inner.EvaluateWithinLimit(candidates, random);
+            }
         }
     }
 
@@ -915,6 +937,18 @@ public class OperatorAuthoringSpecs
         {
             public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random) =>
                 childEvaluator.Evaluate(candidates, random);
+
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<RealVector> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+                IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random)
+            {
+                return childEvaluator.EvaluateWithinLimit(candidates, random);
+            }
         }
     }
 
@@ -938,6 +972,18 @@ public class OperatorAuthoringSpecs
         {
             public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random) =>
                 childEvaluators[0].Evaluate(candidates, random);
+
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<RealVector> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(
+                IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random)
+            {
+                return childEvaluators[0].EvaluateWithinLimit(candidates, random);
+            }
         }
     }
 

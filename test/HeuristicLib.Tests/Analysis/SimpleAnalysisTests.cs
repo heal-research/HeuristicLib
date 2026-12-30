@@ -625,6 +625,17 @@ public sealed class SimpleAnalysisTests
                 factory.Evaluate([-300], random);
                 return [.. candidates.Select(candidate => new ObjectiveVector(candidate))];
             }
+
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<int> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<int> candidates, IRandomNumberGenerator random)
+            {
+                return Evaluate(candidates, random);
+            }
         }
     }
 
@@ -650,6 +661,17 @@ public sealed class SimpleAnalysisTests
             {
                 evaluator.Evaluate(["hidden", "work"], random);
                 return [.. candidates.Select(candidate => new ObjectiveVector(candidate))];
+            }
+
+            public override IReadOnlyList<ObjectiveVector>? TryScore(
+                Neighbors<int> neighbors, ObjectiveVector quality, IRandomNumberGenerator random)
+            {
+                return null;
+            }
+
+            public override IReadOnlyList<ObjectiveVector> EvaluateWithinLimit(IReadOnlyList<int> candidates, IRandomNumberGenerator random)
+            {
+                return Evaluate(candidates, random);
             }
         }
     }

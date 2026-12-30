@@ -22,4 +22,8 @@ public interface IInvocation<TResult>
     /// boundary; it does not imply that the call can be split into independent items.
     /// </remarks>
     int CountCandidateWork(TResult result) => throw new NotSupportedException();
+
+    /// <summary>Returns how much of the candidate work was scored from a change instead of evaluated in full.</summary>
+    /// <remarks>Only <see cref="Evaluation"/> scores, so the default is zero.</remarks>
+    int CountScoredNeighbors(TResult result) => 0;
 }

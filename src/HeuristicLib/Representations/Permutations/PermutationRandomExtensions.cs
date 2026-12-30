@@ -19,26 +19,10 @@ public static class PermutationRandomExtensions
 
     extension(Permutation permutation)
     {
-        public Permutation SwapRandomIndices(IRandomNumberGenerator random)
-        {
-            if (permutation.Count < 2)
-            {
-                return permutation;
-            }
+        /// <summary>Applies a random <see cref="SwapMove"/>, as <see cref="SwapMutator"/> does.</summary>
+        public Permutation SwapRandomIndices(IRandomNumberGenerator random) => SwapMutator.Mutate(permutation, random);
 
-            var (index1, index2) = random.NextDistinctPair(permutation.Count);
-            return permutation.Swap(index1, index2);
-        }
-
-        public Permutation ReverseRandomRange(IRandomNumberGenerator random)
-        {
-            if (permutation.Count < 2)
-            {
-                return permutation;
-            }
-
-            var (start, end) = random.NextSegment(permutation.Count);
-            return permutation.Reverse(start, end);
-        }
+        /// <summary>Applies a random <see cref="InversionMove"/>, as <see cref="InversionMutator"/> does.</summary>
+        public Permutation ReverseRandomRange(IRandomNumberGenerator random) => InversionMutator.Mutate(permutation, random);
     }
 }

@@ -43,8 +43,19 @@ public sealed class OpenEndedGeneticAlgorithmElitesTests
         Next(0.5, previousSize: 0, new ShiftMutator(1000)).ShouldBe([-1, -1, -1, -1]);
     }
 
+    // The fallback of -100 would rank the last members best. The limit covers the first four of six, and no offspring.
+    [Fact]
+    public void Reevaluation_WithoutAnEvaluationLeft_KeepsTheOldQuality()
+    {
+        var evaluator = new ProblemEvaluator<int>().LimitEvaluations(4, fallbackObjectiveVector: -100, enforceLimitWithinBatch: true);
+
+        Next(elites: 2, previousSize: 6, new ShiftMutator(1000), evaluator, Trigger.EveryIteration()).ShouldNotContain(5);
+    }
+
     // Advances a population of the candidates 0, 1, 2 and so on, which are their own quality to minimize, by one generation.
-    private static int[] Next(CountOrFraction elites, int previousSize, ShiftMutator mutator)
+    private static int[] Next(
+        CountOrFraction elites, int previousSize, ShiftMutator mutator, IOperator<Evaluation, int>? evaluator = null,
+        ITrigger? reevaluation = null)
     {
         var problem = FuncProblem.Create(static (int candidate) => candidate, UnrestrictedSearchSpace<int>.Instance, SingleObjective.Minimize);
         var algorithm = new OpenEndedRelevantAllelesPreservingGeneticAlgorithm<int>
@@ -53,6 +64,8 @@ public sealed class OpenEndedGeneticAlgorithmElitesTests
             Creator = new ConstantCreator(),
             Crossover = SelectFirstParentCrossover<int>.Instance,
             Mutator = mutator,
+            Evaluator = evaluator ?? new ProblemEvaluator<int>(),
+            Reevaluation = reevaluation,
             Selector = new RandomSelector<int>(),
             Elites = elites,
             MaxEffort = Offspring,

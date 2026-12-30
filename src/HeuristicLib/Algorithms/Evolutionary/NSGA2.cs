@@ -157,8 +157,7 @@ public record NSGA2<TCandidate>
             IReadOnlyList<EvaluatedCandidate<TCandidate>> oldPopulation = previousState.Population.EvaluatedCandidates;
             if (reevaluation?.IsDue() == true)
             {
-                var candidates = previousState.Population.Candidates;
-                oldPopulation = candidates.ToEvaluated(evaluator.Evaluate(candidates, random.Fork(nameof(Reevaluation))));
+                oldPopulation = evaluator.Reevaluate(previousState.Population, random.Fork(nameof(Reevaluation)));
             }
 
             var parents = selector.Select(oldPopulation, populationSize * 2, random.Fork(nameof(Selector))).ToParents();

@@ -22,21 +22,7 @@ public sealed class OperatorRecommendationResolution
     public TOperator? GetOrRecommend<TOperator>(string parameterName, TOperator? supplied)
         where TOperator : class, IOperator
     {
-        var resolved = supplied;
-        if (resolved is null
-            && problem is IRecommends<TOperator> problemRecommendations
-            && problemRecommendations.TryCreateRecommendedOperator(out var problemRecommendation))
-        {
-            resolved = problemRecommendation;
-        }
-
-        if (resolved is null
-            && searchSpace is IRecommends<TOperator> searchSpaceRecommendations
-            && searchSpaceRecommendations.TryCreateRecommendedOperator(out var searchSpaceRecommendation))
-        {
-            resolved = searchSpaceRecommendation;
-        }
-
+        var resolved = GetOrRecommendOptional(supplied);
         if (resolved is null)
         {
             missingParameters ??= [];
@@ -44,6 +30,30 @@ public sealed class OperatorRecommendationResolution
         }
 
         return resolved;
+    }
+
+    /// <summary>
+    /// Returns the supplied operator, otherwise tries the problem and then the search space, and returns null when
+    /// neither source recommends an operator.
+    /// </summary>
+    public TOperator? GetOrRecommendOptional<TOperator>(TOperator? supplied)
+        where TOperator : class, IOperator
+    {
+        if (supplied is not null)
+        {
+            return supplied;
+        }
+
+        if (problem is IRecommends<TOperator> problemRecommendations
+            && problemRecommendations.TryCreateRecommendedOperator(out var problemRecommendation))
+        {
+            return problemRecommendation;
+        }
+
+        return searchSpace is IRecommends<TOperator> searchSpaceRecommendations
+            && searchSpaceRecommendations.TryCreateRecommendedOperator(out var searchSpaceRecommendation)
+                ? searchSpaceRecommendation
+                : null;
     }
 
     /// <summary>Throws one exception naming every operator parameter that a preceding resolution left unresolved.</summary>
