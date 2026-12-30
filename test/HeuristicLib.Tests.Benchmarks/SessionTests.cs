@@ -109,7 +109,7 @@ public sealed class SessionTests : IDisposable
 
     private int Run(params string[] arguments)
     {
-        return Comparison.Run(new Options(arguments), root, TestContext.Current.CancellationToken);
+        return Comparison.Run(arguments, root, TestContext.Current.CancellationToken);
     }
 
     private string[] Reports()

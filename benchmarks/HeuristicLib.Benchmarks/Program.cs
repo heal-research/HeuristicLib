@@ -30,7 +30,7 @@ Console.CancelKeyPress += (_, pressed) =>
 
 try
 {
-    return Comparison.Run(new Options(args), ".", stop.Token);
+    return Comparison.Run(args, ".", stop.Token);
 }
 catch (UsageException exception)
 {

@@ -5,7 +5,7 @@ public class OptionsTests
     [Fact]
     public void Compare_HasTenPercentByDefault()
     {
-        var options = new Options(["compare", "--base", "main"]);
+        var options = Options.Parse(["compare", "--base", "main"]).Value;
 
         (options.Rounds, options.Base, options.Threshold, options.UseFastCores).ShouldBe((5, "main", 0.1, false));
         options.Patterns.ShouldBeEmpty();
@@ -14,29 +14,36 @@ public class OptionsTests
     [Fact]
     public void ValuesAndPatterns_AreReadInAnyOrder()
     {
-        var options = new Options(["compare", "*.Add", "Selection*", "--threshold", "2.5", "--fast-cores", "--base", "v1"]);
+        var options = Options.Parse(["compare", "*.Add", "Selection*", "--threshold", "2.5", "--fast-cores", "--base", "v1"]).Value;
 
         options.Base.ShouldBe("v1");
         options.Threshold.ShouldBe(0.025, 1e-15);
         options.UseFastCores.ShouldBeTrue();
         options.Patterns.ShouldBe(["*.Add", "Selection*"]);
-        options.Arguments.ShouldBe("compare *.Add Selection* --threshold 2.5 --fast-cores --base v1");
     }
 
-    // threshold: positive and finite.
     [Theory]
-    [InlineData("compare", "needs --base")]
-    [InlineData("compare --base", "--base needs a value")]
-    [InlineData("compare --base main --treshold 5", "no option --treshold")]
+    [InlineData("compare --help", 0)]
+    [InlineData("compare --version", 0)]
+    [InlineData("compare", 2)]
+    [InlineData("compare --base", 2)]
+    [InlineData("compare --base main --treshold 5", 2)]
+    [InlineData("compare --base main --threshold 5%", 2)]
+    [InlineData("compare --base main --rounds abc", 2)]
+    public void HelpAndParseErrors_ExitBeforeBuilding(string arguments, int expected)
+    {
+        Comparison.Run(arguments.Split(' '), "missing-folder", TestContext.Current.CancellationToken).ShouldBe(expected);
+    }
+
+    [Theory]
     [InlineData("compare --base main --threshold 0", "--threshold needs")]
     [InlineData("compare --base main --threshold NaN", "--threshold needs")]
     [InlineData("compare --base main --threshold Infinity", "--threshold needs")]
-    [InlineData("compare --base main --threshold 5%", "--threshold needs")]
     [InlineData("compare --base HEAD --rounds 3", "--rounds needs")]
     [InlineData("compare --base HEAD --rounds 21", "--rounds needs")]
     public void InvalidCalls_AreRejectedWithTheirReason(string arguments, string message)
     {
-        Should.Throw<UsageException>(() => new Options(arguments.Split(' '))).Message.ShouldContain(message);
+        Should.Throw<UsageException>(() => Options.Parse(arguments.Split(' '))).Message.ShouldContain(message);
     }
 
     [Theory]
@@ -61,7 +68,7 @@ public class OptionsTests
 
     private static string[] Select(string patterns)
     {
-        var options = new Options(["compare", "--base", "HEAD", .. patterns.Split(' ', StringSplitOptions.RemoveEmptyEntries)]);
+        var options = Options.Parse(["compare", "--base", "HEAD", .. patterns.Split(' ', StringSplitOptions.RemoveEmptyEntries)]).Value;
         return options.Select(["A.Add", "A.Cross(N: 2)", "B.Add"]);
     }
 }

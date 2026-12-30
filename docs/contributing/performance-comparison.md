@@ -14,6 +14,8 @@ The dry job checks that the workloads run. CI uses it without judging performanc
 
 ## Compare a change
 
+Use `compare --help` for comparison options and their defaults.
+
 ```console
 dotnet run --project benchmarks/HeuristicLib.Benchmarks -c Release -- compare --base origin/main "SelectionBenchmarks.*"
 dotnet run --project benchmarks/HeuristicLib.Benchmarks -c Release -- compare --base HEAD --rounds 10 --threshold 5 VectorBenchmarks.Add

@@ -1,10 +1,18 @@
 using System.Text.Json;
+using CommandLine;
 
 namespace HEAL.HeuristicLib.Benchmarks;
 
 public static class Comparison
 {
-    public static int Run(Options options, string folder, CancellationToken stop)
+    public static int Run(string[] arguments, string folder, CancellationToken stop)
+    {
+        return Options.Parse(arguments).MapResult(
+            options => Compare(options, string.Join(' ', arguments), folder, stop),
+            errors => errors.All(error => error is HelpRequestedError or VersionRequestedError) ? 0 : 2);
+    }
+
+    private static int Compare(Options options, string command, string folder, CancellationToken stop)
     {
         var root = Builds.Git(folder, "rev-parse", "--show-toplevel");
         var commit = Builds.Resolve(root, options.Base);
@@ -30,7 +38,7 @@ public static class Comparison
             }
 
             Console.WriteLine(output);
-            Write($"`{options.Arguments}`");
+            Write($"`{command}`");
             Write($"\nBase {baseline.Source}, candidate {candidate.Source}, {options.Rounds} rounds, affinity {affinity}.");
             Write($"Runtime {Environment.Version}, {Environment.OSVersion}, threshold {options.Threshold:P2}.\n");
             Write("| Workload | Base ns | Candidate ns | Ratio (95% interval) | Bytes/op | Verdict |");
