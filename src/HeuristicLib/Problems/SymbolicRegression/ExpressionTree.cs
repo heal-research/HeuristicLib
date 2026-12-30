@@ -51,7 +51,7 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
         var updated = replacement;
         while (current.Parent is not null)
         {
-            updated = current.Parent.Node.WithChild(current.ChildIndexValue, updated);
+            updated = current.Parent.Node.WithChangedChild(current.ChildIndexValue, updated);
             current = current.Parent;
         }
 

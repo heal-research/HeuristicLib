@@ -12,14 +12,9 @@ internal sealed partial class Execution : IDisposable
     private double[] vectorPrimals;
     private double[] batchAdjoints;
 
-    // Working spans for operations that build an intermediate before producing their result. Sized for the most any
-    // one instruction in this program asks for, because no instruction holds scratch while another is using it.
+    // Shared working spans for forward and reverse sweeps (which never execute concurrently).
     private double[] scratch;
     private readonly int scratchSpanCount;
-
-    // The same, for the reverse sweep. A separate buffer because a derivative builds different intermediates than the
-    // value does, and because the two are sized from counts each operation declares apart.
-    private double[] adjointScratch;
     private readonly int adjointScratchSpanCount;
     private bool isDisposed;
 
@@ -34,24 +29,25 @@ internal sealed partial class Execution : IDisposable
         vectorPrimals = vectorBufferLength == 0 ? [] : ArrayPool<double>.Shared.Rent(vectorBufferLength);
         var adjointBufferLength = checked(program.AdjointSlotCount * batchCapacity);
         batchAdjoints = adjointBufferLength == 0 ? [] : ArrayPool<double>.Shared.Rent(adjointBufferLength);
-        scratchSpanCount = MaximumScratchSpanCount(program, static info => info.ScratchSpanCount);
-        var scratchLength = checked(scratchSpanCount * batchCapacity);
-        scratch = scratchLength == 0 ? [] : ArrayPool<double>.Shared.Rent(scratchLength);
-        adjointScratchSpanCount = MaximumScratchSpanCount(program, static info => info.AdjointScratchSpanCount);
-        var adjointScratchLength = checked(adjointScratchSpanCount * batchCapacity);
-        adjointScratch = adjointScratchLength == 0 ? [] : ArrayPool<double>.Shared.Rent(adjointScratchLength);
-    }
 
-    private static int MaximumScratchSpanCount(Program program, Func<NumericOperationInfo, int> select)
-    {
-        var maximum = 0;
+        var maxForwardScratch = 0;
+        var maxAdjointScratch = 0;
         foreach (var instruction in program.Instructions)
         {
             if (OperationCatalog.TryGetInfo(instruction.Operation, out var info))
-                maximum = Math.Max(maximum, select(info));
+            {
+                if (info.ScratchSpanCount > maxForwardScratch)
+                    maxForwardScratch = info.ScratchSpanCount;
+                if (info.AdjointScratchSpanCount > maxAdjointScratch)
+                    maxAdjointScratch = info.AdjointScratchSpanCount;
+            }
         }
 
-        return maximum;
+        scratchSpanCount = maxForwardScratch;
+        adjointScratchSpanCount = maxAdjointScratch;
+        var maxScratchSpans = Math.Max(scratchSpanCount, adjointScratchSpanCount);
+        var scratchLength = checked(maxScratchSpans * batchCapacity);
+        scratch = scratchLength == 0 ? [] : ArrayPool<double>.Shared.Rent(scratchLength);
     }
 
     internal int ParameterCount => program.ParameterCount;
@@ -119,13 +115,6 @@ internal sealed partial class Execution : IDisposable
             scratch = [];
             ArrayPool<double>.Shared.Return(buffer);
         }
-
-        if (adjointScratch.Length != 0)
-        {
-            buffer = adjointScratch;
-            adjointScratch = [];
-            ArrayPool<double>.Shared.Return(buffer);
-        }
     }
 
     private void ValidateEvaluationArguments(ReadOnlySpan<double> parameters, Span<double> outputs)
@@ -179,9 +168,7 @@ internal sealed partial class Execution : IDisposable
         if (program.InputCount == 0)
         {
             outputs.Fill(scalarPrimals[program.RootInstructionIndex]);
-            for (var offset = 0; offset < rowCount; offset += batchCapacity)
-                DifferentiateBatch(new BatchRange(offset, Math.Min(batchCapacity, rowCount - offset)), jacobian);
-
+            DifferentiateInputIndependent(jacobian);
             return;
         }
 

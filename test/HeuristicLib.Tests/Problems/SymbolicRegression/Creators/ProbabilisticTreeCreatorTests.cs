@@ -185,6 +185,51 @@ public sealed class ProbabilisticTreeCreatorTests
         error.ParamName.ShouldBe("requestedLength");
     }
 
+    [Theory]
+    [InlineData(1, 10)]
+    [InlineData(20, 10)]
+    [InlineData(1_000_000, 2)]
+    public void Create_WithHugeMaximumLengthAndSmallOrShallowTree_DoesNotOverAllocate(
+        int requestedLength, int maximumDepth)
+    {
+        var space = new ExpressionTreeSearchSpace(
+            maximumLength: int.MaxValue,
+            maximumDepth: maximumDepth,
+            operations: [Symbols.Addition, Symbols.Negation],
+            variables: ["x0"],
+            constants: []);
+
+        var tree = ProbabilisticTreeCreator.Create(
+            RandomNumberGenerator.Create(42), space, requestedLength: requestedLength);
+
+        space.Contains(tree).ShouldBeTrue();
+        tree.Depth.ShouldBeLessThanOrEqualTo(maximumDepth);
+    }
+
+    [Theory]
+    [InlineData(64)]
+    [InlineData(65)]
+    [InlineData(129)]
+    [InlineData(300)]
+    public void Create_AcrossStackAndPoolExtensionThresholds_IsDeterministicAndValid(int requestedLength)
+    {
+        var space = new ExpressionTreeSearchSpace(
+            maximumLength: 400,
+            maximumDepth: 20,
+            operations: [Symbols.Addition, Symbols.Multiplication, Symbols.Negation],
+            variables: ["x0", "x1"],
+            constants: []);
+
+        var firstRng = RandomNumberGenerator.Create(88 + requestedLength);
+        var first = ProbabilisticTreeCreator.Create(firstRng, space, requestedLength: requestedLength);
+        var secondRng = RandomNumberGenerator.Create(88 + requestedLength);
+        var second = ProbabilisticTreeCreator.Create(secondRng, space, requestedLength: requestedLength);
+
+        first.ShouldBe(second);
+        firstRng.NextUInt64().ShouldBe(secondRng.NextUInt64());
+        space.Contains(first).ShouldBeTrue();
+    }
+
     private sealed record FixedDistribution<T>(T Value) : IDistribution<T>
     {
         public T Sample(IRandomNumberGenerator random)

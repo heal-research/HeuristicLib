@@ -19,6 +19,11 @@ public abstract record TerminalExpressionNode : ExpressionNode
         throw new ArgumentOutOfRangeException(nameof(index));
     }
 
+    internal override ExpressionNode WithChangedChild(int index, ExpressionNode replacement)
+    {
+        throw new ArgumentOutOfRangeException(nameof(index));
+    }
+
     internal override ExpressionNode WithChildren(IReadOnlyDictionary<int, ExpressionNode> replacements)
     {
         if (replacements.Count != 0)
@@ -46,10 +51,15 @@ public sealed record VariableExpressionNode : TerminalExpressionNode
     {
         if (string.IsNullOrWhiteSpace(variableName))
             throw new ArgumentException("Variable name must not be empty.", nameof(variableName));
-        if (!symbol.Variables.Contains(variableName, StringComparer.Ordinal))
-            throw new ArgumentException($"Variable symbol does not allow variable '{variableName}'.", nameof(variableName));
 
-        return variableName;
+        var variables = symbol.Variables.AsSpan();
+        for (var i = 0; i < variables.Length; i++)
+        {
+            if (string.Equals(variables[i], variableName, StringComparison.Ordinal))
+                return variableName;
+        }
+
+        throw new ArgumentException($"Variable symbol does not allow variable '{variableName}'.", nameof(variableName));
     }
 }
 

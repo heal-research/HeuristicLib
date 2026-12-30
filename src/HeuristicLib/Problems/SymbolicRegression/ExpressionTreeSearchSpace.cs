@@ -15,6 +15,11 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
     private readonly Dictionary<int, WeightedItemSampler<Symbol>> samplerByArity;
     private readonly Dictionary<(int MinimumArity, int MaximumArity), WeightedItemSampler<Symbol>> samplerByArityRange;
     private readonly WeightedItemSampler<Symbol> sampler;
+    private readonly WeightedItemSampler<Symbol> terminalSampler;
+    private readonly WeightedItemSampler<Symbol>? unarySampler;
+    private readonly WeightedItemSampler<Symbol>? binarySampler;
+    private readonly WeightedItemSampler<Symbol>? unaryOrBinarySampler;
+    private readonly int minimumPositiveArity;
     private readonly int maximumSymbolArity;
     private readonly HashSet<string> allowedVariableNames;
     private readonly bool allowsVariables;
@@ -66,11 +71,16 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
         if (!symbolsByArity.TryGetValue(0, out var terminalSymbols))
             throw new ArgumentException("At least one terminal symbol must be allowed.", nameof(symbols));
         TerminalSymbols = terminalSymbols.ToValueArray();
+        minimumPositiveArity = symbolsByArity.Keys.Where(arity => arity > 0).DefaultIfEmpty(int.MaxValue).Min();
         maximumSymbolArity = symbolsByArity.Keys.Max();
 
         // Both sampler dictionaries slice the configured weights, so the SelectionWeights accessor rebuilds them.
         samplerByArity = CreateAritySamplers();
         samplerByArityRange = CreateCommonRangeSamplers();
+        terminalSampler = samplerByArity[0];
+        samplerByArity.TryGetValue(1, out unarySampler);
+        samplerByArity.TryGetValue(2, out binarySampler);
+        samplerByArityRange.TryGetValue((1, 2), out unaryOrBinarySampler);
         allowedVariableNames = Symbols
             .OfType<VariableSymbol>()
             .SelectMany(symbol => symbol.Variables)
@@ -115,6 +125,10 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
             sampler = sampler with { Weights = value };
             samplerByArity = CreateAritySamplers();
             samplerByArityRange = CreateCommonRangeSamplers();
+            terminalSampler = samplerByArity[0];
+            samplerByArity.TryGetValue(1, out unarySampler);
+            samplerByArity.TryGetValue(2, out binarySampler);
+            samplerByArityRange.TryGetValue((1, 2), out unaryOrBinarySampler);
         }
     }
 
@@ -138,8 +152,18 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
     public IReadOnlyList<Symbol> GetSymbols(int arity) =>
         symbolsByArity.TryGetValue(arity, out var symbols) ? symbols : [];
 
+    internal bool HasNonTerminalWithMaxArity(int maximumArity) =>
+        maximumArity >= 1 && minimumPositiveArity <= maximumArity;
+
     public Symbol SelectSymbol(int arity, IRandomNumberGenerator random)
     {
+        if (arity == 0)
+            return terminalSampler.Sample(random);
+        if (arity == 1 && unarySampler is not null)
+            return unarySampler.Sample(random);
+        if (arity == 2 && binarySampler is not null)
+            return binarySampler.Sample(random);
+
         if (!samplerByArity.TryGetValue(arity, out var aritySampler))
             throw new ArgumentException($"No symbols with arity {arity} are allowed.", nameof(arity));
 
@@ -157,6 +181,9 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
         var effectiveMaximumArity = Math.Min(maximumArity, maximumSymbolArity);
         if (minimumArity == effectiveMaximumArity)
             return SelectSymbol(minimumArity, random);
+
+        if (minimumArity == 1 && effectiveMaximumArity == 2 && unaryOrBinarySampler is not null)
+            return unaryOrBinarySampler.Sample(random);
 
         if (samplerByArityRange.TryGetValue((minimumArity, effectiveMaximumArity), out var rangeSampler))
             return rangeSampler.Sample(random);

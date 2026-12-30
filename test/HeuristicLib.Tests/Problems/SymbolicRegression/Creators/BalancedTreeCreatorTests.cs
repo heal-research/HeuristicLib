@@ -242,6 +242,55 @@ public sealed class BalancedTreeCreatorTests
         error.ParamName.ShouldBe("requestedLength");
     }
 
+    [Theory]
+    [InlineData(1, 10)]
+    [InlineData(20, 10)]
+    [InlineData(1_000_000, 2)]
+    public void Create_WithHugeMaximumLengthAndSmallOrShallowTree_DoesNotOverAllocate(
+        int requestedLength, int maximumDepth)
+    {
+        var space = new ExpressionTreeSearchSpace(
+            maximumLength: int.MaxValue,
+            maximumDepth: maximumDepth,
+            operations: [Symbols.Addition, Symbols.Negation],
+            variables: ["x0"],
+            constants: []);
+
+        var tree = BalancedTreeCreator.Create(
+            RandomNumberGenerator.Create(42), space, requestedLength: requestedLength, irregularity: 0.25);
+
+        space.Contains(tree).ShouldBeTrue();
+        tree.Depth.ShouldBeLessThanOrEqualTo(maximumDepth);
+    }
+
+    [Theory]
+    [InlineData(128)]
+    [InlineData(129)]
+    [InlineData(300)]
+    public void Create_AcrossStackAndPoolLevelThresholds_IsDeterministicAndValid(int requestedLength)
+    {
+        var space = new ExpressionTreeSearchSpace(
+            maximumLength: 400,
+            maximumDepth: 20,
+            operations: [Symbols.Addition, Symbols.Multiplication, Symbols.Negation],
+            variables: ["x0", "x1"],
+            constants: []);
+        var reweighted = space with { SelectionWeights = space.Symbols.Select((_, i) => i + 1.0).ToValueArray() };
+
+        var firstRng = RandomNumberGenerator.Create(77 + requestedLength);
+        var first = BalancedTreeCreator.Create(firstRng, space, requestedLength: requestedLength, irregularity: 0.2);
+        var secondRng = RandomNumberGenerator.Create(77 + requestedLength);
+        var second = BalancedTreeCreator.Create(secondRng, space, requestedLength: requestedLength, irregularity: 0.2);
+
+        first.ShouldBe(second);
+        firstRng.NextUInt64().ShouldBe(secondRng.NextUInt64());
+        space.Contains(first).ShouldBeTrue();
+
+        var weightedTree = BalancedTreeCreator.Create(
+            RandomNumberGenerator.Create(77 + requestedLength), reweighted, requestedLength: requestedLength, irregularity: 0.2);
+        reweighted.Contains(weightedTree).ShouldBeTrue();
+    }
+
     private static ExpressionTreeSearchSpace CreateBinarySearchSpace(int maximumLength, int maximumDepth)
     {
         return new ExpressionTreeSearchSpace(

@@ -1,146 +1,320 @@
+using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
-using MathNet.Numerics.LinearAlgebra;
-using MathNet.Numerics.LinearAlgebra.Double;
-using MathNet.Numerics.Optimization;
+using MathNet.Numerics.Providers.LinearAlgebra;
 using AD = HEAL.HeuristicLib.Numerics.AutomaticDifferentiation;
 
 namespace HEAL.HeuristicLib.Numerics.LeastSquares;
 
 internal static class LevenbergMarquardt
 {
-    internal static bool TryMinimize(AD.Execution model, ReadOnlySpan<double> initialParameters, ReadOnlySpan<double> targets, int maximumIterations,
-        [NotNullWhen(true)] out LevenbergMarquardtResult? result, CancellationToken cancellationToken = default) =>
-        TryMinimize(model, initialParameters, targets, maximumIterations, out result, out _, cancellationToken);
+    internal static bool TryMinimize(
+        AD.Execution model, ReadOnlySpan<double> initialParameters, ReadOnlySpan<double> targets,
+        int maximumIterations, [NotNullWhen(true)] out LevenbergMarquardtResult? result,
+        CancellationToken cancellationToken = default)
+    {
+        return TryMinimize(model, initialParameters, targets, maximumIterations, out result, out _, cancellationToken);
+    }
 
-    internal static bool TryMinimize(AD.Execution model, ReadOnlySpan<double> initialParameters, ReadOnlySpan<double> targets, int maximumIterations,
-        [NotNullWhen(true)] out LevenbergMarquardtResult? result, [NotNullWhen(false)] out LevenbergMarquardtFailure? failure, CancellationToken cancellationToken = default)
+    internal static bool TryMinimize(
+        AD.Execution model, ReadOnlySpan<double> initialParameters, ReadOnlySpan<double> targets,
+        int maximumIterations, [NotNullWhen(true)] out LevenbergMarquardtResult? result,
+        [NotNullWhen(false)] out LevenbergMarquardtFailure? failure, CancellationToken cancellationToken = default)
     {
         ValidateArguments(model, initialParameters, targets, maximumIterations);
         cancellationToken.ThrowIfCancellationRequested();
+
         var rowCount = model.RowCount;
-        var parameterCount = model.ParameterCount;
-        var modelValues = new double[rowCount];
-        var jacobianModelValues = new double[rowCount];
-        var jacobianValues = new double[checked(rowCount * parameterCount)];
-        var modelVector = new DenseVector(modelValues);
-        var jacobianMatrix = new DenseMatrix(rowCount, parameterCount, jacobianValues);
-
-        Vector<double> EvaluateModel(Vector<double> parameters, Vector<double> _)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            model.Evaluate(GetParameterValues(parameters), modelValues);
-            return modelVector;
-        }
-
-        Matrix<double> EvaluateJacobian(Vector<double> parameters, Vector<double> _)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            model.EvaluateWithJacobian(GetParameterValues(parameters), jacobianModelValues, jacobianValues);
-            return jacobianMatrix;
-        }
-
+        var rentedOutputs = ArrayPool<double>.Shared.Rent(rowCount);
         try
         {
-            var targetVector = new DenseVector(targets.ToArray());
-            var unusedIndependentVariables = new DenseVector(rowCount);
-            var objective = ObjectiveFunction.NonlinearModel(EvaluateModel, EvaluateJacobian, unusedIndependentVariables, targetVector);
-            result = Minimize(objective, new DenseVector(initialParameters.ToArray()), rowCount, maximumIterations, cancellationToken);
-            failure = null;
-            return true;
+            try
+            {
+                result = Minimize(
+                    model, initialParameters, targets, maximumIterations,
+                    rentedOutputs.AsSpan(0, rowCount),
+                    cancellationToken);
+                failure = null;
+                return true;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                result = null;
+                failure = new LevenbergMarquardtFailure(exception.Message);
+                return false;
+            }
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        finally
         {
-            result = null;
-            failure = new LevenbergMarquardtFailure(exception.Message);
-            return false;
+            ArrayPool<double>.Shared.Return(rentedOutputs);
         }
     }
 
-    private static LevenbergMarquardtResult Minimize(IObjectiveModel objective, Vector<double> parameters, int rowCount, int maximumIterations, CancellationToken cancellationToken)
+    private static LevenbergMarquardtResult Minimize(
+        AD.Execution model, ReadOnlySpan<double> initialParameters, ReadOnlySpan<double> targets,
+        int maximumIterations, Span<double> modelValues, CancellationToken cancellationToken)
     {
-        // Use the unbounded LM update directly. MathNet's minimizer also computes
-        // a covariance by SVD when constructing its result, which can stall on finite data.
         const double tolerance = 1e-15;
-        objective.SetParameters(parameters);
-        objective.EvaluateAt(parameters);
-        var error = objective.Value;
+        var rowCount = model.RowCount;
+        var parameterCount = model.ParameterCount;
 
-        double damping = 0;
-        for (var iteration = 0; iteration < maximumIterations && error > tolerance; iteration++)
+        // Evaluate residuals first so NaN, already-converged, and zero-iteration fits never touch the Jacobian or
+        // allocate quadratic parameter workspaces.
+        model.Evaluate(initialParameters, modelValues);
+        var error = SumSquaredResiduals(targets, modelValues);
+        if (maximumIterations == 0 || !(error > tolerance))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var gradient = objective.Gradient;
-            var gradientNorm = gradient.InfinityNorm();
-            if (!double.IsFinite(gradientNorm))
-                throw new ArithmeticException("The least-squares gradient is non-finite.");
-            if (gradientNorm <= tolerance)
-                break;
+            if (double.IsInfinity(error))
+                throw new ArithmeticException("The final residual sum of squares is infinite.");
 
-            var system = objective.Hessian.Clone();
-            var diagonal = system.Diagonal();
-            if (iteration == 0)
-                damping = 1e-3 * diagonal.Maximum();
-
-            var accepted = false;
-            double multiplier = 2;
-            for (var retry = 0; retry < 64 && double.IsFinite(damping); retry++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                system.SetDiagonal(diagonal + damping);
-                var step = system.Solve(-gradient);
-                if (step.L2Norm() <= tolerance * (parameters.L2Norm() + tolerance))
-                    break;
-
-                var trial = parameters + step;
-                objective.EvaluateAt(trial);
-                var trialError = objective.Value;
-                var predictedReduction = step.DotProduct(damping * step - gradient);
-                if (trialError < error && predictedReduction > 0)
-                {
-                    var gain = (error - trialError) / predictedReduction;
-                    parameters = trial;
-                    error = trialError;
-                    // Nielsen's damping update for accepted steps (Madsen et al., 2004, Eq. 2.21).
-                    // Reuse its lower bound if overflow makes the gain non-finite.
-                    const double minimumDampingFactor = 1.0 / 3.0;
-                    damping *= double.IsFinite(gain)
-                        ? Math.Max(minimumDampingFactor, 1 - Math.Pow(2 * gain - 1, 3))
-                        : minimumDampingFactor;
-                    accepted = true;
-                    break;
-                }
-
-                damping *= multiplier;
-                multiplier *= 2;
-            }
-
-            if (!accepted)
-                break;
+            return new LevenbergMarquardtResult(
+                ValueArray.FromOwnedArray(initialParameters.ToArray()), error / rowCount);
         }
 
-        cancellationToken.ThrowIfCancellationRequested();
-        if (double.IsInfinity(error))
-            throw new ArithmeticException("The final residual sum of squares is infinite.");
+        var jacobianLength = checked(rowCount * parameterCount);
+        var matrixLength = checked(parameterCount * parameterCount);
+        var workLength = checked(matrixLength + (parameterCount * 4));
 
-        return new LevenbergMarquardtResult(ValueArray.FromOwnedArray(parameters.ToArray()), error / rowCount);
+        var rentedResiduals = ArrayPool<double>.Shared.Rent(rowCount);
+        var rentedJacobian = ArrayPool<double>.Shared.Rent(jacobianLength);
+        var rentedWork = ArrayPool<double>.Shared.Rent(workLength);
+        try
+        {
+            var residuals = rentedResiduals.AsSpan(0, rowCount);
+            var jacobian = rentedJacobian.AsSpan(0, jacobianLength);
+            var work = rentedWork.AsSpan(0, workLength);
+
+            var offset = 0;
+            var hessian = work.Slice(offset, matrixLength);
+            offset += matrixLength;
+            var parameters = work.Slice(offset, parameterCount);
+            offset += parameterCount;
+            var trial = work.Slice(offset, parameterCount);
+            offset += parameterCount;
+            var gradient = work.Slice(offset, parameterCount);
+            offset += parameterCount;
+            var step = work.Slice(offset, parameterCount);
+            var luMatrix = parameterCount > 1 ? new double[matrixLength] : null;
+            var pivots = parameterCount > 1 ? new int[parameterCount] : null;
+            var rhs = parameterCount > 1 ? new double[parameterCount] : null;
+
+            initialParameters.CopyTo(parameters);
+
+            double damping = 0;
+            for (var iteration = 0; iteration < maximumIterations && error > tolerance; iteration++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                model.EvaluateWithJacobian(parameters, modelValues, jacobian);
+                ComputeResiduals(targets, modelValues, residuals);
+
+                // Gradient of RSS/2 is -J^T * (y - f) = J^T * (f - y); Hessian approximation is J^T * J.
+                var gradientNorm = 0.0;
+                for (var j = 0; j < parameterCount; j++)
+                {
+                    var colJ = jacobian.Slice(j * rowCount, rowCount);
+                    var g = -Dot(colJ, residuals);
+                    gradient[j] = g;
+                    var absG = Math.Abs(g);
+                    if (!double.IsFinite(absG))
+                        throw new ArithmeticException("The least-squares gradient is non-finite.");
+                    if (absG > gradientNorm)
+                        gradientNorm = absG;
+                }
+
+                if (gradientNorm <= tolerance)
+                    break;
+
+                for (var j = 0; j < parameterCount; j++)
+                {
+                    var colJ = jacobian.Slice(j * rowCount, rowCount);
+                    var rowOffset = j * parameterCount;
+                    hessian[rowOffset + j] = Dot(colJ, colJ);
+                    for (var k = j + 1; k < parameterCount; k++)
+                    {
+                        var dot = Dot(colJ, jacobian.Slice(k * rowCount, rowCount));
+                        hessian[rowOffset + k] = dot;
+                        hessian[(k * parameterCount) + j] = dot;
+                    }
+                }
+
+                if (iteration == 0)
+                {
+                    var maxDiagonal = double.NegativeInfinity;
+                    for (var j = 0; j < parameterCount; j++)
+                    {
+                        var diag = hessian[(j * parameterCount) + j];
+                        if (diag > maxDiagonal)
+                            maxDiagonal = diag;
+                    }
+
+                    damping = 1e-3 * maxDiagonal;
+                }
+
+                var parameterNorm = ScaledL2Norm(parameters);
+                var accepted = false;
+                double multiplier = 2;
+                for (var retry = 0; retry < 64 && double.IsFinite(damping); retry++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    SolveDampedSystem(hessian, gradient, damping, parameterCount, luMatrix, pivots, rhs, step);
+
+                    if (ScaledL2Norm(step) <= tolerance * (parameterNorm + tolerance))
+                        break;
+
+                    for (var j = 0; j < parameterCount; j++)
+                        trial[j] = parameters[j] + step[j];
+
+                    model.Evaluate(trial, modelValues);
+                    var trialError = SumSquaredResiduals(targets, modelValues);
+                    var predictedReduction = 0.0;
+                    for (var j = 0; j < parameterCount; j++)
+                        predictedReduction += step[j] * ((damping * step[j]) - gradient[j]);
+
+                    if (trialError < error && predictedReduction > 0)
+                    {
+                        var gain = (error - trialError) / predictedReduction;
+                        trial.CopyTo(parameters);
+                        error = trialError;
+                        // Nielsen's damping update for accepted steps (Madsen et al., 2004, Eq. 2.21).
+                        // Reuse its lower bound if overflow makes the gain non-finite.
+                        const double minimumDampingFactor = 1.0 / 3.0;
+                        damping *= double.IsFinite(gain)
+                            ? Math.Max(minimumDampingFactor, 1 - Math.Pow((2 * gain) - 1, 3))
+                            : minimumDampingFactor;
+                        accepted = true;
+                        break;
+                    }
+
+                    damping *= multiplier;
+                    multiplier *= 2;
+                }
+
+                if (!accepted)
+                    break;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (double.IsInfinity(error))
+                throw new ArithmeticException("The final residual sum of squares is infinite.");
+
+            return new LevenbergMarquardtResult(ValueArray.FromOwnedArray(parameters.ToArray()), error / rowCount);
+        }
+        finally
+        {
+            ArrayPool<double>.Shared.Return(rentedResiduals);
+            ArrayPool<double>.Shared.Return(rentedJacobian);
+            ArrayPool<double>.Shared.Return(rentedWork);
+        }
     }
 
-    private static double[] GetParameterValues(Vector<double> parameters) => parameters is DenseVector denseParameters ? denseParameters.Values : parameters.ToArray();
+    private static double Dot(ReadOnlySpan<double> left, ReadOnlySpan<double> right)
+    {
+        var sum = 0.0;
+        for (var i = 0; i < left.Length; i++)
+            sum += left[i] * right[i];
+        return sum;
+    }
 
-    private static void ValidateArguments(AD.Execution model, ReadOnlySpan<double> initialParameters, ReadOnlySpan<double> targets, int maximumIterations)
+    private static void ComputeResiduals(
+        ReadOnlySpan<double> targets, ReadOnlySpan<double> modelValues, Span<double> residuals)
+    {
+        for (var i = 0; i < targets.Length; i++)
+            residuals[i] = targets[i] - modelValues[i];
+    }
+
+    private static double SumSquaredResiduals(ReadOnlySpan<double> targets, ReadOnlySpan<double> modelValues)
+    {
+        var sum = 0.0;
+        for (var i = 0; i < targets.Length; i++)
+        {
+            var diff = targets[i] - modelValues[i];
+            sum += diff * diff;
+        }
+
+        return sum;
+    }
+
+    private static double ScaledL2Norm(ReadOnlySpan<double> values)
+    {
+        var maxAbs = 0.0;
+        for (var i = 0; i < values.Length; i++)
+        {
+            var abs = Math.Abs(values[i]);
+            if (double.IsNaN(abs))
+                return double.NaN;
+            if (abs > maxAbs)
+                maxAbs = abs;
+        }
+
+        if (maxAbs == 0.0 || double.IsInfinity(maxAbs))
+            return maxAbs;
+
+        var sum = 0.0;
+        for (var i = 0; i < values.Length; i++)
+        {
+            // Divide directly so subnormal maxAbs values do not overflow 1.0 / maxAbs to +Infinity.
+            var scaled = values[i] / maxAbs;
+            sum += scaled * scaled;
+        }
+
+        return maxAbs * Math.Sqrt(sum);
+    }
+
+    private static void SolveDampedSystem(
+        ReadOnlySpan<double> hessian,
+        ReadOnlySpan<double> gradient,
+        double damping,
+        int n,
+        double[]? luMatrix,
+        int[]? pivots,
+        double[]? rhs,
+        Span<double> step)
+    {
+        if (n == 1)
+        {
+            step[0] = -gradient[0] / (hessian[0] + damping);
+            return;
+        }
+
+        hessian.CopyTo(luMatrix);
+        for (var i = 0; i < n; i++)
+            luMatrix![(i * n) + i] += damping;
+
+        for (var i = 0; i < n; i++)
+            rhs![i] = -gradient[i];
+
+        var provider = LinearAlgebraControl.Provider;
+        provider.LUFactor(luMatrix!, n, pivots!);
+        provider.LUSolveFactored(1, luMatrix!, n, pivots!, rhs!);
+        rhs.AsSpan().CopyTo(step);
+    }
+
+    private static void ValidateArguments(
+        AD.Execution model, ReadOnlySpan<double> initialParameters, ReadOnlySpan<double> targets, int maximumIterations)
     {
         model.ThrowIfDisposed();
         if (model.ParameterCount == 0)
             throw new ArgumentException("The model must have at least one parameter.", nameof(model));
 
         if (initialParameters.Length != model.ParameterCount)
-            throw new ArgumentException($"Expected {model.ParameterCount} initial parameters but received {initialParameters.Length}.", nameof(initialParameters));
+        {
+            throw new ArgumentException(
+                $"Expected {model.ParameterCount} initial parameters but received {initialParameters.Length}.",
+                nameof(initialParameters));
+        }
 
         if (targets.Length != model.RowCount)
-            throw new ArgumentException($"Expected {model.RowCount} target values but received {targets.Length}.", nameof(targets));
+        {
+            throw new ArgumentException(
+                $"Expected {model.RowCount} target values but received {targets.Length}.",
+                nameof(targets));
+        }
 
         if (maximumIterations < 0)
-            throw new ArgumentOutOfRangeException(nameof(maximumIterations), maximumIterations, "The maximum number of iterations must not be negative.");
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(maximumIterations), maximumIterations, "The maximum number of iterations must not be negative.");
+        }
     }
 }
 

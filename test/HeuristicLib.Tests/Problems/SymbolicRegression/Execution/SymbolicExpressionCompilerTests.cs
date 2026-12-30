@@ -189,6 +189,57 @@ public sealed class SymbolicExpressionCompilerTests
         payloadIndices.ShouldBe([0, 0]);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RetainedEmitter_RejectsAllMethodsAfterCompilationEnds(bool failCompilation)
+    {
+        IExpressionEmitter? captured = null;
+        var symbol = new CapturingSymbol(emitter => captured = emitter, failCompilation);
+        var tree = Apply(symbol, FixedConstant(1.0)).Build();
+
+        if (failCompilation)
+            Should.Throw<InvalidOperationException>(() => tree.Compile());
+        else
+            tree.Compile().ShouldNotBeNull();
+
+        captured.ShouldNotBeNull();
+        Should.Throw<InvalidOperationException>(() => captured.EmitConstant(1.0));
+        Should.Throw<InvalidOperationException>(() => captured.EmitVariable("x0"));
+        Should.Throw<InvalidOperationException>(() => captured.EmitOperation(Operation.Negate));
+        Should.Throw<InvalidOperationException>(() => captured.EmitChild(0));
+    }
+
+    [Theory]
+    [InlineData(15)]
+    [InlineData(16)]
+    [InlineData(17)]
+    public async Task Compile_HandlesVariablesAcrossLinearToDictionaryThresholdWithRollback(int variableCount)
+    {
+        var draft = FixedConstant(0.0) + Variable("x0");
+        for (var i = 1; i < variableCount; i++)
+            draft += Variable($"x{i}");
+        // Add an extra constant-folded term and repeated variable to trigger rollback and variable compaction.
+        draft += (FixedConstant(1.0) + FixedConstant(2.0)) + Variable("x0");
+
+        var compiled = draft.Build().Compile(optimize: true);
+        compiled.VariableReferenceCount.ShouldBe(variableCount);
+        compiled.GetHashCode().ShouldBe(compiled.GetHashCode());
+
+        var series = Enumerable.Range(0, variableCount)
+            .Select(i => Series<double>.FromOwnedArray($"x{i}", [i + 1.0, (i + 1.0) * 2.0]))
+            .ToArray();
+        var frame = new DataFrame(series);
+        var expectedRow0 = 3.0 + 1.0 + Enumerable.Range(1, variableCount).Sum();
+        var expectedRow1 = 3.0 + 2.0 + (2.0 * Enumerable.Range(1, variableCount).Sum());
+
+        var token = TestContext.Current.CancellationToken;
+        var tasks = Enumerable.Range(0, 4).Select(_ => Task.Run(
+            () => ExpressionInterpreter.Interpret(compiled, frame), token)).ToArray();
+        foreach (var result in await Task.WhenAll(tasks))
+            result.ShouldBe([expectedRow0, expectedRow1]);
+    }
+
     private static double[] GetConstants(CompiledExpression expression)
     {
         var constants = new List<double>();
@@ -208,6 +259,18 @@ public sealed class SymbolicExpressionCompilerTests
             emitter.EmitChild(0);
             emitter.EmitConstant(2.0);
             emitter.EmitOperation(Operation.Multiply);
+        }
+    }
+
+    private sealed record CapturingSymbol(Action<IExpressionEmitter> Capture, bool ThrowDuringEmit)
+        : OperationSymbol("capture", 1)
+    {
+        public override void Emit(ExpressionNode node, IExpressionEmitter emitter)
+        {
+            Capture(emitter);
+            if (ThrowDuringEmit)
+                throw new InvalidOperationException("Simulated emission failure.");
+            emitter.EmitChild(0);
         }
     }
 }
