@@ -14,11 +14,10 @@ public sealed class DifferentiableExpressionDataFrameExtensionsTests
             Series<double>.FromOwnedArray("x", [4.0, 8.0])
         ]);
 
-        var success = differentiableExpression.TryCreateExecution(dataFrame, out var execution, out var failure);
+        var success = differentiableExpression.TryCreateExecution(dataFrame, out var execution);
 
         success.ShouldBeTrue();
         execution.ShouldNotBeNull();
-        failure.ShouldBeNull();
         using (execution)
         {
             var outputs = new double[dataFrame.RowCount];
@@ -27,34 +26,24 @@ public sealed class DifferentiableExpressionDataFrameExtensionsTests
         }
     }
 
-    [Fact]
-    public void TryCreateExecutionReportsTheFirstMissingVariable()
+    public static TheoryData<string, Series> UnsuitableColumns => new()
     {
-        var differentiableExpression = CompileSuccessfully((Variable("x") + Variable("y")).Build());
-        var dataFrame = new DataFrame([Series<double>.FromOwnedArray("y", [1.0])]);
+        { "missing", new Series<double>("other", [1.0]) },
+        { "another element type", new Series<int>("x", [1]) },
+        { "an array per row", Series.FromRows("x", [[1.0]]) }
+    };
 
-        var success = differentiableExpression.TryCreateExecution(dataFrame, out var execution, out var failure);
-
-        success.ShouldBeFalse();
-        execution.ShouldBeNull();
-        failure.ShouldNotBeNull();
-        failure.VariableName.ShouldBe("x");
-        failure.Reason.ShouldBe(VariableBindingFailureReason.Missing);
-    }
-
-    [Fact]
-    public void TryCreateExecutionReportsAnIncompatibleVariableType()
+    [Theory]
+    [MemberData(nameof(UnsuitableColumns), DisableDiscoveryEnumeration = true)]
+    public void TryCreateExecutionRejectsAnUnsuitableColumn(string problem, Series column)
     {
         var differentiableExpression = CompileSuccessfully(Variable("x").Build());
-        var dataFrame = new DataFrame([Series<int>.FromOwnedArray("x", [1])]);
+        var dataFrame = new DataFrame([column]);
 
-        var success = differentiableExpression.TryCreateExecution(dataFrame, out var execution, out var failure);
+        differentiableExpression.TryCreateExecution(dataFrame, out var execution).ShouldBeFalse(problem);
 
-        success.ShouldBeFalse();
         execution.ShouldBeNull();
-        failure.ShouldNotBeNull();
-        failure.VariableName.ShouldBe("x");
-        failure.Reason.ShouldBe(VariableBindingFailureReason.IncompatibleType);
+        differentiableExpression.RequiredInputs.Matches(dataFrame).ShouldBeFalse();
     }
 
     [Fact]

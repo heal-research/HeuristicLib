@@ -153,7 +153,7 @@ public sealed class NumericParameterFitterTests
     }
 
     [Fact]
-    public void DetailedTryFitReportsVariableBindingFailure()
+    public void DetailedTryFitReportsAnInputMismatch()
     {
         var data = new RegressionData(new DataFrame([new Series<double>("x", [1.0])]), new Series<double>("y", [1.0]));
         var expression = (Variable("missing") + Parameter(1.0)).Build();
@@ -162,13 +162,11 @@ public sealed class NumericParameterFitterTests
 
         success.ShouldBeFalse();
         fittedExpression.ShouldBeNull();
-        var binding = failure.ShouldBeOfType<NumericParameterFittingFailure.VariableBinding>();
-        binding.Failure.VariableName.ShouldBe("missing");
-        binding.Failure.Reason.ShouldBe(VariableBindingFailureReason.Missing);
+        failure.ShouldBe(new NumericParameterFittingFailure.InputMismatch(["Column 'missing' is missing."]));
     }
 
     [Fact]
-    public void ConvenienceTryFitReturnsFalseForVariableBindingFailure()
+    public void ConvenienceTryFitReturnsFalseForAnInputMismatch()
     {
         var data = new RegressionData(new DataFrame([new Series<double>("x", [1.0])]), new Series<double>("y", [1.0]));
         var expression = (Variable("missing") + Parameter(1.0)).Build();
@@ -188,22 +186,32 @@ public sealed class NumericParameterFitterTests
         var exception = Should.Throw<ArgumentException>(() => NumericParameterFitter.Fit(expression, data, 100, TestContext.Current.CancellationToken));
 
         exception.ParamName.ShouldBe("data");
-        exception.Message.ShouldContain("not a double series");
+        exception.Message.ShouldContain("Column 'x' must have one Float64 per row, but has one Int32 per row.");
     }
 
     [Fact]
-    public void DetailedTryFitReportsAnIncompatibleVariableBindingFailure()
+    public void FitReportsAVariableWithAnArrayPerRow()
     {
-        var data = new RegressionData(new DataFrame([new Series<int>("x", [1])]), new Series<double>("y", [1.0]));
+        var data = new RegressionData(new DataFrame([Series.FromRows("x", [[1.0]])]), new Series<double>("y", [1.0]));
         var expression = (Variable("x") + Parameter(1.0)).Build();
 
-        var success = NumericParameterFitter.TryFit(expression, data, 100, out var fittedExpression, out var failure, TestContext.Current.CancellationToken);
+        var exception = Should.Throw<ArgumentException>(() => NumericParameterFitter.Fit(expression, data, 100, TestContext.Current.CancellationToken));
 
-        success.ShouldBeFalse();
-        fittedExpression.ShouldBeNull();
-        var binding = failure.ShouldBeOfType<NumericParameterFittingFailure.VariableBinding>();
-        binding.Failure.VariableName.ShouldBe("x");
-        binding.Failure.Reason.ShouldBe(VariableBindingFailureReason.IncompatibleType);
+        exception.ParamName.ShouldBe("data");
+        exception.Message.ShouldContain("Column 'x' must have one Float64 per row, but has a Float64 array of shape [1] per row.");
+    }
+
+    [Fact]
+    public void FitNamesEveryUnsuitableColumn()
+    {
+        var data = new RegressionData(new DataFrame([new Series<int>("x", [1])]), new Series<double>("y", [1.0]));
+        var expression = (Variable("x") * Parameter(1.0) + Variable("missing")).Build();
+
+        var exception = Should.Throw<ArgumentException>(() => NumericParameterFitter.Fit(expression, data, 100, TestContext.Current.CancellationToken));
+
+        exception.ParamName.ShouldBe("data");
+        exception.Message.ShouldContain("'x'");
+        exception.Message.ShouldContain("'missing'");
     }
 
     [Fact]

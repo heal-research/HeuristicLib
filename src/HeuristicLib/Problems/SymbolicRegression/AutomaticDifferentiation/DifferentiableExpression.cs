@@ -23,6 +23,9 @@ internal sealed class DifferentiableExpression
     internal AD.Program Program { get; }
     internal ImmutableArray<string> VariableNames { get; }
 
+    /// <inheritdoc cref="CompiledExpression.RequiredInputs"/>
+    internal DataSchema RequiredInputs => new([.. VariableNames.Select(name => new ColumnSchema(name))]);
+
     /// <summary>Gets the fitted numbers in the order of the program, which follows the first use in the calculation.</summary>
     internal ValueArray<ExpressionParameter<double>> Parameters { get; }
 
@@ -35,41 +38,21 @@ internal static class DifferentiableExpressionDataFrameExtensions
 {
     extension(DifferentiableExpression expression)
     {
-        internal bool TryCreateExecution(DataFrame dataFrame, [NotNullWhen(true)] out AD.Execution? execution) =>
-            expression.TryCreateExecution(dataFrame, out execution, out _);
-
-        internal bool TryCreateExecution(DataFrame dataFrame, [NotNullWhen(true)] out AD.Execution? execution, [NotNullWhen(false)] out VariableBindingFailure? failure)
+        internal bool TryCreateExecution(DataFrame dataFrame, [NotNullWhen(true)] out AD.Execution? execution)
         {
-            if (expression.VariableNames.IsEmpty)
-            {
-                execution = expression.Program.CreateExecution([], dataFrame.RowCount);
-                failure = null;
-                return true;
-            }
-
             var inputColumns = new ReadOnlyMemory<double>[expression.VariableNames.Length];
             for (var inputIndex = 0; inputIndex < inputColumns.Length; inputIndex++)
             {
-                var variableName = expression.VariableNames[inputIndex];
-                if (!dataFrame.TryGet(variableName, out var series))
+                if (!dataFrame.TryGet<double>(expression.VariableNames[inputIndex], out var series) || !series.IsScalar)
                 {
                     execution = null;
-                    failure = new VariableBindingFailure(variableName, VariableBindingFailureReason.Missing);
                     return false;
                 }
 
-                if (series is not Series<double> doubleSeries)
-                {
-                    execution = null;
-                    failure = new VariableBindingFailure(variableName, VariableBindingFailureReason.IncompatibleType);
-                    return false;
-                }
-
-                inputColumns[inputIndex] = doubleSeries.Values;
+                inputColumns[inputIndex] = series.GetValues();
             }
 
             execution = expression.Program.CreateExecution(inputColumns, dataFrame.RowCount);
-            failure = null;
             return true;
         }
     }

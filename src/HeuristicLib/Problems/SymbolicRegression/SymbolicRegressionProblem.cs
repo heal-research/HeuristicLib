@@ -50,13 +50,13 @@ public sealed class SymbolicRegressionProblem
     private SymbolicRegressionProblem(RegressionData trainingData, ImmutableArray<IRegressionMetric> predictionMetrics, ImmutableArray<IExpressionMetric> expressionMetrics, ExpressionTreeSearchSpace searchSpace, bool useLinearScaling, IComparer<ObjectiveVector>? totalOrderComparer)
         : base(CreateObjective(predictionMetrics, expressionMetrics, totalOrderComparer), searchSpace)
     {
-        inputColumns = ValidateAndCacheVariables(trainingData, searchSpace);
+        inputColumns = ValidateAndCacheVariables(trainingData.Inputs, searchSpace);
         TrainingData = trainingData;
         PredictionMetrics = predictionMetrics;
         ExpressionMetrics = expressionMetrics;
         UseLinearScaling = useLinearScaling;
-        if (useLinearScaling && trainingData.Target.Values.Length > 0)
-            targetMean = DescriptiveStatistics.Mean(trainingData.Target.Values.Span);
+        if (useLinearScaling && trainingData.RowCount > 0)
+            targetMean = DescriptiveStatistics.Mean(trainingData.Target.GetValues().Span);
     }
 
     public RegressionData TrainingData { get; }
@@ -106,7 +106,7 @@ public sealed class SymbolicRegressionProblem
         {
             var predictions = buffer.AsSpan(0, rowCount);
             EvaluateExpression(expression, rowCount, predictions);
-            var targets = TrainingData.Target.Values.Span;
+            var targets = TrainingData.Target.GetValues().Span;
             if (UseLinearScaling)
             {
                 var parameters = rowCount > 0
@@ -137,7 +137,7 @@ public sealed class SymbolicRegressionProblem
                 var variable = compiled.GetVariableReference(i);
                 variables[variable.Index] = inputColumns.TryGetValue(variable.Name, out var cached)
                     ? cached
-                    : TrainingData.Inputs.Get<double>(variable.Name).Values;
+                    : ExpressionInterpreter.ReadColumn(compiled, variable.Name, TrainingData.Inputs, nameof(expression));
             }
 
             ExpressionInterpreter.InterpretWithRentedWorkspace(compiled, variables, rowCount, destination);
@@ -150,23 +150,15 @@ public sealed class SymbolicRegressionProblem
     }
 
     private static Dictionary<string, ReadOnlyMemory<double>> ValidateAndCacheVariables(
-        RegressionData trainingData, ExpressionTreeSearchSpace searchSpace)
+        DataFrame trainingData, ExpressionTreeSearchSpace searchSpace)
     {
-        var columns = new Dictionary<string, ReadOnlyMemory<double>>(StringComparer.Ordinal);
-        foreach (var variableName in searchSpace.Symbols
-                     .OfType<VariableSymbol>()
-                     .SelectMany(symbol => symbol.Variables)
-                     .Distinct(StringComparer.Ordinal))
-        {
-            if (!trainingData.Inputs.TryGet<double>(variableName, out var series))
-            {
-                throw new ArgumentException($"The search-space variable '{variableName}' must refer to a double series in the training inputs.", nameof(trainingData));
-            }
+        var variables = searchSpace.VariableSchema;
+        variables.ThrowIfMismatched(trainingData);
 
-            columns.Add(variableName, series.Values);
-        }
-
-        return columns;
+        return variables.Columns.ToDictionary(
+            column => column.Name,
+            column => trainingData.Get<double>(column.Name).GetValues(),
+            StringComparer.Ordinal);
     }
 
     private static ObjectiveDirections CreateObjective(ImmutableArray<IRegressionMetric> predictionMetrics, ImmutableArray<IExpressionMetric> expressionMetrics, IComparer<ObjectiveVector>? totalOrderComparer)

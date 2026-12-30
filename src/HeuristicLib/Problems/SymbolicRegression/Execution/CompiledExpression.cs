@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Globalization;
+using HEAL.HeuristicLib.MachineLearning;
 using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
@@ -32,6 +33,12 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
 
     public int Length => instructions.Length;
     public int Depth { get; }
+
+    /// <summary>
+    /// The columns that the calculation reads, in the order of their first use. Each needs one <see cref="double"/> per row.
+    /// </summary>
+    /// <remarks>Every access creates the schema anew.</remarks>
+    public DataSchema RequiredInputs => new([.. variableReferences.Select(variable => new ColumnSchema(variable.Name))]);
 
     public CompiledSubExpression Root => CreateSubExpression(instructions.Length - 1);
 

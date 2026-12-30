@@ -43,16 +43,23 @@ public static class ExpressionEvaluationExtensions
             ExpressionInterpreter.Interpret(expression, data, destination, workspace);
 
         public double EvaluateSingleRow(IReadOnlyDictionary<string, double> variableValues) =>
-            expression.Evaluate(CreateSingleRowDataFrame(variableValues))[0];
+            InterpretRow(expression, CreateSingleRowDataFrame(variableValues), nameof(variableValues));
 
         public double EvaluateSingleRow(params (string Name, double Value)[] variableValues) =>
-            expression.Evaluate(CreateSingleRowDataFrame(variableValues))[0];
+            InterpretRow(expression, CreateSingleRowDataFrame(variableValues), nameof(variableValues));
+    }
+
+    private static double InterpretRow(CompiledExpression expression, DataFrame row, string rowParameterName)
+    {
+        Span<double> result = [0.0];
+        ExpressionInterpreter.Interpret(expression, row, result, rowParameterName);
+        return result[0];
     }
 
     private static DataFrame CreateSingleRowDataFrame(IReadOnlyDictionary<string, double> variableValues)
     {
         if (variableValues.Count == 0)
-            return new DataFrame([Series<double>.FromOwnedArray("__row", [0.0])]);
+            return new DataFrame(rowCount: 1);
 
         return new DataFrame(variableValues.Select(
             variable => Series<double>.FromOwnedArray(variable.Key, [variable.Value])));

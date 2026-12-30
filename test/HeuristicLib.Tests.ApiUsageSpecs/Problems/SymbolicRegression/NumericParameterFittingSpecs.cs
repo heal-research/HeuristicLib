@@ -195,8 +195,8 @@ public class NumericParameterFittingSpecs
 
     private static RegressionData SubsetOfEverySecondRow(RegressionData data)
     {
-        var x = data.Inputs.Get<double>("x").Values.ToArray().Where((_, index) => index % 2 == 0).ToArray();
-        var y = data.Target.Values.ToArray().Where((_, index) => index % 2 == 0).ToArray();
+        var x = data.Inputs.Get<double>("x").GetValues().ToArray().Where((_, index) => index % 2 == 0).ToArray();
+        var y = data.Target.GetValues().ToArray().Where((_, index) => index % 2 == 0).ToArray();
 
         return new RegressionData(
             new DataFrame([Series<double>.FromOwnedArray("x", x)]),

@@ -36,7 +36,7 @@ public sealed class SymbolicRegressorTests
         regressor.Expression.ShouldBeSameAs(expression);
         regressor.PredictionName.ShouldBe("estimate");
         prediction.Name.ShouldBe("estimate");
-        prediction.Values.ToArray().ShouldBe([2.0, 3.0]);
+        prediction.GetValues().ToArray().ShouldBe([2.0, 3.0]);
     }
 
     [Fact]
@@ -59,8 +59,8 @@ public sealed class SymbolicRegressorTests
                 { 4.0, 2.0 }
             });
 
-        regressor.Predict(x0ThenX1).Values.ToArray().ShouldBe([7.0, 10.0]);
-        regressor.Predict(x1ThenX0).Values.ToArray().ShouldBe([7.0, 10.0]);
+        regressor.Predict(x0ThenX1).GetValues().ToArray().ShouldBe([7.0, 10.0]);
+        regressor.Predict(x1ThenX0).GetValues().ToArray().ShouldBe([7.0, 10.0]);
     }
 
     [Fact]

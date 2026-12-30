@@ -120,14 +120,14 @@ public sealed class SymbolicRegressionReferenceTests
         var raw = expression.ToRegressor();
         var calibrated = raw.FitLinearScaling(trainingData);
 
-        raw.Predict(trainingData.Inputs).Values.ToArray().ShouldBe([0.0, 2.0, 4.0], Tolerance);
-        raw.Predict(heldOutInputs).Values.ToArray().ShouldBe([6.0], Tolerance);
+        raw.Predict(trainingData.Inputs).GetValues().ToArray().ShouldBe([0.0, 2.0, 4.0], Tolerance);
+        raw.Predict(heldOutInputs).GetValues().ToArray().ShouldBe([6.0], Tolerance);
         unscaled.Evaluate(expression)[0].ShouldBe(275.0 / 3.0, Tolerance);
 
         calibrated.Parameters.Slope.ShouldBe(-3.0, Tolerance);
         calibrated.Parameters.Intercept.ShouldBe(1.0, Tolerance);
-        calibrated.Predict(trainingData.Inputs).Values.ToArray().ShouldBe([1.0, -5.0, -11.0], Tolerance);
-        calibrated.Predict(heldOutInputs).Values.ToArray().ShouldBe([-17.0], Tolerance);
+        calibrated.Predict(trainingData.Inputs).GetValues().ToArray().ShouldBe([1.0, -5.0, -11.0], Tolerance);
+        calibrated.Predict(heldOutInputs).GetValues().ToArray().ShouldBe([-17.0], Tolerance);
         scaled.Evaluate(expression)[0].ShouldBe(0.0, Tolerance);
     }
 
@@ -146,7 +146,7 @@ public sealed class SymbolicRegressionReferenceTests
 
     private static void ShouldPredict(IRegressor regressor, double[] expected)
     {
-        double[] predictions = [.. regressor.Predict(TrainingData.Inputs).Values.Span, .. regressor.Predict(HeldOutInputs).Values.Span];
+        double[] predictions = [.. regressor.Predict(TrainingData.Inputs).GetValues().Span, .. regressor.Predict(HeldOutInputs).GetValues().Span];
         predictions.ShouldBe(expected, Tolerance);
     }
 

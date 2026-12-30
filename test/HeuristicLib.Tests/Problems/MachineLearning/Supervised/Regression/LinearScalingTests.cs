@@ -125,7 +125,7 @@ public sealed class LinearScalingTests
         scaled.Parameters.Intercept.ShouldBe(2.0, tolerance: 1e-12);
         scaled.PredictionName.ShouldBe("estimate");
         prediction.Name.ShouldBe("estimate");
-        prediction.Values.ToArray().ShouldBe([14.0, 17.0], tolerance: 1e-12);
+        prediction.GetValues().ToArray().ShouldBe([14.0, 17.0], tolerance: 1e-12);
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public sealed class LinearScalingTests
 
         public Series<double> Predict(DataFrame inputs)
         {
-            var values = inputs.Get<double>(variableName).Values.ToArray();
+            var values = inputs.Get<double>(variableName).GetValues().ToArray();
             return Series<double>.FromOwnedArray(PredictionName, values);
         }
 
@@ -154,7 +154,7 @@ public sealed class LinearScalingTests
             if (destination.Length != inputs.RowCount)
                 throw new ArgumentException("Destination length must match the input row count.", nameof(destination));
 
-            inputs.Get<double>(variableName).Values.Span.CopyTo(destination);
+            inputs.Get<double>(variableName).GetValues().Span.CopyTo(destination);
         }
     }
 }

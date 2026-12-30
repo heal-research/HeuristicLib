@@ -23,8 +23,73 @@ public sealed class DataDocumentationSpecs
         #endregion regression-data
 
         data.RowCount.ShouldBe(2);
-        data.Inputs.Get<double>("x1").Values.ToArray().ShouldBe([2.0, 4.0]);
-        data.Target.Values.ToArray().ShouldBe([5.0, 11.0]);
+        data.Inputs.Get<double>("x1").GetValues().ToArray().ShouldBe([2.0, 4.0]);
+        data.Target.GetValues().ToArray().ShouldBe([5.0, 11.0]);
+    }
+
+    [Fact]
+    public void AColumnHoldsAVectorPerRow()
+    {
+        #region array-columns
+        var measurements = new DataFrame(
+        [
+            new Series<double>("temperature", [20.5, 21.0]),
+            Series.FromRows("spectrum", [[0.1, 0.4, 0.3], [0.2, 0.5, 0.1]])
+        ]);
+
+        var secondTemperature = measurements["temperature"].GetValue(1);
+        var secondSpectrum = measurements["spectrum"].GetArray(1);
+        var peak = secondSpectrum[1];
+        #endregion array-columns
+
+        secondTemperature.ShouldBe(21.0);
+        secondSpectrum.Lengths.ToArray().ShouldBe([3]);
+        peak.ShouldBe(0.5);
+        measurements["spectrum"].ValueShape.ShouldBe([3]);
+    }
+
+    [Fact]
+    public void ASchemaTellsWhichColumnsAModelNeeds()
+    {
+        #region data-schema
+        var model = InfixExpressionParser.Parse("distance / time").Compile();
+        var newRows = new DataFrame(
+        [
+            new Series<int>("time", [2, 4]),
+            new Series<string>("driver", ["A", "B"])
+        ]);
+
+        foreach (var mismatch in model.RequiredInputs.FindMismatches(newRows))
+            Console.WriteLine(mismatch);
+        #endregion data-schema
+
+        // The page quotes this output.
+        PrintedOutput.Lines().ShouldBe([
+            "Column 'distance' is missing.",
+            "Column 'time' must have one Float64 per row, but has one Int32 per row."
+        ]);
+        model.RequiredInputs.ShouldBe(new DataSchema([new("distance"), new("time")]));
+        Should.Throw<ArgumentException>(() => model.Evaluate(newRows)).Message.ShouldContain("'distance' is missing. Column 'time'");
+        newRows.Schema.ShouldBe(new DataSchema([new("time", DType.Int32), new("driver", DType.String)]));
+    }
+
+    [Fact]
+    public void AnArrayIsReadSlicedAndUsedAsAColumn()
+    {
+        #region arrays
+        // Two rows of three values, one row after the other.
+        var history = new NDArray<double>([2, 3], [1, 2, 3, 4, 5, 6]);
+
+        var last = history[1, ^1];
+        var secondRow = history[1..];
+        var secondVector = history.GetSubarray(1);
+        var column = new Series<double>("history", history);
+        #endregion arrays
+
+        last.ShouldBe(6);
+        secondRow.Shape.ShouldBe([1, 3]);
+        secondVector.ShouldBe(new NDArray<double>([4, 5, 6]));
+        column.Count.ShouldBe(2);
     }
 
     [Fact]
@@ -36,7 +101,7 @@ public sealed class DataDocumentationSpecs
         try
         {
             #region csv-split
-            var table = DataFrame.ReadCsv(path, dataTypes: [typeof(double), typeof(double), typeof(double)]);
+            var table = DataFrame.ReadCsv(path, dataTypes: [DType.Float64, DType.Float64, DType.Float64]);
 
             // The first 80 percent of the rows train the model, the rest test it.
             var trainingRows = table.RowCount * 8 / 10;
@@ -46,7 +111,7 @@ public sealed class DataDocumentationSpecs
             RegressionData SelectRows(Range rows)
             {
                 var columns = table.Columns.Cast<Series<double>>()
-                    .Select(column => new Series<double>(column.Name, column.Values[rows].ToArray()))
+                    .Select(column => new Series<double>(column.Name, column.Data[rows]))
                     .ToList();
 
                 return new RegressionData(
@@ -57,14 +122,14 @@ public sealed class DataDocumentationSpecs
 
             trainingData.RowCount.ShouldBe(4);
             trainingData.Inputs.Columns.Select(column => column.Name).ShouldBe(["x0", "x1"]);
-            testData.Inputs.Get<double>("x1").Values.ToArray().ShouldBe([10.0]);
-            testData.Target.Values.ToArray().ShouldBe([29.0]);
+            testData.Inputs.Get<double>("x1").GetValues().ToArray().ShouldBe([10.0]);
+            testData.Target.GetValues().ToArray().ShouldBe([29.0]);
 
             // Without data types, whole numbers become an int column.
-            DataFrame.ReadCsv(path)["x0"].DataType.ShouldBe(typeof(int));
+            DataFrame.ReadCsv(path)["x0"].DType.ShouldBe(DType.Int32);
 
             File.WriteAllLines(path, ["x0;target", "1,5;2,25"]);
-            DataFrame.ReadCsv(path, delimiter: ';', culture: new CultureInfo("de-DE")).Get<double>("target").Values.ToArray().ShouldBe([2.25]);
+            DataFrame.ReadCsv(path, delimiter: ';', culture: new CultureInfo("de-DE"))["target"].GetValue(0).ShouldBe(2.25);
         }
         finally
         {
@@ -230,6 +295,6 @@ public sealed class DataDocumentationSpecs
         var testPredictions = scaled.Predict(testInputs);
         #endregion scaled-regressor
 
-        testPredictions.Values.ToArray().ShouldBe([5.0], tolerance: 1e-12);
+        testPredictions.GetValues().ToArray().ShouldBe([5.0], tolerance: 1e-12);
     }
 }

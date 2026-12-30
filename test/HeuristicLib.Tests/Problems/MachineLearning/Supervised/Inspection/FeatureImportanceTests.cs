@@ -59,8 +59,8 @@ public sealed class FeatureImportanceTests
 
         result.Features[0].MeanImportance.ShouldBe(5.0, tolerance: 1e-12);
         result.Features[1].MeanImportance.ShouldBe(1.25, tolerance: 1e-12);
-        data.Inputs.Get<double>("x1").Values.ToArray().ShouldBe([0.0, 1.0, 2.0, 3.0]);
-        data.Inputs.Get<double>("x2").Values.ToArray().ShouldBe([3.0, 2.0, 1.0, 0.0]);
+        data.Inputs.Get<double>("x1").GetValues().ToArray().ShouldBe([0.0, 1.0, 2.0, 3.0]);
+        data.Inputs.Get<double>("x2").GetValues().ToArray().ShouldBe([3.0, 2.0, 1.0, 0.0]);
     }
 
     [Fact]
@@ -152,6 +152,37 @@ public sealed class FeatureImportanceTests
     }
 
     [Fact]
+    public void Perturbation_PerturbsOnlyFeaturesWithOneNumberPerRow()
+    {
+        var (_, scalarData) = CreateRegressionFixture();
+        var spectrum = Series.FromRows("spectrum", [[0.0], [1.0], [2.0], [3.0]]);
+        var data = new RegressionData(new DataFrame([spectrum, .. scalarData.Inputs.Columns]), scalarData.Target);
+        var predictor = new CountingRegressor(new WeightedSumRegressor());
+
+        var random = RandomNumberGenerator.Create(42);
+
+        Should.Throw<ArgumentException>(() => FeatureImportance.Permutation(predictor, data, random, featureNames: ["x1", "spectrum"]))
+            .Message.ShouldContain("'spectrum'");
+        predictor.PredictionCount.ShouldBe(0);
+
+        var result = FeatureImportance.Permutation(predictor, data, random);
+        result.Features.Select(feature => feature.FeatureName).ShouldBe(["x1", "x2"]);
+    }
+
+    [Fact]
+    public void Perturbation_RejectsATargetWithAnArrayPerRowBeforePredicting()
+    {
+        var target = Series.FromRows("target", [[3.0], [4.0], [5.0], [6.0]]);
+        var data = new TestSupervisedData<double>(CreateRegressionFixture().Data.Inputs, target);
+        var random = RandomNumberGenerator.Create(42);
+        var predictor = new CountingRegressor(new WeightedSumRegressor());
+
+        Should.Throw<InvalidOperationException>(() => FeatureImportance.Permutation(predictor, data, random, Metrics.MSE))
+            .Message.ShouldContain("'target'");
+        predictor.PredictionCount.ShouldBe(0);
+    }
+
+    [Fact]
     public void Perturbation_RejectsInvalidRequests()
     {
         var (predictor, data) = CreateRegressionFixture();
@@ -237,8 +268,8 @@ public sealed class FeatureImportanceTests
             if (destination.Length != inputs.RowCount)
                 throw new ArgumentException("Destination length must match the input row count.", nameof(destination));
 
-            var x1 = inputs.Get<double>("x1").Values.Span;
-            var x2 = inputs.Get<double>("x2").Values.Span;
+            var x1 = inputs.Get<double>("x1").GetValues().Span;
+            var x2 = inputs.Get<double>("x2").GetValues().Span;
             for (var i = 0; i < destination.Length; i++)
                 destination[i] = 2.0 * x1[i] + x2[i];
         }
@@ -282,7 +313,7 @@ public sealed class FeatureImportanceTests
             if (destination.Length != inputs.RowCount)
                 throw new ArgumentException("Destination length must match the input row count.", nameof(destination));
 
-            var values = inputs.Get<double>("x").Values.Span;
+            var values = inputs.Get<double>("x").GetValues().Span;
             for (var i = 0; i < destination.Length; i++)
                 destination[i] = values[i] >= 1.5 ? 1 : 0;
         }

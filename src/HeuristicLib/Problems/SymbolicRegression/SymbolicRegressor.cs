@@ -30,7 +30,7 @@ public sealed class SymbolicRegressor : IRegressor
         if (destination.Length != inputs.RowCount)
             throw new ArgumentException($"Destination must contain exactly {inputs.RowCount} values but contains {destination.Length}.", nameof(destination));
 
-        ExpressionInterpreter.Interpret(CompiledExpression, inputs, destination);
+        ExpressionInterpreter.Interpret(CompiledExpression, inputs, destination, nameof(inputs));
     }
 }
 

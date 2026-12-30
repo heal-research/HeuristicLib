@@ -102,8 +102,11 @@ public sealed record NumericParameterFittingRefiner
         // Fitting reads a variable only in an expression that also holds a number to fit.
         if (MaximumIterations > 0 && context.SearchSpace is ExpressionTreeSearchSpace searchSpace && CombinesVariableAndFittableNumber(searchSpace))
         {
-            foreach (var variable in searchSpace.Symbols.OfType<VariableSymbol>().SelectMany(symbol => symbol.Variables).Distinct(StringComparer.Ordinal))
-                context.Require(FittingData.Inputs.TryGet<double>(variable, out _), FittingDataParameter, $"must supply the search space's variable '{variable}' as a double series");
+            var mismatches = searchSpace.VariableSchema.FindMismatches(FittingData.Inputs);
+            context.Require(
+                mismatches.IsEmpty,
+                FittingDataParameter,
+                $"must supply the variables of the search space. {string.Join(" ", mismatches)}");
         }
     }
 
@@ -133,9 +136,10 @@ public sealed record NumericParameterFittingRefiner
         // A solve that does not converge failed for this candidate alone, so it is left as it was. An undifferentiable
         // operation or an unbound variable follows from the search space and the data, so every affected candidate
         // fails the same way and reporting it once is what keeps a misconfigured run from looking like an unlucky one.
-        return failure is NumericParameterFittingFailure.NumericalOptimization
-            ? candidate
-            : throw NumericParameterFitter.CreateException(failure, nameof(problem));
+        if (failure is NumericParameterFittingFailure.NumericalOptimization)
+            return candidate;
+
+        throw NumericParameterFitter.CreateException(failure, FittingData is null ? nameof(problem) : nameof(FittingData));
     }
 
     /// <summary>Fits every expression as <see cref="RefineCandidate"/> does.</summary>

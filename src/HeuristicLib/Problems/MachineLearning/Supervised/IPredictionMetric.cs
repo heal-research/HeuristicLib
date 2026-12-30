@@ -18,7 +18,7 @@ public static class PredictionMetricExtensions
     {
         public double Evaluate(Series<T> predictedValues, Series<T> targetValues)
         {
-            return metric.Evaluate(predictedValues.Values.Span, targetValues.Values.Span);
+            return metric.Evaluate(predictedValues.GetValues().Span, targetValues.GetValues().Span);
         }
     }
 }

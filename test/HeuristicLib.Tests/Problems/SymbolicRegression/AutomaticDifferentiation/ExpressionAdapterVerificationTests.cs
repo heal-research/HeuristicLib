@@ -107,9 +107,8 @@ public sealed class ExpressionAdapterVerificationTests
             _ => throw new ArgumentOutOfRangeException(nameof(operation))
         };
         var differentiableExpression = CompileSuccessfully(expression);
-        differentiableExpression.TryCreateExecution(dataFrame, out var execution, out var bindingFailure).ShouldBeTrue();
+        differentiableExpression.TryCreateExecution(dataFrame, out var execution).ShouldBeTrue();
         execution.ShouldNotBeNull();
-        bindingFailure.ShouldBeNull();
         var actual = new double[dataFrame.RowCount];
 
         using (execution)
@@ -130,9 +129,8 @@ public sealed class ExpressionAdapterVerificationTests
         double[] x = [-1.0, -0.25, 0.5, 1.0];
         var dataFrame = new DataFrame([Series<double>.FromOwnedArray("x", x)]);
         var differentiableExpression = CompileSuccessfully(expression);
-        differentiableExpression.TryCreateExecution(dataFrame, out var execution, out var bindingFailure).ShouldBeTrue();
+        differentiableExpression.TryCreateExecution(dataFrame, out var execution).ShouldBeTrue();
         execution.ShouldNotBeNull();
-        bindingFailure.ShouldBeNull();
         var parameters = differentiableExpression.CreateInitialParameterValues();
         var outputs = new double[dataFrame.RowCount];
         var jacobian = new double[parameters.Length * dataFrame.RowCount];

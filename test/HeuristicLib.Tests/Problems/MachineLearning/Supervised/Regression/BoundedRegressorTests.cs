@@ -33,7 +33,7 @@ public sealed class BoundedRegressorTests
         regressor.Regressor.ShouldBeSameAs(inner);
         regressor.PredictionName.ShouldBe("prediction");
         prediction.Name.ShouldBe("prediction");
-        prediction.Values.ToArray().ShouldBe([0.0, 0.5, 1.0]);
+        prediction.GetValues().ToArray().ShouldBe([0.0, 0.5, 1.0]);
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class BoundedRegressorTests
 
         public Series<double> Predict(DataFrame inputs)
         {
-            return new Series<double>(PredictionName, inputs.Get<double>(variableName).Values.ToArray());
+            return new Series<double>(PredictionName, inputs.Get<double>(variableName).GetValues().ToArray());
         }
 
         public void Predict(DataFrame inputs, Span<double> destination)
@@ -113,7 +113,7 @@ public sealed class BoundedRegressorTests
             if (destination.Length != inputs.RowCount)
                 throw new ArgumentException("Destination length must match the input row count.", nameof(destination));
 
-            inputs.Get<double>(variableName).Values.Span.CopyTo(destination);
+            inputs.Get<double>(variableName).GetValues().Span.CopyTo(destination);
         }
     }
 }

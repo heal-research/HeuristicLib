@@ -41,11 +41,11 @@ public sealed class SymbolicRegressionVerticalSliceScenario(ITestOutputHelper ou
         var best = finalState.Population.EvaluatedCandidates
             .OrderBy(solution => solution.ObjectiveVector[0])
             .First();
-        var baseline = CalculateConstantMeanBaseline(data.Target.Values.Span);
+        var baseline = CalculateConstantMeanBaseline(data.Target.GetValues().Span);
         var compiled = best.Candidate.Compile(optimize: true);
         var firstPredictions = ExpressionInterpreter.Interpret(compiled, data.Inputs);
         var repeatedPredictions = ExpressionInterpreter.Interpret(compiled, data.Inputs);
-        var retainedCompiledScore = Metrics.RMSE.Evaluate(firstPredictions, data.Target.Values.Span);
+        var retainedCompiledScore = Metrics.RMSE.Evaluate(firstPredictions, data.Target.GetValues().Span);
 
         finalState.Population.EvaluatedCandidates.Count.ShouldBe(80);
         finalState.Population.EvaluatedCandidates.All(candidate => searchSpace.Contains(candidate.Candidate)).ShouldBeTrue();

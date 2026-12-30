@@ -47,6 +47,52 @@ public sealed class DataFrameTests
     }
 
     [Fact]
+    public void ArrayColumns_KeepTheirShapeBesideScalarColumns()
+    {
+        var data = new DataFrame(
+        [
+            new Series<double>("temperature", [20.0, 21.0]),
+            Series.FromRows("spectrum", [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+        ]);
+
+        data.RowCount.ShouldBe(2);
+        data.GetArray<double>("spectrum")[1, 0].ShouldBe(4);
+        data.TryGetArray<double>("spectrum", out var spectrum).ShouldBeTrue();
+        spectrum[0, 2].ShouldBe(3);
+    }
+
+    [Fact]
+    public void ArrayLookup_ReportsMissingAndMismatchedColumns()
+    {
+        var data = new DataFrame([Series.FromRows("spectrum", [[1.0, 2.0]])]);
+
+        Should.Throw<KeyNotFoundException>(() => { data.GetArray<double>("missing"); });
+        Should.Throw<InvalidOperationException>(() => { data.GetArray<int>("spectrum"); })
+            .Message.ShouldBe("Series 'spectrum' has elements of type Float64, not Int32.");
+        data.TryGetArray<double>("missing", out _).ShouldBeFalse();
+        data.TryGetArray<int>("spectrum", out _).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(5)]
+    public void Constructor_WithARowCount_HasNoColumns(int rowCount)
+    {
+        var data = new DataFrame(rowCount);
+
+        data.RowCount.ShouldBe(rowCount);
+        data.Columns.ShouldBeEmpty();
+        data.TryGet("x", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Constructor_WithANegativeRowCount_Throws()
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => new DataFrame(-1));
+    }
+
+    [Fact]
     public void Constructor_RejectsDifferentSeriesLengths()
     {
         Should.Throw<ArgumentException>(() =>
@@ -77,8 +123,17 @@ public sealed class DataFrameTests
                 { 2.0, 4.0 }
             });
 
-        data.Get<double>("x0").Values.ToArray().ShouldBe([1.0, 2.0]);
-        data.Get<double>("x1").Values.ToArray().ShouldBe([3.0, 4.0]);
+        data.Get<double>("x0").GetValues().ToArray().ShouldBe([1.0, 2.0]);
+        data.Get<double>("x1").GetValues().ToArray().ShouldBe([3.0, 4.0]);
+    }
+
+    [Fact]
+    public void FromMatrix_WithoutColumns_KeepsTheNumberOfRows()
+    {
+        var data = DataFrame.FromMatrix([], new double[3, 0]);
+
+        data.RowCount.ShouldBe(3);
+        data.ColumnCount.ShouldBe(0);
     }
 
     [Fact]
@@ -101,10 +156,10 @@ public sealed class DataFrameTests
         var data = DataFrame.ReadCsv(csv.Path);
 
         data.RowCount.ShouldBe(2);
-        data.Get<double>("value").Values.ToArray().ShouldBe([1.5, 2.25]);
-        data.Get<int>("count").Values.ToArray().ShouldBe([1, 2]);
-        data.Get<string>("label").Values.ToArray().ShouldBe(["first, value", "second"]);
-        data.Get<bool>("enabled").Values.ToArray().ShouldBe([true, false]);
+        data.Get<double>("value").GetValues().ToArray().ShouldBe([1.5, 2.25]);
+        data.Get<int>("count").GetValues().ToArray().ShouldBe([1, 2]);
+        data.Get<string>("label").GetValues().ToArray().ShouldBe(["first, value", "second"]);
+        data.Get<bool>("enabled").GetValues().ToArray().ShouldBe([true, false]);
     }
 
     [Fact]
@@ -120,11 +175,11 @@ public sealed class DataFrameTests
         var data = DataFrame.ReadCsv(
             csv.Path,
             delimiter: ';',
-            dataTypes: [typeof(double), typeof(long)],
+            dataTypes: [DType.Float64, DType.Int64],
             culture: CultureInfo.GetCultureInfo("de-AT"));
 
-        data.Get<double>("value").Values.ToArray().ShouldBe([1.5, 2.75]);
-        data.Get<long>("group").Values.ToArray().ShouldBe([1L, 2L]);
+        data.Get<double>("value").GetValues().ToArray().ShouldBe([1.5, 2.75]);
+        data.Get<long>("group").GetValues().ToArray().ShouldBe([1L, 2L]);
     }
 
     // Under the invariant culture a comma separates thousands, so a decimal comma must not silently vanish: 1,5 is not 15.
@@ -147,7 +202,7 @@ public sealed class DataFrameTests
 
         var data = DataFrame.ReadCsv(csv.Path, delimiter: ';', culture: CultureInfo.GetCultureInfo(culture));
 
-        data.Get<string>("value").Values.ToArray().ShouldBe([first, second]);
+        data.Get<string>("value").GetValues().ToArray().ShouldBe([first, second]);
     }
 
     [Theory]
@@ -166,22 +221,22 @@ public sealed class DataFrameTests
 
         var data = DataFrame.ReadCsv(csv.Path, delimiter: ';', culture: CultureInfo.GetCultureInfo(culture));
 
-        data.Get<DateTime>("value").Values.ToArray().ShouldBe([
+        data.Get<DateTime>("value").GetValues().ToArray().ShouldBe([
             new DateTime(2026, 12, 24, 0, 0, 0, DateTimeKind.Unspecified),
             new DateTime(2025, 2, 1, 0, 0, 0, DateTimeKind.Unspecified)
         ]);
     }
 
     [Theory]
-    [InlineData(typeof(float))]
-    [InlineData(typeof(double))]
-    [InlineData(typeof(decimal))]
-    public void ReadCsv_RejectsThousandsSeparatorsInARequestedNumericColumn(Type dataType)
+    [InlineData(DType.Float32)]
+    [InlineData(DType.Float64)]
+    [InlineData(DType.Decimal)]
+    public void ReadCsv_RejectsThousandsSeparatorsInARequestedNumericColumn(DType dataType)
     {
         using var csv = new TemporaryCsvFile("value\n1.5\n1,5\n");
 
         Should.Throw<FormatException>(() => DataFrame.ReadCsv(csv.Path, delimiter: ';', dataTypes: [dataType]))
-            .Message.ShouldBe($"Value '1,5' in column 'value' at data row 1 cannot be parsed as {dataType.Name}.");
+            .Message.ShouldBe($"Value '1,5' in column 'value' at data row 1 cannot be parsed as {dataType}.");
     }
 
     [Fact]
@@ -196,11 +251,11 @@ public sealed class DataFrameTests
         var data = DataFrame.ReadCsv(
             csv.Path,
             hasHeader: false,
-            dataTypes: [typeof(double), typeof(string)]);
+            dataTypes: [DType.Float64, DType.String]);
 
         data.Columns.Select(x => x.Name).ShouldBe(["Column0", "Column1"]);
-        data.Get<double>("Column0").Values.ToArray().ShouldBe([1.0, 2.0]);
-        data.Get<string>("Column1").Values.ToArray().ShouldBe(["alpha", "beta"]);
+        data.Get<double>("Column0").GetValues().ToArray().ShouldBe([1.0, 2.0]);
+        data.Get<string>("Column1").GetValues().ToArray().ShouldBe(["alpha", "beta"]);
     }
 
     [Fact]
@@ -212,7 +267,7 @@ public sealed class DataFrameTests
 
         data.RowCount.ShouldBe(0);
         data.Columns.Select(x => x.Name).ShouldBe(["x", "y"]);
-        data.Get<string>("x").Values.ToArray().ShouldBeEmpty();
+        data.Get<string>("x").GetValues().ToArray().ShouldBeEmpty();
     }
 
     [Fact]
@@ -231,8 +286,8 @@ public sealed class DataFrameTests
 
         var data = DataFrame.ReadCsv(csv.Path);
 
-        data.Get<int>("x").Values.ToArray().ShouldBe([1, 3]);
-        data.Get<int>("y").Values.ToArray().ShouldBe([2, 4]);
+        data.Get<int>("x").GetValues().ToArray().ShouldBe([1, 3]);
+        data.Get<int>("y").GetValues().ToArray().ShouldBe([2, 4]);
     }
 
     [Theory]
@@ -256,9 +311,9 @@ public sealed class DataFrameTests
             """);
 
         Should.Throw<ArgumentException>(() =>
-            DataFrame.ReadCsv(csv.Path, dataTypes: [typeof(double)]));
+            DataFrame.ReadCsv(csv.Path, dataTypes: [DType.Float64]));
         Should.Throw<FormatException>(() =>
-            DataFrame.ReadCsv(csv.Path, dataTypes: [typeof(double), typeof(double)]));
+            DataFrame.ReadCsv(csv.Path, dataTypes: [DType.Float64, DType.Float64]));
     }
 
     [Fact]
@@ -270,10 +325,10 @@ public sealed class DataFrameTests
             text
             """);
 
-        Should.Throw<NotSupportedException>(() =>
-            DataFrame.ReadCsv(csv.Path, dataTypes: [typeof(Guid)]));
+        Should.Throw<ArgumentOutOfRangeException>(() =>
+            DataFrame.ReadCsv(csv.Path, dataTypes: [(DType)99])).ParamName.ShouldBe("dataTypes");
         Should.Throw<FormatException>(() =>
-            DataFrame.ReadCsv(csv.Path, dataTypes: [typeof(double)]));
+            DataFrame.ReadCsv(csv.Path, dataTypes: [DType.Float64]));
     }
 
     // One value per column needs the wider type: the first integer beyond the int range, a fraction in an integer
@@ -290,10 +345,14 @@ public sealed class DataFrameTests
 
         var data = DataFrame.ReadCsv(csv.Path);
 
-        data.Get<long>("id").Values.ToArray().ShouldBe([1L, 2147483648L]);
-        data.Get<double>("ratio").Values.ToArray().ShouldBe([1.0, 0.5]);
-        data.Get<DateTime>("day").Values.ToArray().ShouldBe([new DateTime(2024, 2, 29, 0, 0, 0, DateTimeKind.Unspecified), new DateTime(2024, 3, 1, 0, 0, 0, DateTimeKind.Unspecified)]);
-        data.Get<string>("mixed").Values.ToArray().ShouldBe(["2024-02-29", "unknown"]);
+        data.Get<long>("id").GetValues().ToArray().ShouldBe([1L, 2147483648L]);
+        data.Get<double>("ratio").GetValues().ToArray().ShouldBe([1.0, 0.5]);
+        data.Get<DateTime>("day").GetValues().ToArray().ShouldBe(
+        [
+            new DateTime(2024, 2, 29, 0, 0, 0, DateTimeKind.Unspecified),
+            new DateTime(2024, 3, 1, 0, 0, 0, DateTimeKind.Unspecified)
+        ]);
+        data.Get<string>("mixed").GetValues().ToArray().ShouldBe(["2024-02-29", "unknown"]);
     }
 
     [Fact]
@@ -301,21 +360,28 @@ public sealed class DataFrameTests
     {
         using var csv = new TemporaryCsvFile(
             """
-            text,flag,count,id,single,price,day
-            1,true,2,3,0.5,0.1,2024-02-29
+            text,flag,count,id,single,price,day,ratio
+            1,true,2,3,0.5,0.1,2024-02-29,3
             """);
 
-        var data = DataFrame.ReadCsv(
-            csv.Path,
-            dataTypes: [typeof(string), typeof(bool), typeof(int), typeof(long), typeof(float), typeof(decimal), typeof(DateTime)]);
+        DType[] dataTypes =
+        [
+            DType.String, DType.Boolean, DType.Int32, DType.Int64, DType.Float32, DType.Decimal, DType.DateTime, DType.Float64
+        ];
+        dataTypes.ShouldBe(Enum.GetValues<DType>(), ignoreOrder: true);
 
-        data.Get<string>("text").Values.ToArray().ShouldBe(["1"]);
-        data.Get<bool>("flag").Values.ToArray().ShouldBe([true]);
-        data.Get<int>("count").Values.ToArray().ShouldBe([2]);
-        data.Get<long>("id").Values.ToArray().ShouldBe([3L]);
-        data.Get<float>("single").Values.ToArray().ShouldBe([0.5f]);
-        data.Get<decimal>("price").Values.ToArray().ShouldBe([0.1m]);
-        data.Get<DateTime>("day").Values.ToArray().ShouldBe([new DateTime(2024, 2, 29, 0, 0, 0, DateTimeKind.Unspecified)]);
+        var data = DataFrame.ReadCsv(csv.Path, dataTypes: dataTypes);
+
+        data.Schema.Columns.Select(column => column.DType).ShouldBe(dataTypes);
+
+        data.Get<string>("text").GetValues().ToArray().ShouldBe(["1"]);
+        data.Get<bool>("flag").GetValues().ToArray().ShouldBe([true]);
+        data.Get<int>("count").GetValues().ToArray().ShouldBe([2]);
+        data.Get<long>("id").GetValues().ToArray().ShouldBe([3L]);
+        data.Get<float>("single").GetValues().ToArray().ShouldBe([0.5f]);
+        data.Get<decimal>("price").GetValues().ToArray().ShouldBe([0.1m]);
+        data.Get<DateTime>("day").GetValues().ToArray().ShouldBe([new DateTime(2024, 2, 29, 0, 0, 0, DateTimeKind.Unspecified)]);
+        data.Get<double>("ratio").GetValues().ToArray().ShouldBe([3.0]);
     }
 
     private sealed class TemporaryCsvFile : IDisposable

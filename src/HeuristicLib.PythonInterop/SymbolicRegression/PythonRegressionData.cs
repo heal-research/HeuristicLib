@@ -37,7 +37,7 @@ internal static class PythonRegressionData
         for (var columnIndex = 0; columnIndex < frame.ColumnCount - 1; columnIndex++)
         {
             var input = ToDoubleSeries(frame[columnIndex], trainingRowCount);
-            if (!IsConstant(input.Values.Span))
+            if (!IsConstant(input.GetValues().Span))
                 inputs.Add(input);
         }
 
@@ -51,13 +51,13 @@ internal static class PythonRegressionData
     {
         var values = series switch
         {
-            Series<double> doubles => doubles.Values.Span[..count].ToArray(),
-            Series<float> singles => Convert(singles.Values.Span[..count]),
-            Series<int> integers => Convert(integers.Values.Span[..count]),
-            Series<long> integers => Convert(integers.Values.Span[..count]),
-            Series<decimal> decimals => Convert(decimals.Values.Span[..count]),
+            Series<double> doubles => doubles.GetValues().Span[..count].ToArray(),
+            Series<float> singles => Convert(singles.GetValues().Span[..count]),
+            Series<int> integers => Convert(integers.GetValues().Span[..count]),
+            Series<long> integers => Convert(integers.GetValues().Span[..count]),
+            Series<decimal> decimals => Convert(decimals.GetValues().Span[..count]),
             _ => throw new InvalidDataException(
-                $"Regression column '{series.Name}' has unsupported type {series.DataType.Name}.")
+                $"Regression column '{series.Name}' has unsupported type {series.DType}.")
         };
 
         return Series<double>.FromOwnedArray(series.Name, values);

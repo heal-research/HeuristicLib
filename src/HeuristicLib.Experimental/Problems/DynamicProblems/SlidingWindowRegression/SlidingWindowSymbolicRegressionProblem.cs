@@ -56,17 +56,22 @@ public class SlidingWindowSymbolicRegressionProblem
 
         var inputColumns = source.Inputs.Columns
             .OfType<Series<double>>()
+            .Where(series => series.IsScalar)
             .Select(series => SelectRows(series, rows))
             .ToArray();
         var target = SelectRows(source.Target, rows);
 
-        var windowData = new RegressionData(new DataFrame(inputColumns), target);
+        // Without columns, the data frame cannot take the number of rows from them.
+        var inputs = inputColumns.Length > 0
+            ? new DataFrame(inputColumns)
+            : new DataFrame(rows.Length);
+        var windowData = new RegressionData(inputs, target);
         windowProblem = new SymbolicRegressionProblem(windowData, innerProblem.PredictionMetrics, innerProblem.ExpressionMetrics, innerProblem.SearchSpace, innerProblem.UseLinearScaling, innerProblem.Objective.TotalOrderComparer);
     }
 
     private static Series<double> SelectRows(Series<double> source, IReadOnlyList<int> rows)
     {
-        var sourceValues = source.Values.Span;
+        var sourceValues = source.GetValues().Span;
         var selectedValues = new double[rows.Count];
         for (var i = 0; i < rows.Count; i++)
             selectedValues[i] = sourceValues[rows[i]];

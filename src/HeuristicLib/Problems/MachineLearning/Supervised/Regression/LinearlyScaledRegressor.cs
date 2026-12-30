@@ -16,7 +16,7 @@ public sealed class LinearlyScaledRegressor : IRegressor
     {
         var predictions = new double[data.RowCount];
         regressor.Predict(data.Inputs, predictions);
-        var parameters = LinearScaling.Fit(predictions, data.Target.Values.Span);
+        var parameters = LinearScaling.Fit(predictions, data.Target.GetValues().Span);
         return new LinearlyScaledRegressor(regressor, parameters);
     }
 

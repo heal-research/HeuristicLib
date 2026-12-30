@@ -27,8 +27,8 @@ internal static class NumericParameterFitter
     internal static Exception CreateException(NumericParameterFittingFailure failure, string dataParameterName) => failure switch
     {
         NumericParameterFittingFailure.Compilation(var compilation) => new NotSupportedException($"Expression symbol '{compilation.Symbol.Name}' emitted unsupported operation '{compilation.UnsupportedOperation}' during numeric parameter fitting."),
-        NumericParameterFittingFailure.VariableBinding({ Reason: VariableBindingFailureReason.Missing } binding) => new ArgumentException($"Regression data does not contain the expression variable '{binding.VariableName}'.", dataParameterName),
-        NumericParameterFittingFailure.VariableBinding({ Reason: VariableBindingFailureReason.IncompatibleType } binding) => new ArgumentException($"Regression data variable '{binding.VariableName}' is not a double series.", dataParameterName),
+        NumericParameterFittingFailure.InputMismatch(var mismatches) =>
+            new ArgumentException(string.Join(" ", mismatches), dataParameterName),
         NumericParameterFittingFailure.NumericalOptimization(var numericalOptimization) => new InvalidOperationException($"Numeric parameter fitting failed: {numericalOptimization.Message}"),
         _ => new InvalidOperationException($"Unsupported numeric parameter fitting failure: {failure.GetType().Name}.")
     };
@@ -67,17 +67,19 @@ internal static class NumericParameterFitter
             return true;
         }
 
-        if (!differentiableExpression.TryCreateExecution(data.Inputs, out var execution, out var bindingFailure))
+        if (!differentiableExpression.TryCreateExecution(data.Inputs, out var execution))
         {
             fittedExpression = null;
-            failure = new NumericParameterFittingFailure.VariableBinding(bindingFailure);
+            failure = new NumericParameterFittingFailure.InputMismatch(differentiableExpression.RequiredInputs.FindMismatches(data.Inputs));
             return false;
         }
 
         using (execution)
         {
             var initialParameters = differentiableExpression.CreateInitialParameterValues();
-            if (!LevenbergMarquardt.TryMinimize(execution, initialParameters, data.Target.Values.Span, maximumIterations, out var result, out var optimizationFailure, cancellationToken))
+            var targets = data.Target.GetValues().Span;
+            if (!LevenbergMarquardt.TryMinimize(
+                execution, initialParameters, targets, maximumIterations, out var result, out var optimizationFailure, cancellationToken))
             {
                 fittedExpression = null;
                 failure = new NumericParameterFittingFailure.NumericalOptimization(optimizationFailure);
@@ -102,6 +104,6 @@ internal static class NumericParameterFitter
 internal abstract record NumericParameterFittingFailure
 {
     internal sealed record Compilation(ExpressionCompilationFailure Failure) : NumericParameterFittingFailure;
-    internal sealed record VariableBinding(VariableBindingFailure Failure) : NumericParameterFittingFailure;
+    internal sealed record InputMismatch(ValueArray<string> Mismatches) : NumericParameterFittingFailure;
     internal sealed record NumericalOptimization(LevenbergMarquardtFailure Failure) : NumericParameterFittingFailure;
 }

@@ -70,6 +70,35 @@ public class SlidingWindowRegressionTests
     }
 
     [Fact]
+    public void WindowRows_LeaveOutAnArrayColumn()
+    {
+        var data = CreateData();
+        var spy = new SpyMetric();
+        var spectrum = new Series<double>("spectrum", new NDArray<double>([10, 1], new double[10]));
+        var withSpectrum = new RegressionData(new DataFrame([.. data.Inputs.Columns, spectrum]), data.Target);
+        var inner = new SymbolicRegressionProblem(withSpectrum, spy, CreateSearchSpace());
+        var problem = new SlidingWindowSymbolicRegressionProblem(inner, 1, 4, 3);
+
+        _ = problem.Evaluate([MakeVariableTree(problem.SearchSpace, "x1")], TestRandoms.NoRandom, TestContext.Current.CancellationToken);
+
+        spy.LastPredictions[0].ShouldBe([4.0, 7.0, 10.0, 13.0]);
+    }
+
+    [Fact]
+    public void WindowRows_WithoutColumns_KeepTheirTargets()
+    {
+        var spy = new SpyMetric();
+        var searchSpace = new ExpressionTreeSearchSpace(1, 1, operations: [], variables: [], constants: [Symbols.Constant(5.0)]);
+        var inner = new SymbolicRegressionProblem(new RegressionData(new DataFrame(rowCount: 10), CreateData().Target), spy, searchSpace);
+        var problem = new SlidingWindowSymbolicRegressionProblem(inner, 2, 3, 1);
+
+        _ = problem.Evaluate([ExpressionDraft.Constant(5.0).Build()], TestRandoms.NoRandom, TestContext.Current.CancellationToken);
+
+        spy.LastPredictions[0].ShouldBe([5.0, 5.0, 5.0]);
+        spy.LastTargets[0].ShouldBe([9.0, 12.0, 15.0]);
+    }
+
+    [Fact]
     public void Update_AdvancesWindow_ByStepSize()
     {
         var data = CreateData();

@@ -19,6 +19,17 @@ public sealed class SymbolicRegressionProblemTests
         Should.Throw<ArgumentException>(() => new RegressionData(inputs, target));
     }
 
+    // The target has two elements in both cases, one or two per row.
+    [Theory]
+    [InlineData(2, 1)]
+    [InlineData(1, 2)]
+    public void RegressionData_RejectsATargetWithAnArrayPerRow(int rowCount, int width)
+    {
+        var target = new Series<double>("y", new NDArray<double>([rowCount, width], [1, 2]));
+
+        Should.Throw<ArgumentException>(() => new RegressionData(new DataFrame(rowCount), target)).Message.ShouldContain("'y'");
+    }
+
     [Fact]
     public void RegressionData_PreservesTargetName()
     {
@@ -35,7 +46,7 @@ public sealed class SymbolicRegressionProblemTests
         var target = new Series<double>("target", [1.0, 1.0]);
 
         Metrics.RMSE.Evaluate(predicted, target)
-            .ShouldBe(Metrics.RMSE.Evaluate(predicted.Values.Span, target.Values.Span));
+            .ShouldBe(Metrics.RMSE.Evaluate(predicted.GetValues().Span, target.GetValues().Span));
         Metrics.RMSE.Direction.ShouldBe(ObjectiveDirection.Minimize);
         Metrics.R2.Direction.ShouldBe(ObjectiveDirection.Maximize);
     }
@@ -59,6 +70,60 @@ public sealed class SymbolicRegressionProblemTests
             new Series<double>("y", [1.0]));
 
         Should.Throw<ArgumentException>(() => CreateProblem(data, Metrics.RMSE));
+    }
+
+    [Fact]
+    public void Constructor_RejectsAnArrayColumnOnlyIfTheSearchSpaceUsesIt()
+    {
+        var data = new RegressionData(
+            new DataFrame([new Series<double>("x0", [2.0]), Series.FromRows("spectrum", [[1.0]])]),
+            new Series<double>("y", [2.0]));
+
+        Should.Throw<ArgumentException>(() => CreateProblem(data, Metrics.RMSE, variables: ["x0", "spectrum"]))
+            .Message.ShouldContain("'spectrum'");
+        CreateProblem(data, Metrics.RMSE, variables: ["x0"]).Evaluate(Variable("x0").Build()).ShouldBe(new ObjectiveVector(0.0));
+    }
+
+    [Fact]
+    public void Constructor_NamesEveryUnsuitableColumn()
+    {
+        var data = new RegressionData(
+            new DataFrame([new Series<double>("x0", [2.0]), new Series<int>("count", [1]), Series.FromRows("spectrum", [[1.0]])]),
+            new Series<double>("y", [2.0]));
+
+        var error = Should.Throw<ArgumentException>(
+            () => CreateProblem(data, Metrics.RMSE, variables: ["x0", "count", "missing", "spectrum"]));
+
+        error.ParamName.ShouldBe("trainingData");
+        string[] unsuitable = ["'count'", "'missing'", "'spectrum'"];
+        unsuitable.ShouldAllBe(name => error.Message.Contains(name));
+        error.Message.ShouldNotContain("'x0'");
+    }
+
+    // The tree reads columns that the search space does not contain.
+    [Fact]
+    public void Evaluate_NamesEveryUnsuitableColumnOfAForeignTree()
+    {
+        var data = new RegressionData(
+            new DataFrame([new Series<double>("x0", [2.0]), new Series<int>("count", [1])]),
+            new Series<double>("y", [2.0]));
+        var problem = CreateProblem(data, Metrics.RMSE, variables: ["x0"]);
+
+        var error = Should.Throw<ArgumentException>(() => problem.Evaluate((Variable("count") + Variable("missing")).Build()));
+
+        error.ParamName.ShouldBe("expression");
+        error.Message.ShouldContain("'count'");
+        error.Message.ShouldContain("'missing'");
+    }
+
+    // The mean of 1, 3 and 8 is 4, so the squared errors of the constant 4 are 9, 1 and 16.
+    [Fact]
+    public void Evaluate_ScoresAConstantOnDataWithoutColumns()
+    {
+        var data = new RegressionData(new DataFrame(rowCount: 3), new Series<double>("y", [1.0, 3.0, 8.0]));
+        var problem = CreateProblem(data, Metrics.MSE, variables: []);
+
+        problem.Evaluate(Constant(4.0).Build()).Single().ShouldBe(26.0 / 3.0, 1e-14);
     }
 
     [Fact]

@@ -81,7 +81,7 @@ public sealed class FeatureImportancePrecisionTests
 
         public void Predict(DataFrame inputs, Span<double> destination)
         {
-            inputs.Get<double>("x").Values.Span.CopyTo(destination);
+            inputs.Get<double>("x").GetValues().Span.CopyTo(destination);
         }
     }
 }

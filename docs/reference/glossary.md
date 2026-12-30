@@ -527,6 +527,30 @@ Do not use problem instance to mean an ordinary programming-language object inst
 
 See [Problem](#problem).
 
+### Array shape
+
+An array shape lists the dimensions of an array, such as `[12, 8]` for a matrix with twelve rows and eight columns. No dimension has a special meaning. The number of dimensions is the rank. The shape `[]` belongs to a scalar, a single element. It differs from `[1]`, a vector with one element.
+
+`NDArray<T>` is an array of any shape. It stores data of any element type and has no arithmetic. `RealMatrix` is a matrix for linear algebra. `RealVector`, `IntegerVector` and `BoolVector` are vectors with arithmetic that also serve as candidates. None of them is a kind of `NDArray<T>`.
+
+Related terms:
+
+- `Value shape`: the array shape of the value that a column holds in one row, without the number of rows. A column with 100 rows and the value shape `[64]` stores an array of shape `[100, 64]`. A column with the value shape `[]` is called scalar.
+
+See [Data and machine learning](/guide/domains/data-and-machine-learning#store-a-vector-or-matrix-per-row).
+
+### Data schema
+
+A data schema lists the columns of a table with their names, element types and value shapes, but without values or the number of rows. It describes what a table contains or what a model needs. A table matches a schema if it has every listed column with the same element type and value shape. More columns and another order are allowed.
+
+`DataSchema` holds one `ColumnSchema` for each column.
+
+Related terms:
+
+- `Element type`: the type of a single element of a column, also when each row holds several. `DType` lists the possible element types, such as `Float64` for `double`.
+
+See [Data and machine learning](/guide/domains/data-and-machine-learning#check-that-a-table-fits).
+
 ## Status labels
 
 Glossary entries may identify related terms by status:

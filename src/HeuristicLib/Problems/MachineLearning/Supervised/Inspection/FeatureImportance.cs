@@ -42,12 +42,15 @@ public static class FeatureImportance
         if (data.RowCount == 0)
             throw new ArgumentException("At least one observation is required.", nameof(data));
 
+        // Reading the target first rejects one with an array in each row before the predictor runs.
+        var targetValues = data.Target.GetValues();
+
         var selectedFeatures = new List<(int Index, Series<double> Series)>();
         if (featureNames is null)
         {
             for (var i = 0; i < data.Inputs.ColumnCount; i++)
             {
-                if (data.Inputs[i] is Series<double> series)
+                if (data.Inputs[i] is Series<double> { IsScalar: true } series)
                     selectedFeatures.Add((i, series));
             }
         }
@@ -60,6 +63,13 @@ public static class FeatureImportance
                     throw new ArgumentException($"Feature '{featureName}' is specified more than once.", nameof(featureNames));
 
                 var series = data.Inputs.Get<double>(featureName);
+                if (!series.IsScalar)
+                {
+                    throw new ArgumentException(
+                        $"Feature '{featureName}' must have one number per row, but has an array of shape {series.ValueShape}.",
+                        nameof(featureNames));
+                }
+
                 for (var i = 0; i < data.Inputs.ColumnCount; i++)
                 {
                     if (data.Inputs[i].Name != featureName)
@@ -77,7 +87,7 @@ public static class FeatureImportance
         var baselineMetricValues = new double[metrics.Count];
         for (var metricIndex = 0; metricIndex < metrics.Count; metricIndex++)
         {
-            baselineMetricValues[metricIndex] = metrics[metricIndex].Evaluate(predictions, data.Target.Values.Span);
+            baselineMetricValues[metricIndex] = metrics[metricIndex].Evaluate(predictions, targetValues.Span);
         }
 
         var perturbedMetricValues = new double[metrics.Count][][];
@@ -100,7 +110,7 @@ public static class FeatureImportance
             for (var repetition = 0; repetition < repetitions; repetition++)
             {
                 var perturbedValues = new double[data.RowCount];
-                perturbation.Apply(feature.Series.Values.Span, perturbedValues, random.Fork(featureIndex).Fork(repetition));
+                perturbation.Apply(feature.Series.GetValues().Span, perturbedValues, random.Fork(featureIndex).Fork(repetition));
                 columns[feature.Index] = Series<double>.FromOwnedArray(feature.Series.Name, perturbedValues);
 
                 var perturbedInputs = new DataFrame(columns);
@@ -109,7 +119,7 @@ public static class FeatureImportance
                 for (var metricIndex = 0; metricIndex < metrics.Count; metricIndex++)
                 {
                     var metric = metrics[metricIndex];
-                    var perturbedMetricValue = metric.Evaluate(predictions, data.Target.Values.Span);
+                    var perturbedMetricValue = metric.Evaluate(predictions, targetValues.Span);
                     perturbedMetricValues[metricIndex][featureIndex][repetition] = perturbedMetricValue;
                     importanceValues[metricIndex][featureIndex][repetition] = metric.Direction switch
                     {

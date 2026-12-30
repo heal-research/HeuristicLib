@@ -553,10 +553,10 @@ public sealed class SymbolicExpressionTests
     {
         var expression = Variable("x0").Build();
 
-        Should.Throw<KeyNotFoundException>(() => expression.Evaluate(new DataFrame([])));
-        Should.Throw<KeyNotFoundException>(() =>
-            expression.Evaluate(new DataFrame([Series<double>.FromOwnedArray("x1", [1.0])])));
-        Should.Throw<KeyNotFoundException>(() => expression.EvaluateSingleRow(("x1", 1.0)));
+        Should.Throw<ArgumentException>(() => expression.Evaluate(new DataFrame([]))).Message.ShouldContain("'x0'");
+        Should.Throw<ArgumentException>(() =>
+            expression.Evaluate(new DataFrame([Series<double>.FromOwnedArray("x1", [1.0])]))).Message.ShouldContain("'x0'");
+        Should.Throw<ArgumentException>(() => expression.EvaluateSingleRow(("x1", 1.0))).Message.ShouldContain("'x0'");
         Should.Throw<ArgumentException>(() => expression.EvaluateSingleRow(("x0", 1.0), ("x0", 2.0)));
     }
 
@@ -579,6 +579,84 @@ public sealed class SymbolicExpressionTests
         var data = DataFrame.FromMatrix(["x0", "x1"], new[,] { { 1.0, 3.0 }, { 2.0, 4.0 }, { 3.0, 5.0 } });
 
         CreateLinearExpression().Evaluate(data).ShouldBe([7.0, 10.0, 13.0]);
+    }
+
+    [Fact]
+    public void Evaluate_RejectsAnArrayColumnOnlyIfTheExpressionReadsIt()
+    {
+        var data = new DataFrame([Series.FromRows("spectrum", [[1.0], [2.0]]), new Series<double>("x0", [3.0, 4.0])]);
+        var sum = (Variable("spectrum") + Variable("x0")).Build();
+
+        Should.Throw<ArgumentException>(() => sum.Evaluate(data)).Message.ShouldContain("'spectrum'");
+        Variable("x0").Build().Evaluate(data).ShouldBe([3.0, 4.0]);
+    }
+
+    // The first column fits, so only the check of all columns finds the others.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Evaluate_NamesEveryUnsuitableColumnAndLeavesTheDestinationUnchanged(bool suppliesWorkspace)
+    {
+        var data = new DataFrame(
+        [
+            new Series<double>("x0", [3.0, 4.0]),
+            new Series<int>("count", [1, 2]),
+            Series.FromRows("spectrum", [[1.0], [2.0]])
+        ]);
+        var compiled = (Variable("x0") + Variable("missing") * Variable("count") + Variable("spectrum")).Build().Compile();
+        double[] destination = [7.0, 8.0];
+
+        var error = Should.Throw<ArgumentException>(() =>
+        {
+            if (suppliesWorkspace)
+                compiled.Evaluate(data, destination, new double[100]);
+            else
+                compiled.Evaluate(data, destination);
+        });
+
+        error.ParamName.ShouldBe("data");
+        compiled.RequiredInputs.FindMismatches(data).Count.ShouldBe(3);
+        compiled.RequiredInputs.FindMismatches(data).ShouldAllBe(mismatch => error.Message.Contains(mismatch));
+        destination.ShouldBe([7.0, 8.0]);
+    }
+
+    [Fact]
+    public void AMissingColumn_IsReportedForTheParameterThatLacksIt()
+    {
+        var expression = Variable("x0").Build();
+        var data = new DataFrame(rowCount: 1);
+        var values = new Dictionary<string, double> { ["x1"] = 1.0 };
+
+        ParameterName(() => expression.Evaluate(data)).ShouldBe("data");
+        ParameterName(() => expression.EvaluateSingleRow(("x1", 1.0))).ShouldBe("variableValues");
+        ParameterName(() => expression.EvaluateSingleRow(values)).ShouldBe("variableValues");
+        ParameterName(() => expression.ToRegressor().Predict(data)).ShouldBe("inputs");
+        ParameterName(() => expression.ToRegressor().Predict(data, new double[1])).ShouldBe("inputs");
+
+        static string? ParameterName(Action evaluate) => Should.Throw<ArgumentException>(evaluate).ParamName;
+    }
+
+    [Fact]
+    public void RequiredInputs_ListsEachColumnOnceInTheOrderOfFirstUse()
+    {
+        var compiled = (Variable("b") * Variable("a") + Variable("b") / Variable("c")).Build().Compile();
+
+        compiled.RequiredInputs.ShouldBe(new DataSchema([new("b"), new("a"), new("c")]));
+    }
+
+    [Fact]
+    public void RequiredInputs_OfAFormulaWithoutInputs_AreEmpty()
+    {
+        var compiled = Constant(2.5).Build().Compile();
+
+        compiled.RequiredInputs.ShouldBe(new DataSchema([]));
+        compiled.RequiredInputs.Matches(new DataFrame(rowCount: 3)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Evaluate_RepeatsAConstantForEveryRowOfDataWithoutColumns()
+    {
+        Constant(2.5).Build().Evaluate(new DataFrame(rowCount: 3)).ShouldBe([2.5, 2.5, 2.5]);
     }
 
     [Fact]

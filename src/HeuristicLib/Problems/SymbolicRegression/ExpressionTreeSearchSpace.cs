@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.MachineLearning;
 using HEAL.HeuristicLib.Representations;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
@@ -123,6 +124,15 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
 
     public ValueArray<Symbol> Symbols => sampler.Items;
     public ValueArray<Symbol> TerminalSymbols { get; }
+
+    /// <summary>The columns that the expressions of the search space may read.</summary>
+    internal DataSchema VariableSchema => new(
+    [
+        .. Symbols.OfType<VariableSymbol>()
+            .SelectMany(symbol => symbol.Variables)
+            .Distinct(StringComparer.Ordinal)
+            .Select(name => new ColumnSchema(name))
+    ]);
 
     /// <summary>
     /// Gets the configured selection weights, exactly as supplied, or an empty collection for uniform selection.

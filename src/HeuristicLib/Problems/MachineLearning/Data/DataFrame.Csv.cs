@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
 using CsvHelper;
+using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.MachineLearning;
 
@@ -9,14 +11,16 @@ public sealed partial class DataFrame
 {
     /// <summary>
     /// Reads a delimited text file into a data frame.
-    /// When <paramref name="dataTypes"/> is omitted, each complete column is inferred as <see cref="bool"/>, <see cref="int"/>, <see cref="long"/>, <see cref="double"/>, <see cref="DateTime"/>, or <see cref="string"/>, in that order.
+    /// When <paramref name="dataTypes"/> is omitted, each complete column is inferred as <see cref="DType.Boolean"/>,
+    /// <see cref="DType.Int32"/>, <see cref="DType.Int64"/>, <see cref="DType.Float64"/>, <see cref="DType.DateTime"/> or
+    /// <see cref="DType.String"/>, in that order.
     /// </summary>
     /// <remarks>
     /// <paramref name="culture"/> defines the decimal separator and defaults to the invariant culture. Numbers with thousands
     /// separators or with the decimal separator of another culture are not read as numbers or inferred as dates: an inferred
-    /// column of them is a <see cref="string"/> column, and a requested numeric type throws a <see cref="FormatException"/>.
+    /// column of them is a <see cref="DType.String"/> column, and a requested numeric type throws a <see cref="FormatException"/>.
     /// </remarks>
-    public static DataFrame ReadCsv(string path, char delimiter = ',', bool hasHeader = true, IReadOnlyList<Type>? dataTypes = null, CultureInfo? culture = null)
+    public static DataFrame ReadCsv(string path, char delimiter = ',', bool hasHeader = true, IReadOnlyList<DType>? dataTypes = null, CultureInfo? culture = null)
     {
         culture ??= CultureInfo.InvariantCulture;
 
@@ -44,6 +48,8 @@ public sealed partial class DataFrame
 
         if (dataTypes is not null && dataTypes.Count != columnCount)
             throw new ArgumentException($"The CSV file has {columnCount} columns but {dataTypes.Count} data types were supplied.", nameof(dataTypes));
+        if (dataTypes is not null && !dataTypes.All(Enum.IsDefined))
+            throw new ArgumentOutOfRangeException(nameof(dataTypes), $"The data types {string.Join(", ", dataTypes)} contain an unknown one.");
 
         var values = new List<string>[columnCount];
         for (var columnIndex = 0; columnIndex < columnCount; columnIndex++)
@@ -70,23 +76,23 @@ public sealed partial class DataFrame
         return new DataFrame(columns);
     }
 
-    private static Type InferDataType(IReadOnlyList<string> values, CultureInfo culture)
+    private static DType InferDataType(IReadOnlyList<string> values, CultureInfo culture)
     {
         if (values.Count == 0)
-            return typeof(string);
+            return DType.String;
 
         if (AllValuesParse<bool>(values, culture))
-            return typeof(bool);
+            return DType.Boolean;
         if (AllValuesParse<int>(values, culture))
-            return typeof(int);
+            return DType.Int32;
         if (AllValuesParse<long>(values, culture))
-            return typeof(long);
+            return DType.Int64;
         if (values.All(value => double.TryParse(value, NumberStyles.Float, culture, out _)))
-            return typeof(double);
+            return DType.Float64;
         if (values.All(value => !IsNumberInAnotherFormat(value) && DateTime.TryParse(value, culture, out _)))
-            return typeof(DateTime);
+            return DType.DateTime;
 
-        return typeof(string);
+        return DType.String;
     }
 
     // DateTime.TryParse reads "1.5" as a day in January or May, and "1.234,5" as a day in the year 234. A date of digits,
@@ -115,27 +121,18 @@ public sealed partial class DataFrame
         return true;
     }
 
-    private static Series CreateSeries(string name, IReadOnlyList<string> values, Type dataType, IFormatProvider formatProvider)
+    private static Series CreateSeries(string name, IReadOnlyList<string> values, DType dataType, IFormatProvider formatProvider) => dataType switch
     {
-        if (dataType == typeof(string))
-            return Series<string>.FromOwnedArray(name, values.ToArray());
-        if (dataType == typeof(bool))
-            return ParseSeries<bool>(name, values, formatProvider);
-        if (dataType == typeof(int))
-            return ParseSeries<int>(name, values, formatProvider);
-        if (dataType == typeof(long))
-            return ParseSeries<long>(name, values, formatProvider);
-        if (dataType == typeof(float))
-            return ParseNumberSeries<float>(name, values, NumberStyles.Float, formatProvider);
-        if (dataType == typeof(double))
-            return ParseNumberSeries<double>(name, values, NumberStyles.Float, formatProvider);
-        if (dataType == typeof(decimal))
-            return ParseNumberSeries<decimal>(name, values, NumberStyles.Number & ~NumberStyles.AllowThousands, formatProvider);
-        if (dataType == typeof(DateTime))
-            return ParseSeries<DateTime>(name, values, formatProvider);
-
-        throw new NotSupportedException($"CSV columns of type {dataType.Name} are not supported.");
-    }
+        DType.Float64 => ParseNumberSeries<double>(name, values, NumberStyles.Float, formatProvider),
+        DType.Float32 => ParseNumberSeries<float>(name, values, NumberStyles.Float, formatProvider),
+        DType.Decimal => ParseNumberSeries<decimal>(name, values, NumberStyles.Number & ~NumberStyles.AllowThousands, formatProvider),
+        DType.Int32 => ParseSeries<int>(name, values, formatProvider),
+        DType.Int64 => ParseSeries<long>(name, values, formatProvider),
+        DType.Boolean => ParseSeries<bool>(name, values, formatProvider),
+        DType.String => Series<string>.FromOwnedArray(name, values.ToArray()),
+        DType.DateTime => ParseSeries<DateTime>(name, values, formatProvider),
+        _ => throw new UnreachableException()
+    };
 
     private delegate bool ValueParser<T>(string value, IFormatProvider formatProvider, [MaybeNullWhen(false)] out T result);
 
@@ -160,7 +157,10 @@ public sealed partial class DataFrame
         {
             var value = values[rowIndex];
             if (!tryParse(value, formatProvider, out var parsedValue))
-                throw new FormatException($"Value '{value}' in column '{name}' at data row {rowIndex} cannot be parsed as {typeof(T).Name}.");
+            {
+                throw new FormatException(
+                    $"Value '{value}' in column '{name}' at data row {rowIndex} cannot be parsed as {DType.Of<T>()}.");
+            }
 
             parsedValues[rowIndex] = parsedValue;
         }

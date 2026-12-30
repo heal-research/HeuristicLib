@@ -2,7 +2,7 @@
 
 Fit a predictor on training rows, then measure its predictions on held-out rows. Keep the target column separate from the inputs so the predictor sees only the features it will have when you use it.
 
-The types on this page live in `HEAL.HeuristicLib.MachineLearning` for tabular values, predictors, metrics and scaling, and `HEAL.HeuristicLib.Numerics` for descriptive and running statistics.
+The types on this page live in `HEAL.HeuristicLib.MachineLearning` for tabular values, predictors, metrics and scaling, and `HEAL.HeuristicLib.Numerics` for arrays, element types and descriptive and running statistics.
 
 ## Represent regression data
 
@@ -14,13 +14,90 @@ Here the first input row `[1, 2]` goes with target `5`. The second row `[3, 4]` 
 
 A `DataFrame` keeps immutable series in insertion order. Each column has a name and the same row count. Columns may have different element types, so read one with `Get<T>(name)`. The target must have the same number of rows. You decide which rows to reserve for validation or testing.
 
+`new DataFrame(rowCount: 5)` has five rows and no columns. Use it for a model that needs no input, such as a constant.
+
+### Store a vector or matrix per row
+
+A column can also hold a vector, such as a spectrum, or a matrix, such as an image, in each row. All rows of a column have the same shape:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#array-columns{csharp}
+
+`Series.FromArray` creates such a column from a `double[,]` with one vector per row, or from a `double[,,]` with one matrix per row. `ValueShape` is the shape of a single row, here `[3]`. A column with one number per row has the shape `[]` and is called scalar.
+
+| Column                            | Read one row    | Read all rows                                       |
+| --------------------------------- | --------------- | --------------------------------------------------- |
+| Scalar                            | `GetValue(row)` | `GetValues()`                                       |
+| Vector, matrix or more dimensions | `GetArray(row)` | `GetArray()`, where the first index counts the rows |
+
+`GetValue` and `GetValues` reject a column that is not scalar, even if its vectors have length one. A column taken from a data frame by name alone is read as `double`. Name any other element type, as in `data["count"].GetValue<int>(0)`.
+
+`GetArray` returns a view that does not copy the values. The view is a `ReadOnlyTensorSpan<T>` of .NET, which cannot be stored in a field. Keep the column instead.
+
+Symbolic expressions read only scalar `double` columns, and a regression target must be scalar. A table may contain other columns as long as no expression reads them.
+
+### Choose an element type
+
+A column holds one of eight element types, which the enumeration `DType` lists:
+
+| C# type    | `DType`    |
+| ---------- | ---------- |
+| `double`   | `Float64`  |
+| `float`    | `Float32`  |
+| `decimal`  | `Decimal`  |
+| `int`      | `Int32`    |
+| `long`     | `Int64`    |
+| `bool`     | `Boolean`  |
+| `string`   | `String`   |
+| `DateTime` | `DateTime` |
+
+`Series<T>` takes the C# type and reports the element type as `DType`. Creating a series of any other type fails.
+
+### Check that a table fits
+
+`data.Schema` lists the columns of a table with name, element type and shape, but without values. You can also write a `DataSchema` by hand, before there is a table. This one asks for a number, a vector of 64 numbers and a Boolean value per row:
+
+```csharp
+new DataSchema([new("speed"), new("spectrum", shape: [64]), new("isActive", DType.Boolean)])
+```
+
+A compiled expression reports the columns it reads as `RequiredInputs`. Compare them with a table before you use the model on it:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#data-schema{csharp}
+
+```
+Column 'distance' is missing.
+Column 'time' must have one Float64 per row, but has one Int32 per row.
+```
+
+A table fits if it has every listed column with the same element type and shape. It may have more columns, in any order. Values are never converted, so an `Int32` column does not fit where `Float64` is needed.
+
+`Matches(table)` answers yes or no. `ThrowIfMismatched(table)` throws an `ArgumentException` that lists every mismatch. Evaluating an expression, fitting its parameters and creating a `SymbolicRegressionProblem` report unsuitable columns in the same way.
+
+### Work with arrays
+
+`Series<T>.Data` holds the values of a column as an `NDArray<T>`, an immutable array with any number of dimensions. Create one yourself when the values are already in one block:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#arrays{csharp}
+
+The dimensions of an array have no special meaning. Only a column treats the first one as its rows. Selecting works along the first dimension, as in NumPy:
+
+| Selection                | In NumPy        | Shape of the result |
+| ------------------------ | --------------- | ------------------- |
+| `history[1, 2]`          | `history[1, 2]` | a single element    |
+| `history[1..]`           | `history[1:]`   | `[1, 3]`            |
+| `history.GetSubarray(1)` | `history[1]`    | `[3]`               |
+
+The last two share the values with `history`. An index in brackets needs one number for each dimension.
+
+`NDArray<T>` stores data and has no arithmetic. Calculate with a `RealVector` or a `RealMatrix`.
+
 ## Load a CSV file and hold out test rows
 
 `DataFrame.ReadCsv` expects a header row by default. There is no built-in split, so select the rows yourself:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#csv-split{csharp}
 
-Pass the data types for numeric data. Without them, a column of whole numbers is read as `int`, and a `SymbolicRegressor` reads only `double` columns. If the rows are sorted, shuffle them before splitting. Keep a time series in order and test on its latest rows.
+Pass the data types for numeric data. Without them, a column of whole numbers is read as `DType.Int32`, and a `SymbolicRegressor` reads only `double` columns. If the rows are sorted, shuffle them before splitting. Keep a time series in order and test on its latest rows.
 
 Fields are separated by commas and numbers use a decimal point unless you say otherwise. For a file with semicolons and decimal commas, pass `delimiter: ';'` and a `culture` such as `new CultureInfo("de-DE")`.
 
@@ -97,7 +174,7 @@ Find out how much a fitted predictor relies on each input. `FeatureImportance` p
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#feature-importance{csharp}
 
-This call uses MSE, five repetitions and every `double` column. **A positive importance always means that perturbing the feature made the metric worse**, whether the metric is minimized or maximized. The result also holds the baseline score and, for each feature, the values of the single repetitions with their mean and population standard deviation.
+This call uses MSE, five repetitions and every `double` column with one number per row. **A positive importance always means that perturbing the feature made the metric worse**, whether the metric is minimized or maximized. The result also holds the baseline score and, for each feature, the values of the single repetitions with their mean and population standard deviation.
 
 `Perturbation` lets you choose the metric and how values are replaced:
 

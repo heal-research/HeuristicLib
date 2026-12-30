@@ -212,6 +212,19 @@ public sealed class NumericParameterFittingRefinerTests
     }
 
     [Fact]
+    public void RefineCandidate_WithoutAColumnForAVariable_ReportsTheDataThatLacksIt()
+    {
+        var problem = CreateProblem();
+        var otherData = new RegressionData(new DataFrame([new Series<double>("z", [1.0, 2.0])]), new Series<double>("y", [5.0, 10.0]));
+        var refiner = new NumericParameterFittingRefiner { MaximumIterations = 100 };
+
+        Should.Throw<ArgumentException>(() => Refine(refiner, problem, (Parameter(0.25) * Variable("missing")).Build()))
+            .ParamName.ShouldBe("problem");
+        Should.Throw<ArgumentException>(() => Refine(refiner with { FittingData = otherData }, problem, (Parameter(0.25) * Variable("x")).Build()))
+            .ParamName.ShouldBe("FittingData");
+    }
+
+    [Fact]
     public void AVariableTheFittingDataDoesNotSupply_IsRejectedBeforeTheRunStarts()
     {
         var problem = new SymbolicRegressionProblem(
@@ -241,7 +254,7 @@ public sealed class NumericParameterFittingRefinerTests
         };
 
         Should.Throw<InvalidOperationException>(() => algorithm.CreateRun(problem, RandomNumberGenerator.Create(42)))
-            .Message.ShouldContain("Refiner.FittingData: must supply the search space's variable 'x'");
+            .Message.ShouldContain("Refiner.FittingData: must supply the variables of the search space. Column 'x' is missing.");
     }
 
     [Fact]
@@ -331,7 +344,7 @@ public sealed class NumericParameterFittingRefinerTests
         void CreateRun() => ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(refiner, problem);
 
         if (isRejected)
-            Should.Throw<InvalidOperationException>(CreateRun).Message.ShouldContain("variable 'x'");
+            Should.Throw<InvalidOperationException>(CreateRun).Message.ShouldContain("Column 'x' is missing.");
         else
             Should.NotThrow(CreateRun);
     }

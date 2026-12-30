@@ -94,7 +94,7 @@ public class SymbolicRegressionRedesignSpecs
         predictions.ShouldBe([7.0, 10.0, 13.0], tolerance: 1e-12);
         data.Inputs.Columns.Select(column => column.Name).Order().ShouldBe(["x0", "x1"]);
         data.Target.Name.ShouldBe("y");
-        data.Target.Values.ToArray().ShouldBe([7.0, 10.0, 13.0]);
+        data.Target.GetValues().ToArray().ShouldBe([7.0, 10.0, 13.0]);
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public class SymbolicRegressionRedesignSpecs
         var fitted = expression.ToRegressor("estimate").FitLinearScaling(data);
         fitted.Parameters.Slope.ShouldBe(3.0, tolerance: 1e-12);
         fitted.Parameters.Intercept.ShouldBe(2.0, tolerance: 1e-12);
-        fitted.Predict(data.Inputs).Values.ToArray().ShouldBe(data.Target.Values.ToArray(), tolerance: 1e-12);
+        fitted.Predict(data.Inputs).GetValues().ToArray().ShouldBe(data.Target.GetValues().ToArray(), tolerance: 1e-12);
     }
 
     [Fact]

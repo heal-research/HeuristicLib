@@ -5,7 +5,7 @@
 ## Specify the language once
 
 ```csharp
-var inputs = InputSchema.From(data.Inputs);
+var inputs = data.Inputs.Schema;
 var space = new ExpressionTreeSearchSpace(
     inputs: inputs, maximumLength: 25, maximumDepth: 8,
     symbols: [..Symbols.Defaults(inputs), Symbols.Sine]);

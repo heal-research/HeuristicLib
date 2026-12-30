@@ -116,7 +116,7 @@ public class ExtendedSymbolicRegressionProblemTest
     private static double MeanSquaredError(ExpressionTree tree, RegressionData data)
     {
         var predictions = tree.Evaluate(data.Inputs);
-        var targets = data.Target.Values.Span;
+        var targets = data.Target.GetValues().Span;
         var squaredError = 0.0;
         for (var i = 0; i < predictions.Length; i++)
         {

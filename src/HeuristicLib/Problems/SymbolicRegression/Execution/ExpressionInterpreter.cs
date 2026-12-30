@@ -8,6 +8,9 @@ public static class ExpressionInterpreter
 {
     private const int BatchSize = 4096;
 
+    /// <exception cref="ArgumentException">
+    /// <paramref name="data"/> does not match <see cref="CompiledExpression.RequiredInputs"/>. The message names every unsuitable column.
+    /// </exception>
     public static double[] Interpret(CompiledExpression expression, DataFrame data)
     {
         var result = new double[data.RowCount];
@@ -15,14 +18,18 @@ public static class ExpressionInterpreter
         return result;
     }
 
-    public static void Interpret(CompiledExpression expression, DataFrame data, Span<double> destination)
+    public static void Interpret(CompiledExpression expression, DataFrame data, Span<double> destination) =>
+        Interpret(expression, data, destination, nameof(data));
+
+    // The exception for unsuitable data names the parameter of the public method that was called.
+    internal static void Interpret(CompiledExpression expression, DataFrame data, Span<double> destination, string dataParameterName)
     {
         var varCount = expression.VariableReferenceCount;
         var rentedVars = varCount == 0 ? null : ArrayPool<ReadOnlyMemory<double>>.Shared.Rent(varCount);
         try
         {
             var variables = rentedVars is null ? [] : rentedVars.AsSpan(0, varCount);
-            ResolveVariables(expression, data, variables);
+            ResolveVariables(expression, data, variables, dataParameterName);
             InterpretWithRentedWorkspace(expression, variables, data.RowCount, destination);
         }
         finally
@@ -39,7 +46,7 @@ public static class ExpressionInterpreter
         try
         {
             var variables = rentedVars is null ? [] : rentedVars.AsSpan(0, varCount);
-            ResolveVariables(expression, data, variables);
+            ResolveVariables(expression, data, variables, nameof(data));
             Interpret(expression, variables, data.RowCount, destination, workspace, knownWorkspaceLength: null);
         }
         finally
@@ -224,13 +231,22 @@ public static class ExpressionInterpreter
         return expression.MaximumWorkspaceSlots * Math.Min(rowCount, BatchSize);
     }
 
-    private static void ResolveVariables(CompiledExpression expression, DataFrame data, Span<ReadOnlyMemory<double>> variables)
+    private static void ResolveVariables(
+        CompiledExpression expression, DataFrame data, Span<ReadOnlyMemory<double>> variables, string dataParameterName)
     {
         for (var i = 0; i < variables.Length; i++)
         {
             var variable = expression.GetVariableReference(i);
-            variables[variable.Index] = data.Get<double>(variable.Name).Values;
+            variables[variable.Index] = ReadColumn(expression, variable.Name, data, dataParameterName);
         }
+    }
+
+    // The schema is created only for the message, because this runs for every evaluated expression.
+    internal static ReadOnlyMemory<double> ReadColumn(CompiledExpression expression, string name, DataFrame data, string parameterName)
+    {
+        return data.TryGet<double>(name, out var series) && series.IsScalar
+            ? series.GetValues()
+            : throw expression.RequiredInputs.CreateMismatchException(data, parameterName);
     }
 
     private ref struct EvaluationStack

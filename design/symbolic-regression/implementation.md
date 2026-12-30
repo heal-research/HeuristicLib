@@ -48,11 +48,20 @@ The results and their limits are recorded in [Expression core](expression-core.m
 
 ## M3 Bind arrays and execute batches
 
-- [ ] Implement [NDArray, Series and input schemas](execution.md) with scalar, categorical, vector and zero-column examples. Coordinate with [#14](https://github.com/heal-research/HeuristicLib/issues/14).
-- [ ] Bind typed overloads, promotions, broadcasting and reductions. Compile compact instructions and external functions. Reuse buffers within a call. Exercise conditional branches, concurrent execution and numerical failures.
-- [ ] Let a function written outside the library emit its own instructions, as `Symbols.Sigmoid` does, and state its complexity score. Agree on the API with the owner before implementing it.
+M3 has two parts. Each part is reviewed, inspected and committed on its own.
 
-**Exit check.** The spectrum in [S2](acceptance.md#s2-constrained-composition) reduces per row. Shuffling or splitting rows leaves predictions unchanged after restoring order. Run the custom operation in S5 and a single integration step in S6. A copy of `Symbols.Sigmoid` written in a test project gives the same results, derivatives and complexity score. Compare compile and interpret costs with `main`, because [M2 used up the budget for compile](expression-core.md#starting-point-for-milestone-3). Bound the [expanded size of nested definitions](expression-core.md#limits).
+**Part a, data**
+
+- [x] Implement [arrays, columns and schemas](execution.md) with scalar, vector and zero-column examples. One schema type serves tables, formulas and fitted models. Coordinate with [#14](https://github.com/heal-research/HeuristicLib/issues/14). Category columns are not part of M3.
+
+**Exit check of part a.** Existing scalar columns keep their results and their speed. A schema read from a table equals the same schema written by hand. A mismatch names every missing or unsuitable column.
+
+**Part b, computation**
+
+- [ ] Bind typed overloads, promotions, broadcasting and reductions. Compile compact instructions and external functions. Reuse buffers within a call. Exercise conditional branches, concurrent execution and numerical failures.
+- [ ] Let a function written outside the library emit its own instructions, as `Symbols.Sigmoid` does, by deriving from `FunctionSymbol`. It can override its complexity score, but does not have to. The built-in functions use the same members.
+
+**Exit check of part b.** The spectrum in [S2](acceptance.md#s2-constrained-composition) reduces per row. After restoring the order, shuffled or split rows give the same predictions up to rounding in the last digits. Run the custom operation in S5 and a single integration step in S6. A copy of `Symbols.Sigmoid` written in a test project gives the same results, derivatives and complexity score. Compare compile and interpret costs with `main`, because [M2 used up the budget for compile](expression-core.md#starting-point-for-milestone-3). Bound the [expanded size of nested definitions](expression-core.md#limits).
 
 ## M4 Constrain creation and variation
 
@@ -63,6 +72,7 @@ The results and their limits are recorded in [Expression core](expression-core.m
 
 ## M5 Bind templates and outputs
 
+- [ ] Before this milestone starts, decide with [#14](https://github.com/heal-research/HeuristicLib/issues/14) how a table stores categories.
 - [ ] Implement [formal arguments, repeated calls and local spaces](templates.md). Check warm starts, joint limits, contextual targeting, crossover and extraction. Keep the fixed root out of eligible body edits.
 - [ ] Compile named outputs with one parameter order. Verify explicit sharing, output selection and a categorical binding across outputs.
 

@@ -59,7 +59,7 @@ var fSpace = new ExpressionTreeSearchSpace(inputs: f.Inputs, grammar: grammar);
 var gSpace = new ExpressionTreeSearchSpace(inputs: g.Inputs);
 var formula = f.Call(Mean(Variable("spectrum"))) + g.Call(Variable("temperature"));
 var space = ExpressionTreeSearchSpace.ForTemplate(
-    formula, [(f, fSpace), (g, gSpace)], inputs: InputSchema.From(trainingData.Inputs));
+    formula, [(f, fSpace), (g, gSpace)], inputs: trainingData.Inputs.Schema);
 
 var local = new ShapeConstraints(InputRegion.ObservedBounds(formalInputs),
     [Shape.IncreasesWith("u")]).On(f);

@@ -249,6 +249,31 @@ public class BuiltInConfigurationChecksTests
         SearchConfigurationValidation.Validate(refiner, TreeSpace with { MaximumLength = 3, MaximumDepth = 2 }).Diagnostics.ShouldHaveSingleItem().Path.ShouldBe("FittingData");
     }
 
+    [Fact]
+    public void FittingData_NeedsOneNumberPerRowForEachVariable()
+    {
+        var spectrum = new DataFrame([Series.FromRows("x", [[1.0]])]);
+        var refiner = new NumericParameterFittingRefiner { FittingData = new(spectrum, new Series<double>("y", [1.0])) };
+
+        var diagnostic = SearchConfigurationValidation.Validate(refiner, TreeSpace).Diagnostics.ShouldHaveSingleItem();
+
+        diagnostic.Path.ShouldBe("FittingData");
+        diagnostic.Message.ShouldContain("'x'");
+    }
+
+    [Fact]
+    public void FittingData_NamesEveryMissingVariableAtOnce()
+    {
+        var searchSpace = new ExpressionTreeSearchSpace(5, 3, Symbols.MinimalOperations, ["x", "y", "z"]);
+        var refiner = new NumericParameterFittingRefiner { FittingData = Data("y", [1.0]) };
+
+        var diagnostic = SearchConfigurationValidation.Validate(refiner, searchSpace).Diagnostics.ShouldHaveSingleItem();
+
+        diagnostic.Message.ShouldContain("'x'");
+        diagnostic.Message.ShouldContain("'z'");
+        diagnostic.Message.ShouldNotContain("'y'");
+    }
+
     // Each override is checked against the search space on its own, so both are reported together. The contract check
     // adds that bounds outside the search space do not keep the creator's output inside it.
     [Fact]
