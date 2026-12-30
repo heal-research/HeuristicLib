@@ -38,7 +38,7 @@ public sealed class CompareOptions
     public string[] Select(IReadOnlyList<string> names)
     {
         if (Patterns.FirstOrDefault(pattern => !names.Any(name => Matches(name, pattern))) is string unknown)
-            throw new UsageException($"No workload is called '{unknown}'. Use --list flat to see the benchmark methods.");
+            throw new UsageException($"No workload is called '{unknown}'. Choose from:\n{string.Join('\n', names)}");
         return [.. names.Where(name => !Patterns.Any() || Patterns.Any(pattern => Matches(name, pattern)))];
     }
 

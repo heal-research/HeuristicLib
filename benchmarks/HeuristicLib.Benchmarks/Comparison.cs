@@ -64,7 +64,15 @@ public static class Comparison
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            try
+            {
+                Directory.Delete(work, recursive: true);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // A locked file must not replace the comparison's exit code or the original failure.
+                Console.Error.WriteLine($"Could not remove temporary benchmark directory '{work}'. {error.Message}");
+            }
         }
     }
 
@@ -76,7 +84,7 @@ public static class Comparison
     private static Measurement Measure(Build build, string workload, CancellationToken stop)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        limit.CancelAfter(TimeSpan.FromMinutes(2));
+        limit.CancelAfter(TimeSpan.FromMinutes(10));
         try
         {
             var (code, output, error) = Builds.Execute(

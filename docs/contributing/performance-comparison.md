@@ -31,7 +31,9 @@ Both builds use the working tree's benchmark project. Leave the files alone duri
 
 Leave the machine idle. On a Windows hybrid processor with a single processor group, the comparison pins both versions to the available fast cores. Add `--fast-cores` to require this. Otherwise, when detection is unavailable, workers inherit the existing affinity. Keep the same core selection when repeating a run, especially for parallel workloads.
 
-Each round runs both builds in fresh processes, alternating which goes first. BenchmarkDotNet warms up the workload and supplies one overhead-adjusted median per process. The default is five rounds. Choose 4 to 20 with `--rounds`. For a decision, repeat the selected workload with ten rounds. There is no automatic second pass.
+Each round runs both builds in fresh processes, alternating which goes first. Each process runs 60 warm-up iterations to give .NET time to optimize hot methods, then reports the overhead-adjusted median of five measured iterations. BenchmarkDotNet targets 100 ms per iteration, so warm-up alone can take about a minute per workload across the default five rounds.
+
+Choose 4 to 20 rounds with `--rounds`. For a decision, repeat the selected workload with ten rounds. There is no automatic second pass. When you compare many workloads, the chance of at least one false alarm increases.
 
 ## Read the report
 

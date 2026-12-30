@@ -1,6 +1,6 @@
 namespace HEAL.HeuristicLib.Benchmarks;
 
-/// <summary>Ordered by the attention a result needs, which is the order of the report.</summary>
+/// <summary>How the time ratio and its interval compare with the chosen threshold.</summary>
 public enum Verdict
 {
     /// <summary>The interval excludes a change over the threshold. A smaller change can still be real.</summary>

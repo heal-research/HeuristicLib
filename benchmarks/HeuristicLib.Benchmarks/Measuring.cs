@@ -50,7 +50,9 @@ public static class Measuring
 
     public static Measurement Run(string workload)
     {
-        var job = Job.Default.WithLaunchCount(1).WithWarmupCount(10).WithIterationCount(5)
+        // Tiered compilation can leave algorithm runs at twice their steady time after ten warm-up iterations.
+        // Give the runtime time to optimize hot methods before collecting the five measured iterations.
+        var job = Job.Default.WithLaunchCount(1).WithWarmupCount(60).WithIterationCount(5)
             .WithIterationTime(TimeInterval.FromMilliseconds(100));
         var benchmark = Find(workload, job);
         var summary = BenchmarkRunner.Run(new BenchmarkRunInfo([benchmark], benchmark.Descriptor.Type, benchmark.Config));
