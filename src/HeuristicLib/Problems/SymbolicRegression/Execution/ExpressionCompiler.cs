@@ -28,6 +28,7 @@ internal static class ExpressionCompiler
         private int stackCount;
         private ExpressionNode? current;
         private bool rolledBack;
+        private bool disposed;
 
         internal Compilation(ExpressionTree expression, bool optimize)
         {
@@ -49,24 +50,46 @@ internal static class ExpressionCompiler
             }
             finally
             {
-                ArrayPool<Instruction>.Shared.Return(instructions);
-                ArrayPool<double>.Shared.Return(constants);
-                ArrayPool<VariableReference>.Shared.Return(variableReferences, clearArray: true);
-                ArrayPool<CompileNode>.Shared.Return(compileStack);
+                disposed = true;
+                current = null;
+
+                var instructionsBuffer = instructions;
+                var constantsBuffer = constants;
+                var variablesBuffer = variableReferences;
+                var stackBuffer = compileStack;
+
+                instructions = [];
+                constants = [];
+                variableReferences = [];
+                compileStack = [];
+
+                if (instructionsBuffer.Length != 0)
+                    ArrayPool<Instruction>.Shared.Return(instructionsBuffer);
+                if (constantsBuffer.Length != 0)
+                    ArrayPool<double>.Shared.Return(constantsBuffer);
+                if (variablesBuffer.Length != 0)
+                {
+                    Array.Clear(variablesBuffer, 0, Math.Min(variableCount, variablesBuffer.Length));
+                    ArrayPool<VariableReference>.Shared.Return(variablesBuffer);
+                }
+
+                if (stackBuffer.Length != 0)
+                    ArrayPool<CompileNode>.Shared.Return(stackBuffer);
             }
         }
 
         public void EmitChild(int childIndex)
         {
-            if (current is null)
-                throw new InvalidOperationException("Child emission is only available while compiling a symbol.");
+            ThrowIfNotEmitting();
 
-            var child = current.GetChild(childIndex);
+            var child = current!.GetChild(childIndex);
             CompileExpressionNode(child);
         }
 
         public void EmitVariable(string name)
         {
+            ThrowIfNotEmitting();
+
             var variableIndex = FindOrAddVariable(name);
             var index = instructionCount;
             AddInstruction(Instruction.Variable(variableIndex));
@@ -75,6 +98,8 @@ internal static class ExpressionCompiler
 
         public void EmitConstant(double value)
         {
+            ThrowIfNotEmitting();
+
             var constantIndex = AddConstant(value);
             var index = instructionCount;
             AddInstruction(Instruction.Constant(constantIndex));
@@ -83,6 +108,8 @@ internal static class ExpressionCompiler
 
         public void EmitOperation(Operation operation)
         {
+            ThrowIfNotEmitting();
+
             var arity = OperationCatalog.GetInfo(operation).Arity;
             if (stackCount < arity)
                 throw new InvalidOperationException($"Operation {operation} requires {arity} operands but only {stackCount} are available.");
@@ -109,6 +136,12 @@ internal static class ExpressionCompiler
             {
                 throw new NotSupportedException($"Operation {operation} has unsupported arity {arity}.");
             }
+        }
+
+        private void ThrowIfNotEmitting()
+        {
+            if (disposed || current is null)
+                throw new InvalidOperationException("Expression emission is only available while compiling a symbol.");
         }
 
         private void CompileExpressionNode(ExpressionNode node)
@@ -141,73 +174,51 @@ internal static class ExpressionCompiler
                     ? rentedCompactedConstants.AsSpan(0, constantCount)
                     : stackalloc double[constantCount];
                 var compactedConstantCount = 0;
+                var compactVariables = rolledBack && variableCount > 0;
+                rentedCompactedVars = compactVariables ? ArrayPool<VariableReference>.Shared.Rent(variableCount) : null;
+                var compactedVarCount = 0;
+                Dictionary<string, int>? compactedVarDict = null;
+
+                for (var i = 0; i < instructionCount; i++)
+                {
+                    var instruction = instructions[i];
+                    if (instruction.Operation == Operation.Constant)
+                    {
+                        var constant = constants[instruction.PayloadIndex];
+                        var constantIndex = IndexOfConstant(compactedConstants[..compactedConstantCount], constant);
+                        if (constantIndex < 0)
+                        {
+                            constantIndex = compactedConstantCount++;
+                            compactedConstants[constantIndex] = constant;
+                        }
+
+                        compactedInstructions[i] = instruction with { PayloadIndex = constantIndex };
+                    }
+                    else if (compactVariables && instruction.Operation == Operation.Variable)
+                    {
+                        var variableName = variableReferences[instruction.PayloadIndex].Name;
+                        var variableIndex = FindOrAddCompactedVariable(
+                            variableName, rentedCompactedVars!, ref compactedVarCount, ref compactedVarDict);
+                        compactedInstructions[i] = instruction with { PayloadIndex = variableIndex };
+                    }
+                    else
+                    {
+                        compactedInstructions[i] = instruction;
+                    }
+                }
 
                 VariableReference[] finalVariables;
-                if (!rolledBack)
+                if (compactVariables)
+                {
+                    finalVariables = compactedVarCount == 0
+                        ? []
+                        : rentedCompactedVars!.AsSpan(0, compactedVarCount).ToArray();
+                }
+                else
                 {
                     finalVariables = variableCount == 0
                         ? []
                         : variableReferences.AsSpan(0, variableCount).ToArray();
-
-                    for (var i = 0; i < instructionCount; i++)
-                    {
-                        var instruction = instructions[i];
-                        if (instruction.Operation == Operation.Constant)
-                        {
-                            var constant = constants[instruction.PayloadIndex];
-                            var constantIndex = IndexOfConstant(compactedConstants[..compactedConstantCount], constant);
-                            if (constantIndex < 0)
-                            {
-                                constantIndex = compactedConstantCount++;
-                                compactedConstants[constantIndex] = constant;
-                            }
-
-                            compactedInstructions[i] = instruction with { PayloadIndex = constantIndex };
-                        }
-                        else
-                        {
-                            compactedInstructions[i] = instruction;
-                        }
-                    }
-                }
-                else
-                {
-                    var maxVars = variableCount;
-                    rentedCompactedVars = maxVars == 0 ? null : ArrayPool<VariableReference>.Shared.Rent(maxVars);
-                    var compactedVarCount = 0;
-                    Dictionary<string, int>? compactedVarDict = null;
-
-                    for (var i = 0; i < instructionCount; i++)
-                    {
-                        var instruction = instructions[i];
-                        if (instruction.Operation == Operation.Constant)
-                        {
-                            var constant = constants[instruction.PayloadIndex];
-                            var constantIndex = IndexOfConstant(compactedConstants[..compactedConstantCount], constant);
-                            if (constantIndex < 0)
-                            {
-                                constantIndex = compactedConstantCount++;
-                                compactedConstants[constantIndex] = constant;
-                            }
-
-                            compactedInstructions[i] = instruction with { PayloadIndex = constantIndex };
-                        }
-                        else if (instruction.Operation == Operation.Variable)
-                        {
-                            var variableName = variableReferences[instruction.PayloadIndex].Name;
-                            var variableIndex = FindOrAddCompactedVariable(
-                                variableName, rentedCompactedVars!, ref compactedVarCount, ref compactedVarDict);
-                            compactedInstructions[i] = instruction with { PayloadIndex = variableIndex };
-                        }
-                        else
-                        {
-                            compactedInstructions[i] = instruction;
-                        }
-                    }
-
-                    finalVariables = compactedVarCount == 0
-                        ? []
-                        : rentedCompactedVars!.AsSpan(0, compactedVarCount).ToArray();
                 }
 
                 var finalConstants = compactedConstantCount == 0

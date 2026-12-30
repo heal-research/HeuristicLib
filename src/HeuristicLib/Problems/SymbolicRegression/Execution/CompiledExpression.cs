@@ -9,6 +9,8 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
     private readonly Instruction[] instructions;
     private readonly double[] constants;
     private readonly VariableReference[] variableReferences;
+    private int cachedHashCode;
+    private bool hasCachedHashCode;
 
     private CompiledExpression(Instruction[] instructions, double[] constants, VariableReference[] variableReferences, bool takeOwnership)
     {
@@ -126,7 +128,18 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
 
     public override bool Equals(object? obj) => obj is CompiledExpression other && Equals(other);
 
-    public override int GetHashCode() => CalculateHashCode();
+#pragma warning disable S2328 // lazily cached hash computed deterministically from immutable arrays
+    public override int GetHashCode()
+    {
+        if (Volatile.Read(ref hasCachedHashCode))
+            return cachedHashCode;
+
+        var hash = CalculateHashCode();
+        cachedHashCode = hash;
+        Volatile.Write(ref hasCachedHashCode, true);
+        return hash;
+    }
+#pragma warning restore S2328
 
     public static bool operator ==(CompiledExpression? left, CompiledExpression? right) => Equals(left, right);
 

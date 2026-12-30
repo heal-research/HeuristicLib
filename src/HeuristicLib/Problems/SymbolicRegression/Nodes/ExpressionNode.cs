@@ -55,8 +55,9 @@ public abstract record ExpressionNode
         yield return this;
         for (var i = 0; i < Arity; i++)
         {
-            foreach (var node in GetChild(i).TraversePreOrder())
-                yield return node;
+            var child = GetChild(i);
+            foreach (var descendant in child.TraversePreOrder())
+                yield return descendant;
         }
     }
 
@@ -64,8 +65,9 @@ public abstract record ExpressionNode
     {
         for (var i = 0; i < Arity; i++)
         {
-            foreach (var node in GetChild(i).TraversePostOrder())
-                yield return node;
+            var child = GetChild(i);
+            foreach (var descendant in child.TraversePostOrder())
+                yield return descendant;
         }
 
         yield return this;

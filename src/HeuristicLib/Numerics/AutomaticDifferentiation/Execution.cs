@@ -21,7 +21,7 @@ internal sealed partial class Execution : IDisposable
     internal Execution(Program program, ReadOnlySpan<ReadOnlyMemory<double>> inputColumns, int rowCount, int batchCapacity)
     {
         this.program = program;
-        this.inputColumns = inputColumns.IsEmpty ? [] : inputColumns.ToArray();
+        this.inputColumns = inputColumns.ToArray();
         this.rowCount = rowCount;
         this.batchCapacity = batchCapacity;
         var vectorBufferLength = checked(program.VectorPrimalSlotCount * batchCapacity);

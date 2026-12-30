@@ -69,6 +69,9 @@ public sealed class RegressionMetricTests
     [InlineData(4)]
     [InlineData(7)]
     [InlineData(8)]
+    [InlineData(127)]
+    [InlineData(128)]
+    [InlineData(129)]
     [InlineData(131)]
     public void AbsoluteAndRelativeMetrics_MatchScalarReferenceAcrossVectorAndTailLengths(int length)
     {

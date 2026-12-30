@@ -874,33 +874,58 @@ internal readonly struct AnalyticQuotientDefinition : IBinaryOperationDefinition
     {
         var onePlusR2 = 1.0 + (right * right);
         var root = Math.Sqrt(onePlusR2);
+        var vectorizedElementCount = TensorPrimitivesEx.VectorizedCount(upstream.Length);
+
         if (leftIsActive)
-            TensorPrimitives.MultiplyAdd(upstream, 1.0 / root, leftAdjoints, leftAdjoints);
+        {
+            var rootVec = new Vector<double>(root);
+            var elementIndex = 0;
+            for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
+            {
+                var u = new Vector<double>(upstream.Slice(elementIndex));
+                var la = new Vector<double>(leftAdjoints.Slice(elementIndex));
+                (la + (u / rootVec)).CopyTo(leftAdjoints.Slice(elementIndex));
+            }
+
+            for (; elementIndex < upstream.Length; elementIndex++)
+                leftAdjoints[elementIndex] += upstream[elementIndex] / root;
+        }
 
         if (!rightIsActive)
             return;
 
+        // Preserve ((upstream * left) * right) / (root * (1 + right^2)) order to avoid overflow and rounding drift.
         var denom = root * onePlusR2;
+        var rightVec = new Vector<double>(right);
+        var denomVec = new Vector<double>(denom);
         if (left.IsScalar)
         {
-            TensorPrimitives.MultiplyAdd(upstream, -(left.Scalar * right) / denom, rightAdjoints, rightAdjoints);
+            var leftScalar = left.Scalar;
+            var leftVec = new Vector<double>(leftScalar);
+            var elementIndex = 0;
+            for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
+            {
+                var u = new Vector<double>(upstream.Slice(elementIndex));
+                var ra = new Vector<double>(rightAdjoints.Slice(elementIndex));
+                (ra - ((u * leftVec * rightVec) / denomVec)).CopyTo(rightAdjoints.Slice(elementIndex));
+            }
+
+            for (; elementIndex < upstream.Length; elementIndex++)
+                rightAdjoints[elementIndex] -= upstream[elementIndex] * leftScalar * right / denom;
             return;
         }
 
-        var factor = right / denom;
-        var factorVec = new Vector<double>(factor);
         var leftSpan = left.Span;
-        var elementIndex = 0;
-        var vectorizedElementCount = TensorPrimitivesEx.VectorizedCount(upstream.Length);
-        for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
+        var i = 0;
+        for (; i < vectorizedElementCount; i += Vector<double>.Count)
         {
-            var u = new Vector<double>(upstream.Slice(elementIndex));
-            var l = new Vector<double>(leftSpan.Slice(elementIndex));
-            var ra = new Vector<double>(rightAdjoints.Slice(elementIndex));
-            (ra - (u * l * factorVec)).CopyTo(rightAdjoints.Slice(elementIndex));
+            var u = new Vector<double>(upstream.Slice(i));
+            var l = new Vector<double>(leftSpan.Slice(i));
+            var ra = new Vector<double>(rightAdjoints.Slice(i));
+            (ra - ((u * l * rightVec) / denomVec)).CopyTo(rightAdjoints.Slice(i));
         }
 
-        for (; elementIndex < upstream.Length; elementIndex++)
-            rightAdjoints[elementIndex] -= upstream[elementIndex] * leftSpan[elementIndex] * factor;
+        for (; i < upstream.Length; i++)
+            rightAdjoints[i] -= upstream[i] * leftSpan[i] * right / denom;
     }
 }

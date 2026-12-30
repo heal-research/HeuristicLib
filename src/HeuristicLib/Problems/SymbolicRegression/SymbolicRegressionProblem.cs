@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.InteropServices;
 using HEAL.HeuristicLib.MachineLearning;
 using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Problems;
@@ -72,14 +73,18 @@ public sealed class SymbolicRegressionProblem
         if (totalMetrics == 1)
         {
             if (predictionCount == 1)
-                return ObjectiveVector.FromScalar(EvaluateSinglePredictionMetric(expression, PredictionMetrics[0]));
+            {
+                var value = 0.0;
+                EvaluatePredictionMetrics(expression, MemoryMarshal.CreateSpan(ref value, 1));
+                return ObjectiveVector.FromScalar(value);
+            }
 
             return ObjectiveVector.FromScalar(ExpressionMetrics[0].Evaluate(expression));
         }
 
         var values = new double[totalMetrics];
         if (predictionCount > 0)
-            EvaluatePredictionMetrics(expression, values);
+            EvaluatePredictionMetrics(expression, values.AsSpan(0, predictionCount));
 
         for (var i = 0; i < expressionCount; i++)
             values[predictionCount + i] = ExpressionMetrics[i].Evaluate(expression);
@@ -93,32 +98,7 @@ public sealed class SymbolicRegressionProblem
         return Evaluate(expression);
     }
 
-    private double EvaluateSinglePredictionMetric(ExpressionTree expression, IRegressionMetric metric)
-    {
-        var rowCount = TrainingData.Inputs.RowCount;
-        var buffer = ArrayPool<double>.Shared.Rent(rowCount);
-        try
-        {
-            var predictions = buffer.AsSpan(0, rowCount);
-            EvaluateExpression(expression, rowCount, predictions);
-            var targets = TrainingData.Target.Values.Span;
-            if (UseLinearScaling)
-            {
-                var parameters = rowCount > 0
-                    ? LinearScaling.FitWithTargetMean(predictions, targets, targetMean)
-                    : LinearScaling.Fit(predictions, targets);
-                LinearScaling.Apply(predictions, parameters, predictions);
-            }
-
-            return metric.Evaluate(predictions, targets);
-        }
-        finally
-        {
-            ArrayPool<double>.Shared.Return(buffer);
-        }
-    }
-
-    private void EvaluatePredictionMetrics(ExpressionTree expression, double[] values)
+    private void EvaluatePredictionMetrics(ExpressionTree expression, Span<double> values)
     {
         var rowCount = TrainingData.Inputs.RowCount;
         var buffer = ArrayPool<double>.Shared.Rent(rowCount);

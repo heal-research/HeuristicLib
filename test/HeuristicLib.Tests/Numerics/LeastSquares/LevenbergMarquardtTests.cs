@@ -319,6 +319,53 @@ public sealed class LevenbergMarquardtTests
         result.MeanSquaredError.ShouldBe(0.0, 1e-12);
     }
 
+    [Fact]
+    public void TryMinimize_WithAbsAndNaNInitialPredictions_SucceedsWithUnchangedParameters()
+    {
+        double[] input = [double.NaN, 1.0, 2.0];
+        double[] targets = [1.0, 2.0, 3.0];
+        var builder = new Builder();
+        var x = builder.Input();
+        var parameter = builder.Parameter();
+        var program = builder.Build(builder.Abs(builder.Add(parameter, x)));
+        using var execution = program.CreateExecution([input], input.Length);
+
+        var success = LevenbergMarquardt.TryMinimize(
+            execution, [1.5], targets, maximumIterations: 10, out var result, out var failure,
+            TestContext.Current.CancellationToken);
+
+        success.ShouldBeTrue();
+        failure.ShouldBeNull();
+        result.ShouldNotBeNull();
+        result.Parameters[0].ShouldBe(1.5);
+        double.IsNaN(result.MeanSquaredError).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void TryMinimize_InputIndependentModelWithMultipleRows_ConvergesCorrectly()
+    {
+        var builder = new Builder();
+        var parameter = builder.Parameter();
+        var program = builder.Build(builder.Multiply(builder.Constant(2.0), parameter));
+        using var execution = program.CreateExecution([], rowCount: 5);
+
+        var outputs = new double[5];
+        var jacobian = new double[5];
+        execution.EvaluateWithJacobian([1.5], outputs, jacobian);
+        outputs.ShouldBe([3.0, 3.0, 3.0, 3.0, 3.0]);
+        jacobian.ShouldBe([2.0, 2.0, 2.0, 2.0, 2.0]);
+
+        var success = LevenbergMarquardt.TryMinimize(
+            execution, [0.0], [6.0, 6.0, 6.0, 6.0, 6.0], maximumIterations: 20, out var result, out var failure,
+            TestContext.Current.CancellationToken);
+
+        success.ShouldBeTrue();
+        failure.ShouldBeNull();
+        result.ShouldNotBeNull();
+        result.Parameters[0].ShouldBe(3.0, 1e-8);
+        result.MeanSquaredError.ShouldBe(0.0, 1e-12);
+    }
+
     private static DifferentiationExecution CreateLinearExecution(double[] input)
     {
         var builder = new Builder();
