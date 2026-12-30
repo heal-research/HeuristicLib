@@ -1,5 +1,3 @@
-using System.Collections;
-
 namespace HEAL.HeuristicLib;
 
 public static class RandomExtensions
@@ -101,9 +99,40 @@ public static class RandomExtensions
         /// one selects every position, and <c>p</c> at most zero or <c>NaN</c> none. Selecting every position or none
         /// draws no randomness. The positions are drawn lazily, as they are enumerated.
         /// </remarks>
-        internal PositionsEnumerable NextPositions(CountOrFraction positions, int length)
+        internal IEnumerable<int> NextPositions(CountOrFraction positions, int length)
         {
-            return new(random, positions, length);
+            if (positions.Fraction is { } probability)
+            {
+                for (var index = 0; index < length && probability > 0; index++)
+                {
+                    if (probability >= 1 || random.NextBool(probability))
+                        yield return index;
+                }
+
+                yield break;
+            }
+
+            // Selection sampling: position i is taken with probability remaining / (length - i), which gives every
+            // subset of the requested size the same probability. The last remaining position is drawn directly.
+            var remaining = Math.Clamp(positions.Count.GetValueOrDefault(), 0, length);
+            var position = 0;
+            while (remaining > 0)
+            {
+                var left = length - position;
+                if (remaining == 1 && left > 1)
+                {
+                    yield return random.NextInt(position, length);
+                    yield break;
+                }
+
+                if (remaining == left || random.NextInt(left) < remaining)
+                {
+                    remaining--;
+                    yield return position;
+                }
+
+                position++;
+            }
         }
 
         /// <summary>Samples a value uniformly between <paramref name="low"/> and <paramref name="high"/>.</summary>
@@ -183,20 +212,9 @@ public static class RandomExtensions
                 return;
             }
 
-            var width = high - low;
-            var useInterpolation = double.IsPositiveInfinity(width) && double.IsFinite(low) && double.IsFinite(high);
-            if (useInterpolation)
+            for (var i = 0; i < destination.Length; i++)
             {
-                for (var i = 0; i < destination.Length; i++)
-                {
-                    var fraction = random.NextDouble();
-                    destination[i] = Math.Clamp((1 - fraction) * low + fraction * high, low, high);
-                }
-            }
-            else
-            {
-                for (var i = 0; i < destination.Length; i++)
-                    destination[i] = Math.Clamp(random.NextDouble() * width + low, low, high);
+                destination[i] = ScaleToRange(random.NextDouble(), low, high);
             }
         }
 
@@ -243,96 +261,5 @@ public static class RandomExtensions
             ? (1 - fraction) * low + fraction * high
             : fraction * width + low;
         return Math.Clamp(value, low, high);
-    }
-
-    internal readonly struct PositionsEnumerable(IRandomNumberGenerator random, CountOrFraction positions, int length) : IEnumerable<int>
-    {
-        public PositionsEnumerator GetEnumerator() => new(random, positions, length);
-
-        IEnumerator<int> IEnumerable<int>.GetEnumerator() => new PositionsEnumerator(random, positions, length);
-
-        IEnumerator IEnumerable.GetEnumerator() => new PositionsEnumerator(random, positions, length);
-    }
-
-    internal struct PositionsEnumerator : IEnumerator<int>
-    {
-        private readonly IRandomNumberGenerator random;
-        private readonly int length;
-        private readonly double probability;
-        private readonly bool isFraction;
-        private int position;
-        private int remaining;
-
-        internal PositionsEnumerator(IRandomNumberGenerator random, CountOrFraction positions, int length)
-        {
-            this.random = random;
-            this.length = length;
-            if (positions.Fraction is double p)
-            {
-                isFraction = true;
-                probability = p;
-                position = 0;
-                remaining = 0;
-            }
-            else
-            {
-                isFraction = false;
-                probability = 0;
-                position = 0;
-                remaining = Math.Clamp(positions.Count.GetValueOrDefault(), 0, length);
-            }
-
-            Current = 0;
-        }
-
-        public int Current { get; private set; }
-        readonly object IEnumerator.Current => Current;
-
-        public bool MoveNext()
-        {
-            if (isFraction)
-            {
-                if (!(probability > 0))
-                    return false;
-
-                while (position < length)
-                {
-                    var index = position++;
-                    if (probability >= 1 || random.NextBool(probability))
-                    {
-                        Current = index;
-                        return true;
-                    }
-                }
-
-                return false;
-            }
-
-            // Selection sampling: position i is taken with probability remaining / (length - i), which gives every
-            // subset of the requested size the same probability. The last remaining position is drawn directly.
-            while (remaining > 0)
-            {
-                var left = length - position;
-                if (remaining == 1 && left > 1)
-                {
-                    remaining = 0;
-                    Current = random.NextInt(position, length);
-                    return true;
-                }
-
-                var index = position++;
-                if (remaining == left || random.NextInt(left) < remaining)
-                {
-                    remaining--;
-                    Current = index;
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        public readonly void Reset() => throw new NotSupportedException();
-        public readonly void Dispose() { }
     }
 }

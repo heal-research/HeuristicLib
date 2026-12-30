@@ -113,7 +113,7 @@ Cancel the `CreateRun` token to interrupt operators and problems. `RunToCompleti
 - When you **stream**, the states you already received stay valid. Asking for the next one throws.
 - When you **run to completion**, the call throws and returns no state, so an unfinished result is never mistaken for a finished one.
 
-Stream the states if you want to keep the last one:
+To keep the last state, create the run yourself and read `run.LastState`:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#cancel-run{csharp}
 
@@ -205,6 +205,8 @@ In the [pause and resume recipe](/examples/cookbook#pause-and-resume), leaving t
 `Stream` and `CompleteAsync` take no token. If both tokens are canceled, [run cancellation takes priority](#several-requests-at-once).
 
 Successful cleanup sets `Completed`. Exceptions propagate after disposal. `OperationCanceledException` sets `Canceled` only when the run token was canceled. Other errors, including evaluation timeouts, set `Failed`. Neither state can resume. Construction failure also closes the resolution scope tree.
+
+`run.Failure` keeps the exception of a `Failed` run. `run.LastState` keeps the last state the run yielded, or null if there was none. Both can be read from any thread, so a caller that did not read the stream learns how the run ended.
 
 The run is still `Running` while it cleans up. Once `LifecycleState` is `Completed`, `Canceled` or `Failed`, its results no longer change, so another thread that waits for the end can read them. A canceled run ends as `Canceled` even if cleaning up its iterator throws. [Experiment runs](/guide/execution/experiments#pause-or-cancel-an-experiment) pause, resume and cancel the same way.
 

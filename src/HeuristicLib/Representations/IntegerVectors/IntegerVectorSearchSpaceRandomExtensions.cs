@@ -10,6 +10,6 @@ public static class IntegerVectorSearchSpaceRandomExtensions
             random.NextIntegerVectorUniform(searchSpace.Minimum, searchSpace.Maximum, searchSpace.Length);
 
         public IntegerVector NextIntegerVectorNormal(IntegerVectorSearchSpace searchSpace, RealVector means, RealVector sigmas) =>
-            random.NextIntegerVectorNormal(means, sigmas, searchSpace.Minimum, searchSpace.Maximum, searchSpace.Length);
+            random.NextIntegerVectorNormal(searchSpace.Minimum, searchSpace.Maximum, means, sigmas, searchSpace.Length);
     }
 }

@@ -48,13 +48,6 @@ public static class DominationCalculator
                     if (relation == DominanceRelation.Dominates)
                     {
                         dominated = true;
-                        // Keep remaining existing indices untouched.
-                        if (write != f)
-                        {
-                            for (var k = f; k < frontCount; k++)
-                                frontIndices[write++] = frontIndices[k];
-                            frontCount = write;
-                        }
                         break;
                     }
 
@@ -223,7 +216,7 @@ public static class DominationCalculator
     {
         if (edgeCount == edgeTarget.Length)
         {
-            var newSize = edgeTarget.Length * 2;
+            var newSize = checked(edgeTarget.Length * 2);
             var newTarget = ArrayPool<int>.Shared.Rent(newSize);
             var newNext = ArrayPool<int>.Shared.Rent(newSize);
             Array.Copy(edgeTarget, newTarget, edgeCount);

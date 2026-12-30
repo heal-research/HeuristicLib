@@ -58,11 +58,11 @@ public class EndOfRunTests
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         AlgorithmRun? observed = null;
-        var duringCleanup = new List<RunLifecycleState>();
+        var duringCleanup = new List<(RunLifecycleState State, Exception? Failure)>();
         var algorithm = new DisposalTrackingAlgorithm(
             Dispose: () =>
             {
-                duringCleanup.Add(observed!.LifecycleState);
+                duringCleanup.Add((observed!.LifecycleState, observed.Failure));
                 return ValueTask.CompletedTask;
             },
             MoveAfterFirstYield: token =>
@@ -78,7 +78,7 @@ public class EndOfRunTests
 
         (await Record.ExceptionAsync(() => run.CompleteAsync())).ShouldNotBeNull();
 
-        duringCleanup.ShouldBe([RunLifecycleState.Running]);
+        duringCleanup.ShouldBe([(RunLifecycleState.Running, null)]);
         run.LifecycleState.ShouldBe(expected);
     }
 

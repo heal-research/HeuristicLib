@@ -212,14 +212,7 @@ internal sealed class CovarianceMatrixAdaptation
             return CMAStopReason.IllConditioned;
 
         var lengths = eigensystem.Lengths.AsSpan();
-        var maxLength = double.NegativeInfinity;
-        for (var i = 0; i < lengths.Length; i++)
-        {
-            if (lengths[i] > maxLength || double.IsNaN(lengths[i]))
-                maxLength = lengths[i];
-        }
-
-        if (distribution.StepSize * maxLength > MaximumSpread)
+        if (distribution.StepSize * lengths[^1] > MaximumSpread)
             return CMAStopReason.Diverged;
 
         var converged = true;

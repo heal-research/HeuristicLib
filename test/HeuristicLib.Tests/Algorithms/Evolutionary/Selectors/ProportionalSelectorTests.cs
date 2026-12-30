@@ -146,6 +146,25 @@ public class ProportionalSelectorTests
         }
     }
 
+    [Theory]
+    [InlineData(128)]
+    [InlineData(129)]
+    public void ExactDraws_MatchAcrossStackAndPoolBoundary(int populationSize)
+    {
+        var population = Enumerable.Range(0, populationSize)
+            .Select(i => Candidate($"{i}", i % 2 == 0 ? 0.0 : 1.0))
+            .ToArray();
+        var activeCount = populationSize / 2;
+        var draws = new[] { 0.0, 0.25, 0.5, double.BitDecrement(1.0), 0.123 };
+        var random = new SequenceRandomNumberGenerator(draws);
+
+        var selected = ProportionalSelector.Select(population, SingleObjective.Maximize, 4, random);
+
+        var expected = draws.Take(4).Select(draw => $"{(2 * (int)(draw * activeCount)) + 1}").ToArray();
+        selected.Select(candidate => candidate.Candidate).ShouldBe(expected);
+        random.NextDouble().ShouldBe(0.123);
+    }
+
     private static EvaluatedCandidate<string> Candidate(string name, double fitness) =>
         new(name, new ObjectiveVector(fitness));
 }
