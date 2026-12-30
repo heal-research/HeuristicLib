@@ -15,12 +15,9 @@ namespace HEAL.HeuristicLib.Composition;
 public sealed class EvaluationCache<TKey> where TKey : notnull
 {
     private readonly Lock sync = new();
-    // Without a limit, values are stored directly without LRU node overhead or locking.
-    private readonly ConcurrentDictionary<TKey, ObjectiveVector>? unboundedEntries;
-    // With a limit, mutated only under the lock together with the LRU list; lookups read it without the lock.
-    // Nodes are never mutated after insertion so lock-free readers always see the value belonging to their key.
-    private readonly ConcurrentDictionary<TKey, LinkedListNode<(TKey Key, ObjectiveVector Value)>>? boundedEntries;
-    private readonly LinkedList<(TKey Key, ObjectiveVector Value)>? leastRecentlyUsedFirst;
+    // With a limit, changed only under the lock, together with the order. Lookups read it without the lock.
+    private readonly ConcurrentDictionary<TKey, LinkedListNode<(TKey Key, ObjectiveVector Value)>> entries = [];
+    private readonly LinkedList<(TKey Key, ObjectiveVector Value)> leastRecentlyUsedFirst = [];
     private readonly long? sizeLimit;
 
     public EvaluationCache(long? sizeLimit = null)
@@ -29,35 +26,18 @@ public sealed class EvaluationCache<TKey> where TKey : notnull
         ArgumentOutOfRangeException.ThrowIfNegative(sizeLimit.GetValueOrDefault(), nameof(sizeLimit));
 #pragma warning restore S3236
         this.sizeLimit = sizeLimit;
-        if (sizeLimit is null)
-        {
-            unboundedEntries = new();
-        }
-        else if (sizeLimit > 0)
-        {
-            boundedEntries = new();
-            leastRecentlyUsedFirst = new();
-        }
     }
 
     public bool TryGet(TKey key, [NotNullWhen(true)] out ObjectiveVector? value)
     {
-        if (sizeLimit == 0)
+        if (!entries.TryGetValue(key, out var entry))
         {
             value = null;
             return false;
         }
 
-        if (unboundedEntries is not null)
-            return unboundedEntries.TryGetValue(key, out value);
-
-        if (!boundedEntries!.TryGetValue(key, out var entry))
-        {
-            value = null;
-            return false;
-        }
-
-        MarkAsUsed(entry);
+        if (sizeLimit is not null)
+            MarkAsUsed(entry);
         value = entry.Value.Value;
         return true;
     }
@@ -67,69 +47,36 @@ public sealed class EvaluationCache<TKey> where TKey : notnull
         if (sizeLimit == 0)
             return;
 
-        if (unboundedEntries is not null)
+        // Without a limit nothing is replaced, so the entries need neither an order nor the lock.
+        if (sizeLimit is null)
         {
-            unboundedEntries[key] = value;
-            return;
-        }
-
-        lock (sync)
-            SetBoundedUnderLock(key, value);
-    }
-
-    internal void SetBatch(List<TKey> keys, IReadOnlyList<ObjectiveVector> values)
-    {
-        if (sizeLimit == 0 || keys.Count == 0)
-            return;
-
-        if (unboundedEntries is not null)
-        {
-            for (var i = 0; i < keys.Count; i++)
-                unboundedEntries[keys[i]] = values[i];
+            entries[key] = new((key, value));
             return;
         }
 
         lock (sync)
         {
-            for (var i = 0; i < keys.Count; i++)
-                SetBoundedUnderLock(keys[i], values[i]);
+            if (entries.TryGetValue(key, out var previous))
+            {
+                leastRecentlyUsedFirst.Remove(previous);
+            }
+            else if (leastRecentlyUsedFirst.Count >= sizeLimit)
+            {
+                entries.TryRemove(leastRecentlyUsedFirst.First!.Value.Key, out _);
+                leastRecentlyUsedFirst.RemoveFirst();
+            }
+
+            entries[key] = leastRecentlyUsedFirst.AddLast((key, value));
         }
     }
 
     public void Clear()
     {
-        if (unboundedEntries is not null)
-        {
-            unboundedEntries.Clear();
-            return;
-        }
-
-        if (boundedEntries is null)
-            return;
-
         lock (sync)
         {
-            boundedEntries.Clear();
-            leastRecentlyUsedFirst!.Clear();
+            entries.Clear();
+            leastRecentlyUsedFirst.Clear();
         }
-    }
-
-    private void SetBoundedUnderLock(TKey key, ObjectiveVector value)
-    {
-        var entries = boundedEntries!;
-        var lru = leastRecentlyUsedFirst!;
-
-        if (entries.TryGetValue(key, out var previous))
-        {
-            lru.Remove(previous);
-        }
-        else if (lru.Count >= sizeLimit)
-        {
-            entries.TryRemove(lru.First!.Value.Key, out _);
-            lru.RemoveFirst();
-        }
-
-        entries[key] = lru.AddLast((key, value));
     }
 
     private void MarkAsUsed(LinkedListNode<(TKey Key, ObjectiveVector Value)> entry)
@@ -139,7 +86,7 @@ public sealed class EvaluationCache<TKey> where TKey : notnull
             // Nothing follows the newest entry, nor one that another caller has removed since the lookup.
             if (entry.Next is null)
                 return;
-            leastRecentlyUsedFirst!.Remove(entry);
+            leastRecentlyUsedFirst.Remove(entry);
             leastRecentlyUsedFirst.AddLast(entry);
         }
     }

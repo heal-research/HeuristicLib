@@ -27,9 +27,9 @@ public sealed record PipelineMutator<TCandidate> : MultiOperator<Mutation, TCand
         public override IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random)
         {
             var current = parents;
-            for (var index = 0; index < childMutators.Length; index++)
+            foreach (var (mutator, index) in childMutators.Select((mutator, index) => (mutator, index)))
             {
-                current = childMutators[index].Mutate(current, random.Fork(index));
+                current = mutator.Mutate(current, random.Fork(index));
             }
 
             return current;

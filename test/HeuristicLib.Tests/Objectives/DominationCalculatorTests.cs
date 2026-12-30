@@ -58,4 +58,24 @@ public class DominationCalculatorTests
         fronts.Count.ShouldBe(2);
         ranks.ShouldBe([0, 1, -1, -1, -1]);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CalculateBestParetoFront_MatchesFirstFrontOfCalculateAllParetoFronts(bool dominateOnEquals)
+    {
+        var rng = RandomNumberGenerator.Create(777);
+        var objective = MultiObjective.Minimize(3);
+        var population = Enumerable.Range(0, 60)
+            .Select(i => EvaluatedCandidate.From(i, new ObjectiveVector(
+                i % 15 == 0 ? double.NaN : rng.NextInt(0, 6),
+                rng.NextInt(0, 6),
+                rng.NextInt(0, 6))))
+            .ToArray();
+
+        var best = DominationCalculator.CalculateBestParetoFront(population, objective, dominateOnEquals);
+        var all = DominationCalculator.CalculateAllParetoFronts(population, objective, out _, dominateOnEquals);
+
+        best.ShouldBe(all[0]);
+    }
 }

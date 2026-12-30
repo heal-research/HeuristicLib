@@ -45,39 +45,7 @@ public static class ParetoFront
     public static IReadOnlyList<EvaluatedCandidate<TCandidate>> ExtractFrom<TCandidate>(IEnumerable<EvaluatedCandidate<TCandidate>> population, ObjectiveDirections objective)
         where TCandidate : IEquatable<TCandidate>
     {
-        var uniqueEvaluatedCandidates = population.Distinct().ToList();
-        var count = uniqueEvaluatedCandidates.Count;
-        if (count <= 1)
-            return uniqueEvaluatedCandidates;
-
-        var objectives = ArrayPool<ObjectiveVector>.Shared.Rent(count);
-        var isDominated = ArrayPool<bool>.Shared.Rent(count);
-        try
-        {
-            isDominated.AsSpan(0, count).Clear();
-            var expectedDimensions = objective.Directions.Length;
-            for (var i = 0; i < count; i++)
-                objectives[i] = uniqueEvaluatedCandidates[i].ObjectiveVector;
-
-            ValidateObjectives(objectives, count, expectedDimensions);
-            var directions = objective.Directions.AsSpan();
-            MarkDominated(objectives, isDominated, count, directions);
-
-            var result = new List<EvaluatedCandidate<TCandidate>>();
-            for (var i = 0; i < count; i++)
-            {
-                if (!isDominated[i])
-                    result.Add(uniqueEvaluatedCandidates[i]);
-            }
-
-            return result;
-        }
-        finally
-        {
-            Array.Clear(objectives, 0, count);
-            ArrayPool<ObjectiveVector>.Shared.Return(objectives);
-            ArrayPool<bool>.Shared.Return(isDominated);
-        }
+        return ExtractFrom(population, static candidate => candidate.ObjectiveVector, objective);
     }
 
     private static void ValidateObjectives(ObjectiveVector[] objectives, int count, int expectedDimensions)

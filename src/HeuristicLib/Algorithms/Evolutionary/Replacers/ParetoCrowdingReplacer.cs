@@ -63,7 +63,7 @@ public static class ParetoCrowdingReplacer
 
         var result = new EvaluatedCandidate<TCandidate>[targetCount];
         var written = 0;
-        var remaining = targetCount;
+        var remaining = count;
         for (var f = 0; f < fronts.Count && remaining > 0; f++)
         {
             var front = fronts[f];

@@ -47,9 +47,10 @@ public record NormalDistributedCreator(RealVector Means, RealVector Sigmas)
     public static IntegerVector Create(IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace, RealVector means, RealVector sigmas) =>
         random.NextIntegerVectorNormal(searchSpace, means, sigmas);
 
-    public static IntegerVector Create(IRandomNumberGenerator random, int length, RealVector means, RealVector sigmas, IntegerVector minimum, IntegerVector maximum)
+    public static IntegerVector Create(
+        IRandomNumberGenerator random, int length, IntegerVector minimum, IntegerVector maximum, RealVector means, RealVector sigmas)
     {
         IntegerVectorSearchSpace.ThrowIfInvalidBounds(length, minimum, maximum);
-        return random.NextIntegerVectorNormal(means, sigmas, minimum, maximum, length);
+        return random.NextIntegerVectorNormal(minimum, maximum, means, sigmas, length);
     }
 }

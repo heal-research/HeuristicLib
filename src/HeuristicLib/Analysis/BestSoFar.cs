@@ -53,42 +53,6 @@ public class BestSoFar<T>(Func<T, ObjectiveVector> objectiveVector, IComparer<Ob
             : best!;
     }
 
-    internal T Update<TCandidate>(
-        ValueArray<TCandidate> candidates, ValueArray<ObjectiveVector> objectiveVectors,
-        ObjectiveDirections objective, Func<TCandidate, ObjectiveVector, T> create)
-    {
-        var candidateSpan = candidates.AsSpan();
-        var vectorSpan = objectiveVectors.AsSpan();
-        if (candidateSpan.Length != vectorSpan.Length)
-        {
-            throw new ArgumentException(
-                $"The number of candidates ({candidateSpan.Length}) must match the number of objective vectors ({vectorSpan.Length}).");
-        }
-
-        var fixedOrder = Require(objective);
-        var expectedObjectives = objective.Directions.Length;
-        for (var i = 0; i < vectorSpan.Length; i++)
-        {
-            var vector = vectorSpan[i];
-            if (vector.Count != expectedObjectives)
-            {
-                throw new InvalidOperationException(
-                    $"A best so far is fixed to {expectedObjectives} objectives, "
-                    + $"but a call returned an objective vector of {vector.Count}.");
-            }
-
-            if (bestObjectiveVector is null || fixedOrder.Compare(vector, bestObjectiveVector) < 0)
-            {
-                best = create(candidateSpan[i], vector);
-                bestObjectiveVector = vector;
-            }
-        }
-
-        return bestObjectiveVector is null
-            ? throw new InvalidOperationException("There are no values, cannot determine the best so far.")
-            : best!;
-    }
-
     // The objective directions the running best was first ranked by fix the order of every later call.
     private IComparer<ObjectiveVector> Require(ObjectiveDirections objective)
     {
@@ -278,9 +242,7 @@ public sealed class BestSoFarCurve<TCandidate> : IRunResult, IEnumerable<BestSoF
             return;
         lock (sync)
         {
-            var candidate = best.Update(
-                observation.Candidates, observation.ObjectiveVectors,
-                observation.Problem.Objective, EvaluatedCandidate.From);
+            var candidate = best.Update(observation.Candidates.ToEvaluated(observation.ObjectiveVectors), observation.Problem.Objective);
             var decision = retention.Decide(candidate);
             if (decision == RetentionDecision.Skip)
                 return;

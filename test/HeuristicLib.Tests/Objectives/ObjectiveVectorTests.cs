@@ -34,4 +34,22 @@ public class ObjectiveVectorTests
     {
         Should.Throw<ArgumentException>(() => new ObjectiveVector(left).Add(right));
     }
+
+    [Fact]
+    public void SingleValue_MatchesArrayConstructedEqualityHashEnumerationAndIndexing()
+    {
+        ObjectiveVector fromScalar = 3.5;
+        double[] values = [3.5];
+        ObjectiveVector fromArray = values;
+        var fromEnumerable = new ObjectiveVector(Enumerable.Repeat(3.5, 1));
+
+        fromScalar.ShouldBe(fromArray);
+        fromScalar.ShouldBe(fromEnumerable);
+        fromScalar.GetHashCode().ShouldBe(fromArray.GetHashCode());
+        fromScalar.GetHashCode().ShouldBe(fromEnumerable.GetHashCode());
+        fromScalar.ToArray().ShouldBe([3.5]);
+        fromScalar[0].ShouldBe(3.5);
+        Should.Throw<IndexOutOfRangeException>(() => _ = fromScalar[-1]);
+        Should.Throw<IndexOutOfRangeException>(() => _ = fromScalar[1]);
+    }
 }

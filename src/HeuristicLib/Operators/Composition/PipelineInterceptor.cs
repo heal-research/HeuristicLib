@@ -29,9 +29,9 @@ public sealed record PipelineInterceptor<TCandidate, TSearchState>
         public override TSearchState Transform(TSearchState currentState, TSearchState? previousState, IRandomNumberGenerator random)
         {
             var transformedState = currentState;
-            for (var index = 0; index < childInterceptors.Length; index++)
+            foreach (var (interceptor, index) in childInterceptors.Select((interceptor, index) => (interceptor, index)))
             {
-                transformedState = childInterceptors[index].Transform(transformedState, previousState, random.Fork(index));
+                transformedState = interceptor.Transform(transformedState, previousState, random.Fork(index));
             }
 
             return transformedState;

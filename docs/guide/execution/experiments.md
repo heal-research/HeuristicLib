@@ -103,7 +103,7 @@ For a dashboard that can skip intermediate values, use `StartTrials` with `Trace
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-monitor-trials{csharp}
 
-`Latest` is null until a trial records its first observation. Each reading pairs a value with its own iteration number. Trials can be at different iterations when you read them.
+`Latest` is null until a trial records its first observation. Each reading pairs a value with its own iteration number. Trials can be at different iterations when you read them. When the whole search state is enough, read `trial.Run.LastState` without an analyzer.
 
 ## Pause or cancel an experiment
 
@@ -128,7 +128,7 @@ Let the experiment start its trials. If you start a trial directly before the ex
 
 `Stream` and `StartTrials` resolve all executors first. The first stream read reserves the experiment. Trials are reserved on start. Only one consumer can run the experiment. `StartTrials` returns immediately with thread-pool tasks.
 
-A failed trial leaves other trials free to finish. Failures survive pauses. `Stream` and `Complete` throw `AggregateException` in trial order at the end. `StartTrials` reports `ExperimentTrialException` per failed task. Cancellation takes precedence over cleanup failures, cancels active and queued tasks and raises `OperationCanceledException` for stream or completion callers.
+A failed trial leaves other trials free to finish. Failures survive pauses. `Stream` and `Complete` throw `AggregateException` in trial order at the end. `StartTrials` reports `ExperimentTrialException` per failed task. Cancellation takes precedence over cleanup failures, cancels active and queued tasks and raises `OperationCanceledException` for stream or completion callers. After a cancellation, `trial.Run.LastState` still holds the last state of each trial that yielded one, and `trial.Run.Failure` the exception of a trial whose run failed.
 
 Failed and canceled experiments cannot resume. Completed experiments stream nothing and return their final states again from `StartTrials` or `Complete`.
 :::
