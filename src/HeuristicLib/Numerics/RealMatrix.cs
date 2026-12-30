@@ -26,6 +26,8 @@ public sealed class RealMatrix : IEquatable<RealMatrix>
 
     public int Columns { get; }
 
+    internal ReadOnlySpan<double> AsSpan() => elements.AsSpan();
+
     public double this[int row, int column]
     {
         get

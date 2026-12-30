@@ -52,6 +52,28 @@ public class QuadraticAssignmentProblemTests
         builtIn.Evaluate(permutation, RandomNumberGenerator.Create(0), TestContext.Current.CancellationToken).ShouldBe(expected);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Evaluate_SparseAndDenseBuiltInDataMatchConsumerData(bool sparse)
+    {
+        const int size = 12;
+        var flows = Matrix(size, (i, j) =>
+        {
+            if (sparse && (i + j) % 5 != 0)
+                return 0.0;
+            return (i + 1) / (j + 2.0);
+        });
+        var distances = Matrix(size, (i, j) => i == j ? 0.0 : 1.0 / (1.0 + i + (3 * j)));
+        var builtIn = new QuadraticAssignmentProblem(new QuadraticAssignmentProblemData(flows, distances));
+        var consumer = new QuadraticAssignmentProblem(new ConsumerData(flows, distances));
+        var permutation = Permutation.CreateRandom(size, RandomNumberGenerator.Create(42));
+
+        var expected = consumer.Evaluate(permutation, RandomNumberGenerator.Create(0), TestContext.Current.CancellationToken);
+
+        builtIn.Evaluate(permutation, RandomNumberGenerator.Create(0), TestContext.Current.CancellationToken).ShouldBe(expected);
+    }
+
     private static RealMatrix Matrix(int size, Func<int, int, double> element)
     {
         var elements = new double[size, size];

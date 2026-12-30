@@ -1,36 +1,92 @@
+using System.Buffers;
+using System.Runtime.InteropServices;
+
 namespace HEAL.HeuristicLib.TestFunctions.BBoB;
 
 public static class Functions
 {
+    private const int MaxStackDoubles = 128;
+
+    private delegate double SpanEvaluator(ReadOnlySpan<double> x);
+    private delegate double SpanEvaluator<in TData>(ReadOnlySpan<double> x, TData data);
+
+    private static double Invoke(IReadOnlyList<double> x, SpanEvaluator evaluator)
+    {
+        if (x is double[] array)
+            return evaluator(array);
+        if (x is List<double> list)
+            return evaluator(CollectionsMarshal.AsSpan(list));
+
+        var count = x.Count;
+        var rented = count <= MaxStackDoubles ? null : ArrayPool<double>.Shared.Rent(count);
+        try
+        {
+            Span<double> buffer = rented is not null ? rented.AsSpan(0, count) : stackalloc double[count];
+            for (var i = 0; i < count; i++)
+                buffer[i] = x[i];
+            return evaluator(buffer);
+        }
+        finally
+        {
+            if (rented is not null)
+                ArrayPool<double>.Shared.Return(rented);
+        }
+    }
+
+    private static double Invoke<TData>(IReadOnlyList<double> x, TData data, SpanEvaluator<TData> evaluator)
+    {
+        if (x is double[] array)
+            return evaluator(array, data);
+        if (x is List<double> list)
+            return evaluator(CollectionsMarshal.AsSpan(list), data);
+
+        var count = x.Count;
+        var rented = count <= MaxStackDoubles ? null : ArrayPool<double>.Shared.Rent(count);
+        try
+        {
+            Span<double> buffer = rented is not null ? rented.AsSpan(0, count) : stackalloc double[count];
+            for (var i = 0; i < count; i++)
+                buffer[i] = x[i];
+            return evaluator(buffer, data);
+        }
+        finally
+        {
+            if (rented is not null)
+                ArrayPool<double>.Shared.Return(rented);
+        }
+    }
+
     public static double FAttractiveSectorRaw(IReadOnlyList<double> x, FAttractiveSectorData data)
+    {
+        return Invoke(x, data, FAttractiveSectorRaw);
+    }
+
+    internal static double FAttractiveSectorRaw(ReadOnlySpan<double> x, FAttractiveSectorData data)
     {
         var result = 0.0;
 
-        for (var i = 0; i < x.Count; i++)
+        for (var i = 0; i < x.Length; i++)
         {
-            if (data.XOpt[i] * x[i] > 0.0)
-            {
-                result += 100.0 * 100.0 * x[i] * x[i];
-            }
+            var xi = x[i];
+            if (data.XOpt[i] * xi > 0.0)
+                result += 100.0 * 100.0 * xi * xi;
             else
-            {
-                result += x[i] * x[i];
-            }
+                result += xi * xi;
         }
 
         return result;
     }
 
-    public static double FBentCigarRaw(IReadOnlyList<double> x)
+    public static double FBentCigarRaw(IReadOnlyList<double> x) => Invoke(x, FBentCigarRaw);
+
+    internal static double FBentCigarRaw(ReadOnlySpan<double> x)
     {
         const double condition = 1.0e6;
 
         var result = x[0] * x[0];
 
-        for (var i = 1; i < x.Count; i++)
-        {
+        for (var i = 1; i < x.Length; i++)
             result += condition * x[i] * x[i];
-        }
 
         return result;
     }
@@ -60,47 +116,45 @@ public static class Functions
         return result;
     }
 
-    public static double FBuecheRastriginRaw(IReadOnlyList<double> x)
+    public static double FBuecheRastriginRaw(IReadOnlyList<double> x) => Invoke(x, FBuecheRastriginRaw);
+
+    internal static double FBuecheRastriginRaw(ReadOnlySpan<double> x)
     {
         var tmp = 0.0;
         var tmp2 = 0.0;
 
-        for (var i = 0; i < x.Count; i++)
+        for (var i = 0; i < x.Length; i++)
         {
-            tmp += Math.Cos(2.0 * Math.PI * x[i]);
-            tmp2 += x[i] * x[i];
+            var xi = x[i];
+            tmp += Math.Cos(2.0 * Math.PI * xi);
+            tmp2 += xi * xi;
         }
 
-        var result = 10.0 * (x.Count - tmp) + tmp2;
-
-        return result;
+        return (10.0 * (x.Length - tmp)) + tmp2;
     }
 
-    public static double FDifferentPowersRaw(IReadOnlyList<double> x)
+    public static double FDifferentPowersRaw(IReadOnlyList<double> x) => Invoke(x, FDifferentPowersRaw);
+
+    internal static double FDifferentPowersRaw(ReadOnlySpan<double> x)
     {
         var sum = 0.0;
+        var denominator = x.Length - 1.0;
+        for (var i = 0; i < x.Length; i++)
+            sum += Math.Pow(Math.Abs(x[i]), 2.0 + (4.0 * i / denominator));
 
-        for (var i = 0; i < x.Count; i++)
-        {
-            var exponent = 2.0 + 4.0 * i / (x.Count - 1.0);
-            sum += Math.Pow(Math.Abs(x[i]), exponent);
-        }
-
-        var result = Math.Sqrt(sum);
-
-        return result;
+        return Math.Sqrt(sum);
     }
 
-    public static double FDiscusRaw(IReadOnlyList<double> x)
+    public static double FDiscusRaw(IReadOnlyList<double> x) => Invoke(x, FDiscusRaw);
+
+    internal static double FDiscusRaw(ReadOnlySpan<double> x)
     {
         const double condition = 1.0e6;
 
         var result = condition * x[0] * x[0];
 
-        for (var i = 1; i < x.Count; i++)
-        {
+        for (var i = 1; i < x.Length; i++)
             result += x[i] * x[i];
-        }
 
         return result;
     }
@@ -134,17 +188,16 @@ public static class Functions
         return result;
     }
 
-    public static double FEllipsoidRaw(IReadOnlyList<double> x)
+    public static double FEllipsoidRaw(IReadOnlyList<double> x) => Invoke(x, FEllipsoidRaw);
+
+    internal static double FEllipsoidRaw(ReadOnlySpan<double> x)
     {
         const double condition = 1.0e6;
 
         var result = x[0] * x[0];
-
-        for (var i = 1; i < x.Count; i++)
-        {
-            var exponent = i / (x.Count - 1.0);
-            result += Math.Pow(condition, exponent) * x[i] * x[i];
-        }
+        var denominator = x.Length - 1.0;
+        for (var i = 1; i < x.Length; i++)
+            result += Math.Pow(condition, i / denominator) * x[i] * x[i];
 
         return result;
     }
@@ -225,48 +278,50 @@ public static class Functions
         return fTrue;
     }
 
-    public static double FGriewankRosenbrockRaw(IReadOnlyList<double> x)
+    public static double FGriewankRosenbrockRaw(IReadOnlyList<double> x) => Invoke(x, FGriewankRosenbrockRaw);
+
+    internal static double FGriewankRosenbrockRaw(ReadOnlySpan<double> x)
     {
         var result = 0.0;
 
-        for (var i = 0; i < x.Count - 1; i++)
+        for (var i = 0; i < x.Length - 1; i++)
         {
-            var c1 = (x[i] * x[i]) - x[i + 1];
-            var c2 = 1.0 - x[i];
+            var xi = x[i];
+            var c1 = (xi * xi) - x[i + 1];
+            var c2 = 1.0 - xi;
             var tmp = (100.0 * c1 * c1) + (c2 * c2);
 
             result += (tmp / 4000.0) - Math.Cos(tmp);
         }
 
-        result = 10.0 + (10.0 * result / (x.Count - 1));
-
-        return result;
+        return 10.0 + (10.0 * result / (x.Length - 1));
     }
 
-    public static double FKatsuuraRaw(IReadOnlyList<double> x)
+    public static double FKatsuuraRaw(IReadOnlyList<double> x) => Invoke(x, FKatsuuraRaw);
+
+    internal static double FKatsuuraRaw(ReadOnlySpan<double> x)
     {
-        var n = x.Count;
+        var n = x.Length;
         var result = 1.0;
+        var exponent = 10.0 / Math.Pow(n, 1.2);
 
         for (var i = 0; i < n; i++)
         {
+            var xi = x[i];
             var tmp = 0.0;
+            var tmp2 = 2.0;
 
             for (var j = 1; j < 33; j++)
             {
-                var tmp2 = Math.Pow(2.0, j);
-                var value = tmp2 * x[i];
+                var value = tmp2 * xi;
                 tmp += Math.Abs(value - CocoDoubleRound(value)) / tmp2;
+                tmp2 *= 2.0;
             }
 
-            tmp = 1.0 + ((i + 1) * tmp);
-
-            result *= Math.Pow(tmp, 10.0 / Math.Pow(n, 1.2));
+            result *= Math.Pow(1.0 + ((i + 1) * tmp), exponent);
         }
 
-        result = 10.0 / (n * n) * (-1.0 + result);
-
-        return result;
+        return 10.0 / (n * n) * (-1.0 + result);
     }
 
     public static double FLinearSlopeRaw(IReadOnlyList<double> x, double[] bestParameter)
@@ -383,108 +438,92 @@ public static class Functions
         return result;
     }
 
-    public static double FRastriginRaw(IReadOnlyList<double> x)
+    public static double FRastriginRaw(IReadOnlyList<double> x) => Invoke(x, FRastriginRaw);
+
+    internal static double FRastriginRaw(ReadOnlySpan<double> x)
     {
         var sum1 = 0.0;
         var sum2 = 0.0;
 
-        for (var i = 0; i < x.Count; i++)
+        for (var i = 0; i < x.Length; i++)
         {
-            sum1 += Math.Cos(2.0 * Math.PI * x[i]);
-            sum2 += x[i] * x[i];
+            var xi = x[i];
+            sum1 += Math.Cos(2.0 * Math.PI * xi);
+            sum2 += xi * xi;
         }
 
-        // cos(inf) → NaN, so return early like original
         if (double.IsInfinity(sum2))
-        {
             return sum2;
-        }
 
-        var result = (10.0 * (x.Count - sum1)) + sum2;
-
-        return result;
+        return (10.0 * (x.Length - sum1)) + sum2;
     }
 
-    public static double FRosenbrockRaw(IReadOnlyList<double> x)
+    public static double FRosenbrockRaw(IReadOnlyList<double> x) => Invoke(x, FRosenbrockRaw);
+
+    internal static double FRosenbrockRaw(ReadOnlySpan<double> x)
     {
-        if (x.Count <= 1)
-        {
+        if (x.Length <= 1)
             throw new ArgumentException("Rosenbrock function requires dimension > 1", nameof(x));
-        }
 
         var s1 = 0.0;
         var s2 = 0.0;
 
-        for (var i = 0; i < x.Count - 1; i++)
+        for (var i = 0; i < x.Length - 1; i++)
         {
-            var tmp1 = (x[i] * x[i]) - x[i + 1];
+            var xi = x[i];
+            var tmp1 = (xi * xi) - x[i + 1];
             s1 += tmp1 * tmp1;
 
-            var tmp2 = x[i] - 1.0;
+            var tmp2 = xi - 1.0;
             s2 += tmp2 * tmp2;
         }
 
-        var result = (100.0 * s1) + s2;
-        return result;
+        return (100.0 * s1) + s2;
     }
 
-    public static double FSchaffersRaw(IReadOnlyList<double> x)
+    public static double FSchaffersRaw(IReadOnlyList<double> x) => Invoke(x, FSchaffersRaw);
+
+    internal static double FSchaffersRaw(ReadOnlySpan<double> x)
     {
-        if (x.Count <= 1)
-        {
+        if (x.Length <= 1)
             throw new ArgumentException("Schaffers function requires dimension > 1.", nameof(x));
-        }
 
         var result = 0.0;
 
-        for (var i = 0; i < x.Count - 1; i++)
+        for (var i = 0; i < x.Length - 1; i++)
         {
             var tmp = (x[i] * x[i]) + (x[i + 1] * x[i + 1]);
-
-            // Handle sin(inf) → NaN case, same logic as original C code
             var sinArg = 50.0 * Math.Pow(tmp, 0.1);
-            if (double.IsInfinity(tmp) && double.IsNaN(Math.Sin(sinArg)))
-            {
+            var s = Math.Sin(sinArg);
+            if (double.IsInfinity(tmp) && double.IsNaN(s))
                 return tmp;
-            }
 
-            var term = Math.Pow(tmp, 0.25) *
-              (1.0 + Math.Pow(Math.Sin(sinArg), 2.0));
-
-            result += term;
+            result += Math.Pow(tmp, 0.25) * (1.0 + Math.Pow(s, 2.0));
         }
 
-        result = Math.Pow(result / (x.Count - 1.0), 2.0);
-
-        return result;
+        return Math.Pow(result / (x.Length - 1.0), 2.0);
     }
 
-    public static double FSchwefelRaw(IReadOnlyList<double> x)
-    {
-        var n = x.Count;
+    public static double FSchwefelRaw(IReadOnlyList<double> x) => Invoke(x, FSchwefelRaw);
 
+    internal static double FSchwefelRaw(ReadOnlySpan<double> x)
+    {
+        var n = x.Length;
         var penalty = 0.0;
         var sum = 0.0;
 
-        // Boundary handling
         for (var i = 0; i < n; i++)
         {
-            var tmp = Math.Abs(x[i]) - 500.0;
+            var xi = x[i];
+            var abs = Math.Abs(xi);
+            var tmp = abs - 500.0;
             if (tmp > 0.0)
-            {
                 penalty += tmp * tmp;
-            }
+
+            sum += xi * Math.Sin(Math.Sqrt(abs));
         }
 
-        // Core computation
-        for (var i = 0; i < n; i++)
-        {
-            sum += x[i] * Math.Sin(Math.Sqrt(Math.Abs(x[i])));
-        }
-
-        var result = 0.01 * (penalty + 418.9828872724339 - (sum / n));
-
-        return result;
+        return 0.01 * (penalty + 418.9828872724339 - (sum / n));
     }
 
     public static double FSchwefelGeneralizedRaw(IReadOnlyList<double> x)
@@ -516,38 +555,20 @@ public static class Functions
         return result;
     }
 
-    public static double FSharpRidgeRaw(IReadOnlyList<double> x)
+    public static double FSharpRidgeRaw(IReadOnlyList<double> x) => Invoke(x, FSharpRidgeRaw);
+
+    internal static double FSharpRidgeRaw(ReadOnlySpan<double> x)
     {
-        var n = x.Count;
+        var n = x.Length;
         if (n <= 1)
-        {
             throw new ArgumentException("Sharp Ridge requires dimension > 1.", nameof(x));
-        }
 
         const double alpha = 100.0;
+        var sum = 0.0;
+        for (var i = 1; i < n; i++)
+            sum += x[i] * x[i];
 
-        // In this simplified version: number_of_variables <= 40 ? 1 : number_of_variables / 40.0;
-        // But code fixes d_vars_40 to 1.0:
-        const double dVars40 = 1.0;
-        var vars40 = (int)Math.Ceiling(dVars40); // always 1
-
-        var result = 0.0;
-
-        // Sum over indices >= vars_40
-        for (var i = vars40; i < n; i++)
-        {
-            result += x[i] * x[i];
-        }
-
-        result = alpha * Math.Sqrt(result / dVars40);
-
-        // Add contribution of first vars_40 elements
-        for (var i = 0; i < vars40; i++)
-        {
-            result += x[i] * x[i] / dVars40;
-        }
-
-        return result;
+        return (alpha * Math.Sqrt(sum)) + (x[0] * x[0]);
     }
 
     public static double FSharpRidgeGeneralizedRaw(IReadOnlyList<double> x, FSharpRidgeGeneralizedVersatileData data)
@@ -680,20 +701,24 @@ public static class Functions
 
     public static double FWeierstrassRaw(IReadOnlyList<double> x, FWeierstrassData data)
     {
-        var n = x.Count;
+        return Invoke(x, data, FWeierstrassRaw);
+    }
+
+    internal static double FWeierstrassRaw(ReadOnlySpan<double> x, FWeierstrassData data)
+    {
+        var n = x.Length;
         var result = 0.0;
+        var ak = data.Ak;
+        var bk = data.Bk;
 
         for (var i = 0; i < n; i++)
         {
+            var baseArg = 2.0 * Math.PI * (x[i] + 0.5);
             for (var j = 0; j < 12; j++)
-            {
-                result += Math.Cos(2.0 * Math.PI * (x[i] + 0.5) * data.Bk[j]) * data.Ak[j];
-            }
+                result += Math.Cos(baseArg * bk[j]) * ak[j];
         }
 
-        result = 10.0 * Math.Pow((result / n) - data.F0, 3.0);
-
-        return result;
+        return 10.0 * Math.Pow((result / n) - data.F0, 3.0);
     }
 
     private static double CocoDoubleRound(double number) => Math.Floor(number + 0.5);

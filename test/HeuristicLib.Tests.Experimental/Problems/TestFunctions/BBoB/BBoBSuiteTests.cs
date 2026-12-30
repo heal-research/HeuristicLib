@@ -55,4 +55,25 @@ public class BBoBSuiteTests
     {
         Should.Throw<ArgumentOutOfRangeException>(() => BBoBSuite.GetProblem(function, dimension, 1));
     }
+
+    [Theory]
+    [MemberData(nameof(FunctionNumbers))]
+    public void Evaluate_WithWrongLengthVector_ThrowsArgumentException(int function)
+    {
+        var problem = BBoBSuite.GetProblem(function, 3, 1);
+
+        Should.Throw<ArgumentException>(() => problem.Evaluate(new RealVector(0.5)));
+        Should.Throw<ArgumentException>(() => problem.Evaluate(new RealVector(0.5, -0.5)));
+        Should.Throw<ArgumentException>(() => problem.Evaluate(new RealVector(0.5, -0.5, 0.25, 0.1)));
+    }
+
+    [Fact]
+    public void FSchaffersRaw_MatchesExactPowArithmetic()
+    {
+        double[] input = [3.304, 0.0];
+        var tmp = (input[0] * input[0]) + (input[1] * input[1]);
+        var expected = Math.Pow(Math.Pow(tmp, 0.25) * (1.0 + Math.Pow(Math.Sin(50.0 * Math.Pow(tmp, 0.1)), 2.0)), 2.0);
+
+        Functions.FSchaffersRaw(input).ShouldBe(expected);
+    }
 }

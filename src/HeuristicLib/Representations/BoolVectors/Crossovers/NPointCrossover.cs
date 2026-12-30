@@ -1,4 +1,6 @@
+using System.Buffers;
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.BoolVectors;
@@ -41,25 +43,72 @@ public record NPointCrossover : SingleCandidateCrossover<BoolVector>, IOperatorC
 
     public static BoolVector Cross(BoolVector parent1, BoolVector parent2, IRandomNumberGenerator random, int numberOfPoints = 2)
     {
-        var interiorPositions = Math.Max(parent1.Count - 1, 0);
+        var length = parent1.Count;
+        var interiorPositions = Math.Max(length - 1, 0);
         var cutCount = Math.Clamp(numberOfPoints, 0, interiorPositions);
-        var available = Enumerable.Range(1, interiorPositions).ToList();
-        var cuts = new bool[parent1.Count];
-        for (var i = 0; i < cutCount; i++)
+        if (cutCount == 0)
+            return parent1;
+
+        var p1 = parent1.AsSpan();
+        var p2 = parent2.AsSpan();
+        var result = new bool[length];
+        var dst = result.AsSpan();
+
+        if (cutCount == 1)
         {
-            var selected = random.NextInt(available.Count);
-            cuts[available[selected]] = true;
-            available.RemoveAt(selected);
+            var cut = 1 + random.NextInt(interiorPositions);
+            p1[..cut].CopyTo(dst);
+            p2[cut..length].CopyTo(dst[cut..]);
+            return BoolVector.FromOwnedArray(result);
         }
 
-        var result = new bool[parent1.Count];
-        var takeFirst = true;
-        for (var i = 0; i < result.Length; i++)
+        if (cutCount == 2)
         {
-            if (cuts[i])
-                takeFirst = !takeFirst;
-            result[i] = takeFirst ? parent1[i] : parent2[i];
+            var s1 = random.NextInt(interiorPositions);
+            var s2 = random.NextInt(interiorPositions - 1);
+            var c1 = 1 + s1;
+            var c2 = 1 + (s2 >= s1 ? s2 + 1 : s2);
+            if (c1 > c2)
+                (c1, c2) = (c2, c1);
+
+            p1[..c1].CopyTo(dst);
+            p2[c1..c2].CopyTo(dst[c1..c2]);
+            p1[c2..].CopyTo(dst[c2..]);
+            return BoolVector.FromOwnedArray(result);
         }
-        return BoolVector.FromOwnedArray(result);
+
+        var fitsOnStack = ((interiorPositions + 1) * sizeof(int)) + length <= StackAllocation.MaximumBytes;
+        var rentedBit = fitsOnStack ? null : ArrayPool<int>.Shared.Rent(interiorPositions + 1);
+        var rentedCuts = fitsOnStack ? null : ArrayPool<bool>.Shared.Rent(length);
+        try
+        {
+            Span<int> bitBuffer = rentedBit is not null
+                ? rentedBit.AsSpan(0, interiorPositions + 1)
+                : stackalloc int[interiorPositions + 1];
+            Span<bool> cuts = rentedCuts is not null ? rentedCuts.AsSpan(0, length) : stackalloc bool[length];
+            cuts.Clear();
+
+            var tree = new FenwickTree(bitBuffer, interiorPositions);
+            var remaining = interiorPositions;
+            for (var i = 0; i < cutCount; i++)
+                cuts[tree.SelectAndRemove(random.NextInt(remaining--)) + 1] = true;
+
+            var takeFirst = true;
+            for (var i = 0; i < length; i++)
+            {
+                if (cuts[i])
+                    takeFirst = !takeFirst;
+                result[i] = takeFirst ? p1[i] : p2[i];
+            }
+
+            return BoolVector.FromOwnedArray(result);
+        }
+        finally
+        {
+            if (rentedBit is not null)
+                ArrayPool<int>.Shared.Return(rentedBit);
+            if (rentedCuts is not null)
+                ArrayPool<bool>.Shared.Return(rentedCuts);
+        }
     }
 }

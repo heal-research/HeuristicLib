@@ -1,4 +1,6 @@
+using System.Buffers;
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
@@ -24,24 +26,61 @@ public record CyclicCrossover : SingleCandidateCrossover<Permutation>
         if (parent1.Count < 2)
             return parent1;
 
-        var inverse1 = parent1.Inverse();
-        var inverse2 = parent2.Inverse();
-        var result = new int[parent1.Count];
-        var visited = new bool[result.Length];
-        var takeFirst = random.NextDouble() >= 0.5;
-        for (var start = 0; start < result.Length; start++)
+        var p1 = parent1.AsSpan();
+        var p2 = parent2.AsSpan();
+        var length = p1.Length;
+        var result = new int[length];
+
+        var fitsOnStack = (length * (sizeof(int) + sizeof(bool))) <= StackAllocation.MaximumBytes;
+        var rentedInv1 = fitsOnStack ? null : ArrayPool<int>.Shared.Rent(length);
+        var rentedVisited = fitsOnStack ? null : ArrayPool<bool>.Shared.Rent(length);
+        try
         {
-            if (visited[start])
-                continue;
-            var index = start;
-            do
+            Span<int> inverse1 = rentedInv1 is not null ? rentedInv1.AsSpan(0, length) : stackalloc int[length];
+            Span<bool> visited = rentedVisited is not null ? rentedVisited.AsSpan(0, length) : stackalloc bool[length];
+            visited.Clear();
+
+            for (var i = 0; i < length; i++)
+                inverse1[p1[i]] = i;
+
+            var takeFirst = random.NextDouble() >= 0.5;
+            for (var start = 0; start < length; start++)
             {
-                result[index] = takeFirst ? parent1[index] : parent2[index];
-                visited[index] = true;
-                index = takeFirst ? inverse2[result[index]] : inverse1[result[index]];
-            } while (!visited[index]);
-            takeFirst = !takeFirst;
+                if (visited[start])
+                    continue;
+
+                var index = start;
+                if (takeFirst)
+                {
+                    do
+                    {
+                        result[index] = p1[index];
+                        visited[index] = true;
+                        index = inverse1[p2[index]];
+                    } while (!visited[index]);
+                }
+                else
+                {
+                    do
+                    {
+                        var val = p2[index];
+                        result[index] = val;
+                        visited[index] = true;
+                        index = inverse1[val];
+                    } while (!visited[index]);
+                }
+
+                takeFirst = !takeFirst;
+            }
+
+            return Permutation.FromOwnedArray(result);
         }
-        return Permutation.FromOwnedArray(result);
+        finally
+        {
+            if (rentedInv1 is not null)
+                ArrayPool<int>.Shared.Return(rentedInv1);
+            if (rentedVisited is not null)
+                ArrayPool<bool>.Shared.Return(rentedVisited);
+        }
     }
 }

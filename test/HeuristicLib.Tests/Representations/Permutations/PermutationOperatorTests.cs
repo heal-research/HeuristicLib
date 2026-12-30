@@ -149,6 +149,173 @@ public class PermutationOperatorTests
         MaximalPreservativeCrossover.Cross([0, 1, 2], [2, 1, 0], new SequenceRandomNumberGenerator()).ShouldBe(Permutation.Range(3));
     }
 
+    [Fact]
+    public void Crossovers_HandleLengthsBeyondStackAllocationBudget()
+    {
+        const int length = 400;
+        var random = RandomNumberGenerator.Create(13);
+        var first = Permutation.CreateRandom(length, random);
+        var second = Permutation.CreateRandom(length, random);
+
+        foreach (var crossover in crossovers)
+            crossover(first, second, random).Order().ShouldBe(Enumerable.Range(0, length));
+    }
+
+    [Theory]
+    [InlineData(200)]
+    [InlineData(201)]
+    [InlineData(256)]
+    [InlineData(257)]
+    public void OrderBasedCrossover_MatchesOrderedListReferenceAcrossThresholds(int length)
+    {
+        var setup = RandomNumberGenerator.Create(100 + length);
+        var parent1 = Permutation.CreateRandom(length, setup);
+        var parent2 = Permutation.CreateRandom(length, setup);
+
+        var actualRng = RandomNumberGenerator.Create(200 + length);
+        var actual = OrderBasedCrossover.Cross(parent1, parent2, actualRng);
+
+        var refRng = RandomNumberGenerator.Create(200 + length);
+        var count = refRng.NextInt(length + 1);
+        Permutation expected;
+        if (count == 0)
+        {
+            expected = parent2;
+        }
+        else
+        {
+            var pool = Enumerable.Range(0, length).ToList();
+            var selected = new bool[length];
+            for (var i = 0; i < count; i++)
+            {
+                var idx = refRng.NextInt(pool.Count);
+                selected[parent1[pool[idx]]] = true;
+                pool.RemoveAt(idx);
+            }
+
+            var result = parent2.ToArray();
+            var cursor = 0;
+            for (var i = 0; i < length; i++)
+            {
+                if (!selected[result[i]])
+                    continue;
+                while (!selected[parent1[cursor]])
+                    cursor++;
+                result[i] = parent1[cursor++];
+            }
+
+            expected = Permutation.FromOwnedArray(result);
+        }
+
+        actual.ShouldBe(expected);
+        actualRng.NextUInt64().ShouldBe(refRng.NextUInt64());
+    }
+
+    [Theory]
+    [InlineData(128)]
+    [InlineData(129)]
+    public void UniformLikeCrossover_MatchesOrderedListReferenceAcrossGapThresholds(int gapCount)
+    {
+        // Three blocks of length gapCount force exact gapCount gaps:
+        // Block A uses k from parent1, Block B uses gapCount + k from parent2,
+        // so Block C finds both values already used and leaves exactly gapCount gaps.
+        var n = 3 * gapCount;
+        var a = new int[n];
+        var b = new int[n];
+        for (var k = 0; k < gapCount; k++)
+        {
+            a[k] = k;
+            b[k] = (2 * gapCount) + k;
+            a[gapCount + k] = (2 * gapCount) + k;
+            b[gapCount + k] = gapCount + k;
+            a[(2 * gapCount) + k] = gapCount + k;
+            b[(2 * gapCount) + k] = k;
+        }
+
+        var parent1 = Permutation.FromOwnedArray(a);
+        var parent2 = Permutation.FromOwnedArray(b);
+        var draws = new double[(3 * gapCount) + 1];
+        for (var k = 0; k < gapCount; k++)
+            draws[k] = 0.0;
+        for (var k = 0; k < gapCount; k++)
+            draws[gapCount + k] = 0.9;
+        var fillRng = RandomNumberGenerator.Create(500 + gapCount);
+        for (var k = 0; k < gapCount; k++)
+            draws[(2 * gapCount) + k] = fillRng.NextDouble();
+        draws[3 * gapCount] = 0.42;
+
+        var actualRng = new SequenceRandomNumberGenerator(draws);
+        var actual = UniformLikeCrossover.Cross(parent1, parent2, actualRng);
+
+        var refRng = new SequenceRandomNumberGenerator(draws);
+        var expected = UniformLikeReference(parent1, parent2, refRng, out var observedGaps);
+
+        observedGaps.ShouldBe(gapCount);
+        actual.ShouldBe(expected);
+        actualRng.NextDouble().ShouldBe(0.42);
+    }
+
+    [Fact]
+    public void FenwickTree_SelectAndRemoveMatchesOrderedList()
+    {
+        const int size = 300;
+        var list = Enumerable.Range(0, size).ToList();
+        var buffer = new int[size + 1];
+        var tree = new HEAL.HeuristicLib.Numerics.FenwickTree(buffer, size);
+        var rng = RandomNumberGenerator.Create(99);
+
+        for (var remaining = size; remaining > 0; remaining--)
+        {
+            var rank = rng.NextInt(remaining);
+            var expected = list[rank];
+            list.RemoveAt(rank);
+            tree.SelectAndRemove(rank).ShouldBe(expected);
+        }
+    }
+
+    private static Permutation UniformLikeReference(
+        Permutation parent1, Permutation parent2, IRandomNumberGenerator random, out int gapCount)
+    {
+        var length = parent1.Count;
+        var result = new int[length];
+        var used = new bool[length];
+        var gaps = new List<int>();
+        for (var i = 0; i < length; i++)
+        {
+            var first = parent1[i];
+            var second = parent2[i];
+            int chosen;
+            if (first == second)
+                chosen = first;
+            else if (!used[first] && !used[second])
+                chosen = random.NextBool() ? first : second;
+            else if (!used[first])
+                chosen = first;
+            else if (!used[second])
+                chosen = second;
+            else
+            {
+                gaps.Add(i);
+                continue;
+            }
+
+            result[i] = chosen;
+            used[chosen] = true;
+        }
+
+        gapCount = gaps.Count;
+        for (var value = 0; value < length; value++)
+        {
+            if (used[value])
+                continue;
+            var idx = random.NextInt(gaps.Count);
+            result[gaps[idx]] = value;
+            gaps.RemoveAt(idx);
+        }
+
+        return Permutation.FromOwnedArray(result);
+    }
+
     // The contract fixtures use length 4; index arithmetic must also hold for every other length.
     [Fact]
     public void Operators_PreservePermutationAndParentsAcrossLengthsAndSeeds()

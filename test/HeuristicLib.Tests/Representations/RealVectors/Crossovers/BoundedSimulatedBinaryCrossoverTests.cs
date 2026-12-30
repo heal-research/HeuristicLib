@@ -98,10 +98,44 @@ public class BoundedSimulatedBinaryCrossoverTests
         // The exchange is drawn once per call, so several seeds cover a call with it and a call without it.
         foreach (var seed in Enumerable.Range(0, 10))
         {
-            var (child1, _) = BoundedSimulatedBinaryCrossover.Cross(parents.Parent1, parents.Parent2, RandomNumberGenerator.Create(seed), searchSpace,
+            var twoChildRng = RandomNumberGenerator.Create(seed);
+            var (child1, _) = BoundedSimulatedBinaryCrossover.Cross(parents.Parent1, parents.Parent2, twoChildRng, searchSpace,
                 eta: 3, variableProbability: 0.9, exchangeProbability: 0.6, swapProbability: 0.3);
 
-            crossover.CrossParents(parents, RandomNumberGenerator.Create(seed), searchSpace).ShouldBe(child1);
+            var oneChildRng = RandomNumberGenerator.Create(seed);
+            crossover.CrossParents(parents, oneChildRng, searchSpace).ShouldBe(child1);
+            oneChildRng.NextUInt64().ShouldBe(twoChildRng.NextUInt64());
+        }
+    }
+
+    [Fact]
+    public void CrossParents_MatchesFirstChildAndRngStateForEqualFixedAndInfiniteBounds()
+    {
+        var searchSpace = new BoundedRealVectorSearchSpace(
+            4,
+            [5.0, -10.0, double.NegativeInfinity, 0.0],
+            [5.0, 10.0, double.PositiveInfinity, 10.0]);
+        var parents = Parents.From(
+            new RealVector(5.0, 3.0, -2.0, 2.0),
+            new RealVector(5.0, 3.0, 4.0, 8.0));
+        var crossover = new BoundedSimulatedBinaryCrossover
+        {
+            Eta = 2,
+            VariableProbability = 1.0,
+            ExchangeProbability = 1.0,
+            SwapProbability = 0.5
+        };
+
+        foreach (var seed in Enumerable.Range(0, 10))
+        {
+            var twoChildRng = RandomNumberGenerator.Create(seed);
+            var (child1, _) = BoundedSimulatedBinaryCrossover.Cross(
+                parents.Parent1, parents.Parent2, twoChildRng, searchSpace,
+                eta: 2, variableProbability: 1.0, exchangeProbability: 1.0, swapProbability: 0.5);
+
+            var oneChildRng = RandomNumberGenerator.Create(seed);
+            crossover.CrossParents(parents, oneChildRng, searchSpace).ShouldBe(child1);
+            oneChildRng.NextUInt64().ShouldBe(twoChildRng.NextUInt64());
         }
     }
 
