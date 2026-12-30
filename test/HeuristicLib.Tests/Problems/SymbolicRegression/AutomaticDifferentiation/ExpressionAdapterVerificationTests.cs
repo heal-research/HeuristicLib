@@ -72,8 +72,8 @@ public sealed class ExpressionAdapterVerificationTests
     public void BinaryOperationMatchesFiniteDifferencesForEveryOperandShape(Operation operation, bool leftIsParameterOnly, bool rightIsParameterOnly)
     {
         var x = Variable("x");
-        var left = leftIsParameterOnly ? Constant(1.5) : Constant(0.2) * x + FixedConstant(0.8);
-        var right = rightIsParameterOnly ? Constant(1.25) : Constant(-0.15) * x + FixedConstant(1.5);
+        var left = leftIsParameterOnly ? Parameter(1.5) : Parameter(0.2) * x + Constant(0.8);
+        var right = rightIsParameterOnly ? Parameter(1.25) : Parameter(-0.15) * x + Constant(1.5);
         var expression = operation switch
         {
             Operation.Power => Power(left, right).Build(),
@@ -88,7 +88,7 @@ public sealed class ExpressionAdapterVerificationTests
     [Fact]
     public void MacroMatchesExpressionEvaluationAndFiniteDifferences()
     {
-        var expression = Sigmoid(Constant(0.2) * Variable("x") + FixedConstant(0.8)).Build();
+        var expression = Sigmoid(Parameter(0.2) * Variable("x") + Constant(0.8)).Build();
 
         VerifyEvaluationAndJacobian(expression);
     }
@@ -102,7 +102,7 @@ public sealed class ExpressionAdapterVerificationTests
         var dataFrame = new DataFrame([Series<double>.FromOwnedArray("x", x)]);
         var expression = operation switch
         {
-            Operation.Divide => (FixedConstant(1.0) / Variable("x")).Build(),
+            Operation.Divide => (Constant(1.0) / Variable("x")).Build(),
             Operation.Log => Log(Variable("x")).Build(),
             _ => throw new ArgumentOutOfRangeException(nameof(operation))
         };
@@ -164,8 +164,8 @@ public sealed class ExpressionAdapterVerificationTests
     private static ExpressionTree CreateSupportedExpression(Operation operation)
     {
         var x = Variable("x");
-        var left = Constant(0.2) * x + FixedConstant(0.8);
-        var right = Constant(-0.15) * x + FixedConstant(1.5);
+        var left = Parameter(0.2) * x + Constant(0.8);
+        var right = Parameter(-0.15) * x + Constant(1.5);
         return operation switch
         {
             Operation.Add => (left + right).Build(),
@@ -180,8 +180,8 @@ public sealed class ExpressionAdapterVerificationTests
             Operation.Square => Square(left).Build(),
             Operation.Cube => Cube(left).Build(),
             Operation.CubeRoot => CubeRoot(left).Build(),
-            Operation.Power => Power(left, FixedConstant(2.0)).Build(),
-            Operation.Root => Root(left, FixedConstant(2.0)).Build(),
+            Operation.Power => Power(left, Constant(2.0)).Build(),
+            Operation.Root => Root(left, Constant(2.0)).Build(),
             Operation.AnalyticQuotient => AnalyticQuotient(left, right).Build(),
             Operation.Sin => Sin(left).Build(),
             Operation.Cos => Cos(left).Build(),

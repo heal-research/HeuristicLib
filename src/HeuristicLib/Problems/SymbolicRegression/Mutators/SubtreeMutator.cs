@@ -20,7 +20,7 @@ public sealed record SubtreeMutator
         var unchangedLength = parent.Length - point.Node.Length;
         var maximumSubtreeLength = searchSpace.MaximumLength - unchangedLength;
         var maximumSubtreeDepth = searchSpace.MaximumDepth - point.Depth;
-        var replacement = GrowTreeCreator.CreateSubtree(random, searchSpace, maximumSubtreeLength, maximumSubtreeDepth);
+        var replacement = GrowTreeCreator.CreateSubtree(random, searchSpace, maximumSubtreeLength, maximumSubtreeDepth, parent);
 
         return parent.Replace(point, replacement);
     }

@@ -43,12 +43,10 @@ public sealed record BalancedTreeCreator
 
     public static ExpressionTree Create(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int? requestedLength = null, double irregularity = 0.0)
     {
-        var root = CreateSubtree(random, searchSpace, searchSpace.MaximumLength, searchSpace.MaximumDepth, requestedLength, irregularity);
-
-        return new ExpressionTree(root);
+        return CreateSubtree(random, searchSpace, searchSpace.MaximumLength, searchSpace.MaximumDepth, requestedLength, irregularity);
     }
 
-    public static ExpressionNode CreateSubtree(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int maximumLength, int maximumDepth, int? requestedLength = null, double irregularity = 0.0)
+    public static ExpressionTree CreateSubtree(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int maximumLength, int maximumDepth, int? requestedLength = null, double irregularity = 0.0)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumLength);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumLength, searchSpace.MaximumLength);

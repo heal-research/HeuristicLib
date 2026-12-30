@@ -11,18 +11,32 @@ public interface IExpressionFormatter
 public abstract class ExpressionFormatter : IExpressionFormatter
 {
     public string Format(ExpressionTree expression) =>
-        Format(expression.Root, CreateVariableFormats(
-            expression.TraversePreOrder().OfType<VariableExpressionNode>().Select(node => node.VariableName)));
+        Format(expression.Root, expression, CreateVariableFormats(
+            expression.TraversePreOrder().Where(node => node.Symbol is VariableSymbol).Select(GetVariableName)));
 
     protected virtual string FormatVariable(string variableName) => variableName;
 
     protected virtual string FormatConstant(double value) => FormatNumber(value);
 
-    protected virtual string FormatConstant(NumericConstantExpressionNode constant) => FormatConstant(constant.Value);
+    protected virtual string FormatConstant(bool value) => value ? "true" : "false";
 
-    protected virtual string FormatTerminal(string name) => name;
+    /// <summary>Marks a formatted constant. The default returns the bare value.</summary>
+    /// <param name="name">The display name, or <see langword="null"/>.</param>
+    /// <param name="value">The formatted value.</param>
+    /// <param name="isInteger">Whether the constant is an <see cref="int"/>, which evaluates like the floating-point number.</param>
+    protected virtual string FormatFixedValue(string? name, string value, bool isInteger) => value;
 
-    protected abstract string FormatOperation(OperationSymbol symbol, IReadOnlyList<string> children);
+    /// <summary>Marks the formatted current value of a parameter. The default returns the bare value.</summary>
+    /// <param name="name">The name that identifies the value within its scope, or <see langword="null"/>.</param>
+    /// <param name="value">The formatted value.</param>
+    /// <param name="isInteger">Whether the parameter is an <see cref="int"/>, which evaluates like the floating-point number.</param>
+    protected virtual string FormatParameter(string? name, string value, bool isInteger) => value;
+
+    /// <summary>Formats a function. The values of the parameters inside a defined function follow its children.</summary>
+    protected abstract string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children);
+
+    /// <summary>Formats an occurrence of a custom symbol as a call with the stored value and the children.</summary>
+    protected virtual string FormatCustomSymbol(string name, IReadOnlyList<string> arguments) => FormatFunction(arguments, name);
 
     protected static string FormatFunction(IReadOnlyList<string> children, string functionName) =>
         $"{functionName}({string.Join(", ", children)})";
@@ -47,28 +61,31 @@ public abstract class ExpressionFormatter : IExpressionFormatter
         return reservedWords?.Contains(identifier) == true ? $"_{identifier}" : identifier;
     }
 
-    private string Format(ExpressionNode node, IReadOnlyDictionary<string, string> variableFormats)
+    private string Format(ExpressionNode node, ExpressionTree expression, IReadOnlyDictionary<string, string> variableFormats)
     {
-        return node switch
+        switch (node.Symbol)
         {
-            VariableExpressionNode variable => variableFormats[variable.VariableName],
-            NumericConstantExpressionNode constant => FormatConstant(constant),
-            OperationExpressionNode operation => FormatOperation(operation.Symbol, FormatChildren(operation, variableFormats)),
-            TerminalExpressionNode terminal => FormatTerminal(terminal.Symbol.Name),
-            _ => throw new NotSupportedException($"Formatting is not supported for node type '{node.GetType().Name}'.")
-        };
+            case VariableSymbol:
+                return variableFormats[GetVariableName(node)];
+            case IConstantSymbol { Value: bool value } flag:
+                return FormatFixedValue(flag.DisplayName, FormatConstant(value), isInteger: false);
+            case IConstantSymbol constant:
+                return FormatFixedValue(constant.DisplayName, FormatConstant(constant.Number!.Value), constant.Value is int);
+            case IParameterSymbol parameter:
+                return FormatParameter(parameter.ParameterName, FormatConstant(expression.GetNumber(node)!.Value), parameter.IsInteger);
+        }
+
+        var children = Enumerable.Range(0, node.Arity).Select(index => Format(node.GetChild(index), expression, variableFormats));
+        if (node.Symbol is not FunctionSymbol function)
+            return FormatCustomSymbol(node.Name, [Convert.ToString(node.StoredValue, CultureInfo.InvariantCulture)!, .. children]);
+
+        var localValues = node is ParameterizedFunctionNode occurrence
+            ? function.LocalParameters.Zip(occurrence.LocalValues, (parameter, value) => FormatParameter(parameter.Declaration.ParameterName, FormatConstant(value), parameter.Declaration.IsInteger))
+            : [];
+        return FormatOperation(function, [.. children, .. localValues]);
     }
 
-    private string[] FormatChildren(
-        OperationExpressionNode operation,
-        IReadOnlyDictionary<string, string> variableFormats)
-    {
-        var children = new string[operation.Arity];
-        for (var i = 0; i < children.Length; i++)
-            children[i] = Format(operation.GetChild(i), variableFormats);
-
-        return children;
-    }
+    private static string GetVariableName(ExpressionNode node) => ((ExpressionNode<string>)node).Value;
 
     private Dictionary<string, string> CreateVariableFormats(IEnumerable<string> variableNames)
     {

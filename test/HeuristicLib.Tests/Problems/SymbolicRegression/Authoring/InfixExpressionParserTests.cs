@@ -51,27 +51,31 @@ public sealed class InfixExpressionParserTests
     public void Parse_DistinguishesFixedAndEvolvableConstants()
     {
         var expression = InfixExpressionParser.Parse("2 + param(-3.5)");
-        var constants = expression.TraversePreOrder().OfType<NumericConstantExpressionNode>().ToArray();
 
-        constants[0].Symbol.ShouldBeOfType<FixedConstantSymbol>();
-        constants[0].Value.ShouldBe(2.0);
-        constants[1].Symbol.ShouldBeOfType<EvolvableConstantSymbol>();
-        constants[1].Value.ShouldBe(-3.5);
+        expression.Root.GetChild(0).Symbol.ShouldBe(Symbols.Constant(2.0));
+        expression.Root.GetChild(1).Symbol.ShouldBeOfType<ParameterSymbol<double>>();
+        expression.Root.GetChild(1).ShouldBeAssignableTo<ExpressionNode<double>>().Value.ShouldBe(-3.5);
     }
 
     [Fact]
     public void Parse_KeepsSignedAndNonFiniteLiteralsAsSingleConstantNodes()
     {
-        var expression = InfixExpressionParser.Parse("-2 + param(-Infinity)");
-        var constants = expression.TraversePreOrder().OfType<NumericConstantExpressionNode>().ToArray();
+        var expression = InfixExpressionParser.Parse("-2 + fixed(-Infinity)");
 
-        constants.Length.ShouldBe(2);
-        constants[0].Symbol.ShouldBeOfType<FixedConstantSymbol>();
-        constants[0].Value.ShouldBe(-2.0);
-        constants[1].Symbol.ShouldBeOfType<EvolvableConstantSymbol>();
-        constants[1].Value.ShouldBe(double.NegativeInfinity);
+        expression.Length.ShouldBe(3);
+        expression.Root.GetChild(0).Symbol.ShouldBe(Symbols.Constant(-2.0));
+        expression.Root.GetChild(1).Symbol.ShouldBe(Symbols.Constant(double.NegativeInfinity));
         expression.ToInfixString(InfixConstantNotation.MarkAll)
-            .ShouldBe("(fixed(-2) + param(-Infinity))");
+            .ShouldBe("(fixed(-2) + fixed(-Infinity))");
+    }
+
+    [Theory]
+    [InlineData("param(NaN)")]
+    [InlineData("param(Infinity)")]
+    [InlineData("param(-Infinity)")]
+    public void Parse_RejectsANonFiniteParameter(string text)
+    {
+        Should.Throw<FormatException>(() => InfixExpressionParser.Parse(text));
     }
 
     [Fact]
@@ -79,9 +83,9 @@ public sealed class InfixExpressionParserTests
     {
         var expression = InfixExpressionParser.Parse("`sensor value` + 1");
 
-        expression.Root.ShouldBeOfType<BinaryExpressionNode>()
-            .Left.ShouldBeOfType<VariableExpressionNode>()
-            .VariableName.ShouldBe("sensor value");
+        expression.Root
+            .GetChild(0).ShouldBeAssignableTo<ExpressionNode<string>>()
+            .Value.ShouldBe("sensor value");
         expression.ToInfixString().ShouldBe("(`sensor value` + 1)");
     }
 
@@ -92,8 +96,8 @@ public sealed class InfixExpressionParserTests
 
         var parsed = InfixExpressionParser.Parse(original.ToInfixString());
 
-        parsed.Root.ShouldBeOfType<VariableExpressionNode>()
-            .VariableName.ShouldBe("sensor `A`");
+        parsed.Root.ShouldBeAssignableTo<ExpressionNode<string>>()
+            .Value.ShouldBe("sensor `A`");
         original.ToInfixString().ShouldBe("`sensor ``A```");
     }
 
@@ -104,8 +108,8 @@ public sealed class InfixExpressionParserTests
     {
         var expression = InfixExpressionParser.Parse($"`{name}`");
 
-        expression.Root.ShouldBeOfType<VariableExpressionNode>()
-            .VariableName.ShouldBe(name);
+        expression.Root.ShouldBeAssignableTo<ExpressionNode<string>>()
+            .Value.ShouldBe(name);
     }
 
     [Theory]
@@ -113,10 +117,10 @@ public sealed class InfixExpressionParserTests
     [InlineData("param")]
     public void Parse_TreatsQuotedConstantMarkersAsCustomOperations(string name)
     {
-        var operation = new CustomUnarySymbol(name);
+        var operation = Symbols.Define(name, input => ExpressionDraft.Negate(input));
         var variable = new VariableSymbol(["x"]);
         var searchSpace = new ExpressionTreeSearchSpace(3, 2, [operation, variable]);
-        var expression = ExpressionDraft.Apply(operation, ExpressionDraft.Variable("x", variable)).Build(searchSpace);
+        var expression = operation.Call(ExpressionDraft.Variable("x", variable)).Build(searchSpace);
 
         var formatted = expression.ToInfixString();
         var parsed = InfixExpressionParser.Parse(formatted, searchSpace);
@@ -129,9 +133,9 @@ public sealed class InfixExpressionParserTests
     public void Parse_BindsSymbolsFromTheSearchSpace()
     {
         var variable = new VariableSymbol(["x"]);
-        var constant = new EvolvableConstantSymbol();
-        var pi = new FixedConstantSymbol(Math.PI, "pi");
-        var custom = new CustomUnarySymbol();
+        var constant = Symbols.Parameter();
+        var pi = Symbols.Constant(Math.PI, "pi");
+        var custom = Symbols.Define("custom", input => ExpressionDraft.Negate(input));
         var searchSpace = new ExpressionTreeSearchSpace(
             maximumLength: 10,
             maximumDepth: 5,
@@ -155,7 +159,7 @@ public sealed class InfixExpressionParserTests
         var searchSpace = new ExpressionTreeSearchSpace(
             maximumLength: 1,
             maximumDepth: 1,
-            [new VariableSymbol(["pi"]), new FixedConstantSymbol(Math.PI, "pi")]);
+            [new VariableSymbol(["pi"]), Symbols.Constant(Math.PI, "pi")]);
 
         Should.Throw<FormatException>(() => InfixExpressionParser.Parse("pi", searchSpace));
     }
@@ -243,10 +247,8 @@ public sealed class InfixExpressionParserTests
             "2",
             NumericLiteralInterpretation.Evolvable);
 
-        fixedExpression.Root.ShouldBeOfType<NumericConstantExpressionNode>()
-            .Symbol.ShouldBeOfType<FixedConstantSymbol>();
-        evolvableExpression.Root.ShouldBeOfType<NumericConstantExpressionNode>()
-            .Symbol.ShouldBeOfType<EvolvableConstantSymbol>();
+        fixedExpression.Root.Symbol.ShouldBeOfType<ConstantSymbol<double>>();
+        evolvableExpression.Root.Symbol.ShouldBeOfType<ParameterSymbol<double>>();
     }
 
     [Fact]
@@ -255,16 +257,15 @@ public sealed class InfixExpressionParserTests
         var expression = InfixExpressionParser.Parse(
             "fixed(1) + param(2)",
             NumericLiteralInterpretation.Evolvable);
-        var constants = expression.TraversePreOrder().OfType<NumericConstantExpressionNode>().ToArray();
 
-        constants[0].Symbol.ShouldBeOfType<FixedConstantSymbol>();
-        constants[1].Symbol.ShouldBeOfType<EvolvableConstantSymbol>();
+        expression.Root.GetChild(0).Symbol.ShouldBeOfType<ConstantSymbol<double>>();
+        expression.Root.GetChild(1).Symbol.ShouldBeOfType<ParameterSymbol<double>>();
     }
 
     [Fact]
     public void Parse_RoundTripsAnnotatedConstantKinds()
     {
-        var expression = (ExpressionDraft.Constant(2) + ExpressionDraft.FixedConstant(3)).Build();
+        var expression = (ExpressionDraft.Parameter(2.0) + ExpressionDraft.Constant(3.0)).Build();
 
         InfixExpressionParser.Parse(
                 expression.ToInfixString(InfixConstantNotation.MarkParameters))
@@ -305,16 +306,46 @@ public sealed class InfixExpressionParserTests
     [Fact]
     public void Parse_RoundTripsBacktickQuotedCustomOperationAndVariableNames()
     {
-        var operation = new CustomUnarySymbol("moving average");
+        var operation = Symbols.Define("moving average", input => ExpressionDraft.Negate(input));
         var variable = new VariableSymbol(["sensor `A`"]);
         var searchSpace = new ExpressionTreeSearchSpace(3, 2, [operation, variable]);
-        var expression = ExpressionDraft.Apply(operation, ExpressionDraft.Variable("sensor `A`", variable)).Build(searchSpace);
+        var expression = operation.Call(ExpressionDraft.Variable("sensor `A`", variable)).Build(searchSpace);
 
         var formatted = expression.ToInfixString();
         var parsed = InfixExpressionParser.Parse(formatted, searchSpace);
 
         formatted.ShouldBe("`moving average`(`sensor ``A```)");
         parsed.ShouldBe(expression);
+    }
+
+    // The parser reads only ASCII letters and digits without backticks.
+    [Theory]
+    [InlineData("π")]
+    [InlineData("ä")]
+    [InlineData("größe")]
+    [InlineData("x１")] // full-width digit
+    [InlineData("x٣")] // Arabic-Indic digit
+    [InlineData("_é")]
+    [InlineData("$x")]
+    public void Parse_RoundTripsNamesWithOtherThanAsciiLetters(string name)
+    {
+        var function = Symbols.Define(name, x => x + ExpressionDraft.Constant(1.0));
+        var constant = Symbols.Constant(2.0, name);
+        var space = new ExpressionTreeSearchSpace(10, 5, [function, constant, Symbols.Variable([$"{name}2"]), Symbols.Parameter(name, 2.0), .. Symbols.MinimalOperations]);
+        var expression = (function.Call(ExpressionDraft.Variable($"{name}2")) * ExpressionDraft.Parameter(name, 3.0) + ExpressionDraft.Constant(constant)).Build(space);
+
+        var text = expression.ToInfixString(InfixConstantNotation.MarkAll);
+
+        text.ShouldBe($"((`{name}`(`{name}2`) * param(`{name}`, 3)) + fixed(`{name}`, 2))");
+        InfixExpressionParser.Parse(text, space).ShouldBe(expression);
+    }
+
+    [Theory]
+    [InlineData("param(INT(2))", "param(int(2))")]
+    [InlineData("fixed(n, Int(2))", "fixed(n, int(2))")]
+    public void Parse_IgnoresTheCaseOfTheIntegerMarker(string text, string expected)
+    {
+        InfixExpressionParser.Parse(text).ToInfixString(InfixConstantNotation.MarkAll).ShouldBe(expected);
     }
 
     [Fact]
@@ -325,7 +356,7 @@ public sealed class InfixExpressionParserTests
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-AT");
             var expression = InfixExpressionParser.Parse("1.25e-10 + fixed(-0)");
-            var constants = expression.TraversePreOrder().OfType<NumericConstantExpressionNode>().ToArray();
+            var constants = expression.TraversePreOrder().Select(node => node.Symbol).OfType<ConstantSymbol<double>>().ToArray();
 
             constants[0].Value.ShouldBe(1.25e-10);
             BitConverter.DoubleToInt64Bits(constants[1].Value).ShouldBe(BitConverter.DoubleToInt64Bits(-0.0));
@@ -345,14 +376,5 @@ public sealed class InfixExpressionParserTests
 
         Should.Throw<ArgumentOutOfRangeException>(() => InfixExpressionParser.Parse("x", invalid));
         Should.Throw<ArgumentOutOfRangeException>(() => InfixExpressionParser.TryParse("x", out _, invalid));
-    }
-
-    private sealed record CustomUnarySymbol(string OperationName = "custom") : OperationSymbol(OperationName, 1)
-    {
-        public override void Emit(ExpressionNode node, IExpressionEmitter emitter)
-        {
-            emitter.EmitChild(0);
-            emitter.EmitOperation(Operation.Negate);
-        }
     }
 }

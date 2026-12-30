@@ -32,7 +32,7 @@ public sealed class FormatterOperationNotationTests
     public void CSharpCode_ComputesTheSameValueAsTheExpression(string operation, double x)
     {
         const double y = 2.5;
-        var symbol = Symbols.AllOperations.Single(symbol => symbol.Name == operation);
+        var symbol = Symbols.ExtendedOperations.Single(symbol => symbol.Name == operation);
         var expression = Apply(symbol, symbol.Arity == 1 ? [Variable("x")] : [Variable("x"), Variable("y")]).Build();
 
         CompileAndRun(expression.ToCSharpString(), x, y)
@@ -91,7 +91,7 @@ public sealed class FormatterOperationNotationTests
     [InlineData(double.NegativeInfinity, "double.NegativeInfinity", "-math.inf", @"-\infty")]
     public void SpecialConstants_UseTheNotationOfTheLanguage(double value, string csharp, string python, string latex)
     {
-        var expression = FixedConstant(value).Build();
+        var expression = Constant(value).Build();
 
         expression.ToCSharpString().ShouldBe(csharp);
         expression.ToPythonString().ShouldBe(python);
@@ -100,7 +100,7 @@ public sealed class FormatterOperationNotationTests
 
     private static string Format(string operation, IExpressionFormatter formatter)
     {
-        var symbol = Symbols.AllOperations.Single(symbol => symbol.Name == operation);
+        var symbol = Symbols.ExtendedOperations.Single(symbol => symbol.Name == operation);
 
         return formatter.Format(Apply(symbol, symbol.Arity == 1 ? [Variable("x")] : [Variable("x"), Variable("y")]).Build());
     }

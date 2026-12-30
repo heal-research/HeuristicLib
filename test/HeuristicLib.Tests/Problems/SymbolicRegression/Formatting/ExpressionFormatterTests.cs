@@ -16,7 +16,7 @@ public sealed class ExpressionFormatterTests
     [Fact]
     public void Infix_DistinguishesEvolvableAndFixedConstants()
     {
-        var expression = (Constant(2) + FixedConstant(3)).Build();
+        var expression = (Parameter(2.0) + Constant(3.0)).Build();
 
         expression.ToInfixString().ShouldBe("(2 + 3)");
         expression.ToInfixString(InfixConstantNotation.MarkParameters).ShouldBe("(param(2) + 3)");
@@ -29,13 +29,13 @@ public sealed class ExpressionFormatterTests
     {
         Should.Throw<ArgumentOutOfRangeException>(() => new InfixExpressionFormatter((InfixConstantNotation)int.MaxValue));
         Should.Throw<ArgumentOutOfRangeException>(() =>
-            ExpressionFormatters.Infix.Format(FixedConstant(1).Build(), (InfixConstantNotation)int.MaxValue));
+            ExpressionFormatters.Infix.Format(Constant(1.0).Build(), (InfixConstantNotation)int.MaxValue));
     }
 
     [Fact]
     public void CSharp_FormatsMaintainedOperationsAndIdentifiers()
     {
-        var expression = Power(Variable("class"), FixedConstant(2.5))
+        var expression = Power(Variable("class"), Constant(2.5))
             + AnalyticQuotient(Variable("sensor value"), Variable("scale"));
 
         expression.Build().ToCSharpString().ShouldBe(
@@ -45,7 +45,7 @@ public sealed class ExpressionFormatterTests
     [Fact]
     public void Python_FormatsMaintainedOperationsAndIdentifiers()
     {
-        var expression = Power(Variable("class"), FixedConstant(2.5))
+        var expression = Power(Variable("class"), Constant(2.5))
             + AnalyticQuotient(Variable("sensor value"), Variable("scale"));
 
         expression.Build().ToPythonString().ShouldBe(
@@ -64,8 +64,8 @@ public sealed class ExpressionFormatterTests
     [Fact]
     public void CodeFormatters_RepresentNonFiniteConstants()
     {
-        FixedConstant(double.NaN).Build().ToCSharpString().ShouldBe("double.NaN");
-        FixedConstant(double.PositiveInfinity).Build().ToPythonString().ShouldBe("math.inf");
+        Constant(double.NaN).Build().ToCSharpString().ShouldBe("double.NaN");
+        Constant(double.PositiveInfinity).Build().ToPythonString().ShouldBe("math.inf");
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class ExpressionFormatterTests
     [Fact]
     public void Latex_FormatsTheImmutableExpressionTree()
     {
-        var expression = (Square(Variable("sensor value")) + FixedConstant(2)).Build();
+        var expression = (Square(Variable("sensor value")) + Constant(2.0)).Build();
 
         ExpressionFormatters.Latex.Format(expression).ShouldBe(@"(\left(\mathrm{sensor\ value}\right)^2 + 2)");
         expression.ToLatexString().ShouldBe(@"(\left(\mathrm{sensor\ value}\right)^2 + 2)");
@@ -97,10 +97,10 @@ public sealed class ExpressionFormatterTests
     [Fact]
     public void Latex_EscapesNamesAndFormatsSpecialNumbers()
     {
-        var expression = (Variable(@"sensor\_{a} %") + FixedConstant(1e20)).Build();
+        var expression = (Variable(@"sensor\_{a} %") + Constant(1e20)).Build();
 
         expression.ToLatexString().ShouldBe(
             @"(\mathrm{sensor\backslash{}\_\{a\}\ \%} + 1 \times 10^{20})");
-        FixedConstant(double.PositiveInfinity).Build().ToLatexString().ShouldBe(@"\infty");
+        Constant(double.PositiveInfinity).Build().ToLatexString().ShouldBe(@"\infty");
     }
 }

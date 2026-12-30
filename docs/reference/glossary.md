@@ -241,6 +241,12 @@ A parameter is a declared property of a configuration. Its descriptor supplies t
 
 See [Configuration](#configuration), [Parameter grid](#parameter-grid), [Parameter path](#parameter-path).
 
+### Expression parameter
+
+An expression parameter is an adjustable number of a symbolic expression, which mutation and fitting may change. `Symbols.Parameter` declares its start, bounds and mutation, and the expression holds its current value. It is not a [parameter](#parameter) of a configuration: `GetParameters` of an expression lists numbers of a candidate, and `GetParameters` of a configuration lists its settings.
+
+See [Candidate](#candidate), [Parameter](#parameter), [Refiner](#refiner).
+
 ### Parameter path
 
 A parameter path names a parameter from a root configuration through the parameters that hold its configuration, such as `Mutator.MutationStrength` or `Algorithms[1].PopulationSize`. Each step of a `ParameterPath` is a parameter descriptor, which requires a configuration that declares it, or a name, which matches the parameter of that name on whichever configuration is there. A path composed only from descriptors has compile-time types as a `ParameterPath<TRoot, TValue>`, and a string is a path of names only. Paths address settings for experiments, interop and user interfaces; C# code that changes a configuration uses properties and `with`. A path locates a configuration node, so setting a value changes that node wherever the graph holds it.

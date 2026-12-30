@@ -118,7 +118,7 @@ public sealed class InteractiveSymbolicRegressionTests
     {
         var searchSpace = InteractiveSymbolicRegression.BuildSearchSpace(symbols.Split(','), ["x"], useLinearScaling: false, TreeLength, TreeDepth);
 
-        searchSpace.Symbols.OfType<ConstantSymbol>().Any().ShouldBe(allowsConstants);
+        searchSpace.Symbols.OfType<ParameterSymbol<double>>().Any().ShouldBe(allowsConstants);
         searchSpace.AllowsVariables.ShouldBeTrue();
     }
 
@@ -144,7 +144,7 @@ public sealed class InteractiveSymbolicRegressionTests
 
         population.EvaluatedCandidates
             .SelectMany(candidate => candidate.Candidate.TraversePreOrder())
-            .ShouldAllBe(node => !(node is NumericConstantExpressionNode));
+            .ShouldAllBe(node => node.Symbol is FunctionSymbol || node.Symbol is VariableSymbol);
     }
 
     private const int TreeLength = 7;

@@ -40,7 +40,7 @@ public sealed class NumericConfigurationTests
     [Fact]
     public void Chain_AppliesPerturbationsInOrder()
     {
-        var symbol = new EvolvableConstantSymbol();
+        var symbol = Symbols.Parameter();
         var perturbation = new ChainNumericPerturbation([
             new AdditiveNumericPerturbation(new UniformDoubleDistribution(2, 2)),
             new MultiplicativeNumericPerturbation(new UniformDoubleDistribution(0.5, 0.5))
@@ -53,7 +53,7 @@ public sealed class NumericConfigurationTests
     [Fact]
     public void Choose_SelectsAndAppliesTheWeightedPerturbation()
     {
-        var symbol = new EvolvableConstantSymbol();
+        var symbol = Symbols.Parameter();
         var perturbation = new ChooseNumericPerturbation([
             (new AdditiveNumericPerturbation(new UniformDoubleDistribution(1.0, 1.0)), 1.0),
             (new ResampleNumericPerturbation(new UniformDoubleDistribution(10.0, 10.0)), 3.0)
@@ -83,7 +83,7 @@ public sealed class NumericConfigurationTests
     [Fact]
     public void Choose_ReweightingKeepsTheOptions()
     {
-        var symbol = new EvolvableConstantSymbol();
+        var symbol = Symbols.Parameter();
         var add = new AdditiveNumericPerturbation(new UniformDoubleDistribution(1.0, 1.0));
         var resample = new ResampleNumericPerturbation(new UniformDoubleDistribution(10.0, 10.0));
         var perturbation = new ChooseNumericPerturbation([add, resample], [1.0, 0.0]);
@@ -102,7 +102,7 @@ public sealed class NumericConfigurationTests
     [Fact]
     public void DefaultPerturbation_UsesLocalAndResamplingBranches()
     {
-        var symbol = new EvolvableConstantSymbol();
+        var symbol = Symbols.Parameter();
 
         NumericPerturbation.Default.TryApply(2.0, symbol, new SequenceRandomNumberGenerator(0.1, 0.75), out var local).ShouldBeTrue();
         NumericPerturbation.Default.TryApply(2.0, symbol, new SequenceRandomNumberGenerator(0.9, 0.75), out var resampled).ShouldBeTrue();
@@ -114,7 +114,7 @@ public sealed class NumericConfigurationTests
     [Fact]
     public void Chain_RollsBackWhenAStageIsInapplicable()
     {
-        var symbol = new EvolvableConstantSymbol();
+        var symbol = Symbols.Parameter();
         var perturbation = new ChainNumericPerturbation([
             new AdditiveNumericPerturbation(new UniformDoubleDistribution(1.0, 1.0)),
             new InapplicableNumericPerturbation()
@@ -128,7 +128,7 @@ public sealed class NumericConfigurationTests
     [Fact]
     public void Perturbation_AllowsSuccessfulNoOps()
     {
-        var symbol = new EvolvableConstantSymbol();
+        var symbol = Symbols.Parameter();
         var perturbation = new AdditiveNumericPerturbation(new UniformDoubleDistribution(0.0, 0.0));
 
         perturbation.TryApply(2.0, symbol, new SequenceRandomNumberGenerator(0.0), out var value).ShouldBeTrue();
@@ -181,9 +181,9 @@ public sealed class NumericConfigurationTests
     {
         var symbol = new VariableSymbol(["x0", "x1"], [1.0, 3.0]);
 
-        var node = symbol.CreateNode(new SequenceRandomNumberGenerator(0.9)).ShouldBeOfType<VariableExpressionNode>();
+        var node = symbol.CreateNode(new SequenceRandomNumberGenerator(0.9)).ShouldBeAssignableTo<ExpressionNode<string>>();
 
-        node.VariableName.ShouldBe("x1");
+        node.Value.ShouldBe("x1");
         symbol.SelectionWeights.ShouldBe([1.0, 3.0]);
     }
 
@@ -203,7 +203,7 @@ public sealed class NumericConfigurationTests
 
     private sealed record InapplicableNumericPerturbation : NumericPerturbation
     {
-        public override bool TryApply(double value, EvolvableConstantSymbol symbol, IRandomNumberGenerator random, out double perturbed)
+        public override bool TryApply(double value, ParameterSymbol<double> symbol, IRandomNumberGenerator random, out double perturbed)
         {
             perturbed = value + 100.0;
             return false;

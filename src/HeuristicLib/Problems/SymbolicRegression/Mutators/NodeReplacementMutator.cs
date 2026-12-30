@@ -17,19 +17,7 @@ public sealed record NodeReplacementMutator
     {
         var point = parent.GetPoint(random.NextInt(parent.Length));
         var replacementSymbol = searchSpace.SelectSymbol(point.Node.Arity, random);
-        var replacement = ReplaceSymbol(point.Node, replacementSymbol, random);
-        return point.ReplaceWith(replacement);
-    }
-
-    private static ExpressionNode ReplaceSymbol(ExpressionNode node, Symbol replacementSymbol, IRandomNumberGenerator random)
-    {
-        return (node, replacementSymbol) switch
-        {
-            (TerminalExpressionNode, { Arity: 0 } symbol) => symbol.CreateNode(random),
-            (UnaryExpressionNode unary, OperationSymbol { Arity: 1 } symbol) => new UnaryExpressionNode(symbol, unary.Operand),
-            (BinaryExpressionNode binary, OperationSymbol { Arity: 2 } symbol) => new BinaryExpressionNode(symbol, binary.Left, binary.Right),
-            (NaryExpressionNode nary, OperationSymbol symbol) when symbol.Arity == nary.Arity => new NaryExpressionNode(symbol, nary.Children),
-            _ => throw new ArgumentException($"Symbol '{replacementSymbol.Name}' cannot replace node '{node.Name}'.", nameof(replacementSymbol))
-        };
+        var replacement = replacementSymbol.CreateNode(random, [.. point.TraverseChildren().Select(child => child.Node)]);
+        return point.ReplaceWith(ExpressionTree.FromNode(replacement, random, parent));
     }
 }

@@ -9,7 +9,7 @@ public sealed class NumericParameterFittingRefinerTests
     public void RefineCandidate_FitsTheEvolvableConstantsToTheTrainingData()
     {
         var problem = CreateProblem();
-        var expression = (Constant(0.25) * Variable("x") + Constant(-0.5)).Build();
+        var expression = (Parameter(0.25) * Variable("x") + Parameter(-0.5)).Build();
 
         var refined = Refine(new NumericParameterFittingRefiner { MaximumIterations = 100 }, problem, expression);
 
@@ -20,18 +20,18 @@ public sealed class NumericParameterFittingRefinerTests
     public void RefineCandidate_LeavesTheSourceExpressionUnchanged()
     {
         var problem = CreateProblem();
-        var expression = (Constant(0.25) * Variable("x") + Constant(-0.5)).Build();
+        var expression = (Parameter(0.25) * Variable("x") + Parameter(-0.5)).Build();
 
         Refine(new NumericParameterFittingRefiner { MaximumIterations = 100 }, problem, expression);
 
-        expression.RootPoint.Child(0).Child(0).Node.ShouldBeOfType<NumericConstantExpressionNode>().Value.ShouldBe(0.25);
+        expression.RootPoint.Child(0).Child(0).Node.ShouldBeAssignableTo<ExpressionNode<double>>().Value.ShouldBe(0.25);
     }
 
     [Fact]
     public void RefineCandidate_WithoutEvolvableConstants_ReturnsTheSameInstance()
     {
         var problem = CreateProblem();
-        var expression = (FixedConstant(2.0) * Variable("x")).Build();
+        var expression = (Constant(2.0) * Variable("x")).Build();
 
         Refine(new NumericParameterFittingRefiner { MaximumIterations = 100 }, problem, expression).ShouldBeSameAs(expression);
     }
@@ -40,7 +40,7 @@ public sealed class NumericParameterFittingRefinerTests
     public void RefineCandidate_WithZeroIterations_ReturnsTheSameInstance()
     {
         var problem = CreateProblem();
-        var expression = (Constant(0.25) * Variable("x")).Build();
+        var expression = (Parameter(0.25) * Variable("x")).Build();
 
         Refine(new NumericParameterFittingRefiner { MaximumIterations = 0 }, problem, expression).ShouldBeSameAs(expression);
     }
@@ -51,7 +51,7 @@ public sealed class NumericParameterFittingRefinerTests
     public void RefineCandidate_WithNegativeIterations_Throws()
     {
         var problem = CreateProblem();
-        var expression = (Constant(0.25) * Variable("x")).Build();
+        var expression = (Parameter(0.25) * Variable("x")).Build();
 
         Should.Throw<ArgumentOutOfRangeException>(() =>
             Refine(new NumericParameterFittingRefiner { MaximumIterations = -1 }, problem, expression));
@@ -101,7 +101,7 @@ public sealed class NumericParameterFittingRefinerTests
         var subset = new RegressionData(
             new DataFrame([Series<double>.FromOwnedArray("x", [1.0, 2.0])]),
             Series<double>.FromOwnedArray("y", [5.0, 10.0]));
-        var expression = (Constant(0.25) * Variable("x") + Constant(-0.5)).Build();
+        var expression = (Parameter(0.25) * Variable("x") + Parameter(-0.5)).Build();
 
         var refiner = new NumericParameterFittingRefiner { MaximumIterations = 100, FittingData = subset };
         var refined = Refine(refiner, problem, expression);
@@ -118,8 +118,8 @@ public sealed class NumericParameterFittingRefinerTests
         var problem = CreateProblem();
         ExpressionTree[] candidates =
         [
-            (Constant(0.25) * Variable("x") + Constant(-0.5)).Build(),
-            (Constant(-3.0) * Variable("x") + Constant(9.0)).Build()
+            (Parameter(0.25) * Variable("x") + Parameter(-0.5)).Build(),
+            (Parameter(-3.0) * Variable("x") + Parameter(9.0)).Build()
         ];
 
         var refined = new NumericParameterFittingRefiner { MaximumIterations = 100 }
@@ -137,7 +137,7 @@ public sealed class NumericParameterFittingRefinerTests
     public void RefineCandidate_DoesNotConsultTheProblemObjective()
     {
         var problem = CreateProblem(useLinearScaling: true);
-        var expression = (Constant(0.25) * Variable("x") + Constant(-0.5)).Build();
+        var expression = (Parameter(0.25) * Variable("x") + Parameter(-0.5)).Build();
 
         var refined = Refine(new NumericParameterFittingRefiner { MaximumIterations = 100 }, problem, expression);
 
@@ -150,7 +150,7 @@ public sealed class NumericParameterFittingRefinerTests
     public void UnderAnImprovementCheck_ANonImprovingFitIsRejected()
     {
         var problem = CreateProblem(useLinearScaling: true);
-        var expression = (Constant(0.25) * Variable("x") + Constant(-0.5)).Build();
+        var expression = (Parameter(0.25) * Variable("x") + Parameter(-0.5)).Build();
 
         var refiner = new NumericParameterFittingRefiner { MaximumIterations = 100 }.CheckedForImprovement();
         var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(refiner, problem);
@@ -164,7 +164,7 @@ public sealed class NumericParameterFittingRefinerTests
     public void UnderAnImprovementCheck_AnImprovingFitIsAccepted()
     {
         var problem = CreateProblem();
-        var expression = (Constant(0.25) * Variable("x") + Constant(-0.5)).Build();
+        var expression = (Parameter(0.25) * Variable("x") + Parameter(-0.5)).Build();
 
         var refiner = new NumericParameterFittingRefiner { MaximumIterations = 100 }.CheckedForImprovement();
         var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(refiner, problem);
@@ -174,13 +174,23 @@ public sealed class NumericParameterFittingRefinerTests
         Predictions(refined.ShouldHaveSingleItem(), problem).ShouldBe(Targets, tolerance: 1e-8);
     }
 
+    // The best slope for the problem's y = 2x + 3 lies outside the bounds.
+    [Fact]
+    public void RefineCandidate_WhenTheResultIsOutsideTheBounds_ReturnsTheSameInstance()
+    {
+        var problem = CreateProblem();
+        var expression = (Parameter(0.25, maximum: 1.0) * Variable("x") + Parameter(-0.5)).Build();
+
+        Refine(new NumericParameterFittingRefiner { MaximumIterations = 100 }, problem, expression).ShouldBeSameAs(expression);
+    }
+
     // A solve that does not converge describes one candidate, so only that candidate is left as it was.
     [Fact]
     public void Refine_WhenOneCandidateCannotBeSolved_LeavesItAloneAndStillFitsTheOthers()
     {
         var problem = CreateProblem();
-        var unsolvable = (FixedConstant(1.0) / Constant(0.0)).Build();
-        var fittable = (Constant(0.25) * Variable("x") + Constant(-0.5)).Build();
+        var unsolvable = (Constant(1.0) / Parameter(0.0)).Build();
+        var fittable = (Parameter(0.25) * Variable("x") + Parameter(-0.5)).Build();
 
         var refined = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(new NumericParameterFittingRefiner { MaximumIterations = 100 }, problem)
             .Refine([unsolvable, fittable], RandomNumberGenerator.Create(42));
@@ -195,7 +205,7 @@ public sealed class NumericParameterFittingRefinerTests
     public void Refine_WithAVariableTheFittingDataDoesNotSupply_Throws()
     {
         var problem = CreateProblem();
-        var expression = (Constant(0.25) * Variable("missing") + Constant(-0.5)).Build();
+        var expression = (Parameter(0.25) * Variable("missing") + Parameter(-0.5)).Build();
 
         Should.Throw<ArgumentException>(() => Refine(new NumericParameterFittingRefiner { MaximumIterations = 100 }, problem, expression))
             .Message.ShouldContain("missing");
@@ -214,7 +224,7 @@ public sealed class NumericParameterFittingRefinerTests
                 maximumDepth: 4,
                 operations: Symbols.MinimalOperations,
                 variables: ["x"],
-                constants: [new EvolvableConstantSymbol()]));
+                constants: [Symbols.Parameter()]));
         // The refiner fits against data that has no "x" column, so every candidate using the variable would fail alike.
         var fittingData = new RegressionData(
             new DataFrame([Series<double>.FromOwnedArray("other", [.. Inputs])]),
@@ -238,7 +248,7 @@ public sealed class NumericParameterFittingRefinerTests
     public void CancelingTheToken_EndsOneFit()
     {
         using var cancellation = new CancellationTokenSource();
-        var expression = (Constant(0.25) * Variable("x")).Build();
+        var expression = (Parameter(0.25) * Variable("x")).Build();
         var refiner = ResolutionScope.Create(cancellation.Token)
             .For<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(CreateProblem())
             .Resolve(new NumericParameterFittingRefiner());
@@ -285,6 +295,44 @@ public sealed class NumericParameterFittingRefinerTests
                 maximumDepth: 6,
                 operations: Symbols.MinimalOperations,
                 variables: ["x"],
-                constants: [new FixedConstantSymbol(2.0)]),
+                constants: [Symbols.Constant(2.0)]),
             useLinearScaling);
+
+    // Only an expression that holds a number to fit beside the variable reads the fitting data.
+    [Theory]
+    [InlineData("fittable", 2, true)]
+    [InlineData("fittable", 1, false)]
+    [InlineData("equal bounds", 2, false)]
+    [InlineData("integer", 2, false)]
+    public void AVariableTheFittingDataDoesNotSupply_MattersOnlyIfAFunctionHoldsANumberToFit(string kind, int maximumLength, bool isRejected)
+    {
+        var scaled = Symbols.Define("scaled", x => x * kind switch
+        {
+            "integer" => Parameter(1),
+            "equal bounds" => Parameter(1.0, minimum: 1.0, maximum: 1.0),
+            _ => Parameter(1.0)
+        });
+        ValidateWithoutTheVariable(new ExpressionTreeSearchSpace(maximumLength, 3, [scaled], ["x"], constants: []), isRejected);
+    }
+
+    [Fact]
+    public void AVariableTheFittingDataDoesNotSupply_DoesNotMatterForAnIntegerTerminal()
+    {
+        ValidateWithoutTheVariable(new ExpressionTreeSearchSpace(5, 3, Symbols.MinimalOperations, ["x"], constants: [Symbols.Parameter(1)]), isRejected: false);
+        ValidateWithoutTheVariable(new ExpressionTreeSearchSpace(5, 3, Symbols.MinimalOperations, ["x"], constants: [Symbols.Parameter(1.0)]), isRejected: true);
+    }
+
+    private static void ValidateWithoutTheVariable(ExpressionTreeSearchSpace searchSpace, bool isRejected)
+    {
+        var target = Series<double>.FromOwnedArray("y", [.. Targets]);
+        var problem = new SymbolicRegressionProblem(new RegressionData(new DataFrame([Series<double>.FromOwnedArray("x", [.. Inputs])]), target), Metrics.MSE, searchSpace);
+        var refiner = new NumericParameterFittingRefiner { FittingData = new RegressionData(new DataFrame([Series<double>.FromOwnedArray("other", [.. Inputs])]), target) };
+
+        void CreateRun() => ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(refiner, problem);
+
+        if (isRejected)
+            Should.Throw<InvalidOperationException>(CreateRun).Message.ShouldContain("variable 'x'");
+        else
+            Should.NotThrow(CreateRun);
+    }
 }

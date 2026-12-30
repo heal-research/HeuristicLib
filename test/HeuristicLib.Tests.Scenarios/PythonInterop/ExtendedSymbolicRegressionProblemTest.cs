@@ -101,15 +101,15 @@ public class ExtendedSymbolicRegressionProblemTest
     private static string Structure(ExpressionTree tree) =>
         string.Join(",", tree.TraversePreOrder().Select(node => node switch
         {
-            NumericConstantExpressionNode => $"{node.Symbol.Name}:constant",
-            VariableExpressionNode variable => $"{node.Symbol.Name}:{variable.VariableName}",
+            { Symbol: ParameterSymbol<double> } => $"{node.Symbol.Name}:constant",
+            ExpressionNode<string> variable => $"{node.Symbol.Name}:{variable.Value}",
             _ => node.Symbol.Name
         }));
 
     private static IReadOnlyList<double> EvolvableConstantValues(ExpressionTree tree) =>
         tree.TraversePreOrder()
-            .OfType<NumericConstantExpressionNode>()
-            .Where(node => node.Symbol is EvolvableConstantSymbol)
+            .OfType<ExpressionNode<double>>()
+            .Where(node => node.Symbol is ParameterSymbol<double>)
             .Select(node => node.Value)
             .ToArray();
 

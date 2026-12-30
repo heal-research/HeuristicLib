@@ -38,7 +38,7 @@ public sealed record SubtreeCrossover
 
         return selectedDonor is null
             ? parent1
-            : parent1.Replace(destination, selectedDonor);
+            : parent1.Replace(destination, selectedDonor, parent2);
     }
 
     private static ExpressionPoint SelectDestination(ExpressionTree parent, IRandomNumberGenerator random, double? internalNodeProbability)

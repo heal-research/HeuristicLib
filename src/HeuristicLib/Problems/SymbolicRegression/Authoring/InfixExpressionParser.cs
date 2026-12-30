@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Parlot;
 using Parlot.Fluent;
 using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
@@ -7,10 +8,10 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 
 public enum NumericLiteralInterpretation
 {
-    /// <summary>Creates fixed constants from unmarked numeric literals.</summary>
+    /// <summary>Creates constants from unmarked numeric literals.</summary>
     Fixed,
 
-    /// <summary>Creates evolvable constants from unmarked numeric literals.</summary>
+    /// <summary>Creates unnamed parameters from unmarked numeric literals.</summary>
     Evolvable
 }
 
@@ -19,9 +20,15 @@ public enum NumericLiteralInterpretation
 /// </summary>
 /// <remarks>
 /// Numeric literals use the requested <see cref="NumericLiteralInterpretation"/>. The explicit
-/// <c>fixed(value)</c> and <c>param(value)</c> forms override that interpretation.
+/// <c>fixed(value)</c> and <c>param(value)</c> forms override that interpretation. All uses of <c>param(name, value)</c>
+/// share one value, so they must state the same one. <c>fixed(name, value)</c> is a constant with a display name. Within
+/// these forms, <c>int(value)</c> is an integer and <c>fixed(true)</c> a truth value.
+/// A function made by <c>Symbols.Define</c> needs a search space that contains it. The values of the parameters inside it
+/// follow its arguments, as in <c>gaussian(x, param(mean, 0.5))</c>. A value with a marker must state the name and type of
+/// its parameter.
 /// Identifiers containing punctuation, whitespace, or reserved names can be enclosed in backticks;
-/// a backtick within a quoted identifier is escaped by doubling it.
+/// a backtick within a quoted identifier is escaped by doubling it. A quoted function name always means a defined
+/// function, also if it equals the name of a built-in one.
 /// Powers follow Python's precedence: <c>-x^2</c> means <c>-(x^2)</c>, <c>x^y^z</c> means <c>x^(y^z)</c>, and an exponent
 /// may carry a sign, so <c>2^-x^2</c> means <c>2^(-(x^2))</c>.
 /// Parsing with a search space binds variables, constants, and operations to the
@@ -194,8 +201,8 @@ public static class InfixExpressionParser
     private static ExpressionDraft BindNumericLiteral(double value, NumericLiteralInterpretation interpretation) =>
         interpretation switch
         {
-            NumericLiteralInterpretation.Fixed => FixedConstant(value),
-            NumericLiteralInterpretation.Evolvable => Constant(value),
+            NumericLiteralInterpretation.Fixed => Constant(value),
+            NumericLiteralInterpretation.Evolvable => CreateParameter(name: null, new NumberLiteral(value, IsInteger: false)),
             _ => throw new ArgumentOutOfRangeException(nameof(interpretation))
         };
 
@@ -204,11 +211,12 @@ public static class InfixExpressionParser
         if (!identifier.WasQuoted && TryGetSpecialNumber(identifier.Name, out var value))
             return BindNumericLiteral(value, numericLiterals);
 
+        ThrowIfBlank(identifier.Name);
         if (symbols is null)
             return Variable(identifier.Name);
 
         var fixedConstants = symbols
-            .OfType<FixedConstantSymbol>()
+            .Where(symbol => symbol is IConstantSymbol)
             .Where(symbol => string.Equals(symbol.Name, identifier.Name, StringComparison.Ordinal))
             .ToArray();
         var variableSymbols = symbols
@@ -219,7 +227,7 @@ public static class InfixExpressionParser
         if (fixedConstants.Length + variableSymbols.Length > 1)
             throw new InvalidOperationException($"Identifier '{identifier.Name}' is ambiguous in the supplied search space.");
         if (fixedConstants.Length == 1)
-            return FixedConstant(fixedConstants[0].Value, fixedConstants[0].DisplayName);
+            return new ConstantDraft(fixedConstants[0]);
         if (variableSymbols.Length == 1)
             return Variable(identifier.Name, variableSymbols[0]);
 
@@ -244,39 +252,141 @@ public static class InfixExpressionParser
     private static ExpressionDraft BindFunction(FunctionSyntax function, IReadOnlyList<Symbol>? symbols, NumericLiteralInterpretation numericLiterals)
     {
         if (!function.WasQuoted && function.Name.Equals("fixed", StringComparison.OrdinalIgnoreCase))
-            return BindExplicitConstant(function, evolvable: false);
+            return BindFixedValue(function);
         if (!function.WasQuoted && function.Name.Equals("param", StringComparison.OrdinalIgnoreCase))
-            return BindExplicitConstant(function, evolvable: true);
+            return BindParameter(function);
 
-        var children = function.Arguments.Select(argument => Bind(argument, symbols, numericLiterals)).ToArray();
-        if (symbols is not null)
+        if (!function.WasQuoted && BuiltInFunctionSymbol.IsBuiltInName(function.Name))
         {
-            var matches = symbols
-                .OfType<OperationSymbol>()
-                .Where(symbol => symbol.Arity == children.Length && string.Equals(symbol.Name, function.Name, StringComparison.Ordinal))
-                .ToArray();
-            if (matches.Length > 1)
-                throw new InvalidOperationException($"Function '{function.Name}' with arity {children.Length} is ambiguous in the supplied search space.");
-            if (matches.Length == 1)
-                return Apply(matches[0], children);
+            return ApplyBuiltInFunction(function.Name, [.. function.Arguments.Select(argument => Bind(argument, symbols, numericLiterals))])
+                ?? throw new InvalidOperationException($"The built-in function '{function.Name}' does not take {function.Arguments.Count} arguments. Write the name of a defined function in backticks.");
         }
 
-        var builtIn = ResolveBuiltInFunction(function.Name, children);
-        return builtIn ?? throw new InvalidOperationException(
-            symbols is null
+        var functions = symbols?
+            .OfType<DefinedFunctionSymbol>()
+            .Where(symbol => string.Equals(symbol.Name, function.Name, StringComparison.Ordinal))
+            .Where(symbol => function.Arguments.Count == symbol.Arity || function.Arguments.Count == symbol.Arity + symbol.LocalParameters.Count)
+            .ToArray() ?? [];
+        if (functions.Length > 1)
+            throw new InvalidOperationException($"Function '{function.Name}' with arity {function.Arguments.Count} is ambiguous in the supplied search space.");
+
+        if (functions.Length == 0)
+        {
+            throw new InvalidOperationException(symbols is null
                 ? $"Unknown function '{function.Name}'."
-                : $"Function '{function.Name}' with arity {children.Length} is not available in the supplied search space.");
+                : $"Function '{function.Name}' with arity {function.Arguments.Count} is not available in the supplied search space.");
+        }
+
+        var symbol = functions[0];
+        var children = function.Arguments.Take(symbol.Arity).Select(argument => Bind(argument, symbols, numericLiterals)).ToValueArray();
+        return new FunctionDraft(symbol, children, BindLocalValues(symbol, function.Arguments.Skip(symbol.Arity)));
     }
 
-    private static ExpressionDraft BindExplicitConstant(FunctionSyntax function, bool evolvable)
+    private static ExpressionDraft BindFixedValue(FunctionSyntax function)
     {
-        if (function.Arguments.Count != 1 || !TryGetSignedNumber(function.Arguments[0], out var value))
-            throw new InvalidOperationException($"Function '{function.Name}' requires one numeric literal argument.");
+        var (name, value) = SplitName(function);
+        if (value is IdentifierSyntax { WasQuoted: false } identifier && bool.TryParse(identifier.Name, out var flag))
+            return Constant(flag, name);
+        if (!TryGetLiteral(value, out var literal))
+            throw new InvalidOperationException($"Function '{function.Name}' requires a numeric literal or a truth value, optionally after a name.");
 
-        return evolvable ? Constant(value) : FixedConstant(value);
+        return literal.IsInteger ? Constant((int)literal.Value, name) : Constant(literal.Value, name);
     }
 
-    private static ExpressionDraft? ResolveBuiltInFunction(string name, IReadOnlyList<ExpressionDraft> children)
+    private static ExpressionDraft BindParameter(FunctionSyntax function)
+    {
+        var (name, literal) = ReadParameter(function);
+        return CreateParameter(name, literal);
+    }
+
+    private static (string? Name, NumberLiteral Literal) ReadParameter(FunctionSyntax function)
+    {
+        var (name, value) = SplitName(function);
+        return TryGetLiteral(value, out var literal)
+            ? (name, literal)
+            : throw new InvalidOperationException($"Function '{function.Name}' requires a numeric literal, optionally after a name.");
+    }
+
+    /// <summary>Returns the arguments of <c>marker(value)</c> or <c>marker(name, value)</c>.</summary>
+    private static (string? Name, SyntaxNode Value) SplitName(FunctionSyntax marker)
+    {
+        if (marker.Arguments.Count == 1)
+            return (null, marker.Arguments[0]);
+        if (marker.Arguments.Count != 2 || marker.Arguments[0] is not IdentifierSyntax name)
+            throw new InvalidOperationException($"Function '{marker.Name}' requires a value, or a name and a value.");
+
+        ThrowIfBlank(name.Name);
+        return (name.Name, marker.Arguments[1]);
+    }
+
+    private static void ThrowIfBlank(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new InvalidOperationException("A name must not be blank.");
+    }
+
+    private static ExpressionDraft CreateParameter(string? name, NumberLiteral literal)
+    {
+        if (!double.IsFinite(literal.Value))
+            throw new InvalidOperationException($"The value {literal.Value.ToString(CultureInfo.InvariantCulture)} of a parameter must be finite.");
+
+        return (name, literal.IsInteger) switch
+        {
+            (null, false) => Parameter(literal.Value),
+            (null, true) => Parameter((int)literal.Value),
+            (_, false) => Parameter(name, literal.Value),
+            (_, true) => Parameter(name, (int)literal.Value)
+        };
+    }
+
+    // The values may be marked, or bare numbers as in a text without markers.
+    private static ValueArray<double> BindLocalValues(FunctionSymbol symbol, IEnumerable<SyntaxNode> values)
+    {
+        return values.Zip(symbol.LocalParameters, (syntax, parameter) => ReadLocalValue(symbol, syntax, parameter.Declaration)).ToValueArray();
+    }
+
+    private static double ReadLocalValue(FunctionSymbol symbol, SyntaxNode syntax, IParameterSymbol declaration)
+    {
+        NumberLiteral literal;
+        bool isExpected;
+        if (syntax is FunctionSyntax { WasQuoted: false } marker && marker.Name.Equals("param", StringComparison.OrdinalIgnoreCase))
+        {
+            (var name, literal) = ReadParameter(marker);
+            isExpected = string.Equals(name, declaration.ParameterName, StringComparison.Ordinal) && literal.IsInteger == declaration.IsInteger;
+        }
+        else
+        {
+            isExpected = TryGetLiteral(syntax, out literal) && (!literal.IsInteger || declaration.IsInteger);
+        }
+
+        if (!isExpected)
+        {
+            var value = declaration.IsInteger ? "int(value)" : "value";
+            var expected = declaration.ParameterName is null ? $"param({value})" : $"param({declaration.ParameterName}, {value})";
+            throw new InvalidOperationException($"The arguments of function '{symbol.Name}' after the first {symbol.Arity} are the values of its parameters. Write this one as {expected} or as a bare number.");
+        }
+
+        if (!declaration.IsValidNumber(literal.Value))
+            throw new InvalidOperationException($"{declaration.Description} of function '{symbol.Name}' cannot start at {literal.Value.ToString(CultureInfo.InvariantCulture)}. {declaration.ValidValues}");
+
+        return declaration.ToStoredNumber(literal.Value);
+    }
+
+    private static bool TryGetLiteral(SyntaxNode syntax, out NumberLiteral literal)
+    {
+        var isInteger = syntax is FunctionSyntax { WasQuoted: false, Arguments.Count: 1 } marker && marker.Name.Equals("int", StringComparison.OrdinalIgnoreCase);
+        var number = isInteger ? ((FunctionSyntax)syntax).Arguments[0] : syntax;
+        if (!TryGetSignedNumber(number, out var value) || (isInteger && (!double.IsInteger(value) || value < int.MinValue || value > int.MaxValue)))
+        {
+            literal = default;
+            return false;
+        }
+
+        literal = new NumberLiteral(value, isInteger);
+        return true;
+    }
+
+    private static ExpressionDraft? ApplyBuiltInFunction(string name, IReadOnlyList<ExpressionDraft> children)
     {
         return (name.ToLowerInvariant(), children.Count) switch
         {
@@ -339,6 +449,7 @@ public static class InfixExpressionParser
         return false;
     }
 
+    private readonly record struct NumberLiteral(double Value, bool IsInteger);
     private readonly record struct ParsedName(string Value, bool WasQuoted);
     private abstract record SyntaxNode;
     private sealed record NumberSyntax(double Value) : SyntaxNode;

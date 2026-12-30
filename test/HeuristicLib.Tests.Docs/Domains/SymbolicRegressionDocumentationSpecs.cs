@@ -75,14 +75,14 @@ public sealed class SymbolicRegressionDocumentationSpecs
     {
         var label = node switch
         {
-            VariableExpressionNode variable => variable.VariableName,
-            NumericConstantExpressionNode constant => constant.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+            ExpressionNode<string> variable => variable.Value,
+            ExpressionNode<double> constant => constant.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
             _ => node.Name
         };
         var kind = node switch
         {
-            VariableExpressionNode => "variable",
-            NumericConstantExpressionNode => "constant",
+            ExpressionNode<string> => "variable",
+            ExpressionNode<double> => "constant",
             _ => "operation"
         };
         return new JsonObject

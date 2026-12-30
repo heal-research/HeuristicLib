@@ -11,19 +11,19 @@ public sealed class NodeReplacementMutatorTests
     [InlineData(3, 4.0)]
     public void MutateCandidate_ReplacesAnOperationAndKeepsItsChildrenInOrder(int arity, double expectedValue)
     {
-        (OperationSymbol Original, OperationSymbol Replacement) symbols = arity switch
+        (FunctionSymbol Original, FunctionSymbol Replacement) symbols = arity switch
         {
             1 => (Symbols.SquareRoot, Symbols.Negation),
             2 => (Symbols.Addition, Symbols.Subtraction),
-            3 => (new ThreeTermSymbol(SubtractSecond: false), new ThreeTermSymbol(SubtractSecond: true)),
+            3 => (Symbols.Define("sumThree", (a, b, c) => a + b + c), Symbols.Define("subtractSecond", (a, b, c) => a - b + c)),
             _ => throw new ArgumentOutOfRangeException(nameof(arity))
         };
         var variables = new VariableSymbol(["x0", "x1", "x2"]);
         var space = new ExpressionTreeSearchSpace(4, 2, [variables, symbols.Replacement, symbols.Original]);
         var children = Enumerable.Range(0, arity)
-            .Select(index => (ExpressionNode)new VariableExpressionNode(variables, $"x{index}"))
+            .Select(index => (ExpressionNode)variables.CreateNode($"x{index}"))
             .ToImmutableArray();
-        var parent = new ExpressionTree(symbols.Original.CreateNode(new SequenceRandomNumberGenerator(), children));
+        var parent = ExpressionTree.FromNode(symbols.Original.CreateNode(new SequenceRandomNumberGenerator(), children));
 
         var offspring = new NodeReplacementMutator().MutateCandidate(parent,
             new SequenceRandomNumberGenerator(0.0, 0.0), space);
@@ -43,9 +43,9 @@ public sealed class NodeReplacementMutatorTests
     public void MutateCandidate_SamplesTheReplacementTerminalInitializer(
         bool replaceFixedConstant, double draw, double expectedValue)
     {
-        var replacement = new EvolvableConstantSymbol(new UniformDoubleDistribution(10.0, 14.0), new ResampleInitialNumericPerturbation());
+        var replacement = Symbols.Parameter(new UniformDoubleDistribution(10.0, 14.0), perturbation: new ResampleInitialNumericPerturbation());
         var space = new ExpressionTreeSearchSpace(1, 1, [replacement]);
-        var parent = replaceFixedConstant ? FixedConstant(1.0).Build() : Variable("x0").Build();
+        var parent = replaceFixedConstant ? Constant(1.0).Build() : Variable("x0").Build();
 
         var offspring = new NodeReplacementMutator().MutateCandidate(parent,
             new SequenceRandomNumberGenerator(0.0, draw), space);
@@ -90,7 +90,7 @@ public sealed class NodeReplacementMutatorTests
     public void Mutate_PreservesAggregateContainmentForANonCanonicalVariableOrigin()
     {
         var origin = new VariableSymbol(["x0", "x1"]);
-        var parent = new ExpressionTree(new VariableExpressionNode(origin, "x0"));
+        var parent = ExpressionTree.FromNode(origin.CreateNode("x0"));
         var searchSpace = new ExpressionTreeSearchSpace(1, 1,
         [
             new VariableSymbol(["x0"]),
@@ -123,7 +123,7 @@ public sealed class NodeReplacementMutatorTests
     {
         var variableOnly = new ExpressionTreeSearchSpace(1, 1, [new VariableSymbol(["x0"])]);
 
-        var variable = NodeReplacementMutator.Mutate(FixedConstant(100.0).Build(), new SequenceRandomNumberGenerator(0.0, 0.0), variableOnly);
+        var variable = NodeReplacementMutator.Mutate(Constant(100.0).Build(), new SequenceRandomNumberGenerator(0.0, 0.0), variableOnly);
 
         variable.ToInfixString().ShouldBe("x0");
         variableOnly.Contains(variable).ShouldBeTrue();
@@ -145,16 +145,20 @@ public sealed class NodeReplacementMutatorTests
         return new(20, 10, Symbols.MinimalOperations, variables);
     }
 
-    private sealed record ThreeTermSymbol(bool SubtractSecond)
-        : OperationSymbol(SubtractSecond ? "subtractSecond" : "sumThree", 3)
+    // The new occurrence of k uses the number the expression already has. Only a new name draws a start.
+    [Theory]
+    [InlineData(0.0, "(4 + 4)")]
+    [InlineData(0.5, "(4 + 7.5)")]
+    public void Mutate_ReusesTheValueOfASharedNumberOrDrawsItOnce(double symbolDraw, string expected)
     {
-        public override void Emit(ExpressionNode node, IExpressionEmitter emitter)
-        {
-            emitter.EmitChild(0);
-            emitter.EmitChild(1);
-            emitter.EmitOperation(SubtractSecond ? Operation.Subtract : Operation.Add);
-            emitter.EmitChild(2);
-            emitter.EmitOperation(Operation.Add);
-        }
+        var start = new UniformDoubleDistribution(0.0, 10.0);
+        var searchSpace = new ExpressionTreeSearchSpace(3, 2, [Symbols.Addition, Symbols.Parameter("k", start), Symbols.Parameter("m", start)]);
+        var parent = (Parameter("k", 4.0) + Constant(1.0)).Build([.. searchSpace.Symbols, Symbols.Constant(1.0)]);
+        var random = new SequenceRandomNumberGenerator(0.9, symbolDraw, 0.75); // Select the constant, the new symbol and a start.
+
+        var offspring = NodeReplacementMutator.Mutate(parent, random, searchSpace);
+
+        offspring.ToInfixString().ShouldBe(expected);
+        searchSpace.Contains(offspring).ShouldBeTrue();
     }
 }

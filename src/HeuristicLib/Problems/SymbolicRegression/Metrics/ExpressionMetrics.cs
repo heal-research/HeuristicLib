@@ -23,7 +23,7 @@ public sealed class ExpressionVariableCountMetric : IExpressionMetric
 
     public double Evaluate(ExpressionTree expression)
     {
-        return expression.TraversePreOrder().Count(static node => node is VariableExpressionNode);
+        return expression.TraversePreOrder().Count(static node => node.Symbol is VariableSymbol);
     }
 }
 
@@ -40,41 +40,39 @@ public sealed class ExpressionComplexityMetric : IExpressionMetric
 
     public double Evaluate(ExpressionTree expression)
     {
-        return Evaluate(expression.Root);
+        return Evaluate(expression.Root, expression);
     }
 
-    private static double Evaluate(ExpressionNode node)
+    private static double Evaluate(ExpressionNode node, ExpressionTree expression)
     {
-        return node switch
+        if (node.Arity == 0)
+            return node.Symbol is VariableSymbol ? 2.0 : 1.0;
+
+        // A function of the user counts like any other operation, also if it has the name of a built-in one.
+        return (node.Symbol as BuiltInFunctionSymbol)?.Function switch
         {
-            VariableExpressionNode => 2.0,
-            TerminalExpressionNode => 1.0,
-            UnaryExpressionNode { Symbol: NegationSymbol } unary =>
-                Evaluate(unary.Operand),
-            UnaryExpressionNode { Symbol: ExponentialSymbol or LogarithmSymbol or SineSymbol or CosineSymbol or TangentSymbol or HyperbolicTangentSymbol or SigmoidSymbol } unary =>
-                Math.Pow(2.0, Evaluate(unary.Operand)),
-            UnaryExpressionNode { Symbol: SquareSymbol } unary =>
-                Math.Pow(Evaluate(unary.Operand), 2.0),
-            UnaryExpressionNode { Symbol: SquareRootSymbol or CubeSymbol or CubeRootSymbol } unary =>
-                Math.Pow(Evaluate(unary.Operand), 3.0),
-            BinaryExpressionNode { Symbol: AdditionSymbol or SubtractionSymbol } binary =>
-                Evaluate(binary.Left) + Evaluate(binary.Right),
-            BinaryExpressionNode { Symbol: MultiplicationSymbol or DivisionSymbol or AnalyticQuotientSymbol } binary =>
-                (1.0 + Evaluate(binary.Left)) * (1.0 + Evaluate(binary.Right)),
-            BinaryExpressionNode { Symbol: PowerSymbol or RootSymbol } binary =>
-                EvaluatePowerOrRoot(binary),
-            OperationExpressionNode operation =>
-                EvaluateGenericOperation(operation),
-            _ => throw new NotSupportedException(
-                $"Expression complexity is not defined for node type '{node.GetType().Name}'.")
+            BuiltInFunction.Negation =>
+                EvaluateChild(0),
+            BuiltInFunction.Exponential or BuiltInFunction.Logarithm or BuiltInFunction.Sine or BuiltInFunction.Cosine or BuiltInFunction.Tangent or BuiltInFunction.HyperbolicTangent or BuiltInFunction.Sigmoid =>
+                Math.Pow(2.0, EvaluateChild(0)),
+            BuiltInFunction.Square =>
+                Math.Pow(EvaluateChild(0), 2.0),
+            BuiltInFunction.SquareRoot or BuiltInFunction.Cube or BuiltInFunction.CubeRoot =>
+                Math.Pow(EvaluateChild(0), 3.0),
+            BuiltInFunction.Addition or BuiltInFunction.Subtraction =>
+                EvaluateChild(0) + EvaluateChild(1),
+            BuiltInFunction.Multiplication or BuiltInFunction.Division or BuiltInFunction.AnalyticQuotient =>
+                (1.0 + EvaluateChild(0)) * (1.0 + EvaluateChild(1)),
+            BuiltInFunction.Power or BuiltInFunction.Root =>
+                EvaluatePowerOrRoot(EvaluateChild(0), EvaluateExponent(node.GetChild(1), expression)),
+            _ => Enumerable.Range(0, node.Arity).Aggregate(1.0, (complexity, index) => complexity + EvaluateChild(index))
         };
+
+        double EvaluateChild(int index) => Evaluate(node.GetChild(index), expression);
     }
 
-    private static double EvaluatePowerOrRoot(BinaryExpressionNode binary)
+    private static double EvaluatePowerOrRoot(double baseComplexity, double exponentComplexity)
     {
-        var baseComplexity = Evaluate(binary.Left);
-        var exponentComplexity = EvaluateExponent(binary.Right);
-
         // Math.Pow(1.0, PositiveInfinity) is NaN in IEEE 754, so a constant base with a zero exponent must return infinity directly.
         if (double.IsPositiveInfinity(exponentComplexity) && !double.IsNaN(baseComplexity))
             return double.PositiveInfinity;
@@ -83,21 +81,12 @@ public sealed class ExpressionComplexityMetric : IExpressionMetric
     }
 
     // A constant exponent or degree counts by its magnitude, and by its reciprocal below one. Zero counts as infinite.
-    private static double EvaluateExponent(ExpressionNode exponent)
+    private static double EvaluateExponent(ExpressionNode exponent, ExpressionTree expression)
     {
-        if (exponent is not NumericConstantExpressionNode constant)
-            return 2.0 * Evaluate(exponent);
+        if (expression.GetNumber(exponent) is not double value)
+            return 2.0 * Evaluate(exponent, expression);
 
-        var magnitude = Math.Abs(constant.Value);
+        var magnitude = Math.Abs(value);
         return Math.Round(magnitude < 1.0 ? 1.0 / magnitude : magnitude);
-    }
-
-    private static double EvaluateGenericOperation(OperationExpressionNode operation)
-    {
-        var complexity = 1.0;
-        for (var i = 0; i < operation.Arity; i++)
-            complexity += Evaluate(operation.GetChild(i));
-
-        return complexity;
     }
 }

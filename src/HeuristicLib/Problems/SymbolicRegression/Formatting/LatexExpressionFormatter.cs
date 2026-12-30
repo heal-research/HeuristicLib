@@ -26,30 +26,30 @@ public sealed class LatexExpressionFormatter : ExpressionFormatter
         return $"{mantissa} \\times 10^{{{exponent}}}";
     }
 
-    protected override string FormatTerminal(string name) => $"\\operatorname{{{Escape(name)}}}";
+    protected override string FormatCustomSymbol(string name, IReadOnlyList<string> arguments) => $"\\operatorname{{{Escape(name)}}}\\left({string.Join(", ", arguments)}\\right)";
 
-    protected override string FormatOperation(OperationSymbol symbol, IReadOnlyList<string> children) =>
-        symbol switch
+    protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children) =>
+        (symbol as BuiltInFunctionSymbol)?.Function switch
         {
-            AdditionSymbol => FormatInfix(children, "+"),
-            SubtractionSymbol => FormatInfix(children, "-"),
-            MultiplicationSymbol => FormatInfix(children, "\\cdot"),
-            DivisionSymbol => $"\\frac{{{children[0]}}}{{{children[1]}}}",
-            NegationSymbol => $"-{children[0]}",
-            ExponentialSymbol => $"\\exp\\left({children[0]}\\right)",
-            SineSymbol => FormatNamedFunction(children, "sin"),
-            CosineSymbol => FormatNamedFunction(children, "cos"),
-            TangentSymbol => FormatNamedFunction(children, "tan"),
-            HyperbolicTangentSymbol => FormatNamedFunction(children, "tanh"),
-            LogarithmSymbol => FormatNamedFunction(children, "log"),
-            SquareRootSymbol => $"\\sqrt{{{children[0]}}}",
-            AbsoluteSymbol => $"\\left|{children[0]}\\right|",
-            SquareSymbol => $"\\left({children[0]}\\right)^2",
-            CubeSymbol => $"\\left({children[0]}\\right)^3",
-            CubeRootSymbol => $"\\sqrt[3]{{{children[0]}}}",
-            PowerSymbol => $"\\left({children[0]}\\right)^{{{children[1]}}}",
-            RootSymbol => $"\\sqrt[{{{children[1]}}}]{{{children[0]}}}",
-            AnalyticQuotientSymbol => FormatAnalyticQuotient(children),
+            BuiltInFunction.Addition => FormatInfix(children, "+"),
+            BuiltInFunction.Subtraction => FormatInfix(children, "-"),
+            BuiltInFunction.Multiplication => FormatInfix(children, "\\cdot"),
+            BuiltInFunction.Division => $"\\frac{{{children[0]}}}{{{children[1]}}}",
+            BuiltInFunction.Negation => $"-{children[0]}",
+            BuiltInFunction.Exponential => $"\\exp\\left({children[0]}\\right)",
+            BuiltInFunction.Sine => FormatNamedFunction(children, "sin"),
+            BuiltInFunction.Cosine => FormatNamedFunction(children, "cos"),
+            BuiltInFunction.Tangent => FormatNamedFunction(children, "tan"),
+            BuiltInFunction.HyperbolicTangent => FormatNamedFunction(children, "tanh"),
+            BuiltInFunction.Logarithm => FormatNamedFunction(children, "log"),
+            BuiltInFunction.SquareRoot => $"\\sqrt{{{children[0]}}}",
+            BuiltInFunction.Absolute => $"\\left|{children[0]}\\right|",
+            BuiltInFunction.Square => $"\\left({children[0]}\\right)^2",
+            BuiltInFunction.Cube => $"\\left({children[0]}\\right)^3",
+            BuiltInFunction.CubeRoot => $"\\sqrt[3]{{{children[0]}}}",
+            BuiltInFunction.Power => $"\\left({children[0]}\\right)^{{{children[1]}}}",
+            BuiltInFunction.Root => $"\\sqrt[{{{children[1]}}}]{{{children[0]}}}",
+            BuiltInFunction.AnalyticQuotient => FormatAnalyticQuotient(children),
             _ => $"\\operatorname{{{Escape(symbol.Name)}}}\\left({string.Join(", ", children)}\\right)"
         };
 

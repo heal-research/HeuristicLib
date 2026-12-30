@@ -203,7 +203,7 @@ public sealed class SymbolicRegressionProblemTests
     public void Evaluate_ComputesPredictionsOnceForMultiplePredictionMetrics()
     {
         var symbol = new CountingConstantSymbol();
-        var expression = new ExpressionTree(new PayloadlessTerminalExpressionNode(symbol));
+        var expression = ExpressionTree.FromNode(symbol.CreateNode(0));
         var data = new RegressionData(
             DataFrame.FromMatrix(["x0"], new[,] { { 1.0 }, { 2.0 } }),
             new Series<double>("y", [1.0, 1.0]));
@@ -220,8 +220,8 @@ public sealed class SymbolicRegressionProblemTests
     [Fact]
     public void Evaluate_ExpressionOnlyObjectiveDoesNotCompileExpression()
     {
-        var expression = new ExpressionTree(
-            new PayloadlessTerminalExpressionNode(new ThrowingTerminalSymbol()));
+        var expression = ExpressionTree.FromNode(
+            new ThrowingTerminalSymbol().CreateNode(0));
         var problem = new SymbolicRegressionProblem(
             CreateLinearRegressionData(),
             [],
@@ -265,7 +265,7 @@ public sealed class SymbolicRegressionProblemTests
     }
 
     private static ExpressionTree CreateLinearExpression() =>
-        (Variable("x0") + FixedConstant(2.0) * Variable("x1")).Build();
+        (Variable("x0") + Constant(2.0) * Variable("x1")).Build();
 
     private static SymbolicRegressionProblem CreateProblem(
         RegressionData data,
@@ -283,7 +283,7 @@ public sealed class SymbolicRegressionProblemTests
             maximumDepth: 6,
             operations: Symbols.MinimalOperations,
             variables: variables?.ToArray() ?? ["x0", "x1"],
-            constants: [new FixedConstantSymbol(2.0)]);
+            constants: [Symbols.Constant(2.0)]);
 
     private static RegressionData CreateLinearRegressionData() =>
         new(
@@ -297,20 +297,24 @@ public sealed class SymbolicRegressionProblemTests
                 }),
             new Series<double>("y", [7.0, 10.0, 13.0]));
 
-    private sealed record CountingConstantSymbol() : PayloadlessTerminalSymbol("counting-constant")
+    private sealed record CountingConstantSymbol() : Symbol<int>("counting-constant", 0)
     {
+        protected override int CreateValue(IRandomNumberGenerator random) => 0;
+
         public int EmitCount { get; private set; }
 
-        public override void Emit(ExpressionNode node, IExpressionEmitter emitter)
+        protected override void Emit(ExpressionNode<int> node, IExpressionEmitter emitter)
         {
             EmitCount++;
             emitter.EmitConstant(1.0);
         }
     }
 
-    private sealed record ThrowingTerminalSymbol() : PayloadlessTerminalSymbol("throwing")
+    private sealed record ThrowingTerminalSymbol() : Symbol<int>("throwing", 0)
     {
-        public override void Emit(ExpressionNode node, IExpressionEmitter emitter)
+        protected override int CreateValue(IRandomNumberGenerator random) => 0;
+
+        protected override void Emit(ExpressionNode<int> node, IExpressionEmitter emitter)
         {
             throw new InvalidOperationException("The expression must not be compiled.");
         }

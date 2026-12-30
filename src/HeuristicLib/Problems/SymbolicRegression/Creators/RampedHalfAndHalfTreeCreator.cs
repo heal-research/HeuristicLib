@@ -72,10 +72,8 @@ public sealed record RampedHalfAndHalfTreeCreator
     private static ExpressionTree Create(int index, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int minimumDepth, int depthCount)
     {
         var depth = minimumDepth + index / 2 % depthCount;
-        var root = index % 2 == 0
+        return index % 2 == 0
             ? FullTreeCreator.CreateSubtreeAtDepth(random, searchSpace, searchSpace.MaximumLength, depth)
             : GrowTreeCreator.CreateSubtree(random, searchSpace, searchSpace.MaximumLength, depth);
-
-        return new ExpressionTree(root);
     }
 }

@@ -42,12 +42,10 @@ public sealed record FullTreeCreator
     public static ExpressionTree Create(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int? depth = null)
     {
         var effectiveDepth = depth ?? GetMaximumFeasibleDepth(searchSpace);
-        var root = CreateSubtreeAtDepth(random, searchSpace, searchSpace.MaximumLength, effectiveDepth);
-
-        return new ExpressionTree(root);
+        return CreateSubtreeAtDepth(random, searchSpace, searchSpace.MaximumLength, effectiveDepth);
     }
 
-    public static ExpressionNode CreateSubtreeAtDepth(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int maximumLength, int depth)
+    public static ExpressionTree CreateSubtreeAtDepth(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int maximumLength, int depth)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumLength);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumLength, searchSpace.MaximumLength);
@@ -58,7 +56,7 @@ public sealed record FullTreeCreator
         if (minimumLength > maximumLength)
             throw new ArgumentException($"A full tree of depth {depth} requires at least {minimumLength} nodes, but only {maximumLength} are available.", nameof(maximumLength));
 
-        return CreateNode(random, searchSpace, maximumLength, depth);
+        return ExpressionTree.FromNode(CreateNode(random, searchSpace, maximumLength, depth), random);
     }
 
     /// <summary>

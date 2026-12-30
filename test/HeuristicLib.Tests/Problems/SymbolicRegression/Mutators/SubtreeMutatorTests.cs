@@ -29,7 +29,7 @@ public sealed class SubtreeMutatorTests
     public void Mutate_PreservesAggregateContainmentForANonCanonicalVariableOrigin()
     {
         var origin = new VariableSymbol(["x0", "x1"]);
-        var parent = new ExpressionTree(new VariableExpressionNode(origin, "x0"));
+        var parent = ExpressionTree.FromNode(origin.CreateNode("x0"));
         var searchSpace = new ExpressionTreeSearchSpace(1, 1,
         [
             new VariableSymbol(["x0"]),
@@ -56,7 +56,7 @@ public sealed class SubtreeMutatorTests
             variables: ["x0", "x1"],
             constants: []);
         var parent = (Variable("x0") + Variable("x1") * Variable("x0")).Build(searchSpace);
-        var parentRoot = parent.Root.ShouldBeOfType<BinaryExpressionNode>();
+        var parentRoot = parent.Root;
         var random = new SequenceRandomNumberGenerator(
             0.5,  // Select the multiplication subtree at preorder index 2.
             0.0,  // Create an addition as the replacement root.
@@ -72,6 +72,17 @@ public sealed class SubtreeMutatorTests
         offspring.Depth.ShouldBe(3);
         searchSpace.Contains(offspring).ShouldBeTrue();
         parent.ToInfixString().ShouldBe("(x0 + (x1 * x0))");
-        offspring.Root.ShouldBeOfType<BinaryExpressionNode>().Left.ShouldBeSameAs(parentRoot.Left);
+        offspring.Root.GetChild(0).ShouldBeSameAs(parentRoot.GetChild(0));
+    }
+
+    [Fact]
+    public void Mutate_ReusesTheValueOfASharedParameter()
+    {
+        var searchSpace = new ExpressionTreeSearchSpace(3, 2, [Symbols.Parameter("a", 4.0)]);
+        var parent = Parameter("a", 4.0).Build(searchSpace).WithParameter("a", 9.0);
+
+        var offspring = SubtreeMutator.Mutate(parent, new SequenceRandomNumberGenerator(0.0, 0.0), searchSpace);
+
+        offspring.GetParameter<double>("a").Value.ShouldBe(9.0);
     }
 }

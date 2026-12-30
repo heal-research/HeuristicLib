@@ -40,7 +40,7 @@ public class NumericParameterFittingSpecs
     public void FittingReturnsANewExpressionAndLeavesTheOriginalUnchanged()
     {
         var problem = CreateProblem();
-        var original = (Constant(1.0) * Variable("x") + Constant(0.0)).Build();
+        var original = (Parameter(1.0) * Variable("x") + Parameter(0.0)).Build();
 
         var fitted = new NumericParameterFittingRefiner { MaximumIterations = 10 }
             .RefineCandidate(original, RandomNumberGenerator.Create(42), problem.SearchSpace, problem, TestContext.Current.CancellationToken);
@@ -116,7 +116,7 @@ public class NumericParameterFittingSpecs
     }
 
     private static double[] ConstantValues(ExpressionTree expression) =>
-        [.. expression.TraversePreOrder().OfType<NumericConstantExpressionNode>().Select(node => node.Value)];
+        [.. expression.TraversePreOrder().OfType<ExpressionNode<double>>().Select(node => node.Value)];
 
     private static SymbolicRegressionProblem CreateProblem()
     {
@@ -128,9 +128,9 @@ public class NumericParameterFittingSpecs
             new DataFrame([Series<double>.FromOwnedArray("x", x)]),
             Series<double>.FromOwnedArray("y", y));
 
-        var evolvableConstant = new EvolvableConstantSymbol(
+        var evolvableConstant = Symbols.Parameter(
             new UniformDoubleDistribution(-5.0, 5.0),
-            new AdditiveNumericPerturbation(new NormalDoubleDistribution(0.0, 1.0)));
+            perturbation: new AdditiveNumericPerturbation(new NormalDoubleDistribution(0.0, 1.0)));
 
         var searchSpace = new ExpressionTreeSearchSpace(
             maximumLength: 15,

@@ -9,7 +9,7 @@ public class ExpressionEvaluationSpecs
     [Fact]
     public void EvaluatingATreeDirectlyIsTheOneShotShape()
     {
-        var expression = (Variable("x") * FixedConstant(2.0) + FixedConstant(1.0)).Build();
+        var expression = (Variable("x") * Constant(2.0) + Constant(1.0)).Build();
 
         expression.Evaluate(CreateData()).ShouldBe([3.0, 5.0, 7.0]);
     }
@@ -20,7 +20,7 @@ public class ExpressionEvaluationSpecs
     [Fact]
     public void CompilingOnceIsTheShapeForRepeatedEvaluation()
     {
-        var expression = (Variable("x") * FixedConstant(2.0) + FixedConstant(1.0)).Build();
+        var expression = (Variable("x") * Constant(2.0) + Constant(1.0)).Build();
         var compiled = expression.Compile();
 
         foreach (var batch in new[] { CreateData(), CreateData() })
@@ -32,7 +32,7 @@ public class ExpressionEvaluationSpecs
     [Fact]
     public void BothShapesAgreeAndAcceptACallerSuppliedDestination()
     {
-        var expression = (Variable("x") * FixedConstant(2.0) + FixedConstant(1.0)).Build();
+        var expression = (Variable("x") * Constant(2.0) + Constant(1.0)).Build();
         var data = CreateData();
         var compiled = expression.Compile();
 
@@ -48,7 +48,7 @@ public class ExpressionEvaluationSpecs
     [Fact]
     public void SingleRowEvaluationIsAvailableOnBothShapes()
     {
-        var expression = (Variable("x") * FixedConstant(2.0) + FixedConstant(1.0)).Build();
+        var expression = (Variable("x") * Constant(2.0) + Constant(1.0)).Build();
 
         expression.EvaluateSingleRow(("x", 4.0)).ShouldBe(9.0);
         expression.Compile().EvaluateSingleRow(("x", 4.0)).ShouldBe(9.0);

@@ -10,8 +10,9 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The parameters are the occurrences of <see cref="EvolvableConstantSymbol"/> in the expression: constants within one
-/// evaluation, free variables of the fitted model. PySR and HeuristicLab call this constant optimization.
+/// The fit changes the <see cref="double"/> parameters of the expression, which <c>GetParameters</c> lists. A parameter
+/// that several occurrences share is fitted as one number. Integers and parameters whose bounds are equal stay as they
+/// are. PySR and HeuristicLab call this constant optimization.
 /// </para>
 /// <para>
 /// The fit minimizes the mean squared error against the raw training targets, which need not be the problem's
@@ -20,7 +21,8 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// where it improves the problem objective.
 /// </para>
 /// <para>
-/// An expression the solver cannot fit is returned unchanged, as is one with no evolvable constants. An expression
+/// An expression the solver cannot fit is returned unchanged, as is one with no parameter to fit. The solver does not know
+/// the bounds of the parameters, so the expression also stays unchanged if a fitted value violates them. An expression
 /// using an operation that cannot be differentiated, or a variable the training data does not supply, throws instead.
 /// </para>
 /// <para>
@@ -62,7 +64,7 @@ public sealed record NumericParameterFittingRefiner
     /// </para>
     /// <para>
     /// Validation rejects data without rows, and data that does not supply every variable of a search space whose
-    /// expressions can combine a variable with a constant to fit. Left unset, it rejects a problem whose training data has no rows.
+    /// expressions can combine a variable with a number to fit. Left unset, it rejects a problem whose training data has no rows.
     /// </para>
     /// </remarks>
     public RegressionData? FittingData { get; init; }
@@ -97,19 +99,23 @@ public sealed record NumericParameterFittingRefiner
         }
 
         context.Require(FittingData.RowCount > 0, FittingDataParameter, "must contain at least one row");
-        // Fitting reads a variable only in an expression that also holds a constant to fit.
-        if (MaximumIterations > 0 && context.SearchSpace is ExpressionTreeSearchSpace searchSpace && CombinesVariableAndConstant(searchSpace))
+        // Fitting reads a variable only in an expression that also holds a number to fit.
+        if (MaximumIterations > 0 && context.SearchSpace is ExpressionTreeSearchSpace searchSpace && CombinesVariableAndFittableNumber(searchSpace))
         {
             foreach (var variable in searchSpace.Symbols.OfType<VariableSymbol>().SelectMany(symbol => symbol.Variables).Distinct(StringComparer.Ordinal))
                 context.Require(FittingData.Inputs.TryGet<double>(variable, out _), FittingDataParameter, $"must supply the search space's variable '{variable}' as a double series");
         }
     }
 
-    // Both need an operation with at least two children that fits into the search space.
-    private static bool CombinesVariableAndConstant(ExpressionTreeSearchSpace searchSpace)
+    // The number is either a terminal, beside the variable below an operation with two children, or inside a function applied to the variable.
+    private static bool CombinesVariableAndFittableNumber(ExpressionTreeSearchSpace searchSpace)
     {
-        return searchSpace.AllowsEvolvableConstants && searchSpace.MaximumDepth >= 2 &&
-            searchSpace.Symbols.Any(symbol => symbol.Arity >= 2 && symbol.Arity < searchSpace.MaximumLength);
+        if (searchSpace.MaximumDepth < 2)
+            return false;
+
+        var branches = searchSpace.Symbols.Where(symbol => symbol.Arity > 0 && symbol.Arity < searchSpace.MaximumLength).ToArray();
+        return branches.OfType<FunctionSymbol>().Any(function => function.LocalParameters.Any(parameter => NumericParameterFitter.IsFittable(parameter.Declaration)))
+            || (branches.Any(symbol => symbol.Arity >= 2) && searchSpace.Symbols.OfType<IParameterSymbol>().Any(NumericParameterFitter.IsFittable));
     }
 
     protected override IRefinementExecutor<ExpressionTree> CreateExecutor<TRunSearchState>(ResolutionScope<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem, TRunSearchState> scope) =>

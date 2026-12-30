@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
@@ -75,9 +77,71 @@ public sealed class ExpressionPoint
         }
     }
 
-    public ExpressionTree ReplaceWith(ExpressionNode replacement)
+    /// <inheritdoc cref="ExpressionTree.Replace(ExpressionPoint, ExpressionTree)"/>
+    public ExpressionTree ReplaceWith(ExpressionTree replacement) => Tree.Replace(this, replacement);
+
+    /// <inheritdoc cref="ExpressionTree.Replace(ExpressionPoint, ExpressionPoint)"/>
+    public ExpressionTree ReplaceWith(ExpressionPoint donor) => Tree.Replace(this, donor);
+
+    /// <summary>Returns the occurrence and its descendants as an expression of its own, with the current values of the parameters it uses.</summary>
+    public ExpressionTree ToExpression() => IsRoot ? Tree : Tree.Extract(Node);
+
+    /// <summary>
+    /// Returns the adjustable numbers of this occurrence without those of its children: the value of an occurrence of a
+    /// parameter, or the values inside an occurrence of a defined function.
+    /// </summary>
+    public ValueArray<ExpressionParameter> GetParameters()
     {
-        return Tree.Replace(this, replacement);
+        var layout = new ParameterLayout(Tree);
+        return GetParameterIndexes(layout).Select(layout.CreateEntry).ToValueArray();
+    }
+
+    /// <summary>Returns the parameter that this occurrence of a defined function declares, or the shared parameter it is an occurrence of.</summary>
+    /// <remarks>A parameter of a function that the defined function calls in turn is only part of <see cref="GetParameters"/>.</remarks>
+    /// <exception cref="ArgumentException">The occurrence has no parameter of this name.</exception>
+    public ExpressionParameter GetParameter(string name) =>
+        TryGetParameter(name, out var parameter) ? parameter : throw new ArgumentException($"This occurrence of '{Node.Name}' has no parameter '{name}'.", nameof(name));
+
+    /// <summary>Returns the parameter of type <see cref="int"/> or <see cref="double"/>.</summary>
+    /// <inheritdoc cref="GetParameter(string)"/>
+    /// <exception cref="ArgumentException">The occurrence has no parameter of this name and type.</exception>
+    public ExpressionParameter<T> GetParameter<T>(string name)
+        where T : struct, INumber<T>, IMinMaxValue<T> =>
+        GetParameter(name).As<T>();
+
+    public bool TryGetParameter(string name, [NotNullWhen(true)] out ExpressionParameter? parameter)
+    {
+        var layout = new ParameterLayout(Tree);
+        parameter = GetParameterIndexes(layout)
+            .Where(index => !layout.Coordinates[index].IsNested && string.Equals(layout.Coordinates[index].Declaration.ParameterName, name, StringComparison.Ordinal))
+            .Select(layout.CreateEntry)
+            .FirstOrDefault();
+        return parameter is not null;
+    }
+
+    private IEnumerable<int> GetParameterIndexes(ParameterLayout layout)
+    {
+        var count = Node switch
+        {
+            ParameterizedFunctionNode occurrence => occurrence.LocalValues.Count,
+            { Symbol: IParameterSymbol } => 1,
+            _ => 0
+        };
+        return Enumerable.Range(layout.GetFirstIndex(GetPosition()), count);
+    }
+
+    /// <summary>Returns the number of nodes before this one in the order from the root.</summary>
+    internal int GetPosition()
+    {
+        var position = 0;
+        for (var current = this; current.Parent is ExpressionPoint parent; current = parent)
+        {
+            position++;
+            for (var i = 0; i < current.childIndex; i++)
+                position += parent.Node.GetChild(i).Length;
+        }
+
+        return position;
     }
 
     public ExpressionPoint Rebind(ExpressionTree tree)

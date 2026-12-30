@@ -12,8 +12,7 @@ public sealed class ExpressionTreeBuilderTests
         builder.CompleteWithTerminal(children[0], variable.CreateNode(random));
         builder.CompleteWithTerminal(children[1], variable.CreateNode(random));
 
-        var root = builder.Build(random);
-        var expression = new ExpressionTree(root);
+        var expression = builder.Build(random);
 
         expression.ToInfixString().ShouldBe("(x0 + x0)");
         expression.Length.ShouldBe(3);

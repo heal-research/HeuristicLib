@@ -6,6 +6,9 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 
 internal static class NumericParameterFitter
 {
+    /// <summary>Returns whether fitting may change the number, which its type or its bounds can prevent.</summary>
+    internal static bool IsFittable(IParameterSymbol parameter) => !parameter.IsInteger && (parameter.Minimum is null || !Nullable.Equals(parameter.Minimum, parameter.Maximum));
+
     internal static ExpressionTree Fit(ExpressionTree expression, RegressionData data, int maximumIterations, CancellationToken cancellationToken = default)
     {
         if (TryFit(expression, data, maximumIterations, out var fittedExpression, out var failure, cancellationToken))
@@ -39,7 +42,7 @@ internal static class NumericParameterFitter
             throw new ArgumentException("Regression data must contain at least one row.", nameof(data));
 
         cancellationToken.ThrowIfCancellationRequested();
-        if (maximumIterations == 0 || !expression.FindNodesOfSymbol<EvolvableConstantSymbol>().Any())
+        if (maximumIterations == 0 || !expression.GetParameters().Any(parameter => IsFittable(parameter.Symbol)))
         {
             fittedExpression = expression;
             failure = null;
@@ -51,6 +54,14 @@ internal static class NumericParameterFitter
             fittedExpression = null;
             failure = new NumericParameterFittingFailure.Compilation(compilationFailure);
             return false;
+        }
+
+        // A defined function need not read its arguments, and with them the parameters they hold.
+        if (differentiableExpression.Parameters.IsEmpty)
+        {
+            fittedExpression = expression;
+            failure = null;
+            return true;
         }
 
         if (!differentiableExpression.TryCreateExecution(data.Inputs, out var execution, out var bindingFailure))
@@ -67,6 +78,14 @@ internal static class NumericParameterFitter
             {
                 fittedExpression = null;
                 failure = new NumericParameterFittingFailure.NumericalOptimization(optimizationFailure);
+                return false;
+            }
+
+            var invalidParameter = differentiableExpression.Parameters.Where((parameter, i) => !parameter.IsValidValue(result.Parameters[i])).FirstOrDefault();
+            if (invalidParameter is not null)
+            {
+                fittedExpression = null;
+                failure = new NumericParameterFittingFailure.NumericalOptimization(new LevenbergMarquardtFailure($"The best value for '{invalidParameter}' is outside its bounds."));
                 return false;
             }
 

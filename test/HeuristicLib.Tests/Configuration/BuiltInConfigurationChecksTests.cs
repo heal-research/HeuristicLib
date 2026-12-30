@@ -15,7 +15,7 @@ public class BuiltInConfigurationChecksTests
     private static readonly IntegerVectorSearchSpace IntegerSpace = new(2, -1, 1);
 
     // Addition is the only operation, so a full tree of depth 3 has 7 nodes.
-    private static readonly ExpressionTreeSearchSpace TreeSpace = new(maximumLength: 6, maximumDepth: 4, operations: [Symbols.Addition], variables: ["x"], constants: [new EvolvableConstantSymbol()]);
+    private static readonly ExpressionTreeSearchSpace TreeSpace = new(maximumLength: 6, maximumDepth: 4, operations: [Symbols.Addition], variables: ["x"], constants: [Symbols.Parameter()]);
     private static readonly ExpressionTreeSearchSpace FixedConstantSpace = new(maximumLength: 6, maximumDepth: 4, operations: [Symbols.Addition], variables: ["x"], constants: []);
     private static readonly ExpressionTreeSearchSpace SingleNodeSpace = new(maximumLength: 1, maximumDepth: 1, operations: [Symbols.Addition], variables: ["x"], constants: []);
 

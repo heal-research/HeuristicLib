@@ -20,7 +20,7 @@ public class PythonInterOptEquationScoringTest
         p.SearchSpace.MaximumLength.ShouldBe(40);
         p.SearchSpace.MaximumDepth.ShouldBe(20);
         p.Objective.Directions.ShouldBe(Enumerable.Repeat(ObjectiveDirection.Maximize, 5));
-        p.SearchSpace.Symbols.OfType<OperationSymbol>().ShouldBe(
+        p.SearchSpace.Symbols.OfType<FunctionSymbol>().ShouldBe(
         [
             Symbols.Addition,
             Symbols.Subtraction,
@@ -29,7 +29,7 @@ public class PythonInterOptEquationScoringTest
             Symbols.SquareRoot,
             Symbols.Logarithm
         ]);
-        var constant = p.SearchSpace.Symbols.OfType<EvolvableConstantSymbol>().Single();
+        var constant = p.SearchSpace.Symbols.OfType<ParameterSymbol<double>>().Single();
         constant.InitialDistribution.ShouldBe(new UniformDoubleDistribution(-20.0, 20.0));
         constant.Perturbation.ShouldBe(new ChooseNumericPerturbation(
         [
@@ -96,15 +96,15 @@ public class PythonInterOptEquationScoringTest
     private static string Structure(ExpressionTree tree) =>
         string.Join(",", tree.TraversePreOrder().Select(node => node switch
         {
-            NumericConstantExpressionNode => $"{node.Symbol.Name}:constant",
-            VariableExpressionNode variable => $"{node.Symbol.Name}:{variable.VariableName}",
+            { Symbol: ParameterSymbol<double> } => $"{node.Symbol.Name}:constant",
+            ExpressionNode<string> variable => $"{node.Symbol.Name}:{variable.Value}",
             _ => node.Symbol.Name
         }));
 
     private static IReadOnlyList<double> EvolvableConstantValues(ExpressionTree tree) =>
         tree.TraversePreOrder()
-            .OfType<NumericConstantExpressionNode>()
-            .Where(node => node.Symbol is EvolvableConstantSymbol)
+            .OfType<ExpressionNode<double>>()
+            .Where(node => node.Symbol is ParameterSymbol<double>)
             .Select(node => node.Value)
             .ToArray();
 

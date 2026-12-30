@@ -60,9 +60,8 @@ public sealed class BalancedTreeCreatorTests
 
         expression.Length.ShouldBe(7);
         expression.Depth.ShouldBe(3);
-        expression.Root.ShouldBeOfType<BinaryExpressionNode>();
-        expression.Root.GetChild(0).ShouldBeOfType<BinaryExpressionNode>();
-        expression.Root.GetChild(1).ShouldBeOfType<BinaryExpressionNode>();
+        expression.Root.GetChild(0).Arity.ShouldBe(2);
+        expression.Root.GetChild(1).Arity.ShouldBe(2);
         searchSpace.Contains(expression).ShouldBeTrue();
         random.NextDouble().ShouldBe(nextDraw);
     }
@@ -98,9 +97,9 @@ public sealed class BalancedTreeCreatorTests
             searchSpace,
             requestedLength: 5);
 
-        var root = expression.Root.ShouldBeOfType<BinaryExpressionNode>();
-        var operationChildren = new[] { root.Left, root.Right }
-            .Count(child => child is BinaryExpressionNode);
+        var root = expression.Root;
+        var operationChildren = new[] { root.GetChild(0), root.GetChild(1) }
+            .Count(child => child.Arity == 2);
 
         expression.Length.ShouldBe(5);
         expression.Depth.ShouldBe(3);
@@ -152,7 +151,7 @@ public sealed class BalancedTreeCreatorTests
             searchSpace,
             requestedLength: 15);
 
-        expression.Root.ShouldBeOfType<VariableExpressionNode>();
+        expression.Root.ShouldBeAssignableTo<ExpressionNode<string>>();
         expression.Length.ShouldBe(1);
     }
 

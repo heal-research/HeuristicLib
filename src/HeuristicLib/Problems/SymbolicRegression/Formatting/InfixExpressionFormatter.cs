@@ -2,16 +2,24 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 
 public enum InfixConstantNotation
 {
-    /// <summary>Formats every numeric constant as an unmarked numeric literal.</summary>
+    /// <summary>
+    /// Formats every number as an unmarked literal. Parsing the text cannot tell constants, parameters and shared
+    /// parameters apart.
+    /// </summary>
     NumericLiterals,
 
-    /// <summary>Marks evolvable constants with <c>param(...)</c>.</summary>
+    /// <summary>
+    /// Marks parameters as <c>param(value)</c>, or as <c>param(name, value)</c> if all uses of the name share the value.
+    /// </summary>
     MarkParameters,
 
-    /// <summary>Marks fixed constants with <c>fixed(...)</c>.</summary>
+    /// <summary>Marks constants as <c>fixed(value)</c>, or as <c>fixed(name, value)</c> if they have a display name.</summary>
     MarkFixedConstants,
 
-    /// <summary>Marks evolvable and fixed constants explicitly.</summary>
+    /// <summary>
+    /// Marks parameters and constants. Parsing the text restores which numbers are fixed, adjustable and shared. An
+    /// integer appears as <c>int(value)</c> within its marker. Bounds are not part of the text.
+    /// </summary>
     MarkAll
 }
 
@@ -32,18 +40,17 @@ public sealed class InfixExpressionFormatter : ExpressionFormatter
             ? Format(expression)
             : new InfixExpressionFormatter(constantNotation).Format(expression);
 
-    protected override string FormatConstant(NumericConstantExpressionNode constant)
-    {
-        var value = FormatNumber(constant.Value);
-        return (ConstantNotation, constant.Symbol) switch
-        {
-            (InfixConstantNotation.MarkParameters, EvolvableConstantSymbol) => $"param({value})",
-            (InfixConstantNotation.MarkFixedConstants, FixedConstantSymbol) => $"fixed({value})",
-            (InfixConstantNotation.MarkAll, EvolvableConstantSymbol) => $"param({value})",
-            (InfixConstantNotation.MarkAll, FixedConstantSymbol) => $"fixed({value})",
-            _ => value
-        };
-    }
+    protected override string FormatFixedValue(string? name, string value, bool isInteger) =>
+        ConstantNotation is InfixConstantNotation.MarkFixedConstants or InfixConstantNotation.MarkAll
+            ? Mark("fixed", name, value, isInteger)
+            : value;
+
+    protected override string FormatParameter(string? name, string value, bool isInteger) =>
+        ConstantNotation is InfixConstantNotation.MarkParameters or InfixConstantNotation.MarkAll
+            ? Mark("param", name, value, isInteger)
+            : value;
+
+    protected override string FormatCustomSymbol(string name, IReadOnlyList<string> arguments) => FormatFunction(arguments, FormatOperationName(name));
 
     protected override string FormatVariable(string variableName)
     {
@@ -57,18 +64,26 @@ public sealed class InfixExpressionFormatter : ExpressionFormatter
         return QuoteIdentifier(variableName);
     }
 
-    protected override string FormatOperation(OperationSymbol symbol, IReadOnlyList<string> children) =>
-        symbol switch
+    protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children) =>
+        (symbol as BuiltInFunctionSymbol)?.Function switch
         {
-            AdditionSymbol => FormatInfix(children, "+"),
-            SubtractionSymbol => FormatInfix(children, "-"),
-            MultiplicationSymbol => FormatInfix(children, "*"),
-            DivisionSymbol => FormatInfix(children, "/"),
-            _ => FormatFunction(children, FormatOperationName(symbol.Name))
+            BuiltInFunction.Addition => FormatInfix(children, "+"),
+            BuiltInFunction.Subtraction => FormatInfix(children, "-"),
+            BuiltInFunction.Multiplication => FormatInfix(children, "*"),
+            BuiltInFunction.Division => FormatInfix(children, "/"),
+            null => FormatFunction(children, FormatOperationName(symbol.Name)),
+            _ => FormatFunction(children, symbol.Name)
         };
+
+    private string Mark(string marker, string? name, string value, bool isInteger)
+    {
+        var markedValue = isInteger ? $"int({value})" : value;
+        return name is null ? $"{marker}({markedValue})" : $"{marker}({FormatVariable(name)}, {markedValue})";
+    }
 
     private static string FormatOperationName(string name) =>
         IsIdentifier(name) &&
+        !BuiltInFunctionSymbol.IsBuiltInName(name) &&
         !name.Equals("fixed", StringComparison.OrdinalIgnoreCase) &&
         !name.Equals("param", StringComparison.OrdinalIgnoreCase)
             ? name
@@ -76,14 +91,15 @@ public sealed class InfixExpressionFormatter : ExpressionFormatter
 
     private static string QuoteIdentifier(string name) => $"`{name.Replace("`", "``", StringComparison.Ordinal)}`";
 
+    // The parser reads other letters and digits only in backticks.
     private static bool IsIdentifier(string value)
     {
-        if (value.Length == 0 || !(char.IsLetter(value[0]) || value[0] == '_'))
+        if (value.Length == 0 || !(char.IsAsciiLetter(value[0]) || value[0] == '_'))
             return false;
 
         for (var i = 1; i < value.Length; i++)
         {
-            if (!(char.IsLetterOrDigit(value[i]) || value[i] == '_'))
+            if (!(char.IsAsciiLetterOrDigit(value[i]) || value[i] == '_'))
                 return false;
         }
 

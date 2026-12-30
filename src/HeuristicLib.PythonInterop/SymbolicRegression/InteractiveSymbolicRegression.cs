@@ -40,7 +40,7 @@ public sealed record VisualizationCallbackEvaluator(Func<ExpressionTree[], Objec
 /// </summary>
 public static class InteractiveSymbolicRegression
 {
-    private static readonly Dictionary<string, OperationSymbol> OperationSymbols = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, FunctionSymbol> OperationSymbols = new(StringComparer.OrdinalIgnoreCase)
     {
         ["add"] = Symbols.Addition,
         ["sub"] = Symbols.Subtraction,
@@ -66,8 +66,8 @@ public static class InteractiveSymbolicRegression
     /// <remarks>Expressions contain constants only if <c>constant</c> is among the symbols. They can always use the variables.</remarks>
     public static ExpressionTreeSearchSpace BuildSearchSpace(string[] allowedSymbols, string[] variableNames, bool useLinearScaling, int treeLength, int treeDepth)
     {
-        var operations = new List<OperationSymbol>();
-        ConstantSymbol[] constants = [];
+        var operations = new List<FunctionSymbol>();
+        Symbol[] constants = [];
         foreach (var symbolName in allowedSymbols)
         {
             var name = symbolName.Trim();
@@ -79,7 +79,7 @@ public static class InteractiveSymbolicRegression
 
             if (name.Equals("constant", StringComparison.OrdinalIgnoreCase))
             {
-                constants = [new EvolvableConstantSymbol()];
+                constants = [Symbols.Parameter()];
                 continue;
             }
 

@@ -16,12 +16,12 @@ public sealed record ShrinkSubtreeMutator
 
     public static ExpressionTree Mutate(ExpressionTree parent, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
     {
-        var candidates = parent.RootPoint.TraversePreOrder().Where(point => point.Node is OperationExpressionNode).ToArray();
+        var candidates = parent.RootPoint.TraversePreOrder().Where(point => point.Node.Arity > 0).ToArray();
         if (candidates.Length == 0)
             return parent;
 
         var point = candidates[random.NextInt(candidates.Length)];
-        var replacement = searchSpace.SelectSymbol(0, random).CreateNode(random);
+        var replacement = ExpressionTree.FromNode(searchSpace.SelectSymbol(0, random).CreateNode(random), random, parent);
 
         return parent.Replace(point, replacement);
     }

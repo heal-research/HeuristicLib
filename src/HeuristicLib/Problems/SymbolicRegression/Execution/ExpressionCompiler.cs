@@ -10,7 +10,7 @@ internal static class ExpressionCompiler
         return new Compilation(expression, optimize).Run();
     }
 
-    private sealed class Compilation : IExpressionEmitter
+    private sealed class Compilation : ISymbolEmitter
     {
         private readonly ExpressionTree expression;
         private readonly List<Instruction> instructions;
@@ -20,6 +20,7 @@ internal static class ExpressionCompiler
         private readonly bool optimize;
         private CompileNode[] compileStack;
         private ExpressionNode? current;
+        private FunctionCall? call;
         private int stackCount;
 
         internal Compilation(ExpressionTree expression, bool optimize)
@@ -69,6 +70,25 @@ internal static class ExpressionCompiler
             Push(new CompileNode(CompileNodeKind.Constant, instructions.Count - 1, 1, value));
         }
 
+        public void EmitParameter(double value) => EmitConstant(value);
+
+        public void EmitSharedParameter(string name) => EmitConstant(expression.GetSharedValue(name));
+
+        public void EmitLocalParameter(int slot) => EmitConstant(call!.LocalValues[call.FirstSlot + slot]);
+
+        public void EmitArgument(int index)
+        {
+            // The argument belongs to the formula that contains the call.
+            var argumentCall = call!;
+            call = argumentCall.Outer;
+            CompileExpressionNode(argumentCall.Node.GetChild(index));
+            call = argumentCall;
+        }
+
+        public void EmitBody(ExpressionNode body, ValueArray<double> localValues) => CompileBody(body, new FunctionCall(current!, call, localValues, FirstSlot: 0));
+
+        public void EmitNestedBody(ExpressionNode body, int firstSlot) => CompileBody(body, new FunctionCall(current!, call, call!.LocalValues, call.FirstSlot + firstSlot));
+
         public void EmitOperation(Operation operation)
         {
             var arity = OperationCatalog.GetInfo(operation).Arity;
@@ -103,12 +123,19 @@ internal static class ExpressionCompiler
             current = node;
             try
             {
-                node.Symbol.Emit(node, this);
+                node.Symbol.EmitNode(node, this);
             }
             finally
             {
                 current = previous;
             }
+        }
+
+        private void CompileBody(ExpressionNode body, FunctionCall bodyCall)
+        {
+            call = bodyCall;
+            CompileExpressionNode(body);
+            call = bodyCall.Outer;
         }
 
         private CompiledExpression BuildProgram()
@@ -264,6 +291,12 @@ internal static class ExpressionCompiler
 
         private CompileNode Pop() => compileStack[--stackCount];
         private CompileNode Peek() => compileStack[stackCount - 1];
+
+        /// <param name="Node">The occurrence whose formula is compiled.</param>
+        /// <param name="Outer">The call whose formula contains the occurrence, or <see langword="null"/> in the expression itself.</param>
+        /// <param name="LocalValues">The parameter values of the outermost call.</param>
+        /// <param name="FirstSlot">The position of the first value of this call.</param>
+        private sealed record FunctionCall(ExpressionNode Node, FunctionCall? Outer, ValueArray<double> LocalValues, int FirstSlot);
 
         private readonly record struct CompileNode(CompileNodeKind Kind, int RootIndex, int Length, double ConstantValue = 0.0);
 

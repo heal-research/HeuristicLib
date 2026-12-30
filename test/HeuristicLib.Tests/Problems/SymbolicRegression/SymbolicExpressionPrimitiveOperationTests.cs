@@ -23,7 +23,7 @@ public sealed class SymbolicExpressionPrimitiveOperationTests
     [Fact]
     public void Evaluate_NumberProducesConstantSeries()
     {
-        var expression = FixedConstant(2.5).Build();
+        var expression = Constant(2.5).Build();
         var data = new DataFrame([
             Series<double>.FromOwnedArray("x0", [1.0, 2.0, 3.0])
         ]);
@@ -149,13 +149,13 @@ public sealed class SymbolicExpressionPrimitiveOperationTests
             Series<double>.FromOwnedArray("argument", [2.0, 0.5])
         ]);
 
-        Power(Variable("value"), FixedConstant(0.5)).Build().Evaluate(data)
+        Power(Variable("value"), Constant(0.5)).Build().Evaluate(data)
             .ShouldBe([2.0, 3.0], tolerance: 1e-12);
-        Power(FixedConstant(9.0), Variable("argument")).Build().Evaluate(data)
+        Power(Constant(9.0), Variable("argument")).Build().Evaluate(data)
             .ShouldBe([81.0, 3.0], tolerance: 1e-12);
-        Root(Variable("value"), FixedConstant(2.0)).Build().Evaluate(data)
+        Root(Variable("value"), Constant(2.0)).Build().Evaluate(data)
             .ShouldBe([2.0, 3.0], tolerance: 1e-12);
-        Root(FixedConstant(16.0), Variable("argument")).Build().Evaluate(data)
+        Root(Constant(16.0), Variable("argument")).Build().Evaluate(data)
             .ShouldBe([4.0, 256.0], tolerance: 1e-12);
     }
 
@@ -169,9 +169,9 @@ public sealed class SymbolicExpressionPrimitiveOperationTests
 
         AnalyticQuotient(Variable("numerator"), Variable("denominator")).Build().Evaluate(data)
             .ShouldBe([2.0, 3.0, -10.0], tolerance: 1e-12);
-        AnalyticQuotient(Variable("numerator"), FixedConstant(0.0)).Build().Evaluate(data)
+        AnalyticQuotient(Variable("numerator"), Constant(0.0)).Build().Evaluate(data)
             .ShouldBe([2.0, 6.0, -10.0], tolerance: 1e-12);
-        AnalyticQuotient(FixedConstant(6.0), Variable("denominator")).Build().Evaluate(data)
+        AnalyticQuotient(Constant(6.0), Variable("denominator")).Build().Evaluate(data)
             .ShouldBe([6.0, 3.0, 6.0], tolerance: 1e-12);
     }
 
@@ -227,7 +227,7 @@ public sealed class SymbolicExpressionPrimitiveOperationTests
     public void ToInfixString_FormatsPrimitiveOperations()
     {
         Variable("x0").Build().ToInfixString().ShouldBe("x0");
-        FixedConstant(2.5).Build().ToInfixString().ShouldBe("2.5");
+        Constant(2.5).Build().ToInfixString().ShouldBe("2.5");
         Add(Variable("x0"), Variable("x1")).Build().ToInfixString().ShouldBe("(x0 + x1)");
         Subtract(Variable("x0"), Variable("x1")).Build().ToInfixString().ShouldBe("(x0 - x1)");
         Multiply(Variable("x0"), Variable("x1")).Build().ToInfixString().ShouldBe("(x0 * x1)");
@@ -236,8 +236,8 @@ public sealed class SymbolicExpressionPrimitiveOperationTests
         Sqrt(Variable("x0")).Build().ToInfixString().ShouldBe("sqrt(x0)");
         Sin(Variable("x0")).Build().ToInfixString().ShouldBe("sin(x0)");
         CubeRoot(Variable("x0")).Build().ToInfixString().ShouldBe("cbrt(x0)");
-        Power(Variable("x0"), FixedConstant(2.5)).Build().ToInfixString().ShouldBe("pow(x0, 2.5)");
-        Root(Variable("x0"), FixedConstant(3.0)).Build().ToInfixString().ShouldBe("root(x0, 3)");
+        Power(Variable("x0"), Constant(2.5)).Build().ToInfixString().ShouldBe("pow(x0, 2.5)");
+        Root(Variable("x0"), Constant(3.0)).Build().ToInfixString().ShouldBe("root(x0, 3)");
         AnalyticQuotient(Variable("x0"), Variable("x1")).Build().ToInfixString().ShouldBe("aq(x0, x1)");
     }
 

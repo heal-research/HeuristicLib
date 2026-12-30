@@ -1,29 +1,45 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
+/// <summary>Writes a formula in C#, to be built into an <see cref="ExpressionTree"/>.</summary>
+/// <remarks>
+/// <para>
+/// A draft can be used several times. Each use becomes an occurrence of its own, so an unnamed
+/// <c>Parameter</c> gets an independent value at each. Give the parameter a name to share one value.
+/// </para>
+/// <para>
+/// Building without a search space uses the declarations of the draft. Building with a search space or a list of symbols
+/// takes the matching declarations from there: a variable matches by name, a constant and a function by value, and a
+/// parameter by its name and number type. Exactly one symbol must match. If several do, name the wanted declaration in
+/// the draft.
+/// </para>
+/// </remarks>
 public abstract record ExpressionDraft
 {
-    public ExpressionTree Build()
+    /// <summary>Builds the expression.</summary>
+    /// <param name="random">
+    /// Initializes the parameters for which neither the draft nor the declaration gives a start. Without them, no random
+    /// number generator is needed.
+    /// </param>
+    /// <exception cref="InvalidOperationException">The draft cannot be built, for example because uses of one name conflict.</exception>
+    public ExpressionTree Build(IRandomNumberGenerator? random = null) => ExpressionBinder.Bind(this, symbols: null, random);
+
+    /// <inheritdoc cref="Build(IRandomNumberGenerator?)"/>
+    public ExpressionTree Build(ExpressionTreeSearchSpace searchSpace, IRandomNumberGenerator? random = null) => ExpressionBinder.Bind(this, searchSpace.Symbols, random);
+
+    /// <inheritdoc cref="Build(IRandomNumberGenerator?)"/>
+    public ExpressionTree Build(IReadOnlyList<Symbol> symbols, IRandomNumberGenerator? random = null)
     {
-        return new ExpressionTree(BuildNode(this, searchSpace: null));
+        return Build(new ExpressionTreeSearchSpace(int.MaxValue, int.MaxValue, symbols), random);
     }
 
-    public ExpressionTree Build(ExpressionTreeSearchSpace searchSpace)
-    {
-        return new ExpressionTree(BuildNode(this, searchSpace));
-    }
-
-    public ExpressionTree Build(IReadOnlyList<Symbol> symbols)
-    {
-        return Build(new ExpressionTreeSearchSpace(int.MaxValue, int.MaxValue, symbols));
-    }
-
-    public bool TryBuild(ExpressionTreeSearchSpace searchSpace, [NotNullWhen(true)] out ExpressionTree? expression)
+    public bool TryBuild(ExpressionTreeSearchSpace searchSpace, [NotNullWhen(true)] out ExpressionTree? expression, IRandomNumberGenerator? random = null)
     {
         try
         {
-            expression = Build(searchSpace);
+            expression = Build(searchSpace, random);
             return true;
         }
         catch (InvalidOperationException)
@@ -33,11 +49,11 @@ public abstract record ExpressionDraft
         }
     }
 
-    public bool TryBuild(IReadOnlyList<Symbol> symbols, [NotNullWhen(true)] out ExpressionTree? expression)
+    public bool TryBuild(IReadOnlyList<Symbol> symbols, [NotNullWhen(true)] out ExpressionTree? expression, IRandomNumberGenerator? random = null)
     {
         try
         {
-            expression = Build(symbols);
+            expression = Build(symbols, random);
             return true;
         }
         catch (InvalidOperationException)
@@ -47,69 +63,14 @@ public abstract record ExpressionDraft
         }
     }
 
-    private static ExpressionNode BuildNode(ExpressionDraft draft, ExpressionTreeSearchSpace? searchSpace)
-    {
-        switch (draft)
-        {
-            case VariableDraft(var name, var localVariableSymbol):
-                var resolvedVariable = Resolve(
-                    localVariableSymbol ?? new VariableSymbol([name]), searchSpace,
-                    candidate => localVariableSymbol is not null ? candidate == localVariableSymbol : candidate.Variables.Contains(name, StringComparer.Ordinal),
-                    $"variable '{name}'");
-                return new VariableExpressionNode(resolvedVariable, name);
-            case FixedConstantDraft(var value, var localFixedSymbol):
-                var resolvedFixedSymbol = Resolve(localFixedSymbol, searchSpace, candidate => candidate == localFixedSymbol, "fixed constant");
-                return new NumericConstantExpressionNode(resolvedFixedSymbol, value);
-            case EvolvableConstantDraft(var value, var localEvolvableSymbol):
-                var evolvableSymbol = Resolve(localEvolvableSymbol ?? new EvolvableConstantSymbol(), searchSpace,
-                    candidate => localEvolvableSymbol is null || candidate == localEvolvableSymbol,
-                    "evolvable constant");
-                return new NumericConstantExpressionNode(evolvableSymbol, value);
-            case UnaryDraft(var localUnarySymbol, var childDraft):
-                var resolvedUnarySymbol = Resolve(localUnarySymbol, searchSpace, candidate => candidate == localUnarySymbol, localUnarySymbol.Name);
-                var childNode = BuildNode(childDraft, searchSpace);
-                return new UnaryExpressionNode(resolvedUnarySymbol, childNode);
-            case BinaryDraft(var localBinarySymbol, var leftChildDraft, var rightChildDraft):
-                var resolvedBinarySymbol = Resolve(localBinarySymbol, searchSpace, candidate => candidate == localBinarySymbol, localBinarySymbol.Name);
-                var leftChildNode = BuildNode(leftChildDraft, searchSpace);
-                var rightChildNode = BuildNode(rightChildDraft, searchSpace);
-                return new BinaryExpressionNode(resolvedBinarySymbol, leftChildNode, rightChildNode);
-            case OperationDraft(var localOperationSymbol, var childDrafts):
-                var symbol = Resolve(localOperationSymbol, searchSpace, candidate => candidate == localOperationSymbol, localOperationSymbol.Name);
-                var childNodes = childDrafts.Select(child => BuildNode(child, searchSpace)).ToImmutableArray();
-                return childNodes.Length switch
-                {
-                    1 => new UnaryExpressionNode(symbol, childNodes[0]),
-                    2 => new BinaryExpressionNode(symbol, childNodes[0], childNodes[1]),
-                    _ => new NaryExpressionNode(symbol, childNodes)
-                };
-            default:
-                throw new InvalidOperationException($"Unsupported expression draft node {draft.GetType()}.");
-        }
-    }
+    /// <summary>Gets the drafts of the inputs, in order.</summary>
+    internal virtual ValueArray<ExpressionDraft> Children => [];
 
-    private static TSymbol Resolve<TSymbol>(TSymbol localSymbol, ExpressionTreeSearchSpace? searchSpace, Func<TSymbol, bool> matches, string term)
-        where TSymbol : Symbol
-    {
-        if (searchSpace is null)
-            return localSymbol;
+    internal abstract ExpressionNode BuildNode(ExpressionBinder binder);
 
-        var matching = searchSpace.Symbols.OfType<TSymbol>().Where(matches).ToArray();
-        return matching.Length switch
-        {
-            1 => matching[0],
-            0 => throw new InvalidOperationException($"Draft {term} does not match a symbol in the supplied search space."),
-            _ => throw new InvalidOperationException($"Draft {term} matches multiple symbols in the supplied search space.")
-        };
-    }
-
-    internal sealed record VariableDraft(string Name, VariableSymbol? Symbol) : ExpressionDraft;
-    internal sealed record FixedConstantDraft(double Value, FixedConstantSymbol Symbol) : ExpressionDraft;
-    internal sealed record EvolvableConstantDraft(double Value, EvolvableConstantSymbol? Symbol) : ExpressionDraft;
-    internal sealed record UnaryDraft(OperationSymbol Symbol, ExpressionDraft Child) : ExpressionDraft;
-    internal sealed record BinaryDraft(OperationSymbol Symbol, ExpressionDraft Left, ExpressionDraft Right) : ExpressionDraft;
-    internal sealed record OperationDraft(OperationSymbol Symbol, ValueArray<ExpressionDraft> Children) : ExpressionDraft;
-
+    /// <summary>Reads an input column.</summary>
+    /// <param name="name">The name of the column.</param>
+    /// <param name="variableSymbol">The declaration to use, or <see langword="null"/> for the only one that has the variable.</param>
     public static ExpressionDraft Variable(string name, VariableSymbol? variableSymbol = null)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -120,40 +81,151 @@ public abstract record ExpressionDraft
         return new VariableDraft(name, variableSymbol);
     }
 
-    public static ExpressionDraft FixedConstant(double value, string? displayName = null) => new FixedConstantDraft(value, new FixedConstantSymbol(value, displayName));
-    public static ExpressionDraft Constant(double value, EvolvableConstantSymbol? symbol = null) => new EvolvableConstantDraft(value, symbol);
+    /// <summary>Writes a fixed floating-point number.</summary>
+    public static ExpressionDraft Constant(double value, string? displayName = null) => Constant(Symbols.Constant(value, displayName));
 
-    public static ExpressionDraft Apply(OperationSymbol symbol, params ExpressionDraft[] children)
+    /// <summary>Writes a fixed integer, which differs from the floating-point number of the same value.</summary>
+    public static ExpressionDraft Constant(int value, string? displayName = null) => Constant(Symbols.Constant(value, displayName));
+
+    /// <summary>Writes a fixed truth value.</summary>
+    public static ExpressionDraft Constant(bool value, string? displayName = null) => Constant(Symbols.Constant(value, displayName));
+
+    /// <summary>Writes a declared constant.</summary>
+    public static ExpressionDraft Constant<T>(ConstantSymbol<T> symbol)
+        where T : struct =>
+        new ConstantDraft(symbol);
+
+    /// <summary>Writes an adjustable number that starts at <paramref name="value"/>. Every use of the draft has its own value.</summary>
+    /// <param name="value">The start, which must lie within the bounds.</param>
+    /// <param name="minimum">
+    /// The smallest allowed value, or <see langword="null"/> for none. Without any bound, the matching declaration of the
+    /// search space supplies both. With one bound, both must equal those of the declaration.
+    /// </param>
+    /// <param name="maximum">The largest allowed value, or <see langword="null"/> for none, by the rule of <paramref name="minimum"/>.</param>
+    public static ExpressionDraft Parameter(double value, double? minimum = null, double? maximum = null) =>
+        ParameterDraft.Create(Symbols.Parameter().WithBounds(minimum, maximum), value);
+
+    /// <summary>Writes an adjustable integer that starts at <paramref name="value"/>. Every use of the draft has its own value.</summary>
+    /// <remarks>Fitting leaves an integer unchanged. Write <c>2.0</c> instead of <c>2</c> for a number to be fitted.</remarks>
+    /// <inheritdoc cref="Parameter(double, double?, double?)"/>
+    public static ExpressionDraft Parameter(int value, double? minimum = null, double? maximum = null) =>
+        ParameterDraft.Create(Symbols.DefaultInteger(name: null, minimum, maximum), value);
+
+    /// <summary>Writes an adjustable number that all uses of <paramref name="name"/> in the formula share.</summary>
+    /// <inheritdoc cref="Parameter(double, double?, double?)"/>
+    public static ExpressionDraft Parameter(string name, double value, double? minimum = null, double? maximum = null) =>
+        ParameterDraft.Create(Symbols.Parameter(name, new UniformDoubleDistribution(-1.0, 1.0), minimum, maximum), value);
+
+    /// <summary>Writes an adjustable integer that all uses of <paramref name="name"/> in the formula share.</summary>
+    /// <inheritdoc cref="Parameter(int, double?, double?)"/>
+    public static ExpressionDraft Parameter(string name, int value, double? minimum = null, double? maximum = null) =>
+        ParameterDraft.Create(Symbols.DefaultInteger(name, minimum, maximum), value);
+
+    /// <summary>Writes a declared parameter.</summary>
+    /// <param name="symbol">The declaration to use.</param>
+    /// <param name="value">The start, or <see langword="null"/> to start as declared.</param>
+    public static ExpressionDraft Parameter(ParameterSymbol<double> symbol, double? value = null) =>
+        ParameterDraft.Create(symbol, value, isExplicit: true);
+
+    /// <inheritdoc cref="Parameter(ParameterSymbol{double}, double?)"/>
+    public static ExpressionDraft Parameter(ParameterSymbol<int> symbol, int? value = null) =>
+        ParameterDraft.Create(symbol, value, isExplicit: true);
+
+    /// <summary>Applies a function to its inputs, in the order of its children.</summary>
+    public static ExpressionDraft Apply(FunctionSymbol symbol, params ReadOnlySpan<ExpressionDraft> children)
+    {
+        ThrowIfWrongChildCount(symbol, children);
+        return new FunctionDraft(symbol, ValueArray.Create(children));
+    }
+
+    /// <summary>Writes an occurrence of a symbol that stores <paramref name="value"/>.</summary>
+    public static ExpressionDraft Apply<TNodeValue>(Symbol<TNodeValue> symbol, TNodeValue value, params ReadOnlySpan<ExpressionDraft> children)
+    {
+        ThrowIfWrongChildCount(symbol, children);
+        symbol.ThrowIfInvalidValue(value);
+        return new ValueDraft<TNodeValue>(symbol, value, ValueArray.Create(children));
+    }
+
+    private static void ThrowIfWrongChildCount(Symbol symbol, ReadOnlySpan<ExpressionDraft> children)
     {
         if (children.Length != symbol.Arity)
             throw new ArgumentException($"Symbol '{symbol.Name}' requires {symbol.Arity} children but received {children.Length}.", nameof(children));
-
-        return new OperationDraft(symbol, children.ToValueArray());
     }
 
-    public static ExpressionDraft Add(ExpressionDraft left, ExpressionDraft right) => new BinaryDraft(Symbols.Addition, left, right);
-    public static ExpressionDraft Subtract(ExpressionDraft left, ExpressionDraft right) => new BinaryDraft(Symbols.Subtraction, left, right);
-    public static ExpressionDraft Multiply(ExpressionDraft left, ExpressionDraft right) => new BinaryDraft(Symbols.Multiplication, left, right);
-    public static ExpressionDraft Divide(ExpressionDraft left, ExpressionDraft right) => new BinaryDraft(Symbols.Division, left, right);
-    public static ExpressionDraft Negate(ExpressionDraft child) => new UnaryDraft(Symbols.Negation, child);
-    public static ExpressionDraft Exp(ExpressionDraft child) => new UnaryDraft(Symbols.Exponential, child);
-    public static ExpressionDraft Sin(ExpressionDraft child) => new UnaryDraft(Symbols.Sine, child);
-    public static ExpressionDraft Cos(ExpressionDraft child) => new UnaryDraft(Symbols.Cosine, child);
-    public static ExpressionDraft Tan(ExpressionDraft child) => new UnaryDraft(Symbols.Tangent, child);
-    public static ExpressionDraft Tanh(ExpressionDraft child) => new UnaryDraft(Symbols.HyperbolicTangent, child);
-    public static ExpressionDraft Log(ExpressionDraft child) => new UnaryDraft(Symbols.Logarithm, child);
-    public static ExpressionDraft Sqrt(ExpressionDraft child) => new UnaryDraft(Symbols.SquareRoot, child);
-    public static ExpressionDraft Abs(ExpressionDraft child) => new UnaryDraft(Symbols.Absolute, child);
-    public static ExpressionDraft Square(ExpressionDraft child) => new UnaryDraft(Symbols.Square, child);
-    public static ExpressionDraft Cube(ExpressionDraft child) => new UnaryDraft(Symbols.Cube, child);
-    public static ExpressionDraft CubeRoot(ExpressionDraft child) => new UnaryDraft(Symbols.CubeRoot, child);
-    public static ExpressionDraft Power(ExpressionDraft value, ExpressionDraft exponent) => new BinaryDraft(Symbols.Power, value, exponent);
-    public static ExpressionDraft Root(ExpressionDraft value, ExpressionDraft degree) => new BinaryDraft(Symbols.Root, value, degree);
-    public static ExpressionDraft AnalyticQuotient(ExpressionDraft numerator, ExpressionDraft denominator) => new BinaryDraft(Symbols.AnalyticQuotient, numerator, denominator);
-    public static ExpressionDraft Sigmoid(ExpressionDraft child) => new UnaryDraft(Symbols.Sigmoid, child);
+    public static ExpressionDraft Add(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.Addition, left, right);
+    public static ExpressionDraft Subtract(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.Subtraction, left, right);
+    public static ExpressionDraft Multiply(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.Multiplication, left, right);
+    public static ExpressionDraft Divide(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.Division, left, right);
+    public static ExpressionDraft Negate(ExpressionDraft child) => Apply(Symbols.Negation, child);
+    public static ExpressionDraft Exp(ExpressionDraft child) => Apply(Symbols.Exponential, child);
+    public static ExpressionDraft Sin(ExpressionDraft child) => Apply(Symbols.Sine, child);
+    public static ExpressionDraft Cos(ExpressionDraft child) => Apply(Symbols.Cosine, child);
+    public static ExpressionDraft Tan(ExpressionDraft child) => Apply(Symbols.Tangent, child);
+    public static ExpressionDraft Tanh(ExpressionDraft child) => Apply(Symbols.HyperbolicTangent, child);
+    public static ExpressionDraft Log(ExpressionDraft child) => Apply(Symbols.Logarithm, child);
+    public static ExpressionDraft Sqrt(ExpressionDraft child) => Apply(Symbols.SquareRoot, child);
+    public static ExpressionDraft Abs(ExpressionDraft child) => Apply(Symbols.Absolute, child);
+    public static ExpressionDraft Square(ExpressionDraft child) => Apply(Symbols.Square, child);
+    public static ExpressionDraft Cube(ExpressionDraft child) => Apply(Symbols.Cube, child);
+    public static ExpressionDraft CubeRoot(ExpressionDraft child) => Apply(Symbols.CubeRoot, child);
+    public static ExpressionDraft Power(ExpressionDraft value, ExpressionDraft exponent) => Apply(Symbols.Power, value, exponent);
+    public static ExpressionDraft Root(ExpressionDraft value, ExpressionDraft degree) => Apply(Symbols.Root, value, degree);
+    public static ExpressionDraft AnalyticQuotient(ExpressionDraft numerator, ExpressionDraft denominator) => Apply(Symbols.AnalyticQuotient, numerator, denominator);
+    public static ExpressionDraft Sigmoid(ExpressionDraft child) => Apply(Symbols.Sigmoid, child);
 
     public static ExpressionDraft operator +(ExpressionDraft left, ExpressionDraft right) => Add(left, right);
     public static ExpressionDraft operator -(ExpressionDraft left, ExpressionDraft right) => Subtract(left, right);
     public static ExpressionDraft operator *(ExpressionDraft left, ExpressionDraft right) => Multiply(left, right);
     public static ExpressionDraft operator /(ExpressionDraft left, ExpressionDraft right) => Divide(left, right);
+}
+
+internal sealed record VariableDraft(string Name, VariableSymbol? Symbol) : ExpressionDraft
+{
+    internal override ExpressionNode BuildNode(ExpressionBinder binder) => binder.BuildVariable(this);
+}
+
+internal sealed record ConstantDraft(Symbol Symbol) : ExpressionDraft
+{
+    internal override ExpressionNode BuildNode(ExpressionBinder binder) => new TerminalNode(binder.Resolve(Symbol, Symbol.Name));
+}
+
+/// <param name="Symbol">The declaration, which describes the wanted one unless it is explicit.</param>
+/// <param name="Start">The start the formula gives, or <see langword="null"/> to initialize as declared.</param>
+/// <param name="IsExplicit">Whether exactly this declaration is wanted.</param>
+internal sealed record ParameterDraft(IParameterSymbol Symbol, double? Start, bool IsExplicit) : ExpressionDraft
+{
+    internal bool HasBounds => Symbol.Minimum is not null || Symbol.Maximum is not null;
+
+    internal static ParameterDraft Create(IParameterSymbol symbol, double? start, bool isExplicit = false)
+    {
+        if (start is double value && !symbol.IsValidNumber(value))
+            throw new ArgumentException($"{symbol.Description} cannot start at {value.ToString(CultureInfo.InvariantCulture)}. {symbol.ValidValues}", nameof(start));
+
+        return new ParameterDraft(symbol, start, isExplicit);
+    }
+
+    internal override ExpressionNode BuildNode(ExpressionBinder binder) => binder.BuildParameter(this);
+}
+
+// Without values, the parameters inside the function start as its formula says.
+internal sealed record FunctionDraft(FunctionSymbol Symbol, ValueArray<ExpressionDraft> Inputs, ValueArray<double> LocalValues = default) : ExpressionDraft
+{
+    internal override ValueArray<ExpressionDraft> Children => Inputs;
+
+    internal override ExpressionNode BuildNode(ExpressionBinder binder) => binder.BuildFunction(this);
+}
+
+internal sealed record ValueDraft<TNodeValue>(Symbol<TNodeValue> Symbol, TNodeValue Value, ValueArray<ExpressionDraft> Inputs) : ExpressionDraft
+{
+    internal override ValueArray<ExpressionDraft> Children => Inputs;
+
+    internal override ExpressionNode BuildNode(ExpressionBinder binder) => binder.BuildValue(this);
+}
+
+/// <summary>An argument of a function being defined.</summary>
+/// <param name="Owner">Identifies the definition, because another definition cannot use the argument.</param>
+/// <param name="Index">The position of the argument.</param>
+internal sealed record ArgumentDraft(object Owner, int Index) : ExpressionDraft
+{
+    internal override ExpressionNode BuildNode(ExpressionBinder binder) => binder.BuildArgument(this);
 }

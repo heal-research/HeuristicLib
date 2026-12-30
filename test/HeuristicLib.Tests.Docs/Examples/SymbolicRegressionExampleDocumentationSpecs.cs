@@ -34,7 +34,7 @@ public sealed class SymbolicRegressionExampleDocumentationSpecs
             maximumDepth: 5,
             operations: [Symbols.Addition, Symbols.Subtraction, Symbols.Multiplication],
             variables: ["x"],
-            constants: [new EvolvableConstantSymbol()]);
+            constants: [Symbols.Parameter()]);
 
         var problem = new SymbolicRegressionProblem(
             trainingData,

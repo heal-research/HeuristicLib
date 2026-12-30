@@ -36,7 +36,7 @@ public class ProblemGeneration
     {
         var path = Path.GetFullPath(file);
         var data = ReadCached(SymRegCache, (path, parameters.TrainingSplit), path, () => PythonRegressionData.ReadCsv(path, parameters.TrainingSplit));
-        var operations = new OperationSymbol[]
+        var operations = new FunctionSymbol[]
         {
             Symbols.Addition,
             Symbols.Subtraction,
@@ -45,9 +45,9 @@ public class ProblemGeneration
             Symbols.SquareRoot,
             Symbols.Logarithm
         };
-        var constant = new EvolvableConstantSymbol(
+        var constant = Symbols.Parameter(
             new UniformDoubleDistribution(-20.0, 20.0),
-            new ChooseNumericPerturbation(
+            perturbation: new ChooseNumericPerturbation(
             [
                 (new AdditiveNumericPerturbation(new NormalDoubleDistribution(0.0, 1.0)), 0.5),
                 (new MultiplicativeNumericPerturbation(new NormalDoubleDistribution(0.0, 0.03)), 0.5)

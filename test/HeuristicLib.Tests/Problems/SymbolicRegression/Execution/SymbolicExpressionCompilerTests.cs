@@ -7,8 +7,8 @@ public sealed class SymbolicExpressionCompilerTests
     [Fact]
     public void Compile_LowersNodesWithoutSymbolMetadata()
     {
-        var symbol = new EvolvableConstantSymbol(new UniformDoubleDistribution(10, 20), new ResampleInitialNumericPerturbation());
-        var expression = (Variable("x0") + Constant(12.0, symbol)).Build();
+        var symbol = Symbols.Parameter(new UniformDoubleDistribution(10, 20), perturbation: new ResampleInitialNumericPerturbation());
+        var expression = (Variable("x0") + Parameter(symbol, 12.0)).Build();
 
         var compiled = expression.Compile(optimize: false);
 
@@ -28,8 +28,8 @@ public sealed class SymbolicExpressionCompilerTests
     [Fact]
     public void Compile_FoldsFixedAndEvolvableConstants()
     {
-        var fixedExpression = (FixedConstant(2.0) + FixedConstant(3.0)).Build();
-        var evolvableExpression = (Constant(2.0) + Constant(3.0)).Build();
+        var fixedExpression = (Constant(2.0) + Constant(3.0)).Build();
+        var evolvableExpression = (Parameter(2.0) + Parameter(3.0)).Build();
 
         fixedExpression.Compile().ToInfixString().ShouldBe("5");
         evolvableExpression.Compile().ToInfixString().ShouldBe("5");
@@ -40,7 +40,7 @@ public sealed class SymbolicExpressionCompilerTests
     [Fact]
     public void Compile_FoldsMixedConstants()
     {
-        var compiled = (FixedConstant(1.0) + Constant(2.0)).Build().Compile();
+        var compiled = (Constant(1.0) + Parameter(2.0)).Build().Compile();
 
         GetConstants(compiled).ShouldBe([3.0]);
     }
@@ -48,21 +48,21 @@ public sealed class SymbolicExpressionCompilerTests
     [Fact]
     public void Compile_FoldsExtendedNumericOperations()
     {
-        Sin(FixedConstant(Math.PI / 2.0)).Build().Compile().ToInfixString().ShouldBe("1");
-        Abs(FixedConstant(-3.0)).Build().Compile().ToInfixString().ShouldBe("3");
-        Square(FixedConstant(-3.0)).Build().Compile().ToInfixString().ShouldBe("9");
-        Cube(FixedConstant(-2.0)).Build().Compile().ToInfixString().ShouldBe("-8");
-        CubeRoot(FixedConstant(-8.0)).Build().Compile().ToInfixString().ShouldBe("-2");
-        Power(FixedConstant(9.0), FixedConstant(0.5)).Build().Compile().ToInfixString().ShouldBe("3");
-        Root(FixedConstant(32.0), FixedConstant(2.5)).Build().Compile().ToInfixString().ShouldBe("4");
-        GetConstants(AnalyticQuotient(FixedConstant(6.0), FixedConstant(Math.Sqrt(3.0))).Build().Compile())[0]
+        Sin(Constant(Math.PI / 2.0)).Build().Compile().ToInfixString().ShouldBe("1");
+        Abs(Constant(-3.0)).Build().Compile().ToInfixString().ShouldBe("3");
+        Square(Constant(-3.0)).Build().Compile().ToInfixString().ShouldBe("9");
+        Cube(Constant(-2.0)).Build().Compile().ToInfixString().ShouldBe("-8");
+        CubeRoot(Constant(-8.0)).Build().Compile().ToInfixString().ShouldBe("-2");
+        Power(Constant(9.0), Constant(0.5)).Build().Compile().ToInfixString().ShouldBe("3");
+        Root(Constant(32.0), Constant(2.5)).Build().Compile().ToInfixString().ShouldBe("4");
+        GetConstants(AnalyticQuotient(Constant(6.0), Constant(Math.Sqrt(3.0))).Build().Compile())[0]
             .ShouldBe(3.0, tolerance: 1e-12);
     }
 
     [Fact]
     public void Compile_FoldsConstantsIntoOnePayload()
     {
-        var compiled = ((FixedConstant(2.0) + FixedConstant(3.0)) * Variable("x0")).Build().Compile();
+        var compiled = ((Constant(2.0) + Constant(3.0)) * Variable("x0")).Build().Compile();
 
         compiled.ToInfixString().ShouldBe("(5 * x0)");
         GetConstants(compiled).ShouldBe([5.0]);
@@ -81,7 +81,7 @@ public sealed class SymbolicExpressionCompilerTests
     [Fact]
     public void Compile_ExternalMacroSymbolCanEmitMultipleBuiltInOpcodes()
     {
-        var expression = Apply(new DoubleSymbol(), Variable("x0")).Build();
+        var expression = Apply(new ScaleSymbol(), 2.0, Variable("x0")).Build();
 
         expression.Compile(optimize: false).ToInfixString().ShouldBe("(x0 * 2)");
     }
@@ -99,8 +99,8 @@ public sealed class SymbolicExpressionCompilerTests
     [Fact]
     public void Compile_EliminatesConstantIdentityOperations()
     {
-        ((Variable("x0") + FixedConstant(0.0)) * FixedConstant(1.0)).Build().Compile().ToInfixString().ShouldBe("x0");
         ((Variable("x0") + Constant(0.0)) * Constant(1.0)).Build().Compile().ToInfixString().ShouldBe("x0");
+        ((Variable("x0") + Parameter(0.0)) * Parameter(1.0)).Build().Compile().ToInfixString().ShouldBe("x0");
     }
 
     [Fact]
@@ -108,8 +108,8 @@ public sealed class SymbolicExpressionCompilerTests
     {
         var product = Variable("x0") * Variable("x1");
 
-        (FixedConstant(0.0) + product).Build().Compile().ToInfixString().ShouldBe("(x0 * x1)");
-        (FixedConstant(1.0) * product).Build().Compile().ToInfixString().ShouldBe("(x0 * x1)");
+        (Constant(0.0) + product).Build().Compile().ToInfixString().ShouldBe("(x0 * x1)");
+        (Constant(1.0) * product).Build().Compile().ToInfixString().ShouldBe("(x0 * x1)");
     }
 
     // Adding zero turns -0 into 0, so removing the addition keeps the sign that the division then exposes.
@@ -118,7 +118,7 @@ public sealed class SymbolicExpressionCompilerTests
     [InlineData(false, double.PositiveInfinity)]
     public void Compile_RemovingAnAdditionOfZeroKeepsTheSignOfNegativeZero(bool optimize, double expected)
     {
-        var expression = (FixedConstant(1.0) / (Variable("x") + FixedConstant(0.0))).Build();
+        var expression = (Constant(1.0) / (Variable("x") + Constant(0.0))).Build();
 
         expression.Compile(optimize).EvaluateSingleRow(("x", -0.0)).ShouldBe(expected);
     }
@@ -126,15 +126,15 @@ public sealed class SymbolicExpressionCompilerTests
     [Fact]
     public void Compile_DoesNotApplyUnsafeAnnihilatorOrDivisionRewrites()
     {
-        (Variable("x0") * FixedConstant(0.0)).Build().Compile().ToInfixString().ShouldBe("(x0 * 0)");
-        (FixedConstant(0.0) / Variable("x0")).Build().Compile().ToInfixString().ShouldBe("(0 / x0)");
+        (Variable("x0") * Constant(0.0)).Build().Compile().ToInfixString().ShouldBe("(x0 * 0)");
+        (Constant(0.0) / Variable("x0")).Build().Compile().ToInfixString().ShouldBe("(0 / x0)");
         (Variable("x0") / Variable("x0")).Build().Compile().ToInfixString().ShouldBe("(x0 / x0)");
     }
 
     [Fact]
     public void Compile_CanDisableOptimization()
     {
-        var expression = ((FixedConstant(2.0) + FixedConstant(3.0)) * (Variable("x0") + FixedConstant(0.0))).Build();
+        var expression = ((Constant(2.0) + Constant(3.0)) * (Variable("x0") + Constant(0.0))).Build();
 
         expression.Compile(optimize: false).ToInfixString().ShouldBe("((2 + 3) * (x0 + 0))");
         expression.Compile(optimize: true).ToInfixString().ShouldBe("(5 * x0)");
@@ -143,7 +143,7 @@ public sealed class SymbolicExpressionCompilerTests
     [Fact]
     public void Compile_OptimizedAndUnoptimizedExpressionsEvaluateIdentically()
     {
-        var expression = ((FixedConstant(2.0) + FixedConstant(3.0)) * (Variable("x0") + FixedConstant(0.0)) / FixedConstant(1.0)).Build();
+        var expression = ((Constant(2.0) + Constant(3.0)) * (Variable("x0") + Constant(0.0)) / Constant(1.0)).Build();
         var optimized = expression.Compile(optimize: true);
         var unoptimized = expression.Compile(optimize: false);
 
@@ -157,7 +157,7 @@ public sealed class SymbolicExpressionCompilerTests
     [Fact]
     public void CompiledExpression_CanBeRetainedAndEvaluatedRepeatedly()
     {
-        var compiled = (Variable("x0") + FixedConstant(2.0)).Build().Compile();
+        var compiled = (Variable("x0") + Constant(2.0)).Build().Compile();
         var first = new DataFrame([Series<double>.FromOwnedArray("x0", [1.0, 2.0])]);
         var second = new DataFrame([Series<double>.FromOwnedArray("x0", [3.0, 4.0])]);
 
@@ -171,7 +171,7 @@ public sealed class SymbolicExpressionCompilerTests
     public void Compile_KeepsConstantsThatDifferOnlyInTheSignOfZero(bool optimize)
     {
         // The first term adds the constant 0 to the pool. The second one divides by -0 and must stay negative.
-        var expression = (Variable("x") * FixedConstant(0.0) + Variable("x") / FixedConstant(-0.0)).Build();
+        var expression = (Variable("x") * Constant(0.0) + Variable("x") / Constant(-0.0)).Build();
 
         expression.Compile(optimize).EvaluateSingleRow(("x", 1.0)).ShouldBe(double.NegativeInfinity);
     }
@@ -179,7 +179,7 @@ public sealed class SymbolicExpressionCompilerTests
     [Fact]
     public void Compile_SharesNaNConstants()
     {
-        var expression = (Variable("x") * FixedConstant(double.NaN) + Variable("y") * FixedConstant(double.NaN)).Build();
+        var expression = (Variable("x") * Constant(double.NaN) + Variable("y") * Constant(double.NaN)).Build();
 
         var payloadIndices = Enumerable.Range(0, 7)
             .Select(expression.Compile().GetInstruction)
@@ -201,12 +201,14 @@ public sealed class SymbolicExpressionCompilerTests
         return [.. constants];
     }
 
-    private sealed record DoubleSymbol() : OperationSymbol("double", 1)
+    private sealed record ScaleSymbol() : Symbol<double>("scale", 1)
     {
-        public override void Emit(ExpressionNode node, IExpressionEmitter emitter)
+        protected override double CreateValue(IRandomNumberGenerator random) => 1.0;
+
+        protected override void Emit(ExpressionNode<double> node, IExpressionEmitter emitter)
         {
             emitter.EmitChild(0);
-            emitter.EmitConstant(2.0);
+            emitter.EmitConstant(node.Value);
             emitter.EmitOperation(Operation.Multiply);
         }
     }

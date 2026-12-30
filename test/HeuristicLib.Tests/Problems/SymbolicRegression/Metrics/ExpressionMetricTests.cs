@@ -35,6 +35,6 @@ public sealed class ExpressionMetricTests
 
     private static ExpressionTree CreateExpression()
     {
-        return (Variable("x0") + FixedConstant(2.0) * Variable("x1")).Build();
+        return (Variable("x0") + Constant(2.0) * Variable("x1")).Build();
     }
 }

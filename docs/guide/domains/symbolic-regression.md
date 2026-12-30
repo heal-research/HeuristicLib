@@ -25,16 +25,17 @@ var searchSpace = new ExpressionTreeSearchSpace(
     variables: ["x0", "x1"]);
 ```
 
-Choose individual `Symbols`, `MinimalOperations` (arithmetic), `DefaultOperations` or `AllOperations`. You can also supply constants or a symbol list with selection weights.
+Choose individual `Symbols`, `MinimalOperations` (arithmetic), `DefaultOperations` or `ExtendedOperations`, or compose a function with [`Symbols.Define`](/guide/domains/symbolic-expressions#compose-a-function). You can also supply the numbers as `constants`, or a symbol list with selection weights. Without `constants`, expressions use adjustable numbers that start between -1 and 1. An empty list allows none.
 
 ### Symbols and numeric terminals
 
-Each node retains its `Symbol`, which defines arity, compilation, initialization and local changes. Symbols compare by value, including settings that affect behavior.
+Each node retains its `Symbol`, which defines arity, compilation, initialization and local changes. Symbols compare by value, including settings that affect behavior. Derive from `Symbol<TNodeValue>` for a symbol that stores data of its own at each occurrence.
 
-- `Symbols.FixedConstant(value)` resists local mutation but can be replaced as a terminal.
-- `Symbols.Constant(initialDistribution, perturbation)` evolves through local mutation and numeric fitting.
+- `Symbols.Constant(value)` resists local mutation but can be replaced as a terminal.
+- `Symbols.Parameter(initialDistribution)` changes through local mutation and numeric fitting. Its `perturbation` argument sets the mutation.
+- `Symbols.Parameter(name, initialDistribution)` is one number for a whole expression, however often the search places it. A new occurrence takes the value the expression already has.
 
-**Initial values are not bounds.** A constant sampled from `[-1, 1]` can later move outside that interval.
+**Initial values are not bounds.** A parameter sampled from `[-1, 1]` can later move outside that interval. Set `minimum` and `maximum` to keep it inside.
 
 The perturbations derive from `NumericPerturbation`:
 
@@ -47,13 +48,13 @@ The perturbations derive from `NumericPerturbation`:
 | `ChooseNumericPerturbation(options)`                           | pick one perturbation by weight. Nestable                          |
 | `ChainNumericPerturbation(stages)`                             | apply in sequence and change nothing if any stage is inapplicable  |
 
-`Symbols.Constant()` initially samples uniformly from `[-1, 1]`. `NumericPerturbation.Default` uses multiplicative mutation with a uniform draw from `[-0.1, 0.1]` 80% of the time. Otherwise it resamples the initial distribution, letting zero escape. Mixtures can nest.
+`Symbols.Parameter()` initially samples uniformly from `[-1, 1]`. `NumericPerturbation.Default` uses multiplicative mutation with a uniform draw from `[-0.1, 0.1]` 80% of the time. Otherwise it resamples the initial distribution, letting zero escape. Mixtures can nest.
 
-Variable symbols can weight names at creation. Local changes sample uniformly, including the current name. A no-op counts as success.
+Variable symbols can weight names at creation. Local changes draw a name with the same weights, and may draw the current one. A no-op counts as success.
 
-`LocalPerturbationMutator` selects `One`, `All` or `Each(probability)` from one snapshot of eligible points, touching each at most once.
+`LocalPerturbationMutator` selects `One`, `All` or `Each(probability)` from one snapshot of eligible points, touching each at most once. A shared parameter is one eligible point. An occurrence of a composed function is another, and all numbers inside it change together.
 
-`searchSpace.Contains(expression)` checks length, depth and collective coverage of operations, variable names and constant kinds. Symbols from compatible configurations work across spaces. Weights and perturbations do not affect validity.
+`searchSpace.Contains(expression)` checks length, depth and collective coverage of operations, variable names, constants and parameters. Symbols from compatible configurations work across spaces. The weights of variables and the start and perturbation of an unnamed parameter do not affect validity. A named parameter needs the same declaration.
 
 ## Operators
 
@@ -83,12 +84,12 @@ needs a larger search space, not a larger operator setting.
 loops. Its `InternalNodeProbability` defaults to uniform selection over all nodes.
 Setting `0.9` gives the conventional bias toward internal nodes (Koza, 1992).
 
-| Mutator                    | Behavior                                                                                                                                                                     |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NodeReplacementMutator`   | Replaces a symbol while keeping the children, when arity allows.                                                                                                             |
-| `SubtreeMutator`           | Replaces one occurrence with a freshly created subtree that fits the exact remaining budget.                                                                                 |
-| `ShrinkSubtreeMutator`     | Replaces an operation occurrence with a terminal, so length strictly decreases.                                                                                              |
-| `LocalPerturbationMutator` | Perturbs numeric and variable payloads. `One`, `All`, and `Each(probability)` select how many points are touched. The perturbation itself belongs to the originating symbol. |
+| Mutator                    | Behavior                                                                                                                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NodeReplacementMutator`   | Replaces a symbol while keeping the children, when arity allows.                                                                                                                     |
+| `SubtreeMutator`           | Replaces one occurrence with a freshly created subtree that fits the exact remaining budget.                                                                                         |
+| `ShrinkSubtreeMutator`     | Replaces an operation occurrence with a terminal, so length strictly decreases.                                                                                                      |
+| `LocalPerturbationMutator` | Perturbs adjustable numbers and variable names. `One`, `All`, and `Each(probability)` select how many points are touched. The perturbation itself belongs to the originating symbol. |
 
 Node replacement and shrinking are the point and shrink mutations of Poli et al. (2008).
 
@@ -186,10 +187,9 @@ The best expression of a run on 31 noisy samples of `0.5x² - x + 1`, built from
 ## Numeric parameter fitting
 
 Evolutionary search finds structure well and numeric constants poorly. A refiner
-fits the evolvable constants of a candidate with Levenberg-Marquardt
+fits the adjustable numbers of a candidate with Levenberg-Marquardt
 (Levenberg, 1944; Marquardt, 1963), using automatic differentiation over the
-expression, and returns a **new** expression with the fitted values applied. The
-fitted values are constants in the genotype and parameters in the numerics.
+expression, and returns a **new** expression with the fitted values applied.
 
 Other tools call this constant optimization (Kommenda et al., 2013), as PySR and
 HeuristicLab do, or parameter identification or parameter optimization. Those names
@@ -204,9 +204,9 @@ Refiner = new NumericParameterFittingRefiner { MaximumIterations = 10 }
 ```
 
 The algorithm applies it after creation and after final variation, immediately before
-evaluation. Fixed constants are left alone. Structurally shared constant nodes at
-different points are fitted as independent parameters. The source expression is never
-modified.
+evaluation. Constants, integers and parameters whose bounds are equal are left alone. A
+shared parameter is fitted as one number. If the best fit lies outside the bounds of a
+parameter, the candidate stays as it is. The source expression is never modified.
 
 Refinement commonly uses over 95 percent of total run time. The settings that matter
 most are how many candidates are

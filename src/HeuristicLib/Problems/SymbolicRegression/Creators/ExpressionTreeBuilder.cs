@@ -36,7 +36,7 @@ internal sealed class ExpressionTreeBuilder
         position.Terminal = terminal;
     }
 
-    public ExpressionNode Build(IRandomNumberGenerator random) => Build(Root, random);
+    public ExpressionTree Build(IRandomNumberGenerator random) => ExpressionTree.FromNode(Build(Root, random), random);
 
     private static ExpressionNode Build(Position position, IRandomNumberGenerator random)
     {

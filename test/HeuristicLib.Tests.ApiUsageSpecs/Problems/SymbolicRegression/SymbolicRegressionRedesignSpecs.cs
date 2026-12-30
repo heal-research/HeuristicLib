@@ -20,7 +20,7 @@ public class SymbolicRegressionRedesignSpecs
     [Fact]
     public void Formatting_AuthoringShape_AllowsCustomFormatters()
     {
-        var expression = (Variable("x") + FixedConstant(2)).Build();
+        var expression = (Variable("x") + Constant(2.0)).Build();
         var macro = Sigmoid(Variable("x")).Build();
         var formatter = new PrefixExpressionFormatter();
 
@@ -37,16 +37,16 @@ public class SymbolicRegressionRedesignSpecs
         expression.ToInfixString(InfixConstantNotation.MarkParameters)
             .ShouldBe("(x0 + (param(2) * x1))");
         expression.TraversePreOrder()
-            .OfType<NumericConstantExpressionNode>()
+            .OfType<ExpressionNode<double>>()
             .Single()
-            .Symbol.ShouldBeOfType<EvolvableConstantSymbol>();
+            .Symbol.ShouldBeOfType<ParameterSymbol<double>>();
     }
 
     [Fact]
     public void FeatureImportance_AuthoringShape_UsesPermutationDefaults()
     {
         var data = CreateLinearRegressionData();
-        var predictor = (Variable("x0") + FixedConstant(2.0) * Variable("x1")).Build()
+        var predictor = (Variable("x0") + Constant(2.0) * Variable("x1")).Build()
             .ToRegressor()
             .ToBounded(double.NegativeInfinity, double.PositiveInfinity);
 
@@ -63,13 +63,13 @@ public class SymbolicRegressionRedesignSpecs
     [Fact]
     public void ExpressionDraft_AuthoringShape_BuildsX0PlusTwoTimesX1()
     {
-        var expression = (Variable("x0") + FixedConstant(2.0) * Variable("x1")).Build();
+        var expression = (Variable("x0") + Constant(2.0) * Variable("x1")).Build();
 
         expression.ToInfixString().ShouldBe("(x0 + (2 * x1))");
-        var root = expression.Root.ShouldBeOfType<BinaryExpressionNode>();
-        root.Left.ShouldBeOfType<VariableExpressionNode>().VariableName.ShouldBe("x0");
-        root.Right.ShouldBeOfType<BinaryExpressionNode>().Right
-            .ShouldBeOfType<VariableExpressionNode>().VariableName.ShouldBe("x1");
+        var root = expression.Root;
+        root.GetChild(0).ShouldBeAssignableTo<ExpressionNode<string>>().Value.ShouldBe("x0");
+        root.GetChild(1).GetChild(1)
+            .ShouldBeAssignableTo<ExpressionNode<string>>().Value.ShouldBe("x1");
         var data = DataFrame.FromMatrix(
           ["x0", "x1"],
           new[,]
@@ -86,7 +86,7 @@ public class SymbolicRegressionRedesignSpecs
     public void Interpreter_AuthoringShape_EvaluatesCompiledExpressionAgainstRegressionData()
     {
         var data = CreateLinearRegressionData();
-        var draft = Variable("x0") + FixedConstant(2.0) * Variable("x1");
+        var draft = Variable("x0") + Constant(2.0) * Variable("x1");
         var expression = draft.Build();
 
         var predictions = expression.Evaluate(data.Inputs);
@@ -100,19 +100,19 @@ public class SymbolicRegressionRedesignSpecs
     [Fact]
     public void SymbolicExpression_AuthoringShape_NavigatesSubExpressionsAsTree()
     {
-        var expression = (Variable("x0") + FixedConstant(2.0) * Variable("x1")).Build();
+        var expression = (Variable("x0") + Constant(2.0) * Variable("x1")).Build();
 
-        var root = expression.Root.ShouldBeOfType<BinaryExpressionNode>();
-        var left = root.Left;
-        var right = root.Right.ShouldBeOfType<BinaryExpressionNode>();
-        var rightLeft = right.Left;
-        var rightRight = right.Right;
+        var root = expression.Root;
+        var left = root.GetChild(0);
+        var right = root.GetChild(1);
+        var rightLeft = right.GetChild(0);
+        var rightRight = right.GetChild(1);
 
-        root.Symbol.ShouldBe(new AdditionSymbol());
-        left.ShouldBeOfType<VariableExpressionNode>().VariableName.ShouldBe("x0");
-        right.Symbol.ShouldBe(new MultiplicationSymbol());
-        rightLeft.ShouldBeOfType<NumericConstantExpressionNode>().Value.ShouldBe(2.0);
-        rightRight.ShouldBeOfType<VariableExpressionNode>().VariableName.ShouldBe("x1");
+        root.Symbol.ShouldBe(Symbols.Addition);
+        left.ShouldBeAssignableTo<ExpressionNode<string>>().Value.ShouldBe("x0");
+        right.Symbol.ShouldBe(Symbols.Multiplication);
+        rightLeft.Symbol.ShouldBe(Symbols.Constant(2.0));
+        rightRight.ShouldBeAssignableTo<ExpressionNode<string>>().Value.ShouldBe("x1");
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public class SymbolicRegressionRedesignSpecs
             ExpressionMetrics.Length,
             searchSpace);
 
-        problem.Evaluate((Variable("x0") + FixedConstant(2.0) * Variable("x1")).Build())
+        problem.Evaluate((Variable("x0") + Constant(2.0) * Variable("x1")).Build())
             .ShouldBe(new ObjectiveVector(0.0, 5.0));
         problem.Objective.Directions.ShouldBe(
             [ObjectiveDirection.Minimize, ObjectiveDirection.Minimize]);
@@ -207,7 +207,7 @@ public class SymbolicRegressionRedesignSpecs
 
     private sealed class PrefixExpressionFormatter : ExpressionFormatter
     {
-        protected override string FormatOperation(OperationSymbol symbol, IReadOnlyList<string> children) =>
+        protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children) =>
             $"{symbol.Name}[{string.Join(", ", children)}]";
     }
 

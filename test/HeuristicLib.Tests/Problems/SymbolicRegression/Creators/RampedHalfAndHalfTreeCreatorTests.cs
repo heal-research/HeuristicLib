@@ -61,7 +61,7 @@ public sealed class RampedHalfAndHalfTreeCreatorTests
         var searchSpace = new ExpressionTreeSearchSpace(
             maximumLength: 15,
             maximumDepth: 4,
-            operations: Array.Empty<OperationSymbol>(),
+            operations: Array.Empty<FunctionSymbol>(),
             variables: ["x0"],
             constants: []);
 

@@ -31,7 +31,7 @@ public sealed class ShrinkSubtreeMutatorTests
     {
         var searchSpace = CreateSearchSpace();
         var parent = (Variable("x0") + Variable("x1") * Variable("x2")).Build(searchSpace);
-        var parentRoot = parent.Root.ShouldBeOfType<BinaryExpressionNode>();
+        var parentRoot = parent.Root;
 
         var offspring = ShrinkSubtreeMutator.Mutate(
             parent,
@@ -40,9 +40,9 @@ public sealed class ShrinkSubtreeMutatorTests
                 0.75), // Sample x2 from the variable symbol.
             searchSpace);
 
-        var offspringRoot = offspring.Root.ShouldBeOfType<BinaryExpressionNode>();
+        var offspringRoot = offspring.Root;
         offspring.ToInfixString().ShouldBe("(x0 + x2)");
-        offspringRoot.Left.ShouldBeSameAs(parentRoot.Left);
+        offspringRoot.GetChild(0).ShouldBeSameAs(parentRoot.GetChild(0));
         offspring.Length.ShouldBe(3);
         searchSpace.Contains(offspring).ShouldBeTrue();
         parent.ToInfixString().ShouldBe("(x0 + (x1 * x2))");

@@ -52,7 +52,7 @@ public sealed class FullTreeCreatorTests
         const double nextDraw = 0.625;
         var random = new SequenceRandomNumberGenerator([.. draws, nextDraw]);
 
-        var root = FullTreeCreator.CreateSubtreeAtDepth(random, space, maximumLength: 6, depth: 3);
+        var root = FullTreeCreator.CreateSubtreeAtDepth(random, space, maximumLength: 6, depth: 3).Root;
 
         root.Arity.ShouldBe(2);
         root.GetChild(0).Length.ShouldBe(firstChildLength);
@@ -141,11 +141,11 @@ public sealed class FullTreeCreatorTests
     [Fact]
     public void Create_ReturnsATerminalWhenNoOperationsAreAvailable()
     {
-        var searchSpace = new ExpressionTreeSearchSpace(15, 4, Array.Empty<OperationSymbol>(), ["x0"], constants: []);
+        var searchSpace = new ExpressionTreeSearchSpace(15, 4, Array.Empty<FunctionSymbol>(), ["x0"], constants: []);
 
         var expression = FullTreeCreator.Create(RandomNumberGenerator.Create(123), searchSpace);
 
-        expression.Root.ShouldBeOfType<VariableExpressionNode>();
+        expression.Root.ShouldBeAssignableTo<ExpressionNode<string>>();
         expression.Length.ShouldBe(1);
         expression.Depth.ShouldBe(1);
     }
@@ -154,11 +154,11 @@ public sealed class FullTreeCreatorTests
     {
         if (remainingDepth == 1)
         {
-            node.ShouldBeAssignableTo<TerminalExpressionNode>();
+            node.Arity.ShouldBe(0);
             return;
         }
 
-        node.ShouldBeAssignableTo<OperationExpressionNode>();
+        node.Arity.ShouldBeGreaterThan(0);
         for (var i = 0; i < node.Arity; i++)
             AssertFullAtDepth(node.GetChild(i), remainingDepth - 1);
     }

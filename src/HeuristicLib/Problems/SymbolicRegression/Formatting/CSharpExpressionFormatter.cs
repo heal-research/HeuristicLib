@@ -33,30 +33,30 @@ public sealed class CSharpExpressionFormatter : ExpressionFormatter
         return literal.Contains('.') || literal.Contains('E') ? literal : $"{literal}.0";
     }
 
-    protected override string FormatTerminal(string name) => SanitizeIdentifier(name, ReservedVariableNames);
+    protected override string FormatCustomSymbol(string name, IReadOnlyList<string> arguments) => FormatFunction(arguments, SanitizeIdentifier(name, ReservedWords));
 
-    protected override string FormatOperation(OperationSymbol symbol, IReadOnlyList<string> children) =>
-        symbol switch
+    protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children) =>
+        (symbol as BuiltInFunctionSymbol)?.Function switch
         {
-            AdditionSymbol => FormatInfix(children, "+"),
-            SubtractionSymbol => FormatInfix(children, "-"),
-            MultiplicationSymbol => FormatInfix(children, "*"),
-            DivisionSymbol => FormatInfix(children, "/"),
-            NegationSymbol => FormatNegation(children[0]),
-            ExponentialSymbol => FormatFunction(children, "Math.Exp"),
-            SineSymbol => FormatFunction(children, "Math.Sin"),
-            CosineSymbol => FormatFunction(children, "Math.Cos"),
-            TangentSymbol => FormatFunction(children, "Math.Tan"),
-            HyperbolicTangentSymbol => FormatFunction(children, "Math.Tanh"),
-            LogarithmSymbol => FormatFunction(children, "Math.Log"),
-            SquareRootSymbol => FormatFunction(children, "Math.Sqrt"),
-            AbsoluteSymbol => FormatFunction(children, "Math.Abs"),
-            SquareSymbol => $"Math.Pow({children[0]}, 2.0)",
-            CubeSymbol => $"Math.Pow({children[0]}, 3.0)",
-            CubeRootSymbol => FormatFunction(children, "Math.Cbrt"),
-            PowerSymbol => FormatFunction(children, "Math.Pow"),
-            RootSymbol => $"Math.Pow({children[0]}, 1.0 / {children[1]})",
-            AnalyticQuotientSymbol => FormatAnalyticQuotient(children),
+            BuiltInFunction.Addition => FormatInfix(children, "+"),
+            BuiltInFunction.Subtraction => FormatInfix(children, "-"),
+            BuiltInFunction.Multiplication => FormatInfix(children, "*"),
+            BuiltInFunction.Division => FormatInfix(children, "/"),
+            BuiltInFunction.Negation => FormatNegation(children[0]),
+            BuiltInFunction.Exponential => FormatFunction(children, "Math.Exp"),
+            BuiltInFunction.Sine => FormatFunction(children, "Math.Sin"),
+            BuiltInFunction.Cosine => FormatFunction(children, "Math.Cos"),
+            BuiltInFunction.Tangent => FormatFunction(children, "Math.Tan"),
+            BuiltInFunction.HyperbolicTangent => FormatFunction(children, "Math.Tanh"),
+            BuiltInFunction.Logarithm => FormatFunction(children, "Math.Log"),
+            BuiltInFunction.SquareRoot => FormatFunction(children, "Math.Sqrt"),
+            BuiltInFunction.Absolute => FormatFunction(children, "Math.Abs"),
+            BuiltInFunction.Square => $"Math.Pow({children[0]}, 2.0)",
+            BuiltInFunction.Cube => $"Math.Pow({children[0]}, 3.0)",
+            BuiltInFunction.CubeRoot => FormatFunction(children, "Math.Cbrt"),
+            BuiltInFunction.Power => FormatFunction(children, "Math.Pow"),
+            BuiltInFunction.Root => $"Math.Pow({children[0]}, 1.0 / {children[1]})",
+            BuiltInFunction.AnalyticQuotient => FormatAnalyticQuotient(children),
             _ => FormatFunction(children, SanitizeIdentifier(symbol.Name, ReservedWords))
         };
 

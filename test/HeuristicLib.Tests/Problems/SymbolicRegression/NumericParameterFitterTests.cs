@@ -10,7 +10,7 @@ public sealed class NumericParameterFitterTests
         double[] x = [-2.0, -1.0, 0.0, 1.0, 2.0];
         double[] targets = [-1.0, 1.0, 3.0, 5.0, 7.0];
         var data = new RegressionData(new DataFrame([Series<double>.FromOwnedArray("x", x)]), Series<double>.FromOwnedArray("y", targets));
-        var expression = (Constant(0.25) * Variable("x") + Constant(-0.5)).Build();
+        var expression = (Parameter(0.25) * Variable("x") + Parameter(-0.5)).Build();
 
         var success = NumericParameterFitter.TryFit(expression, data, 100, out var fittedExpression, out var failure, TestContext.Current.CancellationToken);
 
@@ -27,7 +27,7 @@ public sealed class NumericParameterFitterTests
     {
         double[] targets = [1.0, 2.0, 3.0, 4.0, 5.0];
         var data = new RegressionData(new DataFrame([new Series<double>("unused", new double[targets.Length])]), new Series<double>("y", targets));
-        var expression = Constant(-1.0).Build();
+        var expression = Parameter(-1.0).Build();
 
         var success = NumericParameterFitter.TryFit(expression, data, 100, out var fittedExpression, out var failure, TestContext.Current.CancellationToken);
 
@@ -43,14 +43,13 @@ public sealed class NumericParameterFitterTests
         double[] x = [-2.0, -1.0, 0.0, 1.0, 2.0];
         var targets = x.Select(value => 10.0 + (3.0 * value)).ToArray();
         var data = new RegressionData(new DataFrame([new Series<double>("x", x)]), new Series<double>("y", targets));
-        var expression = (FixedConstant(10.0) + Constant(0.5) * Variable("x")).Build();
+        var expression = (Constant(10.0) + Parameter(0.5) * Variable("x")).Build();
         var fixedConstant = expression.RootPoint.Child(0).Node;
 
         NumericParameterFitter.TryFit(expression, data, 100, out var fittedExpression, TestContext.Current.CancellationToken).ShouldBeTrue();
 
         fittedExpression.ShouldNotBeNull();
         fittedExpression.RootPoint.Child(0).Node.ShouldBeSameAs(fixedConstant);
-        fittedExpression.RootPoint.Child(0).Node.ShouldBeOfType<NumericConstantExpressionNode>().Value.ShouldBe(10.0);
         ExpressionInterpreter.Interpret(fittedExpression.Compile(optimize: false), data.Inputs).ShouldBe(targets, tolerance: 1e-8);
     }
 
@@ -60,14 +59,14 @@ public sealed class NumericParameterFitterTests
         double[] x = [-2.0, -1.0, 0.0, 1.0, 2.0];
         var targets = x.Select(value => 2.0 * value).ToArray();
         var data = new RegressionData(new DataFrame([new Series<double>("x", x)]), new Series<double>("y", targets));
-        var expression = (Constant(0.5) * Variable("x")).Build();
+        var expression = (Parameter(0.5) * Variable("x")).Build();
 
         NumericParameterFitter.TryFit(expression, data, 100, out var first, TestContext.Current.CancellationToken).ShouldBeTrue();
         NumericParameterFitter.TryFit(expression, data, 100, out var second, TestContext.Current.CancellationToken).ShouldBeTrue();
 
         first.ShouldNotBeNull();
         second.ShouldNotBeNull();
-        expression.RootPoint.Child(0).Node.ShouldBeOfType<NumericConstantExpressionNode>().Value.ShouldBe(0.5);
+        expression.RootPoint.Child(0).Node.ShouldBeAssignableTo<ExpressionNode<double>>().Value.ShouldBe(0.5);
         ExpressionInterpreter.Interpret(first.Compile(optimize: false), data.Inputs).ShouldBe(targets, tolerance: 1e-8);
         ExpressionInterpreter.Interpret(second.Compile(optimize: false), data.Inputs).ShouldBe(targets, tolerance: 1e-8);
     }
@@ -76,7 +75,7 @@ public sealed class NumericParameterFitterTests
     public void TryFitPreservesASuccessfulNonFiniteResult()
     {
         var data = new RegressionData(new DataFrame([new Series<double>("unused", [1.0, 2.0])]), new Series<double>("y", [0.0, 0.0]));
-        var expression = (Constant(0.0) / FixedConstant(0.0)).Build();
+        var expression = (Parameter(0.0) / Constant(0.0)).Build();
 
         var success = NumericParameterFitter.TryFit(expression, data, 10, out var fittedExpression, out var failure, TestContext.Current.CancellationToken);
 
@@ -90,7 +89,7 @@ public sealed class NumericParameterFitterTests
     public void TryFitReturnsTheOriginalExpressionWhenMaximumIterationsIsZero()
     {
         var data = new RegressionData(new DataFrame([new Series<double>("x", [1.0])]), new Series<double>("y", [1.0]));
-        var expression = Sqrt(Variable("unbound") + Constant(1.0)).Build();
+        var expression = Sqrt(Variable("unbound") + Parameter(1.0)).Build();
 
         var success = NumericParameterFitter.TryFit(expression, data, 0, out var fittedExpression, out var failure, TestContext.Current.CancellationToken);
 
@@ -105,13 +104,13 @@ public sealed class NumericParameterFitterTests
         double[] x = [-2.0, -1.0, 0.0, 1.0, 2.0];
         var targets = x.Select(value => 1.0 / (1.0 + Math.Exp(-1.5 * value))).ToArray();
         var data = new RegressionData(new DataFrame([new Series<double>("x", x)]), new Series<double>("y", targets));
-        var expression = Sigmoid(Constant(0.2) * Variable("x")).Build();
+        var expression = Sigmoid(Parameter(0.2) * Variable("x")).Build();
 
         NumericParameterFitter.TryFit(expression, data, 100, out var fittedExpression, TestContext.Current.CancellationToken).ShouldBeTrue();
 
         fittedExpression.ShouldNotBeNull();
         fittedExpression.Root.Symbol.ShouldBeSameAs(Symbols.Sigmoid);
-        expression.RootPoint.Child(0).Child(0).Node.ShouldBeOfType<NumericConstantExpressionNode>().Value.ShouldBe(0.2);
+        expression.RootPoint.Child(0).Child(0).Node.ShouldBeAssignableTo<ExpressionNode<double>>().Value.ShouldBe(0.2);
         ExpressionInterpreter.Interpret(fittedExpression.Compile(optimize: false), data.Inputs).ShouldBe(targets, tolerance: 1e-8);
     }
 
@@ -121,19 +120,19 @@ public sealed class NumericParameterFitterTests
         double[] x = [-2.0, -1.0, 0.0, 1.0, 2.0];
         var targets = x.Select(value => (2.0 * value) + (3.0 * value * value)).ToArray();
         var data = new RegressionData(new DataFrame([new Series<double>("x", x)]), new Series<double>("y", targets));
-        var symbol = new EvolvableConstantSymbol();
-        var sharedConstant = new NumericConstantExpressionNode(symbol, 0.25);
+        var symbol = Symbols.Parameter();
+        var sharedConstant = symbol.CreateNode(0.25);
         var variable = Variable("x").Build().Root;
-        var linearTerm = new BinaryExpressionNode(Symbols.Multiplication, sharedConstant, variable);
-        var squaredVariable = new BinaryExpressionNode(Symbols.Multiplication, variable, variable);
-        var quadraticTerm = new BinaryExpressionNode(Symbols.Multiplication, sharedConstant, squaredVariable);
-        var expression = new ExpressionTree(new BinaryExpressionNode(Symbols.Addition, linearTerm, quadraticTerm));
+        var linearTerm = Symbols.Multiplication.CreateNode(sharedConstant, variable);
+        var squaredVariable = Symbols.Multiplication.CreateNode(variable, variable);
+        var quadraticTerm = Symbols.Multiplication.CreateNode(sharedConstant, squaredVariable);
+        var expression = ExpressionTree.FromNode(Symbols.Addition.CreateNode(linearTerm, quadraticTerm));
 
         NumericParameterFitter.TryFit(expression, data, 100, out var fittedExpression, TestContext.Current.CancellationToken).ShouldBeTrue();
 
         fittedExpression.ShouldNotBeNull();
-        var linearConstant = fittedExpression.RootPoint.Child(0).Child(0).Node.ShouldBeOfType<NumericConstantExpressionNode>();
-        var quadraticConstant = fittedExpression.RootPoint.Child(1).Child(0).Node.ShouldBeOfType<NumericConstantExpressionNode>();
+        var linearConstant = fittedExpression.RootPoint.Child(0).Child(0).Node.ShouldBeAssignableTo<ExpressionNode<double>>();
+        var quadraticConstant = fittedExpression.RootPoint.Child(1).Child(0).Node.ShouldBeAssignableTo<ExpressionNode<double>>();
         linearConstant.ShouldNotBeSameAs(quadraticConstant);
         linearConstant.Value.ShouldBe(2.0, 1e-8);
         quadraticConstant.Value.ShouldBe(3.0, 1e-8);
@@ -145,7 +144,7 @@ public sealed class NumericParameterFitterTests
     public void FitReportsMissingExpressionVariable()
     {
         var data = new RegressionData(new DataFrame([new Series<double>("x", [1.0])]), new Series<double>("y", [1.0]));
-        var expression = (Variable("missing") + Constant(1.0)).Build();
+        var expression = (Variable("missing") + Parameter(1.0)).Build();
 
         var exception = Should.Throw<ArgumentException>(() => NumericParameterFitter.Fit(expression, data, 100, TestContext.Current.CancellationToken));
 
@@ -157,7 +156,7 @@ public sealed class NumericParameterFitterTests
     public void DetailedTryFitReportsVariableBindingFailure()
     {
         var data = new RegressionData(new DataFrame([new Series<double>("x", [1.0])]), new Series<double>("y", [1.0]));
-        var expression = (Variable("missing") + Constant(1.0)).Build();
+        var expression = (Variable("missing") + Parameter(1.0)).Build();
 
         var success = NumericParameterFitter.TryFit(expression, data, 100, out var fittedExpression, out var failure, TestContext.Current.CancellationToken);
 
@@ -172,7 +171,7 @@ public sealed class NumericParameterFitterTests
     public void ConvenienceTryFitReturnsFalseForVariableBindingFailure()
     {
         var data = new RegressionData(new DataFrame([new Series<double>("x", [1.0])]), new Series<double>("y", [1.0]));
-        var expression = (Variable("missing") + Constant(1.0)).Build();
+        var expression = (Variable("missing") + Parameter(1.0)).Build();
 
         var success = NumericParameterFitter.TryFit(expression, data, 100, out var fittedExpression, TestContext.Current.CancellationToken);
 
@@ -184,7 +183,7 @@ public sealed class NumericParameterFitterTests
     public void FitReportsAnIncompatibleExpressionVariableType()
     {
         var data = new RegressionData(new DataFrame([new Series<int>("x", [1])]), new Series<double>("y", [1.0]));
-        var expression = (Variable("x") + Constant(1.0)).Build();
+        var expression = (Variable("x") + Parameter(1.0)).Build();
 
         var exception = Should.Throw<ArgumentException>(() => NumericParameterFitter.Fit(expression, data, 100, TestContext.Current.CancellationToken));
 
@@ -196,7 +195,7 @@ public sealed class NumericParameterFitterTests
     public void DetailedTryFitReportsAnIncompatibleVariableBindingFailure()
     {
         var data = new RegressionData(new DataFrame([new Series<int>("x", [1])]), new Series<double>("y", [1.0]));
-        var expression = (Variable("x") + Constant(1.0)).Build();
+        var expression = (Variable("x") + Parameter(1.0)).Build();
 
         var success = NumericParameterFitter.TryFit(expression, data, 100, out var fittedExpression, out var failure, TestContext.Current.CancellationToken);
 
@@ -211,7 +210,7 @@ public sealed class NumericParameterFitterTests
     public void FitReportsNumericalOptimizationFailure()
     {
         var data = new RegressionData(new DataFrame([new Series<double>("x", [1.0])]), new Series<double>("y", [1.0]));
-        var expression = (FixedConstant(1.0) / Constant(0.0)).Build();
+        var expression = (Constant(1.0) / Parameter(0.0)).Build();
 
         var exception = Should.Throw<InvalidOperationException>(() => NumericParameterFitter.Fit(expression, data, 10, TestContext.Current.CancellationToken));
 
@@ -222,7 +221,7 @@ public sealed class NumericParameterFitterTests
     public void DetailedTryFitReportsNumericalOptimizationFailure()
     {
         var data = new RegressionData(new DataFrame([new Series<double>("x", [1.0])]), new Series<double>("y", [1.0]));
-        var expression = (FixedConstant(1.0) / Constant(0.0)).Build();
+        var expression = (Constant(1.0) / Parameter(0.0)).Build();
 
         var success = NumericParameterFitter.TryFit(expression, data, 10, out var fittedExpression, out var failure, TestContext.Current.CancellationToken);
 
@@ -235,7 +234,7 @@ public sealed class NumericParameterFitterTests
     public void ConvenienceTryFitReturnsFalseForNumericalOptimizationFailure()
     {
         var data = new RegressionData(new DataFrame([new Series<double>("x", [1.0])]), new Series<double>("y", [1.0]));
-        var expression = (FixedConstant(1.0) / Constant(0.0)).Build();
+        var expression = (Constant(1.0) / Parameter(0.0)).Build();
 
         var success = NumericParameterFitter.TryFit(expression, data, 10, out var fittedExpression, TestContext.Current.CancellationToken);
 
@@ -248,7 +247,7 @@ public sealed class NumericParameterFitterTests
     {
         var nonEmptyData = new RegressionData(new DataFrame([new Series<double>("x", [1.0])]), new Series<double>("y", [1.0]));
         var emptyData = new RegressionData(new DataFrame([new Series<double>("x", [])]), new Series<double>("y", []));
-        var expression = FixedConstant(1.0).Build();
+        var expression = Constant(1.0).Build();
 
         Should.Throw<ArgumentOutOfRangeException>(() => NumericParameterFitter.TryFit(expression, nonEmptyData, -1, out _)).ParamName.ShouldBe("maximumIterations");
         Should.Throw<ArgumentException>(() => NumericParameterFitter.TryFit(expression, emptyData, 10, out _, out _)).ParamName.ShouldBe("data");
@@ -258,7 +257,7 @@ public sealed class NumericParameterFitterTests
     public void TryFitPropagatesCancellationBeforeAnIdentityShortcut()
     {
         var data = new RegressionData(new DataFrame([new Series<double>("x", [1.0])]), new Series<double>("y", [1.0]));
-        var expression = FixedConstant(1.0).Build();
+        var expression = Constant(1.0).Build();
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
@@ -276,6 +275,46 @@ public sealed class NumericParameterFitterTests
         fittedExpression.ShouldBeSameAs(expression);
     }
 
+    // y = 3 x. The best slope lies outside the bounds, so no fitted expression results.
+    [Fact]
+    public void TryFit_ReportsAResultOutsideTheBoundsAsAFailure()
+    {
+        var data = new RegressionData(new DataFrame([new Series<double>("x", [1.0, 2.0])]), new Series<double>("y", [3.0, 6.0]));
+        var expression = (Parameter("slope", 0.5, maximum: 2.0) * Variable("x")).Build();
+
+        NumericParameterFitter.TryFit(expression, data, 100, out var fitted, out var failure, TestContext.Current.CancellationToken).ShouldBeFalse();
+
+        fitted.ShouldBeNull();
+        failure.ShouldBeOfType<NumericParameterFittingFailure.NumericalOptimization>().Failure.Message.ShouldContain("slope");
+        expression.GetParameter<double>("slope").Value.ShouldBe(0.5);
+        // The same data within the bounds.
+        NumericParameterFitter.Fit((Parameter("slope", 0.5, maximum: 4.0) * Variable("x")).Build(), data, 100, TestContext.Current.CancellationToken)
+            .GetParameter<double>("slope").Value.ShouldBe(3.0, 1e-8);
+    }
+
+    // y = 3 x + 1 with a fixed offset of 1 and a factor of 1 that stays an integer, so the slope is 3.
+    [Fact]
+    public void TryFit_LeavesIntegersAndNumbersWithEqualBoundsUnchanged()
+    {
+        var data = new RegressionData(new DataFrame([new Series<double>("x", [1.0, 2.0, 3.0])]), new Series<double>("y", [4.0, 7.0, 10.0]));
+        var expression = (Parameter(1) * Parameter(0.5) * Variable("x") + Parameter(1.0, minimum: 1.0, maximum: 1.0)).Build();
+
+        var fitted = NumericParameterFitter.Fit(expression, data, 100, TestContext.Current.CancellationToken);
+
+        fitted.GetParameters<int>().GetValues().ShouldBe([1]);
+        fitted.GetParameters<double>()[0].Value.ShouldBe(3.0, 1e-8);
+        fitted.GetParameters<double>()[1].Value.ShouldBe(1.0);
+    }
+
+    [Fact]
+    public void TryFit_WithoutANumberToChangeReturnsTheExpressionItself()
+    {
+        var data = new RegressionData(new DataFrame([new Series<double>("x", [1.0])]), new Series<double>("y", [4.0]));
+        var expression = (Parameter(1) * Variable("x") + Parameter(1.0, minimum: 1.0, maximum: 1.0)).Build();
+
+        NumericParameterFitter.Fit(expression, data, 100, TestContext.Current.CancellationToken).ShouldBeSameAs(expression);
+    }
+
     // No expression can currently produce a compilation failure, because every opcode carrying arity metadata has a
     // differentiation rule. The mapping is still reachable from a constructed failure, and stays covered for the first
     // operation that arrives without one.
@@ -284,11 +323,24 @@ public sealed class NumericParameterFitterTests
     {
         var expression = Sqrt(Variable("x")).Build();
         var failure = new NumericParameterFittingFailure.Compilation(
-            new ExpressionCompilationFailure(expression.RootPoint, Operation.Sqrt));
+            new ExpressionCompilationFailure(expression.Root.Symbol, Operation.Sqrt));
 
         var exception = NumericParameterFitter.CreateException(failure, "data").ShouldBeOfType<NotSupportedException>();
 
         exception.Message.ShouldContain(expression.RootPoint.Node.Symbol.Name);
         exception.Message.ShouldContain(nameof(Operation.Sqrt));
+    }
+
+    // The function never uses its argument, so no value of the parameter changes the prediction.
+    [Fact]
+    public void TryFit_WhenTheCalculationNeverReadsTheParameter_ReturnsTheSameInstance()
+    {
+        var data = new RegressionData(new DataFrame([new Series<double>("x", [0.0, 1.0])]), new Series<double>("target", [3.0, 4.0]));
+        var one = Symbols.Define("one", x => Constant(1.0));
+        var expression = one.Call(Parameter(2.0) * Variable("missing")).Build();
+
+        NumericParameterFitter.TryFit(expression, data, 10, out var fitted, TestContext.Current.CancellationToken).ShouldBeTrue();
+
+        fitted.ShouldBeSameAs(expression);
     }
 }

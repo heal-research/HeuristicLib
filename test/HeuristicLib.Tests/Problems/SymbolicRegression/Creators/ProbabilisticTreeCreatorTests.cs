@@ -135,7 +135,7 @@ public sealed class ProbabilisticTreeCreatorTests
     [InlineData(true, 1, 2)]
     public void Create_UsesOnlyRootSymbolsThatFitTheAvailableNodes(bool allowUnary, int expectedArity, int expectedLength)
     {
-        OperationSymbol[] operations = allowUnary ? [Symbols.Addition, Symbols.Negation] : [Symbols.Addition];
+        FunctionSymbol[] operations = allowUnary ? [Symbols.Addition, Symbols.Negation] : [Symbols.Addition];
         var space = new ExpressionTreeSearchSpace(2, 3, operations, ["x0"], constants: []);
         var random = new SequenceRandomNumberGenerator(0.0, 0.0, 0.0);
 

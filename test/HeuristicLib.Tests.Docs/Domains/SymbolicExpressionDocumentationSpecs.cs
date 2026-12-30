@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.SymbolicRegression;
+using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Domains;
 
@@ -21,14 +22,14 @@ public sealed class SymbolicExpressionDocumentationSpecs
     public void AnEditReturnsANewTree()
     {
         var tree = InfixExpressionParser.Parse("x0 + 2 * sin(x1)");
-        var replacementNode = InfixExpressionParser.Parse("x2").Root;
+        var replacement = InfixExpressionParser.Parse("x2");
 
         #region edit-expression
         var point = tree.RootPoint.Child(0);
-        var edited = tree.Replace(point, replacementNode);
+        var edited = tree.Replace(point, replacement);
 
         // Equivalent convenience form.
-        var editedFromPoint = point.ReplaceWith(replacementNode);
+        var editedFromPoint = point.ReplaceWith(replacement);
         #endregion edit-expression
 
         edited.ToInfixString().ShouldBe("(x2 + (2 * sin(x1)))");
@@ -49,6 +50,61 @@ public sealed class SymbolicExpressionDocumentationSpecs
         allFixed.ToInfixString(InfixConstantNotation.MarkAll).ShouldBe("(x0 + fixed(2))");
         allEvolvable.ToInfixString(InfixConstantNotation.MarkAll).ShouldBe("(x0 + param(2))");
         mixed.ToInfixString(InfixConstantNotation.MarkAll).ShouldBe("((fixed(2) * x0) + param(0.5))");
+    }
+
+    [Fact]
+    public void ADraftStatesWhichNumbersAreAdjustableAndWhichAreShared()
+    {
+        #region write-draft
+        // Needs: using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
+        var x = Variable("x");
+        var y = Variable("y");
+        var a = Parameter("a", 1.0);
+        var offset = Parameter(0.0);
+
+        var expression = (a * x + a * y + offset + offset + Constant(2.0)).Build();
+
+        Console.WriteLine(expression.ToInfixString(InfixConstantNotation.MarkAll));
+        #endregion write-draft
+
+        // The page quotes this output.
+        PrintedOutput.Lines().ShouldBe(["(((((param(a, 1) * x) + (param(a, 1) * y)) + param(0)) + param(0)) + fixed(2))"]);
+        expression.GetParameters().Count.ShouldBe(3);
+    }
+
+    [Fact]
+    public void AdjustableNumbersAreReadAndChanged()
+    {
+        var expression = (Parameter("a", 1.0) * Variable("x") + Parameter(0.0)).Build();
+
+        #region change-parameters
+        var steeper = expression.WithParameter("a", 2.0);
+
+        var values = expression.GetParameters<double>().GetValues(); // [1, 0]
+        values[1] = 5.0;
+        var shifted = expression.WithParameterValues(values);
+        #endregion change-parameters
+
+        steeper.ToInfixString().ShouldBe("((2 * x) + 0)");
+        shifted.ToInfixString().ShouldBe("((1 * x) + 5)");
+    }
+
+    [Fact]
+    public void AFunctionIsComposedFromOtherSymbols()
+    {
+        #region define-function
+        var gaussian = Symbols.Define("gaussian", x =>
+        {
+            var distance = (x - Parameter("mean", 0.0)) / Parameter("width", 1.0, minimum: 0.01);
+            return Exp(Constant(-0.5) * Square(distance));
+        });
+
+        var expression = (gaussian.Call(Variable("x")) + gaussian.Call(Variable("x"))).Build();
+        var secondPeak = expression.RootPoint.Child(1);
+        var moved = expression.WithParameter(secondPeak, "mean", 3.0);
+        #endregion define-function
+
+        moved.ToInfixString().ShouldBe("(gaussian(x, 0, 1) + gaussian(x, 3, 1))");
     }
 
     [Theory]

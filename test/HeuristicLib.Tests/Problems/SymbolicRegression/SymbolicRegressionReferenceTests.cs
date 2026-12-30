@@ -28,15 +28,16 @@ public sealed class SymbolicRegressionReferenceTests
     // Reversed column order, because a predictor binds its inputs by name.
     private static readonly DataFrame HeldOutInputs = new([new Series<double>("x1", HeldOutX1), new Series<double>("x0", HeldOutX0)]);
 
-    // Every symbol is an instance of its own, not the one a draft uses, so that a node keeping its draft's symbol is noticed.
+    // The declarations are instances of their own, not the ones a draft uses, so that a node keeping its draft's symbol is
+    // noticed. Every draft shares the built-in functions.
     private static readonly ExpressionTreeSearchSpace SearchSpace = new(
         maximumLength: 15,
         maximumDepth: 5,
         symbols:
         [
-            new AdditionSymbol(), new SubtractionSymbol(), new MultiplicationSymbol(), new DivisionSymbol(),
-            new ExponentialSymbol(), new LogarithmSymbol(), new SquareRootSymbol(), new SquareSymbol(),
-            new VariableSymbol(["x0", "x1"]), new EvolvableConstantSymbol(), new FixedConstantSymbol(1.0), new FixedConstantSymbol(2.0)
+            Symbols.Addition, Symbols.Subtraction, Symbols.Multiplication, Symbols.Division,
+            Symbols.Exponential, Symbols.Logarithm, Symbols.SquareRoot, Symbols.Square,
+            new VariableSymbol(["x0", "x1"]), Symbols.Parameter(), Symbols.Constant(1.0), Symbols.Constant(2.0)
         ]);
 
     private static readonly ReferenceCase[] Cases = CreateCases();
@@ -111,8 +112,8 @@ public sealed class SymbolicRegressionReferenceTests
             new DataFrame([new Series<double>("x", [0.0, 1.0, 2.0])]),
             new Series<double>("y", [1.0, -5.0, -11.0]));
         var heldOutInputs = new DataFrame([new Series<double>("x", [3.0])]);
-        var searchSpace = new ExpressionTreeSearchSpace(maximumLength: 3, maximumDepth: 2, operations: [Symbols.Multiplication], variables: ["x"], constants: [new EvolvableConstantSymbol()]);
-        var expression = (Constant(2.0) * Variable("x")).Build(searchSpace);
+        var searchSpace = new ExpressionTreeSearchSpace(maximumLength: 3, maximumDepth: 2, operations: [Symbols.Multiplication], variables: ["x"], constants: [Symbols.Parameter()]);
+        var expression = (Parameter(2.0) * Variable("x")).Build(searchSpace);
         var unscaled = new SymbolicRegressionProblem(trainingData, Metrics.MSE, searchSpace, useLinearScaling: false);
         var scaled = new SymbolicRegressionProblem(trainingData, Metrics.MSE, searchSpace, useLinearScaling: true);
 
@@ -155,11 +156,11 @@ public sealed class SymbolicRegressionReferenceTests
     {
         var x0 = Variable("x0");
         var x1 = Variable("x1");
-        var reused = Constant(0.5);
+        var reused = Parameter(0.5);
 
         return
         [
-            new ReferenceCase("adjustable slope and offset", Constant(2.0) * x0 + Constant(-1.0))
+            new ReferenceCase("adjustable slope and offset", Parameter(2.0) * x0 + Parameter(-1.0))
             {
                 Text = "((param(2) * x0) + param(-1))",
                 Parameters = [2.0, -1.0],
@@ -172,7 +173,7 @@ public sealed class SymbolicRegressionReferenceTests
                 ReplacementParameters = [-1.0, 0.5],
                 PredictionsAfterReplacement = [-0.5, -1.5, -2.5, -3.5, -4.5, -5.5]
             },
-            new ReferenceCase("fixed values only", FixedConstant(2.0) * x0 + FixedConstant(1.0))
+            new ReferenceCase("fixed values only", Constant(2.0) * x0 + Constant(1.0))
             {
                 Text = "((fixed(2) * x0) + fixed(1))",
                 Parameters = [],
@@ -186,7 +187,7 @@ public sealed class SymbolicRegressionReferenceTests
                 PredictionsAfterReplacement = [3.0, 5.0, 7.0, 9.0, 11.0, 13.0]
             },
             // Only the second 2 is a parameter.
-            new ReferenceCase("equal fixed and adjustable values", FixedConstant(2.0) * x0 + Constant(2.0) * x1)
+            new ReferenceCase("equal fixed and adjustable values", Constant(2.0) * x0 + Parameter(2.0) * x1)
             {
                 Text = "((fixed(2) * x0) + (param(2) * x1))",
                 Parameters = [2.0],
@@ -213,7 +214,7 @@ public sealed class SymbolicRegressionReferenceTests
                 ReplacementParameters = [1.0, -1.0],
                 PredictionsAfterReplacement = [-1.0, 1.0, -1.0, 1.0, 3.0, 2.0]
             },
-            new ReferenceCase("nested quotient", (x0 - Constant(3.0)) / (x1 + FixedConstant(1.0)))
+            new ReferenceCase("nested quotient", (x0 - Parameter(3.0)) / (x1 + Constant(1.0)))
             {
                 Text = "((x0 - param(3)) / (x1 + fixed(1)))",
                 Parameters = [3.0],
@@ -226,7 +227,7 @@ public sealed class SymbolicRegressionReferenceTests
                 ReplacementParameters = [1.0],
                 PredictionsAfterReplacement = [0.0, 0.5, 0.4, 0.75, 1.3333333333333333, 1.0]
             },
-            new ReferenceCase("exponential and logarithm", Constant(0.5) * Exp(Constant(-0.25) * x0) + Log(x1))
+            new ReferenceCase("exponential and logarithm", Parameter(0.5) * Exp(Parameter(-0.25) * x0) + Log(x1))
             {
                 Text = "((param(0.5) * exp((param(-0.25) * x0))) + log(x1))",
                 Parameters = [0.5, -0.25],
@@ -241,7 +242,7 @@ public sealed class SymbolicRegressionReferenceTests
             },
             // The training rows cannot tell this expression from a constant, so its calibration is the mean target even
             // where the raw prediction varies.
-            new ReferenceCase("constant on the training rows", Sqrt(Square(x0 - x1) + Constant(3.0)))
+            new ReferenceCase("constant on the training rows", Sqrt(Square(x0 - x1) + Parameter(3.0)))
             {
                 Text = "sqrt((square((x0 - x1)) + param(3)))",
                 Parameters = [3.0],
@@ -254,7 +255,7 @@ public sealed class SymbolicRegressionReferenceTests
                 ReplacementParameters = [8.0],
                 PredictionsAfterReplacement = [3.0, 3.0, 3.0, 3.0, 4.123105625617661, 3.4641016151377544]
             },
-            new ReferenceCase("adjustable constant", Constant(5.0))
+            new ReferenceCase("adjustable constant", Parameter(5.0))
             {
                 Text = "param(5)",
                 Parameters = [5.0],

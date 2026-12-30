@@ -39,18 +39,22 @@ public sealed record GrowTreeCreator
     public static ExpressionTree Create(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int? maximumDepth = null)
     {
         var effectiveMaximumDepth = maximumDepth ?? searchSpace.MaximumDepth;
-        var root = CreateSubtree(random, searchSpace, searchSpace.MaximumLength, effectiveMaximumDepth);
-        return new ExpressionTree(root);
+        return CreateSubtree(random, searchSpace, searchSpace.MaximumLength, effectiveMaximumDepth);
     }
 
-    public static ExpressionNode CreateSubtree(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int maximumLength, int maximumDepth)
+    /// <param name="random">Draws the shape, the symbols and the data of their occurrences.</param>
+    /// <param name="searchSpace">The search space whose symbols the subtree uses.</param>
+    /// <param name="maximumLength">The length the subtree must not exceed.</param>
+    /// <param name="maximumDepth">The depth the subtree must not exceed.</param>
+    /// <param name="source">The expression whose values named parameters reuse, or <see langword="null"/> to start them as declared.</param>
+    public static ExpressionTree CreateSubtree(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int maximumLength, int maximumDepth, ExpressionTree? source = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumLength);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumLength, searchSpace.MaximumLength);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumDepth);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumDepth, searchSpace.MaximumDepth);
 
-        return CreateNode(random, searchSpace, maximumLength, maximumDepth);
+        return ExpressionTree.FromNode(CreateNode(random, searchSpace, maximumLength, maximumDepth), random, source);
     }
 
     private static ExpressionNode CreateNode(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int maximumLength, int maximumDepth)

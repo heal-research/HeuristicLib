@@ -1,17 +1,19 @@
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
+/// <summary>Changes the current value of a <see cref="double"/> parameter.</summary>
+/// <remarks>A result that is not finite or lies outside the bounds of the parameter leaves the expression unchanged.</remarks>
 public abstract record NumericPerturbation
 {
     public static NumericPerturbation Default { get; } = new ChooseNumericPerturbation(
         [(new MultiplicativeNumericPerturbation(new UniformDoubleDistribution(-0.1, 0.1)), 0.8),
          (new ResampleInitialNumericPerturbation(), 0.2)]);
 
-    public abstract bool TryApply(double value, EvolvableConstantSymbol symbol, IRandomNumberGenerator random, out double perturbed);
+    public abstract bool TryApply(double value, ParameterSymbol<double> symbol, IRandomNumberGenerator random, out double perturbed);
 }
 
 public sealed record AdditiveNumericPerturbation(IDistribution<double> DeltaDistribution) : NumericPerturbation
 {
-    public override bool TryApply(double value, EvolvableConstantSymbol symbol, IRandomNumberGenerator random, out double perturbed)
+    public override bool TryApply(double value, ParameterSymbol<double> symbol, IRandomNumberGenerator random, out double perturbed)
     {
         perturbed = value + DeltaDistribution.Sample(random);
         return true;
@@ -20,7 +22,7 @@ public sealed record AdditiveNumericPerturbation(IDistribution<double> DeltaDist
 
 public sealed record MultiplicativeNumericPerturbation(IDistribution<double> RelativeDeltaDistribution) : NumericPerturbation
 {
-    public override bool TryApply(double value, EvolvableConstantSymbol symbol, IRandomNumberGenerator random, out double perturbed)
+    public override bool TryApply(double value, ParameterSymbol<double> symbol, IRandomNumberGenerator random, out double perturbed)
     {
         perturbed = value * (1.0 + RelativeDeltaDistribution.Sample(random));
         return true;
@@ -29,7 +31,7 @@ public sealed record MultiplicativeNumericPerturbation(IDistribution<double> Rel
 
 public sealed record ResampleNumericPerturbation(IDistribution<double> Distribution) : NumericPerturbation
 {
-    public override bool TryApply(double value, EvolvableConstantSymbol symbol, IRandomNumberGenerator random, out double perturbed)
+    public override bool TryApply(double value, ParameterSymbol<double> symbol, IRandomNumberGenerator random, out double perturbed)
     {
         perturbed = Distribution.Sample(random);
         return true;
@@ -38,7 +40,7 @@ public sealed record ResampleNumericPerturbation(IDistribution<double> Distribut
 
 public sealed record ResampleInitialNumericPerturbation : NumericPerturbation
 {
-    public override bool TryApply(double value, EvolvableConstantSymbol symbol, IRandomNumberGenerator random, out double perturbed)
+    public override bool TryApply(double value, ParameterSymbol<double> symbol, IRandomNumberGenerator random, out double perturbed)
     {
         perturbed = symbol.InitialDistribution.Sample(random);
         return true;
@@ -91,7 +93,7 @@ public sealed record ChooseNumericPerturbation : NumericPerturbation
             ValueArray.FromOwnedArray(weights));
     }
 
-    public override bool TryApply(double value, EvolvableConstantSymbol symbol, IRandomNumberGenerator random, out double perturbed)
+    public override bool TryApply(double value, ParameterSymbol<double> symbol, IRandomNumberGenerator random, out double perturbed)
     {
         var perturbation = sampler.Sample(random);
         return perturbation.TryApply(value, symbol, random, out perturbed);
@@ -110,7 +112,7 @@ public sealed record ChainNumericPerturbation : NumericPerturbation
         Stages = stages.ToValueArray();
     }
 
-    public override bool TryApply(double value, EvolvableConstantSymbol symbol, IRandomNumberGenerator random, out double perturbed)
+    public override bool TryApply(double value, ParameterSymbol<double> symbol, IRandomNumberGenerator random, out double perturbed)
     {
         perturbed = value;
         foreach (var stage in Stages)

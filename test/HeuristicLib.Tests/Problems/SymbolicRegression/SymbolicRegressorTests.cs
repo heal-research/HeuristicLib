@@ -21,7 +21,7 @@ public sealed class SymbolicRegressorTests
     [Fact]
     public void Predict_EvaluatesExpressionAndNamesThePrediction()
     {
-        var expression = (Variable("x0") + FixedConstant(1.0)).Build();
+        var expression = (Variable("x0") + Constant(1.0)).Build();
         var regressor = new SymbolicRegressor(expression, "estimate");
         var inputs = DataFrame.FromMatrix(
             ["x0"],
@@ -43,7 +43,7 @@ public sealed class SymbolicRegressorTests
     public void Predict_ResolvesCachedVariableReferencesByName()
     {
         var regressor = new SymbolicRegressor(
-            (Variable("x0") + FixedConstant(2.0) * Variable("x1")).Build());
+            (Variable("x0") + Constant(2.0) * Variable("x1")).Build());
         var x0ThenX1 = DataFrame.FromMatrix(
             ["x0", "x1"],
             new[,]
@@ -95,7 +95,7 @@ public sealed class SymbolicRegressorTests
     public void Constructor_CompilesExpressionOnlyOnce()
     {
         var symbol = new CountingConstantSymbol();
-        var expression = new ExpressionTree(new PayloadlessTerminalExpressionNode(symbol));
+        var expression = ExpressionTree.FromNode(symbol.CreateNode(0));
         var regressor = new SymbolicRegressor(expression);
         var inputs = DataFrame.FromMatrix(["x"], new[,] { { 0.0 }, { 0.0 } });
 
@@ -113,11 +113,13 @@ public sealed class SymbolicRegressorTests
             new SymbolicRegressor(Variable("x0").Build(), ""));
     }
 
-    private sealed record CountingConstantSymbol() : PayloadlessTerminalSymbol("counting-constant")
+    private sealed record CountingConstantSymbol() : Symbol<int>("counting-constant", 0)
     {
+        protected override int CreateValue(IRandomNumberGenerator random) => 0;
+
         public int EmitCount { get; private set; }
 
-        public override void Emit(ExpressionNode node, IExpressionEmitter emitter)
+        protected override void Emit(ExpressionNode<int> node, IExpressionEmitter emitter)
         {
             EmitCount++;
             emitter.EmitConstant(1.0);

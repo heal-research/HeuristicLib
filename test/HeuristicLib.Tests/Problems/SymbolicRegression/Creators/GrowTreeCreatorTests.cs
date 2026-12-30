@@ -60,7 +60,7 @@ public sealed class GrowTreeCreatorTests
             0.0, 0.0,   // Choose a one-node budget for each of its leaves.
             nextDraw);
 
-        var root = GrowTreeCreator.CreateSubtree(random, space, maximumLength: 7, maximumDepth: 3);
+        var root = GrowTreeCreator.CreateSubtree(random, space, maximumLength: 7, maximumDepth: 3).Root;
 
         root.Arity.ShouldBe(2);
         root.GetChild(0).Length.ShouldBe(1);

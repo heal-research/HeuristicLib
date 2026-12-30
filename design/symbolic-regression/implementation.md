@@ -39,8 +39,10 @@ The fixtures, measurements and bound migration sites are recorded in the [scalar
 
 ## M2 Establish the expression core
 
-- [ ] Update [symbols, draft authoring and editing](../../src/HeuristicLib/Problems/SymbolicRegression). Separate payload from arity. Migrate fixed and adjustable literals, including integer overloads. Preserve specialized storage.
-- [ ] Implement scoped parameter identity, immutable edits, point-based extraction and ordered inspection. Test independent occurrences, shared names, conflicting declarations and retained recipient bindings.
+The results and their limits are recorded in [Expression core](expression-core.md).
+
+- [x] Update [symbols, draft authoring and editing](../../src/HeuristicLib/Problems/SymbolicRegression). Separate payload from arity. Migrate fixed and adjustable literals, including integer overloads. Preserve specialized storage.
+- [x] Implement scoped parameter identity, immutable edits, point-based extraction and ordered inspection. Test independent occurrences, shared names, conflicting declarations and retained recipient bindings.
 
 **Exit check.** The [three-coordinate example](expressions.md#fixed-and-adjustable-quantities) round-trips with sharing intact. Editing one occurrence preserves the parent. Rerun scalar compilation, mutation and crossover. Measure ordinary node size.
 
@@ -49,7 +51,7 @@ The fixtures, measurements and bound migration sites are recorded in the [scalar
 - [ ] Implement [NDArray, Series and input schemas](execution.md) with scalar, categorical, vector and zero-column examples. Coordinate with [#14](https://github.com/heal-research/HeuristicLib/issues/14).
 - [ ] Bind typed overloads, promotions, broadcasting and reductions. Compile compact instructions and external functions. Reuse buffers within a call. Exercise conditional branches, concurrent execution and numerical failures.
 
-**Exit check.** The spectrum in [S2](acceptance.md#s2-constrained-composition) reduces per row. Shuffling or splitting rows leaves predictions unchanged after restoring order. Run the custom operation in S5 and a single integration step in S6. Compare compile and interpret costs with M1.
+**Exit check.** The spectrum in [S2](acceptance.md#s2-constrained-composition) reduces per row. Shuffling or splitting rows leaves predictions unchanged after restoring order. Run the custom operation in S5 and a single integration step in S6. Compare compile and interpret costs with the starting version of M2, because [compile used up its budget there](expression-core.md#speed). Bound the [expanded size of nested definitions](expression-core.md#limits).
 
 ## M4 Constrain creation and variation
 

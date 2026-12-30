@@ -1,0 +1,86 @@
+using System.Globalization;
+
+namespace HEAL.HeuristicLib.SymbolicRegression;
+
+/// <summary>Declares a fixed value that neither mutation nor fitting changes.</summary>
+/// <remarks>
+/// <see cref="Symbols"/> creates Boolean, <see cref="int"/> and <see cref="double"/> constants. The type of the value is
+/// part of the declaration, so the integer 2 differs from the floating-point number 2. So does the sign of a zero,
+/// because it can change a result.
+/// </remarks>
+public sealed record ConstantSymbol<T> : Symbol, IConstantSymbol
+    where T : struct
+{
+    private readonly TerminalNode node;
+
+    internal ConstantSymbol(T value, string? displayName)
+        : base(displayName ?? Format(value), arity: 0)
+    {
+        if (displayName is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
+
+        Value = value;
+        DisplayName = displayName;
+        node = new TerminalNode(this);
+    }
+
+    public T Value { get; }
+
+    /// <summary>Gets the name shown for the constant, which also tells it from an unnamed constant of the same value.</summary>
+    public string? DisplayName { get; }
+
+    double? IConstantSymbol.Number => Number;
+
+    object IConstantSymbol.Value => Value;
+
+    /// <summary>Creates an occurrence of the constant.</summary>
+    public ExpressionNode CreateNode() => node;
+
+    public override ExpressionNode CreateNode(IRandomNumberGenerator random, params ImmutableArray<ExpressionNode> children)
+    {
+        ThrowIfWrongChildCount(children);
+        return node;
+    }
+
+    public bool Equals(ConstantSymbol<T>? other)
+    {
+        return ReferenceEquals(this, other)
+            || (other is not null && ExactValueComparer<T>.Instance.Equals(Value, other.Value) && string.Equals(DisplayName, other.DisplayName, StringComparison.Ordinal));
+    }
+
+    public override int GetHashCode() => HashCode.Combine(ExactValueComparer<T>.Instance.GetHashCode(Value), DisplayName);
+
+    internal override void EmitNode(ExpressionNode node, ISymbolEmitter emitter)
+    {
+        if (Number is not double number)
+            throw new NotSupportedException($"The Boolean constant '{Name}' cannot be evaluated. Expressions compute Float64 values only.");
+
+        emitter.EmitConstant(number);
+    }
+
+    private double? Number => Value switch
+    {
+        double number => number,
+        int number => number,
+        _ => null
+    };
+
+    private static string Format(T value) => value switch
+    {
+        double number => number.ToString("G", CultureInfo.InvariantCulture),
+        bool flag => flag ? "true" : "false",
+        IFormattable formattable => formattable.ToString(format: null, CultureInfo.InvariantCulture),
+        _ => value.ToString()!
+    };
+}
+
+/// <summary>Gives the library the value of a constant of any type.</summary>
+internal interface IConstantSymbol
+{
+    string? DisplayName { get; }
+
+    object Value { get; }
+
+    /// <summary>Gets the value as the number an evaluation uses, or <see langword="null"/> for a Boolean.</summary>
+    double? Number { get; }
+}

@@ -60,7 +60,7 @@ public sealed class DifferentiableExpressionDataFrameExtensionsTests
     [Fact]
     public void TryCreateExecutionRepeatsAnInputFreeExpressionForEveryDataFrameRow()
     {
-        var differentiableExpression = CompileSuccessfully(Constant(2.0).Build());
+        var differentiableExpression = CompileSuccessfully(Parameter(2.0).Build());
         var dataFrame = new DataFrame([Series<double>.FromOwnedArray("unused", [1.0, 2.0])]);
 
         differentiableExpression.TryCreateExecution(dataFrame, out var execution).ShouldBeTrue();

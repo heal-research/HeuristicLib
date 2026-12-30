@@ -30,11 +30,45 @@ The tree has six nodes on four levels. Replace the left child and only that occu
 
 ## Structure and identity
 
-- `ExpressionNode` represents immutable expression structure and payload. Nodes can be shared between trees or occur more than once in the same tree.
+- `ExpressionNode` represents immutable expression structure and the data of one occurrence, such as a variable name. Nodes can be shared between trees or occur more than once in the same tree.
 - `ExpressionPoint` identifies one node occurrence and its path within a particular tree. Use a point when selecting a mutation, crossover, or replacement location.
-- `ExpressionTree` applies edits and returns a new tree. Unaffected nodes remain structurally shared with the original tree.
+- `ExpressionTree` holds the root node and the values of [shared parameters](#fixed-and-adjustable-numbers). It applies edits and returns a new tree. Unaffected nodes remain structurally shared with the original tree.
 
 Node reference identity therefore does not identify a unique location. Obtain points from `ExpressionTree.RootPoint` and traverse those points when an operation must target a specific occurrence.
+
+## Fixed and adjustable numbers
+
+A formula written in C# is an `ExpressionDraft`. It says for each number whether a search may change it:
+
+- `Constant(2.0)` is fixed.
+- `Parameter(0.0)` is adjustable. Mutation and [numeric fitting](/guide/domains/symbolic-regression#numeric-parameter-fitting) may change it. Every use of the draft has its own value, starting at 0.
+- `Parameter("a", 1.0)` is adjustable and shared. All uses of the name in the formula have one value.
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#write-draft{csharp}
+
+This expression has three adjustable numbers: the shared `a` and two independent offsets.
+
+```
+(((((param(a, 1) * x) + (param(a, 1) * y)) + param(0)) + param(0)) + fixed(2))
+```
+
+These parameters belong to an expression. They are unrelated to the [parameters of a configuration](/reference/glossary#parameter), such as the population size of an algorithm.
+
+`GetParameters` lists the adjustable numbers from the root to the leaves, a shared number once. Change them by name or all together. Each edit returns a new expression:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#change-parameters{csharp}
+
+A number written without a decimal point is an integer, so `Parameter(2)` differs from `Parameter(2.0)`. Mutation moves an integer by one, and numeric fitting leaves it unchanged. An integer evaluates like the floating-point number of the same value. Truth values can be written and edited, but not evaluated.
+
+Give a parameter bounds with `minimum` and `maximum`. Both are inclusive. A start or an edit outside the bounds is an error, and mutation and fitting never leave them.
+
+### Compose a function
+
+`Symbols.Define` builds a function from other symbols. The function stays one node of an expression, and every occurrence has its own values for the parameters in its formula:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#define-function{csharp}
+
+The formula cannot read variables. Pass them as arguments. To share a value between occurrences, pass a named parameter as an argument.
 
 ## Editing
 
@@ -42,15 +76,17 @@ Use the tree or a tree-bound point for public edits:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#edit-expression{csharp}
 
-`ExpressionTree.Replace` accepts either a replacement node or a replacement tree. `ReplaceMany` applies non-overlapping edits in one operation and rebuilds every affected ancestor at most once. `WithVariable` and `WithConstant` provide domain-specific tree edits.
+`ExpressionTree.Replace` accepts another tree or a point of one. A replacement brings the values of its shared parameters. If a part that stays uses the same name, the value of the edited tree wins. Two different declarations of one name are an error. `ExpressionPoint.ToExpression` extracts an occurrence with the values it uses. `ReplaceMany` applies non-overlapping edits in one operation and rebuilds every affected ancestor at most once. `WithVariable` and `WithConstant` provide domain-specific tree edits.
 
 Use points from the tree you are editing. `Replace` checks that a point belongs to the tree, replaces exactly the occurrence it identifies, and reuses every unaffected node.
 
 ## Parsing infix expressions
 
-`InfixExpressionParser` reads arithmetic operators, supported functions, variables and numbers. A number is a fixed constant by default. Choose evolvable constants when mutation or [numeric fitting](/guide/domains/symbolic-regression#numeric-parameter-fitting) may change them, or mark single numbers with `fixed(value)` and `param(value)`:
+`InfixExpressionParser` reads arithmetic operators, supported functions, variables and numbers. A number is a fixed constant by default. Choose the `Evolvable` interpretation to read numbers as adjustable parameters, or mark single numbers with `fixed(value)` and `param(value)`:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#numeric-literals{csharp}
+
+Write `param(name, value)` for a shared parameter and repeat it at every use. A constant with a display name is `fixed(name, value)`. An integer is `int(value)` inside either marker. The values inside a composed function follow its arguments, as in `gaussian(x, param(mean, 0), param(width, 1))`.
 
 Operators bind as in Python. A power binds tighter than the sign before it, so `-x^2` is `-(x^2)`. The exponent takes a sign of its own and groups to the right, so `2^-x^2` is `2^(-(x^2))`.
 
@@ -64,7 +100,7 @@ Supplying an `ExpressionTreeSearchSpace` binds parsed nodes to its symbols and r
 
 ### Identifier escaping
 
-Unquoted identifiers start with a letter or underscore and continue with letters, digits, or underscores. Enclose other variable and function names in backticks. Escape a literal backtick by doubling it:
+Unquoted identifiers start with an ASCII letter or underscore and continue with ASCII letters, digits, or underscores. Enclose other variable and function names in backticks. A function name in backticks always means a composed function, so `` `sin`(x0) `` differs from the built-in `sin(x0)`. Escape a literal backtick by doubling it:
 
 ````text
 `sensor value`
@@ -76,14 +112,16 @@ The infix formatter applies this escaping automatically. Backticks are specific 
 
 ## Formatting and round trips
 
-`ToInfixString()` writes every number as an ordinary literal, so the text no longer tells fixed from evolvable constants. Choose a constant notation when that distinction must survive a round trip:
+`ToInfixString()` writes every number as an ordinary literal, so the text no longer tells which numbers are fixed, adjustable or shared. Choose a constant notation when that distinction must survive a round trip:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#round-trip{csharp}
 
-Two less verbose round-trip pairings are available:
+The bounds of a parameter are not part of the text. Parse with the search space to restore them. If the space declares several unnamed parameters of the same number type, the text is rejected as ambiguous.
 
-- `MarkParameters` with the parser's default `Fixed` interpretation.
-- `MarkFixedConstants` with the parser's `Evolvable` interpretation.
+Two less verbose pairings restore the same expression if all its numbers are floating-point numbers and the unmarked ones have no name:
+
+- `MarkParameters` with the parser's default `Fixed` interpretation. It loses the display names of constants.
+- `MarkFixedConstants` with the parser's `Evolvable` interpretation. It loses the names of parameters, so shared ones become independent.
 
 The predefined formatter instances are available through `ExpressionFormatters`. Extension methods cover the common exports:
 
@@ -100,6 +138,6 @@ latex   (\mathrm{x0} + (2 \cdot \sin\left(\mathrm{x1}\right)))
 
 Each formatter targets its own language rather than translating the infix text, so `sin` becomes `Math.Sin` for C# and `math.sin` for Python. The output is fully parenthesized instead of relying on precedence rules, which keeps it correct when pasted into another language.
 
-C#, Python, and LaTeX output describes the final mathematical expression and does not preserve whether a numeric value was evolvable. Those formats are exports, not inputs to `InfixExpressionParser`. Implement `IExpressionFormatter` or derive from `ExpressionFormatter` for another target syntax.
+C#, Python, and LaTeX output describes the final mathematical expression and does not preserve whether a number was adjustable. Those formats are exports, not inputs to `InfixExpressionParser`. Implement `IExpressionFormatter` or derive from `ExpressionFormatter` for another target syntax.
 
 Next, [train a symbolic regression model](/guide/domains/symbolic-regression) using a search space that bounds the trees you just explored.

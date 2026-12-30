@@ -77,23 +77,48 @@ public sealed record LocalPerturbationMutator
         return Mutate(parent, random, TargetSelection);
     }
 
+    /// <summary>Perturbs the occurrences that <paramref name="targetSelection"/> selects among those a mutation can change.</summary>
     public static ExpressionTree Mutate(ExpressionTree parent, IRandomNumberGenerator random, LocalPerturbationTargetSelection targetSelection)
     {
         var eligiblePoints = parent.FindLocallyPerturbablePoints().ToArray();
-        if (eligiblePoints.Length == 0)
-            return parent;
+        return eligiblePoints.Length == 0 ? parent : Mutate(parent, random, targetSelection.Select(eligiblePoints, random));
+    }
 
-        var selectedPoints = targetSelection.Select(eligiblePoints, random);
-        if (selectedPoints.Count == 0)
-            return parent;
+    /// <summary>Perturbs the given occurrences, in this order, by the rules of their symbols.</summary>
+    /// <param name="parent">The expression to change.</param>
+    /// <param name="random">Draws the changes.</param>
+    /// <param name="points">
+    /// Occurrences of <paramref name="parent"/>, of which one may lie inside another. A repeated point and a further
+    /// occurrence of the same shared parameter count once. An occurrence that has nothing to perturb stays as it is.
+    /// </param>
+    /// <returns>The changed expression, or <paramref name="parent"/> itself if nothing changes.</returns>
+    /// <exception cref="ArgumentException">A point belongs to another expression.</exception>
+    public static ExpressionTree Mutate(ExpressionTree parent, IRandomNumberGenerator random, IReadOnlyList<ExpressionPoint> points)
+    {
+        if (points.Any(point => !ReferenceEquals(point.Tree, parent)))
+            throw new ArgumentException("An expression point belongs to a different tree.", nameof(points));
 
-        var replacements = new List<(ExpressionPoint Point, ExpressionNode Replacement)>(selectedPoints.Count);
-        foreach (var selectedPoint in selectedPoints)
+        var changedNodes = new List<(ExpressionPoint, ExpressionNode)>(points.Count);
+        var sharedValues = new List<(ExpressionParameter, double)>();
+        foreach (var point in points.DistinctBy(GetTarget))
         {
-            if (selectedPoint.Node.Symbol.TryPerturb(selectedPoint.Node, random, out var perturbed))
-                replacements.Add((selectedPoint, perturbed));
+            var symbol = point.Node.Symbol;
+            if (symbol is IParameterSymbol { ParameterName: string name } shared)
+            {
+                if (shared.TryPerturbNumber(parent.GetSharedValue(name), random, out var value))
+                    sharedValues.Add((parent.GetParameter(name), value));
+            }
+            else if (symbol.TryPerturb(point.Node, random, out var perturbed) && !point.Node.Equals(perturbed))
+            {
+                changedNodes.Add((point, perturbed));
+            }
         }
 
-        return parent.ReplaceMany(replacements);
+        // The entries belong to the parent. The nodes do not depend on the shared values, so they can follow.
+        return parent.WithNumbers(sharedValues).WithNodeData(changedNodes);
     }
+
+    // All occurrences of a shared parameter are one target. Any other target is a position in the expression.
+    private static (string? SharedName, int Position) GetTarget(ExpressionPoint point) =>
+        point.Node.Symbol is IParameterSymbol { ParameterName: string name } ? (name, -1) : (null, point.GetPosition());
 }

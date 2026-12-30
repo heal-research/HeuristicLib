@@ -80,8 +80,8 @@ public sealed class SubtreeCrossoverTests
     public void Cross_PreservesAggregateContainmentForNonCanonicalVariableOrigins()
     {
         var origin = new VariableSymbol(["x0", "x1"]);
-        var parent1 = new ExpressionTree(new VariableExpressionNode(origin, "x0"));
-        var parent2 = new ExpressionTree(new VariableExpressionNode(origin, "x1"));
+        var parent1 = ExpressionTree.FromNode(origin.CreateNode("x0"));
+        var parent2 = ExpressionTree.FromNode(origin.CreateNode("x1"));
         var searchSpace = new ExpressionTreeSearchSpace(1, 1,
         [
             new VariableSymbol(["x0"]),
@@ -108,12 +108,12 @@ public sealed class SubtreeCrossoverTests
             maximumDepth: 4,
             operations: [Symbols.Addition, Symbols.Multiplication],
             variables: ["x0", "x1"],
-            constants: [new FixedConstantSymbol(2.0)]);
-        var parent1 = (Variable("x0") + FixedConstant(2.0) * Variable("x1")).Build(searchSpace);
-        var parent2 = ((Variable("x1") + Variable("x0")) * FixedConstant(2.0)).Build(searchSpace);
-        var parent1Root = parent1.Root.ShouldBeOfType<BinaryExpressionNode>();
-        var parent2Root = parent2.Root.ShouldBeOfType<BinaryExpressionNode>();
-        var donor = parent2Root.Left.ShouldBeOfType<BinaryExpressionNode>().Right;
+            constants: [Symbols.Constant(2.0)]);
+        var parent1 = (Variable("x0") + Constant(2.0) * Variable("x1")).Build(searchSpace);
+        var parent2 = ((Variable("x1") + Variable("x0")) * Constant(2.0)).Build(searchSpace);
+        var parent1Root = parent1.Root;
+        var parent2Root = parent2.Root;
+        var donor = parent2Root.GetChild(0).GetChild(1);
         var random = new SequenceRandomNumberGenerator(
             0.5,   // Destination: parent1's multiplication subtree at preorder index 2.
             0.75); // Donor: all five of parent2's nodes fit the limits, and this picks the fourth, its x0 node.
@@ -128,9 +128,9 @@ public sealed class SubtreeCrossoverTests
         searchSpace.Contains(offspring).ShouldBeTrue();
         parent1.ToInfixString().ShouldBe("(x0 + (2 * x1))");
         parent2.ToInfixString().ShouldBe("((x1 + x0) * 2)");
-        var offspringRoot = offspring.Root.ShouldBeOfType<BinaryExpressionNode>();
-        offspringRoot.Left.ShouldBeSameAs(parent1Root.Left);
-        offspringRoot.Right.ShouldBeSameAs(donor);
+        var offspringRoot = offspring.Root;
+        offspringRoot.GetChild(0).ShouldBeSameAs(parent1Root.GetChild(0));
+        offspringRoot.GetChild(1).ShouldBeSameAs(donor);
     }
 
     [Fact]
@@ -187,5 +187,25 @@ public sealed class SubtreeCrossoverTests
 
         offspring.ToInfixString().ShouldBe(expected);
         searchSpace.Contains(offspring).ShouldBeTrue();
+    }
+
+    // The donor is the root k * m of the second parent. Its k gives way to the k that stays, and its m is new.
+    [Fact]
+    public void Cross_KeepsTheSharedNumbersOfTheRecipientAndImportsNewOnes()
+    {
+        var k = Symbols.Parameter("k", 0.0);
+        var m = Symbols.Parameter("m", 0.0);
+        var space = new ExpressionTreeSearchSpace(5, 3, [Symbols.Multiplication, k, m]);
+        var recipient = (Parameter("k", 2.0) * Parameter("m", 3.0)).Build(space);
+        var donor = (Parameter("k", 5.0) * Parameter("m", 7.0)).Build(space);
+        var random = new SequenceRandomNumberGenerator(0.9, 0.0); // Select the right leaf and then the donor root.
+
+        var offspring = SubtreeCrossover.Cross(recipient, donor, random, space);
+
+        offspring.ToInfixString().ShouldBe("(2 * (2 * 7))");
+        offspring.GetParameters().Select(parameter => parameter.Name).ShouldBe(["k", "m"]);
+        space.Contains(offspring).ShouldBeTrue();
+        recipient.ToInfixString().ShouldBe("(2 * 3)");
+        donor.ToInfixString().ShouldBe("(5 * 7)");
     }
 }

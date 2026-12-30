@@ -18,14 +18,18 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
     private readonly int maximumSymbolArity;
     private readonly HashSet<string> allowedVariableNames;
     private readonly bool allowsVariables;
-    private readonly bool allowsEvolvableConstants;
+    private readonly bool allowsParameters;
+    private readonly ImmutableArray<IParameterSymbol> parameters;
 
-    public ExpressionTreeSearchSpace(int maximumLength, int maximumDepth, IReadOnlyList<OperationSymbol> operations, IReadOnlyList<string> variables)
-        : this(maximumLength, maximumDepth, ComposeCommonSymbols(operations, variables, [new EvolvableConstantSymbol()]))
+    /// <summary>Creates a search space of symbols with children, of variables, and of unnamed parameters that start between -1 and 1.</summary>
+    public ExpressionTreeSearchSpace(int maximumLength, int maximumDepth, IReadOnlyList<Symbol> operations, IReadOnlyList<string> variables)
+        : this(maximumLength, maximumDepth, ComposeCommonSymbols(operations, variables, [SymbolicRegression.Symbols.Parameter()]))
     {
     }
 
-    public ExpressionTreeSearchSpace(int maximumLength, int maximumDepth, IReadOnlyList<OperationSymbol> operations, IReadOnlyList<string> variables, IReadOnlyList<ConstantSymbol> constants)
+    /// <summary>Creates a search space of symbols with children, of variables, and of numbers.</summary>
+    /// <remarks>The numbers are constants and parameters. An empty list allows none.</remarks>
+    public ExpressionTreeSearchSpace(int maximumLength, int maximumDepth, IReadOnlyList<Symbol> operations, IReadOnlyList<string> variables, IReadOnlyList<Symbol> constants)
         : this(maximumLength, maximumDepth, ComposeCommonSymbols(operations, variables, constants))
     {
     }
@@ -76,7 +80,15 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
             .SelectMany(symbol => symbol.Variables)
             .ToHashSet(StringComparer.Ordinal);
         allowsVariables = allowedVariableNames.Count > 0;
-        allowsEvolvableConstants = Symbols.OfType<EvolvableConstantSymbol>().Any();
+        parameters = [.. Symbols.OfType<IParameterSymbol>()];
+        allowsParameters = !parameters.IsEmpty || Symbols.OfType<FunctionSymbol>().Any(function => !function.LocalParameters.IsEmpty);
+        var conflict = parameters
+            .Where(parameter => parameter.ParameterName is not null)
+            .GroupBy(parameter => parameter.ParameterName, StringComparer.Ordinal)
+            .Select(declarations => declarations.Distinct().ToArray())
+            .FirstOrDefault(declarations => declarations.Length > 1);
+        if (conflict is not null)
+            throw new ArgumentException(conflict[0].DescribeDifference(conflict[1]), nameof(symbols));
     }
 
     public int MaximumLength
@@ -119,7 +131,9 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
     }
 
     public bool AllowsVariables => allowsVariables;
-    public bool AllowsEvolvableConstants => allowsEvolvableConstants;
+
+    /// <summary>Gets whether expressions can hold adjustable numbers, also inside a defined function.</summary>
+    public bool AllowsParameters => allowsParameters;
 
     /// <remarks>
     /// Equality covers the configured limits, symbols and selection weights only. The remaining members are lookup
@@ -179,6 +193,10 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
         return match;
     }
 
+    /// <remarks>
+    /// The sampling settings of a variable or an unnamed parameter do not matter. An unnamed parameter matches by its number
+    /// type and bounds. A named parameter needs the same declaration, so that expressions of the search space can exchange it.
+    /// </remarks>
     public override bool Contains(ExpressionTree genotype)
     {
         if (genotype.Length > MaximumLength || genotype.Depth > MaximumDepth)
@@ -202,15 +220,12 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
         return true;
     }
 
-    private bool ContainsNode(ExpressionNode node) => node switch
+    private bool ContainsNode(ExpressionNode node) => node.Symbol switch
     {
-        VariableExpressionNode variable => variable.Symbol.Variables.All(allowedVariableNames.Contains),
-#pragma warning disable S1244 // exact comparison is the intended semantics here
-        NumericConstantExpressionNode { Symbol: FixedConstantSymbol fixedConstant } constant => constant.Value.Equals(fixedConstant.Value) && Symbols.Contains(fixedConstant),
-#pragma warning restore S1244
-        NumericConstantExpressionNode { Symbol: EvolvableConstantSymbol } => AllowsEvolvableConstants,
-        TerminalExpressionNode => Symbols.Contains(node.Symbol),
-        _ => node.Symbol is OperationSymbol operation && Symbols.Contains(operation),
+        VariableSymbol variable => variable.Variables.All(allowedVariableNames.Contains),
+        IParameterSymbol { ParameterName: null } parameter => parameters.Any(allowed =>
+            allowed.ParameterName is null && allowed.IsInteger == parameter.IsInteger && Nullable.Equals(allowed.Minimum, parameter.Minimum) && Nullable.Equals(allowed.Maximum, parameter.Maximum)),
+        _ => Symbols.Contains(node.Symbol)
     };
 
     private WeightedItemSampler<Symbol> CreateRangeSampler(int minimumArity, int maximumArity)
@@ -263,8 +278,13 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
             [.. indexes.Select(index => Symbols[index])],
             sampler.Weights.IsEmpty ? null : [.. indexes.Select(index => sampler.Weights[index])]);
 
-    private static IReadOnlyList<Symbol> ComposeCommonSymbols(IReadOnlyList<OperationSymbol> operations, IReadOnlyList<string> variables, IReadOnlyList<ConstantSymbol> constants)
+    private static IReadOnlyList<Symbol> ComposeCommonSymbols(IReadOnlyList<Symbol> operations, IReadOnlyList<string> variables, IReadOnlyList<Symbol> constants)
     {
+        if (operations.FirstOrDefault(symbol => symbol.Arity == 0) is Symbol terminal)
+            throw new ArgumentException($"The symbol '{terminal.Name}' has no children, so it is not an operation.", nameof(operations));
+        if (constants.FirstOrDefault(symbol => symbol.Arity > 0) is Symbol operation)
+            throw new ArgumentException($"The symbol '{operation.Name}' has children, so it is not a constant or parameter.", nameof(constants));
+
         var symbols = new List<Symbol>();
         symbols.AddRange(operations);
         if (variables.Count > 0)

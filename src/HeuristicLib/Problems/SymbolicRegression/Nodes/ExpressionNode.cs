@@ -7,21 +7,64 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// </remarks>
 public abstract record ExpressionNode
 {
-    private protected ExpressionNode(int length, int depth)
+    // Marks a node whose subtree refers to a value of the surrounding expression. It shares its field with the depth, so
+    // that ordinary nodes do not pay for it.
+    private const int SharedParameterFlag = int.MinValue;
+
+    private readonly int depthAndFlag;
+
+    private protected ExpressionNode(Symbol symbol, bool isSharedParameter = false)
     {
-        Length = length;
-        Depth = depth;
+        Symbol = symbol;
+        Length = 1;
+        depthAndFlag = isSharedParameter ? SharedParameterFlag | 1 : 1;
     }
 
-    public abstract Symbol Symbol { get; }
+    private protected ExpressionNode(Symbol symbol, ExpressionNode child)
+    {
+        Symbol = symbol;
+        Length = child.Length + 1;
+        depthAndFlag = child.depthAndFlag + 1;
+    }
 
-    public int Arity => Symbol.Arity;
+    private protected ExpressionNode(Symbol symbol, ExpressionNode left, ExpressionNode right)
+    {
+        Symbol = symbol;
+        Length = left.Length + right.Length + 1;
+        depthAndFlag = (Math.Max(left.Depth, right.Depth) + 1) | ((left.depthAndFlag | right.depthAndFlag) & SharedParameterFlag);
+    }
+
+    private protected ExpressionNode(Symbol symbol, ImmutableArray<ExpressionNode> children)
+    {
+        Symbol = symbol;
+        Length = 1;
+        var depth = 0;
+        var flag = 0;
+        foreach (var child in children)
+        {
+            Length += child.Length;
+            depth = Math.Max(depth, child.Depth);
+            flag |= child.depthAndFlag & SharedParameterFlag;
+        }
+
+        depthAndFlag = (depth + 1) | flag;
+    }
 
     public int Length { get; }
 
-    public int Depth { get; }
+    public int Depth => depthAndFlag & ~SharedParameterFlag;
+
+    public Symbol Symbol { get; }
+
+    public int Arity => Symbol.Arity;
 
     public string Name => Symbol.Name;
+
+    /// <summary>Gets whether the node or a descendant is an occurrence of a named parameter of the expression.</summary>
+    internal bool HasSharedParameters => depthAndFlag < 0;
+
+    /// <summary>Gets the value of an <see cref="ExpressionNode{TNodeValue}"/>, or <see langword="null"/> for a node without one.</summary>
+    internal virtual object? StoredValue => null;
 
     /// <summary>Returns the child at <paramref name="index"/>.</summary>
     /// <param name="index">A child index in the range <c>[0, Arity)</c>.</param>
@@ -32,7 +75,8 @@ public abstract record ExpressionNode
 
     internal abstract ExpressionNode WithChild(int index, ExpressionNode replacement);
 
-    internal abstract ExpressionNode WithChildren(IReadOnlyDictionary<int, ExpressionNode> replacements);
+    /// <summary>Returns the node with all its children replaced, or this node if none of them is another object.</summary>
+    internal abstract ExpressionNode WithChildren(ReadOnlySpan<ExpressionNode> children);
 
     public IEnumerable<ExpressionNode> TraversePreOrder()
     {
@@ -70,5 +114,32 @@ public abstract record ExpressionNode
                 pending.Enqueue(current.GetChild(i));
         }
     }
+}
 
+/// <summary>Represents an occurrence that stores a value of its own.</summary>
+/// <typeparam name="TNodeValue">The type of the stored value, which may differ from the type of the computed result.</typeparam>
+public abstract record ExpressionNode<TNodeValue> : ExpressionNode
+{
+    private protected ExpressionNode(Symbol symbol, TNodeValue value)
+        : base(symbol)
+    {
+        Value = value;
+    }
+
+    private protected ExpressionNode(Symbol symbol, TNodeValue value, ImmutableArray<ExpressionNode> children)
+        : base(symbol, children)
+    {
+        Value = value;
+    }
+
+    /// <summary>Gets the stored value, such as the name of a variable or the current value of an unnamed parameter.</summary>
+    public TNodeValue Value { get; }
+
+    internal sealed override object? StoredValue => Value;
+
+    internal abstract ExpressionNode WithValue(TNodeValue value);
+
+    public virtual bool Equals(ExpressionNode<TNodeValue>? other) => base.Equals(other) && ExactValueComparer<TNodeValue>.Instance.Equals(Value, other.Value);
+
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), ExactValueComparer<TNodeValue>.Instance.GetHashCode(Value));
 }
