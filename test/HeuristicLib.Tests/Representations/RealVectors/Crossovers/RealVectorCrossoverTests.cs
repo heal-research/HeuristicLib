@@ -90,7 +90,7 @@ public class RealVectorCrossoverTests
         BlendAlphaCrossover.Cross([0], [1], new SequenceRandomNumberGenerator(0), [0], [1], 1)[0].ShouldBe(0);
         BlendAlphaBetaCrossover.Cross([1], [0], new SequenceRandomNumberGenerator(0.99), [0], [1], 1, 0)[0].ShouldBe(1);
         HeuristicCrossover.Cross([1], [0], new SequenceRandomNumberGenerator(0.5), [0], [1])[0].ShouldBe(1);
-        UniformArithmeticCrossover.CrossWithinBounds([1], [0], new SequenceRandomNumberGenerator(), [0], [1], 2, 1.0)[0].ShouldBe(1);
+        UniformArithmeticCrossover.Cross([1], [0], new SequenceRandomNumberGenerator(), [0], [1], 2, 1.0)[0].ShouldBe(1);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public class RealVectorCrossoverTests
     [Fact]
     public void UniformArithmetic_ExtrapolatesAnInfiniteParentToTheBound()
     {
-        UniformArithmeticCrossover.CrossWithinBounds([0], [double.PositiveInfinity], new SequenceRandomNumberGenerator(),
+        UniformArithmeticCrossover.Cross([0], [double.PositiveInfinity], new SequenceRandomNumberGenerator(),
             [-10], [double.PositiveInfinity], double.PositiveInfinity, 1.0)
             .ShouldBe(new RealVector(-10));
     }
@@ -180,7 +180,7 @@ public class RealVectorCrossoverTests
         BlendAlphaBetaCrossover.Cross([], [], random, [-1], [1]).ShouldBeEmpty();
         HeuristicCrossover.Cross([], [], random, [-1], [1]).ShouldBeEmpty();
         RandomConvexCrossover.Cross([], [], random).ShouldBeEmpty();
-        UniformArithmeticCrossover.CrossWithinBounds([], [], random, [-1], [1], 0.5, 1).ShouldBeEmpty();
+        UniformArithmeticCrossover.Cross([], [], random, [-1], [1], 0.5, 1).ShouldBeEmpty();
         SimulatedBinaryCrossover.Cross([], [], random, 2).ShouldBeEmpty();
         SinglePointCrossover.Cross([], [], random, [-1], [1]).ShouldBeEmpty();
     }
@@ -214,7 +214,7 @@ public class RealVectorCrossoverTests
         crossover.Alpha.ShouldBe(0.5);
         crossover.Positions.ShouldBe(1.0);
 
-        var child = UniformArithmeticCrossover.CrossWithinBounds(
+        var child = UniformArithmeticCrossover.Cross(
             [0, 10], [10, 0], new SequenceRandomNumberGenerator(), [-100], [100], crossover.Alpha, crossover.Positions);
 
         AssertNear(child, [5, 5]);
@@ -223,7 +223,7 @@ public class RealVectorCrossoverTests
     [Fact]
     public void UniformArithmetic_CopiesTheFirstParentAtUnselectedPositions()
     {
-        UniformArithmeticCrossover.CrossWithinBounds([0, 10], [10, 0], new SequenceRandomNumberGenerator(0.5), [-100], [100], 0.5, 1)
+        UniformArithmeticCrossover.Cross([0, 10], [10, 0], new SequenceRandomNumberGenerator(0.5), [-100], [100], 0.5, 1)
             .ShouldBe(new RealVector(0, 5));
     }
 
@@ -262,26 +262,26 @@ public class RealVectorCrossoverTests
     [InlineData(double.PositiveInfinity, -100.0, 100.0)]
     public void UniformArithmetic_ForwardsUnusualWeights(double alpha, double first, double second)
     {
-        UniformArithmeticCrossover.CrossWithinBounds([0, 10], [10, 0], new SequenceRandomNumberGenerator(), [-100], [100], alpha, 1.0)
+        UniformArithmeticCrossover.Cross([0, 10], [10, 0], new SequenceRandomNumberGenerator(), [-100], [100], alpha, 1.0)
             .ShouldBe(new RealVector(first, second));
     }
 
     [Fact]
     public void UniformArithmetic_BroadcastsScalarParents()
     {
-        UniformArithmeticCrossover.CrossWithinBounds([0], [10, 20], new SequenceRandomNumberGenerator(), [-100], [100], 0.5, 1.0)
+        UniformArithmeticCrossover.Cross([0], [10, 20], new SequenceRandomNumberGenerator(), [-100], [100], 0.5, 1.0)
             .ShouldBe(new RealVector(5, 10));
     }
 
     [Fact]
     public void UniformArithmetic_ExtrapolatesExtremeValuesWithoutNaN()
     {
-        UniformArithmeticCrossover.CrossWithinBounds([1e308], [1e308], new SequenceRandomNumberGenerator(), [0], [double.MaxValue], 3, 1.0)
+        UniformArithmeticCrossover.Cross([1e308], [1e308], new SequenceRandomNumberGenerator(), [0], [double.MaxValue], 3, 1.0)
             .ShouldBe(new RealVector(1e308));
-        UniformArithmeticCrossover.CrossWithinBounds(
+        UniformArithmeticCrossover.Cross(
             [1e308], [1e308], new SequenceRandomNumberGenerator(), [-double.MaxValue], [double.MaxValue], 2, 1.0)
             .ShouldBe(new RealVector(1e308));
-        UniformArithmeticCrossover.CrossWithinBounds(
+        UniformArithmeticCrossover.Cross(
             [double.MaxValue], [-double.MaxValue], new SequenceRandomNumberGenerator(), [-double.MaxValue], [double.MaxValue], 3, 1.0)
             .ShouldBe(new RealVector(double.MaxValue));
     }

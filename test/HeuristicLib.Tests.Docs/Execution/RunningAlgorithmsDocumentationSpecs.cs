@@ -198,53 +198,43 @@ public class RunningAlgorithmsDocumentationSpecs
     }
 
     [Fact]
-    public async Task ACanceledRunKeepsTheStatesItYielded()
+    public async Task ACanceledRunKeepsItsLastState()
     {
         var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));
         var click = new ClickInSecondIteration();
         var algorithm = click.Await(CreateAlgorithm());
         using var cancellation = new CancellationTokenSource();
         var cancellationToken = cancellation.Token;
-        var shown = new List<PopulationState<RealVector>>();
-        void ShowProgress(PopulationState<RealVector> state) => shown.Add(state);
 
-        async Task CancelRun()
+        async Task<PopulationState<RealVector>?> CancelRun()
         {
 #pragma warning disable xUnit1051 // a reader of the published example has no test context
             #region cancel-run
             var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: cancellationToken);
-            PopulationState<RealVector>? lastState = null;
             try
             {
                 // On the thread pool, so that this thread can cancel the token meanwhile.
-                await Task.Run(async () =>
-                {
-                    await foreach (var state in run.Stream())
-                    {
-                        lastState = state;
-                        ShowProgress(state);
-                    }
-                });
+                await Task.Run(() => run.CompleteAsync());
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                // lastState is the last state before the cancellation, or null.
+                // The run keeps what it found.
             }
+            var lastState = run.LastState; // Null when no iteration has finished.
             #endregion cancel-run
 #pragma warning restore xUnit1051
 
-            lastState.ShouldBeSameAs(shown[^1]);
             run.LifecycleState.ShouldBe(RunLifecycleState.Canceled);
             Should.Throw<InvalidOperationException>(() => run.Stream());
+            return lastState;
         }
 
         var canceling = CancelRun();
         await click.PerformAsync(canceling, cancellation.Cancel);
-        await canceling;
+        var lastState = await canceling;
 
         var withoutCancellation = await StatesWithoutInterruption(problem);
-        shown.Select(Best).ShouldBe(withoutCancellation.Take(shown.Count).Select(Best));
-        shown.Count.ShouldBe(2);
+        Best(lastState.ShouldNotBeNull()).ShouldBe(Best(withoutCancellation[1]));
     }
 
     [Fact]
