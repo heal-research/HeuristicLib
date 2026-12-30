@@ -97,10 +97,10 @@ public class PractitionerUsageSpecs
         var normalRealVector = NormalDistributedCreator.Create(
           RandomNumberGenerator.Create(2028),
           length: 3,
-          means: [0.25],
-          sigmas: [0.0],
           minimum: [-1.0],
-          maximum: [1.0]);
+          maximum: [1.0],
+          means: [0.25],
+          sigmas: [0.0]);
         normalRealVector.ShouldBe(RealVector.Repeat(0.25, 3));
 
         var normalRealVectorFromSearchSpace = NormalDistributedCreator.Create(
@@ -119,10 +119,10 @@ public class PractitionerUsageSpecs
         var normalIntegerVector = HEAL.HeuristicLib.IntegerVectors.NormalDistributedCreator.Create(
           RandomNumberGenerator.Create(2029),
           length: 3,
-          means: [1.6],
-          sigmas: [0.0],
           minimum: integerSearchSpace.Minimum,
-          maximum: integerSearchSpace.Maximum);
+          maximum: integerSearchSpace.Maximum,
+          means: [1.6],
+          sigmas: [0.0]);
         normalIntegerVector.ShouldBe(new IntegerVector(2, 2, 2));
 
         var normalIntegerVectorFromSearchSpace = HEAL.HeuristicLib.IntegerVectors.NormalDistributedCreator.Create(
