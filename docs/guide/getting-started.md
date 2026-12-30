@@ -38,15 +38,15 @@ dotnet run
 ```
 
 ```
-Best objective: 0.00000013
-Candidate: 0.000020, 0.000010, 0.000000, -0.000013
+Best objective: 0.00000010
+Candidate: 0.000000, 0.000005, -0.000019, 0.000013
 ```
 
 ## Read the result
 
 The output on this page uses the invariant culture. Under another culture, numbers print with that culture's decimal separator.
 
-The run found a candidate with an objective value of about `0.00000013`, close to the known minimum of `0` at the zero vector.
+The run found a candidate with an objective value of about `0.00000010`, close to the known minimum of `0` at the zero vector.
 
 Use `RunToCompletionAsync` for a final answer, `RunStreaming` for progress or an [explicit run](/guide/execution/running-algorithms#explicit-runs-for-control-and-analysis) for analysis and pause controls.
 
@@ -79,11 +79,11 @@ Seed `1` gives this result. Other seeds can settle near local minima such as `0.
 <<< ../../test/HeuristicLib.Tests.Docs/GettingStarted/GettingStartedDocumentationSpecs.cs#getting-started-streaming{csharp}
 
 ```
-Generation 100: 0.00049811
-Generation 200: 0.00002272
-Generation 300: 0.00000262
-Generation 400: 0.00000050
-Generation 500: 0.00000013
+Generation 100: 0.00256824
+Generation 200: 0.00002697
+Generation 300: 0.00000227
+Generation 400: 0.00000026
+Generation 500: 0.00000010
 ```
 
 The stream starts a fresh run with seed `1` and prints every hundredth generation. Remove the `if` to see all 500.
@@ -105,14 +105,14 @@ To keep a quality curve, append this code to `Program.cs`.
 <<< ../../test/HeuristicLib.Tests.Docs/GettingStarted/GettingStartedDocumentationSpecs.cs#getting-started-best-so-far{csharp}
 
 ```
-Improvements: 76
-Best within   1000 evaluations: 6.30305031
-Best within  10000 evaluations: 0.00383421
-Best within  50000 evaluations: 0.00001091
-Best reached at 97113 evaluations: 0.00000013
+Improvements: 114
+Best within   1000 evaluations: 5.70824432
+Best within  10000 evaluations: 0.02144670
+Best within  50000 evaluations: 0.00002697
+Best reached at 95322 evaluations: 0.00000010
 ```
 
-`Analyzer.BestSoFar<RealVector>()` records each improvement and the evaluation count. Read the curve with `run.Result(bestSoFar)`. Here the last improvement came after 97,113 evaluations.
+`Analyzer.BestSoFar<RealVector>()` records each improvement and the evaluation count. Read the curve with `run.Result(bestSoFar)`. Here the last improvement came after 95,322 evaluations.
 
 Compare runs at equal evaluation counts. The curve covers every evaluated candidate, also those that an algorithm discards.
 

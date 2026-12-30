@@ -43,8 +43,8 @@ public sealed class GettingStartedDocumentationSpecs
 
         // The page quotes this output.
         PrintedOutput.Lines().ShouldBe([
-            "Best objective: 0.00000013",
-            "Candidate: 0.000020, 0.000010, 0.000000, -0.000013"
+            "Best objective: 0.00000010",
+            "Candidate: 0.000000, 0.000005, -0.000019, 0.000013"
         ]);
     }
 
@@ -85,11 +85,11 @@ public sealed class GettingStartedDocumentationSpecs
 
         // The page quotes this output.
         PrintedOutput.Lines().ShouldBe([
-            "Generation 100: 0.00049811",
-            "Generation 200: 0.00002272",
-            "Generation 300: 0.00000262",
-            "Generation 400: 0.00000050",
-            "Generation 500: 0.00000013"
+            "Generation 100: 0.00256824",
+            "Generation 200: 0.00002697",
+            "Generation 300: 0.00000227",
+            "Generation 400: 0.00000026",
+            "Generation 500: 0.00000010"
         ]);
     }
 
@@ -137,11 +137,11 @@ public sealed class GettingStartedDocumentationSpecs
 
         // The page quotes this output.
         PrintedOutput.Lines().ShouldBe([
-            "Improvements: 76",
-            "Best within   1000 evaluations: 6.30305031",
-            "Best within  10000 evaluations: 0.00383421",
-            "Best within  50000 evaluations: 0.00001091",
-            "Best reached at 97113 evaluations: 0.00000013"
+            "Improvements: 114",
+            "Best within   1000 evaluations: 5.70824432",
+            "Best within  10000 evaluations: 0.02144670",
+            "Best within  50000 evaluations: 0.00002697",
+            "Best reached at 95322 evaluations: 0.00000010"
         ]);
 
         foreach (var budget in new[] { 1_000, 10_000, 50_000 })
@@ -185,7 +185,7 @@ public sealed class GettingStartedDocumentationSpecs
         }
 
         // The page prints the best objective of every hundredth generation.
-        double[] printed = [0.00049811, 0.00002272, 0.00000262, 0.00000050, 0.00000013];
+        double[] printed = [0.00256824, 0.00002697, 0.00000227, 0.00000026, 0.00000010];
         for (var i = 0; i < printed.Length; i++)
             Math.Round(best[(i + 1) * 100 - 1], 8).ShouldBe(printed[i]);
 

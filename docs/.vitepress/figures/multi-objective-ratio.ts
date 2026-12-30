@@ -12,7 +12,7 @@ export default {
             radius: 3.6,
         },
     ],
-    label: "Height over radius along the front, close to two through the middle.",
+    label: "Height over radius along the front, rising from 1.5 to 2.2 and closest to two between 340 and 1,020 units of material.",
     xTitle: "material",
     yTitle: "h / r",
     xTicks: [0, 500, 1000, 1500, 2000, 2500, 3000],

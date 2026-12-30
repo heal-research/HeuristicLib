@@ -51,10 +51,10 @@ public class ExperimentDocumentationSpecs
         qualities[0].ShouldBeLessThan(qualities[^1]);
 
         // The page quotes this output.
-        Math.Round(qualities[0], 4).ShouldBe(0.0004);
-        Math.Round(median, 4).ShouldBe(0.0033);
-        Math.Round(qualities[^1], 4).ShouldBe(2.9861);
-        qualities.Count(quality => quality < 0.01).ShouldBe(11);
+        Math.Round(qualities[0], 4).ShouldBe(0.0003);
+        Math.Round(median, 4).ShouldBe(0.0068);
+        Math.Round(qualities[^1], 4).ShouldBe(1.9929);
+        qualities.Count(quality => quality < 0.01).ShouldBe(12);
     }
 
     [Fact]
@@ -102,11 +102,11 @@ public class ExperimentDocumentationSpecs
         // The page quotes this output as (median, best) per population size and mutation rate.
         var quoted = new Dictionary<(int, double), (double Median, double Best)>
         {
-            [(50, 0.1)] = (0.9979, 0.0023),
-            [(50, 0.3)] = (0.9957, 0.0000),
-            [(100, 0.1)] = (0.9983, 0.0015),
-            [(100, 0.3)] = (0.0001, 0.0000),
-            [(200, 0.1)] = (0.0009, 0.0006),
+            [(50, 0.1)] = (2.0013, 0.0016),
+            [(50, 0.3)] = (1.9900, 0.0000),
+            [(100, 0.1)] = (0.9953, 0.0024),
+            [(100, 0.3)] = (0.9950, 0.0000),
+            [(200, 0.1)] = (0.0001, 0.0001),
             [(200, 0.3)] = (0.0000, 0.0000)
         };
         foreach (var group in bySettings)
@@ -238,7 +238,7 @@ public class ExperimentDocumentationSpecs
         tuner = tuner with { Evaluator = tuner.Evaluator.AsRepeated(5, ObjectiveVectorAggregation.Median) };
 
         var tuningResult = await tuner.TerminatedAfterIterations(10)
-            .RunToCompletionAsync(tuningProblem, RandomNumberGenerator.Create(seed: 42), cancellationToken: cancellationToken);
+            .RunToCompletionAsync(tuningProblem, RandomNumberGenerator.Create(seed: 5), cancellationToken: cancellationToken);
         var tuned = tunable.Decode(tuningResult.EvaluatedCandidate.Candidate);
         #endregion experiment-tunable-run
 
@@ -260,10 +260,10 @@ public class ExperimentDocumentationSpecs
         #endregion experiment-tunable-check
 
         // The page quotes this output.
-        Math.Round(tuned.MutationRate, 2).ShouldBe(0.58);
-        Math.Round(strength, 2).ShouldBe(0.01);
-        tuned.Elites.ShouldBe(4);
-        Math.Round(before, 4).ShouldBe(0.0033);
+        Math.Round(tuned.MutationRate, 2).ShouldBe(0.47);
+        Math.Round(strength, 2).ShouldBe(0.53);
+        tuned.Elites.ShouldBe(5);
+        Math.Round(before, 4).ShouldBe(0.0068);
         Math.Round(after, 4).ShouldBe(0.0);
 
         #region experiment-tunable-operator

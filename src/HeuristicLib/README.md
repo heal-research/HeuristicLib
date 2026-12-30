@@ -46,7 +46,7 @@ Console.WriteLine($"Best objective: {best.ObjectiveVector[0]:F8}");
 Console.WriteLine($"Candidate: {string.Join(", ", best.Candidate.Select(x => x.ToString("F6")))}");
 ```
 
-With seed `1`, the best objective is `0.00000013`. The known minimum is zero. [Stream the generations and record improvements](https://heuristiclib.github.io/guide/getting-started.html#watch-the-search-progress) to see how the search got there.
+With seed `1`, the best objective is `0.00000010`. The known minimum is zero. [Stream the generations and record improvements](https://heuristiclib.github.io/guide/getting-started.html#watch-the-search-progress) to see how the search got there.
 
 ## Explore a run
 

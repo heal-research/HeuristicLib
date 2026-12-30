@@ -143,13 +143,12 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
     private static RealVector MutateValidated(RealVector candidate, IRandomNumberGenerator random, RealVector minimum, RealVector maximum,
         int iteration, int maximumIterations, double iterationDependency, CountOrFraction positions)
     {
-        var selectedPositions = random.NextPositions(positions, candidate.Count);
         if (candidate.Count == 0 || iteration >= maximumIterations)
             return candidate;
 
         var exponent = Math.Pow(1.0 - (double)iteration / maximumIterations, double.IsNaN(iterationDependency) ? 0 : iterationDependency);
         double[] result = [.. candidate];
-        foreach (var index in selectedPositions)
+        foreach (var index in random.NextPositions(positions, candidate.Count))
         {
             var fraction = 1 - Math.Pow(random.NextDouble(), exponent);
             var bounds = random.NextBool() ? maximum : minimum;

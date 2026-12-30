@@ -17,16 +17,16 @@ Population based algorithms yield `PopulationState<TCandidate>`. Its population 
 For the four-dimensional Rastrigin problem of the [first optimizer](/guide/getting-started), this prints:
 
 ```
-Generation 10: 3.1857
-Generation 20: 3.1857
-Generation 30: 3.1857
-Generation 40: 2.2827
-Generation 50: 1.4610
+Generation 10: 2.6707
+Generation 20: 2.0236
+Generation 30: 2.0074
+Generation 40: 2.0026
+Generation 50: 1.9944
 ```
 
 The counter in this example belongs to the consumer. The state contains search data while the stream position tells you how many states have been observed.
 
-The best score stays at `3.1857` in the reports of generations 10 through 30. That alone cannot tell you whether the population has stopped changing. Compare the median or count distinct candidates with an [analyzer](/guide/execution/observability-and-analysis).
+The best score barely changes from generation 20 on. That alone cannot tell you whether the population has stopped changing. Compare the median or count distinct candidates with an [analyzer](/guide/execution/observability-and-analysis).
 
 Some algorithms keep their population in a state of their own, such as the layers of `AlpsState<T>` or the islands of `IslandState<T>`. Such a state implements `IPopulationState<TCandidate>`, which gives all its candidates as one population. Population traces such as `TracePopulationQuality` and terminators such as `TargetTerminator` and `StagnationTerminator` read that interface, so they work with every state that has a population.
 

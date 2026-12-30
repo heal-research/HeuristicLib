@@ -73,7 +73,7 @@ var cancellationToken = CancellationToken.None;
 
 </ExampleFile>
 
-In the [documented run](/guide/execution/experiments#repeat-a-configuration), 11 of 20 trials finish below 0.01. Reporting that frequency tells a reader how often the search reaches the target.
+In the [documented run](/guide/execution/experiments#repeat-a-configuration), 12 of 20 trials finish below 0.01. Reporting that frequency tells a reader how often the search reaches the target.
 
 ## Compare settings
 

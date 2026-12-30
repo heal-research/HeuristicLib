@@ -55,14 +55,14 @@ Nondominated: 100 of 100
 
  material    volume   radius   height    h/r
      69.2      43.6     2.10     3.14   1.50
-    398.1     609.8     4.63     9.05   1.95
-    723.6    1494.3     6.23    12.24   1.96
-   1073.8    2700.7     7.43    15.58   2.10
-   1337.8    3754.5     8.26    17.52   2.12
-   1610.7    4959.1     9.04    19.34   2.14
-   1868.7    6196.4     9.71    20.91   2.15
-   2117.8    7474.5    10.32    22.35   2.17
-   2359.4    8788.0    10.86    23.70   2.18
+    431.1     687.1     4.81     9.45   1.96
+    713.9    1464.3     6.11    12.50   2.05
+    994.6    2407.6     7.16    14.96   2.09
+   1336.9    3750.7     8.25    17.54   2.13
+   1608.7    4950.0     9.02    19.35   2.14
+   1948.5    6597.9     9.92    21.33   2.15
+   2161.7    7710.0    10.45    22.46   2.15
+   2368.1    8836.8    10.88    23.74   2.18
 ```
 
 Every row is a valid answer. The table shows nine of the 100.
@@ -79,7 +79,7 @@ Height over radius for every design on the front. For a fixed volume the least m
 
 </ScatterChart>
 
-For a fixed volume, the cylinder with the least material has a height of twice its radius. The code does not state this, and the search finds it. Through the middle of the front, `h/r` stays within a tenth of `2`. The ends drift because extreme designs have fewer neighbors to cross with and converge more slowly.
+For a fixed volume, the cylinder with the least material has a height of twice its radius. The code does not state this, and the search finds it. Between about 340 and 1,020 units of material, `h/r` stays within a tenth of `2`. Toward the ends it drifts from `1.5` to `2.2`, because extreme designs have fewer neighbors to cross with and converge more slowly.
 
 Check a front against such a property when you can derive one. A front that violates it has not converged, however smooth it looks.
 
@@ -92,7 +92,7 @@ The front is the input to a decision. A requirement from the domain usually pick
 </ExampleFile>
 
 ```
-Cheapest design holding at least 2000: radius 6.74, height 14.00, material 879.0
+Cheapest design holding at least 2000: radius 6.75, height 14.06, material 883.1
 ```
 
 <ScatterChart v-bind="front">
@@ -129,10 +129,10 @@ The reference point must be worse than every relevant design on both objectives.
 For seed `5` it prints:
 
 ```
-Hypervolume within   1000 evaluations: 14087931
-Hypervolume within   5000 evaluations: 14112925
-Hypervolume within  20000 evaluations: 14116001
-Archived nondominated designs: 10440
+Hypervolume within   1000 evaluations: 14083000
+Hypervolume within   5000 evaluations: 14112036
+Hypervolume within  20000 evaluations: 14115801
+Archived nondominated designs: 10157
 ```
 
 The counting substitution is listed last, so it counts each evaluation before the trace reads the clock. A hypervolume that stops growing early is the multiobjective counterpart of a flat best-so-far curve. Compare configurations by their hypervolume at a common evaluation budget, with the same reference point, over several seeds.
