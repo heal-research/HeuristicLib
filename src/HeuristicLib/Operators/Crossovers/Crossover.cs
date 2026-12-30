@@ -1,7 +1,7 @@
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
 /// <summary>Identifies combining parent groups into offspring when declaring an operator slot.</summary>
 public sealed class Crossover : IItemOperation<Crossover>

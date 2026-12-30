@@ -1,8 +1,7 @@
-using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
 /// <summary>Identifies transforming a search state using its previous state when declaring an operator slot.</summary>
 /// <remarks>

@@ -1,6 +1,5 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.Algorithms;
 
@@ -81,7 +80,7 @@ public sealed class AlgorithmOracleTests
                 ? AlgorithmTrial.Genetic(problem.SearchSpace) with { PopulationSize = 16, MaximumGenerations = 100 }
                 : AlgorithmTrial.Strategy(problem.SearchSpace, strategy)
                     with
-                { PopulationSize = 16, NumberOfChildren = 24, MaximumGenerations = 100 };
+                { PopulationSize = 16, NumberOfOffspring = 24, MaximumGenerations = 100 };
             best = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken)
                 .Population.EvaluatedCandidates.Min(member => member.ObjectiveVector[0]);
         }

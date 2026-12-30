@@ -1,12 +1,16 @@
-# Operators by encoding
+# Operators by representation
 
 The operators of the core package, grouped by the candidate they work on. [Operators](/guide/fundamentals/operators) explains the roles, and [Operator composition](/guide/fundamentals/operator-composition) covers the operators that combine others.
 
-An operator for one encoding is in the namespace of that encoding, such as `HEAL.HeuristicLib.Encodings.Permutations`. The operators for [any candidate](#any-candidate) are in `HEAL.HeuristicLib.Operators`. The one exception is `NumericParameterFittingRefiner` in `HEAL.HeuristicLib.Problems.MachineLearning`.
+An operator for one representation is in the namespace of that representation, such as `HEAL.HeuristicLib.Permutations`. Operators for expression trees are in `HEAL.HeuristicLib.SymbolicRegression`. The operators for [any candidate](#any-candidate) are in `HEAL.HeuristicLib`, except these:
+
+- Selectors and replacers of evolutionary search are in `HEAL.HeuristicLib.Evolutionary`.
+- Operators that combine or wrap other operators are in `HEAL.HeuristicLib.Composition`, apart from the [terminators](#terminators) and the operators that count or time calls.
+- `DecodingEvaluator` is in `HEAL.HeuristicLib.Decoding`.
 
 Operators with a `Positions` setting change a subset of positions. An integer is an exact count of positions, a fraction is a per-position probability, and `1.0` means all positions. [Operators](/guide/fundamentals/operators#choose-the-positions-an-operator-changes) explains the setting.
 
-<PageLookup label="Find an operator by name, role or encoding" example="Try permutation mutator" />
+<PageLookup label="Find an operator by name, role or representation" example="Try permutation mutator" />
 
 ## Real vectors
 
@@ -34,7 +38,7 @@ Candidate `RealVector`, search space `BoundedRealVectorSearchSpace`.
 
 ## Integer vectors
 
-Candidate `IntegerVector`, search space `IntegerVectorSearchSpace`. The rounded operators compute a real value and round it into the bounds.
+Candidate `IntegerVector`, search space `IntegerVectorSearchSpace`. The rounded operators compute a real value, round it to the nearest integer and keep it within the bounds. A value halfway between two integers rounds to the even one.
 
 | Operator                            | Role      | Does                                                             | Source                             |
 | ----------------------------------- | --------- | ---------------------------------------------------------------- | ---------------------------------- |
@@ -114,7 +118,7 @@ These operators work for every candidate type.
 
 | Operator                           | Does                                                                                 | Source                                                   |
 | ---------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| `TournamentSelector`               | Picks the best of `TournamentSize` random candidates                                 | Goldberg and Deb (1991)                                  |
+| `TournamentSelector`               | Picks the best of `TournamentSize` random candidates, a count or a share             | Goldberg and Deb (1991)                                  |
 | `ProportionalSelector`             | Picks in proportion to quality                                                       | Goldberg and Deb (1991)                                  |
 | `LinearRankSelector`               | Picks in proportion to rank                                                          | Baker (1985)                                             |
 | `GeneralizedRankSelector`          | Picks by rank with a configurable `Pressure`                                         | Tate and Smith (1995); Misevičius and Rubliauskas (2009) |
@@ -122,7 +126,7 @@ These operators work for every candidate type.
 | `BestSelector`                     | Picks the best candidates                                                            |                                                          |
 | `WorstSelector`                    | Picks the worst candidates                                                           |                                                          |
 | `ParetoCrowdingTournamentSelector` | Tournament by Pareto rank, then crowding distance                                    | Deb et al. (2002)                                        |
-| `EliteSelector`                    | Takes the best `Elites`, then asks another selector for the rest                     |                                                          |
+| `EliteSelector`                    | Takes the best `Elites`, a count or a share, then asks another selector for the rest |                                                          |
 | `DistinctParentPairsSelector`      | Asks another selector again when both parents of a pair have equal objective vectors | Gustafson et al. (2005)                                  |
 | `OrderedParentPairsSelector`       | Puts the better candidate of each parent pair first                                  |                                                          |
 | `GenderSpecificSelector`           | Pairs one candidate from each of two selectors                                       | Wagner and Affenzeller (2005)                            |
@@ -130,12 +134,12 @@ These operators work for every candidate type.
 
 ### Replacers
 
-| Operator                 | Does                                                    | Source            |
-| ------------------------ | ------------------------------------------------------- | ----------------- |
-| `ElitismReplacer`        | Keeps the best `Elites` of the previous population      | De Jong (1975)    |
-| `PlusSelectionReplacer`  | Keeps the best of parents and offspring together        | Schwefel (1981)   |
-| `CommaSelectionReplacer` | Keeps the best offspring only                           | Schwefel (1981)   |
-| `ParetoCrowdingReplacer` | Keeps candidates by Pareto rank, then crowding distance | Deb et al. (2002) |
+| Operator                 | Does                                                                          | Source            |
+| ------------------------ | ----------------------------------------------------------------------------- | ----------------- |
+| `ElitismReplacer`        | Keeps the best of the offspring and the previous `Elites`, a count or a share | De Jong (1975)    |
+| `PlusSelectionReplacer`  | Keeps the best of parents and offspring together                              | Schwefel (1981)   |
+| `CommaSelectionReplacer` | Keeps the best offspring only                                                 | Schwefel (1981)   |
+| `ParetoCrowdingReplacer` | Keeps candidates by Pareto rank, then crowding distance                       | Deb et al. (2002) |
 
 ### Evaluators and refiners
 
@@ -143,10 +147,11 @@ These operators work for every candidate type.
 | ---------------------------- | --------- | ------------------------------------------------------------------ |
 | `ProblemEvaluator`           | Evaluator | Evaluates through the problem                                      |
 | `CachingEvaluator`           | Evaluator | Reuses results for equal keys                                      |
-| `LimitEvaluator`             | Evaluator | Returns a fallback objective after `MaxEvaluations`                |
+| `LimitEvaluator`             | Evaluator | Returns a fallback objective after `MaximumEvaluations`            |
 | `RepeatingEvaluator`         | Evaluator | Evaluates repeatedly and aggregates the results                    |
 | `RelativeQualityEvaluator`   | Evaluator | Normalizes against a best-known objective vector                   |
 | `RefinementEvaluator`        | Evaluator | Evaluates refined copies and discards them                         |
+| `DecodingEvaluator`          | Evaluator | Decodes genotypes and evaluates the decoded candidates             |
 | `NoChangeRefiner`            | Refiner   | Returns the candidates unchanged                                   |
 | `IteratedRefiner`            | Refiner   | Applies a refiner to its own output                                |
 | `ImprovementCheckingRefiner` | Refiner   | Keeps a refinement only if a criterion counts it as an improvement |

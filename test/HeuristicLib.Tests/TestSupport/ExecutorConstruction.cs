@@ -1,5 +1,4 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.RealVectors;
 
 namespace HEAL.HeuristicLib.Tests.TestSupport;
 

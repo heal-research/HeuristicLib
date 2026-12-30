@@ -1,9 +1,6 @@
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Analysis;
 
-namespace HEAL.HeuristicLib.Analysis;
+namespace HEAL.HeuristicLib;
 
 /// <summary>
 /// Accumulates a Pareto front across calls and reports its hypervolume.

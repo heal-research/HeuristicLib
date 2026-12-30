@@ -1,6 +1,4 @@
-using HEAL.HeuristicLib.Numerics;
-
-namespace HEAL.HeuristicLib.Random;
+namespace HEAL.HeuristicLib;
 
 public static class RandomExtensions
 {

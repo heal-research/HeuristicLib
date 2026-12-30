@@ -1,10 +1,6 @@
 using System.Collections.Concurrent;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
-using HEAL.HeuristicLib.Operators.Creators;
+using HEAL.HeuristicLib.Permutations;
 using HEAL.HeuristicLib.PythonInterop;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Tests.PythonInterop;
 

@@ -1,9 +1,5 @@
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Operators.Evaluators;
-using HEAL.HeuristicLib.Operators.Refiners;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Analysis;

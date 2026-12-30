@@ -1,19 +1,13 @@
-using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Analysis.GenealogyAnalysis;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.MachineLearning;
-using HEAL.HeuristicLib.Problems.TravelingSalesman;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
-using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+using HEAL.HeuristicLib.LocalSearch;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.SymbolicRegression;
+using HEAL.HeuristicLib.TravelingSalesman;
+using UniformDistributedCreator = HEAL.HeuristicLib.RealVectors.UniformDistributedCreator;
 
 namespace HEAL.HeuristicLib.PythonInterop;
 
@@ -67,7 +61,7 @@ public class PythonGenealogyAnalysis
             Creator = parameters.Creator ?? new ProbabilisticTreeCreator(),
             Crossover = parameters.Crossover ?? new SubtreeCrossover { InternalNodeProbability = 0.9 },
             Mutator = parameters.Mutator ??
-                new ChoosePerItem<Mutation, ExpressionTree>([.. SymbolicExpressionMutators.Default])
+                new ChoosePerItemOperator<Mutation, ExpressionTree>([.. SymbolicExpressionMutators.Default])
         };
         var actionCallback = callback is null ? null : new Action<PopulationState<ExpressionTree>>(callback);
         var parameterFitting = new NumericParameterFittingRefiner
@@ -181,7 +175,7 @@ public class PythonGenealogyAnalysis
                     selector: parameters.Selector,
                     refiner: refiner,
                     populationSize: parameters.PopulationSize,
-                    numberOfChildren: parameters.NoChildren,
+                    numberOfOffspring: parameters.NoChildren,
                     strategy: parameters.Strategy);
                 return RunPopulation(es, es.Evaluator, es.Crossover, es.Mutator);
             case "nsga2":

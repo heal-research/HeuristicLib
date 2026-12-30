@@ -16,7 +16,7 @@ First check the [built-in compositions](/guide/fundamentals/operator-composition
 
 ### Decide what an empty list means
 
-`MultiOperator` accepts an empty `ChildOperators`, and your hook reads it from that property like any other. Decide what no children mean. `ChoosePerItem` and `ChoosePerInvocation` reject an empty collection in `Validate`, together with weights that are neither empty nor one per child, through `context.RequireWeightedChoice(ChildOperators, ChildOperatorsParameter, Weights, WeightsParameter)`. A weighted choice of your own can make the same check. `AnyTerminator` and `AllTerminator` return a fixed result.
+`MultiOperator` accepts an empty `ChildOperators`, and your hook reads it from that property like any other. Decide what no children mean. `ChoosePerItemOperator` and `ChoosePerInvocationOperator` reject an empty collection in `Validate`, together with weights that are neither empty nor one per child, through `context.RequireWeightedChoice(ChildOperators, ChildOperatorsParameter, Weights, WeightsParameter)`. A weighted choice of your own can make the same check. `AnyTerminator` and `AllTerminator` return a fixed result.
 
 ### Bind the children and split randomness
 
@@ -30,34 +30,26 @@ A generic wrapper of your own returns `TOperation.Wrap<TCandidate, TSearchState,
 
 Derive from `Operator<TOperation, TCandidate>` when a composition coordinates different operations or declares children with specific domain responsibilities. `TransformedCreator` and `TransformedCrossover` follow this path because each coordinates both a source operator and a mutator.
 
-A composition deriving from `Operator<TOperation, TCandidate>` declares its own children, because pre-run validation and substitution reach a child only through its declaration. `EliteSelector` declares the selector that fills the remaining places as a parameter and adds it to `GetParameters`. This configuration excerpt omits the executor body:
+A composition deriving from `Operator<TOperation, TCandidate>` declares its own children, because pre-run validation and substitution reach a child only through its declaration. `EliteSelector` declares the selector that fills the remaining places and the number of elites. [`[Parameter]`](/extend/declaring-parameters) generates both declarations. This configuration excerpt omits the executor body:
 
 ```csharp
-public record EliteSelector<TCandidate> : Operator<Selection, TCandidate>
+public partial record EliteSelector<TCandidate> : Operator<Selection, TCandidate>
 {
     public EliteSelector(IOperator<Selection, TCandidate> selectorForRemaining)
     {
         SelectorForRemaining = selectorForRemaining;
     }
 
+    [Parameter]
     public IOperator<Selection, TCandidate> SelectorForRemaining { get; init; }
 
-    public int Elites { get; init; } = 1;
-
-    public static Parameter<EliteSelector<TCandidate>, IOperator<Selection, TCandidate>> SelectorForRemainingParameter { get; } =
-        new(nameof(SelectorForRemaining), static selector => selector.SelectorForRemaining, static (selector, value) => selector with { SelectorForRemaining = value });
-
-    public static Parameter<EliteSelector<TCandidate>, int> ElitesParameter { get; } =
-        new(nameof(Elites), static selector => selector.Elites, static (selector, value) => selector with { Elites = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [SelectorForRemainingParameter, ElitesParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+    [Parameter]
+    public CountOrFraction Elites { get; init; } = 1;
 
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);
-        if (Elites > 0)
+        if (Elites.ToCount(referenceCount: 1) > 0)
             context.RequireTotalOrder(ElitesParameter);
     }
 
@@ -68,9 +60,14 @@ public record EliteSelector<TCandidate> : Operator<Selection, TCandidate>
         return new Executor(selectorForRemaining, Elites, scope.Problem);
     }
 
-    // Executor derives from SelectionExecutor<TCandidate> and reads the bound problem's objective when ranking elites.
+    // Executor derives from SelectionExecutor<TCandidate>. For each call, it converts Elites with ToCount(count) and reads
+    // the bound problem's objective to rank the elites.
 }
 ```
+
+The library's own `EliteSelector` has the same members, which the library declares by hand.
+
+A fraction of elites is a share of the requested count, which only the call knows. A positive share is rounded up to at least one elite, so `Validate` can already tell that the selector ranks candidates.
 
 `EliteSelector` takes its elites first and asks `SelectorForRemaining` only for the places that are left, so calling that child `ChildSelector` would hide what it does. Wrapping it and adding a second, better-named property is not the fix. The two properties return the same object and a reader cannot tell which one to use. Declaring the child directly also lets the constructor fix how many children there are. `GenderSpecificSelector` needs exactly one `FemaleSelector` and one `MaleSelector`, which a multi base cannot express.
 

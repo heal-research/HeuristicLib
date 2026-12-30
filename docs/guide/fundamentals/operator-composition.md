@@ -14,15 +14,15 @@ Each composition coordinates child operators. For custom policies, [write a comp
 
 | Composition                          | Coordination semantics                                                                                        | Helpers and examples                                                                                        | Applicability                                                |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Weighted alternatives per item       | Chooses a child independently for each item of a call, invokes grouped child batches and restores input order | `ChoosePerItem`                                                                                             | Creators, crossovers, mutators, evaluators and refiners      |
-| Weighted alternatives per invocation | Chooses one child for the complete operation invocation                                                       | `ChoosePerInvocation`                                                                                       | Every operation-parameterized operator                       |
+| Weighted alternatives per item       | Chooses a child independently for each item of a call, invokes grouped child batches and restores input order | `ChoosePerItemOperator`                                                                                     | Creators, crossovers, mutators, evaluators and refiners      |
+| Weighted alternatives per invocation | Chooses one child for the complete operation invocation                                                       | `ChoosePerInvocationOperator`                                                                               | Every operation-parameterized operator                       |
 | Conditional application              | Chooses between an operation and role specific unchanged behavior                                             | `mutator.AppliedAtRate(...)`, `crossover.AppliedAtRate(...)`, `refiner.AppliedAtRate(...)`                  | Mutators, crossovers and refiners                            |
 | Sequential composition               | Passes each stage result to the next stage in order                                                           | `PipelineMutator`, `PipelineRefiner`, `PipelineInterceptor`                                                 | Mutators, refiners and interceptors                          |
 | Repeated composition                 | Feeds a result back into the same child for a configured number of iterations                                 | `IteratedRefiner`                                                                                           | Refiners                                                     |
 | Objective-aware retention            | Measures a child's result and keeps it only when a criterion counts it as an improvement                      | `ImprovementCheckingRefiner`                                                                                | Refiners                                                     |
 | Transient refinement evaluation      | Refines candidates temporarily, measures the refined copies and discards them                                 | `RefinementEvaluator`                                                                                       | Evaluators composed with a refiner                           |
 | Unconditional postprocessing         | Invokes a source operation and always transforms its complete result                                          | `TransformedCreator`, `TransformedCrossover`                                                                | Creators and crossovers with a mutator transformation        |
-| Logical composition                  | Combines child conditions with short circuit Boolean logic                                                    | `AnyTerminator`, `AllTerminator`                                                                            | Terminators                                                  |
+| Logical composition                  | Combines child conditions with Boolean logic                                                                  | `AnyTerminator`, `AllTerminator`                                                                            | Terminators                                                  |
 | Fallback composition                 | Handles part of a request directly and delegates the remainder                                                | `PredefinedCandidatesCreator`                                                                               | Creators                                                     |
 | Specialized coordination             | Applies a policy whose meaning depends on one operator contract                                               | Caching, repetition and evaluation limits, elite inclusion, mate restrictions and gender specific selection | Evaluators and selectors                                     |
 | Operator work budgets                | Stops an algorithm when the counted or timed work of selected operators reaches a limit                       | `LimitedToInvocations`, `LimitedToCandidates`, `LimitedToCount`, `LimitedToDuration`                        | Algorithms                                                   |
@@ -50,13 +50,13 @@ Should every item choose independently, or should the whole batch follow one pol
 
 <ChoiceGranularity>
 
-One mutation call of six candidates with two children, A and B. `ChoosePerItem` draws for each candidate and calls each chosen child once. `ChoosePerInvocation` draws once for the call.
+One mutation call of six candidates with two children, A and B. `ChoosePerItemOperator` draws for each candidate and calls each chosen child once. `ChoosePerInvocationOperator` draws once for the call.
 
 </ChoiceGranularity>
 
-**Per item.** `ChoosePerItem` groups items by child, calls each selected child once and restores input order. Each item must yield one result. Items are requested candidates, crossover parent groups or individual inputs to mutation, evaluation or refinement.
+**Per item.** `ChoosePerItemOperator` groups items by child, calls each selected child once and restores input order. Each item must yield one result. Items are requested candidates, crossover parent groups or individual inputs to mutation, evaluation or refinement.
 
-**Per invocation.** `ChoosePerInvocation` passes the entire input and generator to one child. This works for any operation, including selectors and custom operators.
+**Per invocation.** `ChoosePerInvocationOperator` passes the entire input and generator to one child. This works for any operation, including selectors and custom operators.
 
 ### Set the weights
 
@@ -72,19 +72,19 @@ Both forms reject an empty child collection. Supply one weight per child or omit
 :::
 
 ```csharp
-var creator = ChoosePerItem.Create(
+var creator = ChoosePerItemOperator.Create(
     [uniformCreator, normalCreator],
     [0.75, 0.25]);
 
-var mutator = ChoosePerItem.Create(
+var mutator = ChoosePerItemOperator.Create(
     [smallMutation, largeMutation],
     [0.8, 0.2]);
 
-var selector = ChoosePerInvocation.Create(
+var selector = ChoosePerInvocationOperator.Create(
     [tournamentSelector, proportionalSelector],
     [0.6, 0.4]);
 
-var evaluator = ChoosePerInvocation.Create(
+var evaluator = ChoosePerInvocationOperator.Create(
     [exactEvaluator, surrogateEvaluator],
     [0.1, 0.9]);
 ```
@@ -181,7 +181,7 @@ The first three use the problem’s total order or [dominance](./objectives#with
 parameterFitting.CheckedForImprovement(ImprovementChecking.MinimumImprovement(0.01))
 ```
 
-Set a positive margin to filter out noise. The threshold follows each objective’s direction. Zero allows ties and negative values allow bounded worsening.
+Set a positive margin to filter out noise. The threshold follows each objective’s direction. Zero allows ties and negative values allow bounded worsening. A step from an infinite value to a better finite one satisfies `MinimumRelativeImprovement` at any fraction. `NaN` never counts as an improvement under a margin.
 
 Implement `IImprovementCriterion` for a custom rule. Here only the first objective must improve by a margin, while selection still ranks the full vector.
 
@@ -194,6 +194,8 @@ Pass it to `CheckedForImprovement` like a built-in criterion. A criterion is a p
 <<< ../../../test/HeuristicLib.Tests.Docs/Extending/ImprovementCriterionDocumentationSpecs.cs#improvement-criterion-usage{csharp}
 
 Apply the margin in the objective's direction, as the built-in criteria do, so that a positive margin always means "better by at least this much".
+
+A criterion is a configuration. [Declare its settings](/extend/declaring-parameters) to change them by path, as `Criterion.Delta` does for a built-in margin, and [give it an identifier](/extend/configuration) to save it in documents. The aggregator of a `RepeatingEvaluator` and the key selector of a `CachingEvaluator` work the same way.
 
 Nesting decides where acceptance happens, and the two orders run different searches:
 
@@ -221,6 +223,8 @@ Four distinct inputs generate **12 requests** (four before refinement, four afte
 To isolate refinement costs, give the check its own evaluator and count only that instance.
 
 All callers of the same `LimitEvaluator` executor draw from one allowance. Concurrent calls may exceed it because checking and incrementing are separate steps.
+
+Candidates beyond the limit receive the worst value of every objective. A weighted sum ranks these values best when all of its nonzero weights are negative. Set `FallbackObjectiveVector` in that case.
 
 ```csharp
 problemEvaluator.Cached(keySelector).LimitEvaluations(100_000) // cache hits consume budget
@@ -281,7 +285,7 @@ var all = AllTerminator.Create(iterationTerminator, targetTerminator);
 var fluentAll = iterationTerminator.And(targetTerminator);
 ```
 
-Terminator checks may update execution data. Each composition invokes its child terminators according to ordinary `Any` and `All` short circuit behavior. Child order can therefore matter when terminators have effectful checks.
+Terminator checks may update execution data, such as the best quality seen so far. `AllTerminator` therefore checks every child on each state, even after one of them declines to stop. `AnyTerminator` checks its children in order and ends at the first one that stops.
 
 For an empty child collection, `AnyTerminator` returns false and `AllTerminator` returns true.
 
@@ -305,6 +309,7 @@ var fluentPredefinedCreator = fallbackCreator.SeededWith(predefinedCandidates);
 
 var eliteSelector = EliteSelector.Create(selector, elites: 2);
 var fluentEliteSelector = selector.CombinedWithElites(elites: 2);
+var fivePercentElites = selector.CombinedWithElites(elites: 0.05);
 
 var pairedSelector = GenderSpecificSelector.Create(femaleSelector, maleSelector);
 var fluentPairedSelector = femaleSelector.PairWith(maleSelector);
@@ -319,7 +324,7 @@ var fluentObjectiveSelector = selector.OnObjective(1);
 Each of these follows its own rule for the candidates it returns:
 
 - `PredefinedCandidatesCreator` returns its configured candidates in order across successive calls and asks the fallback creator only for the remaining places. Each executor returns each predefined candidate at most once.
-- `EliteSelector` takes up to `elites` best candidates and asks its selector only for the remaining count. When the elites fill the request, the selector is not called and consumes no random draws.
+- `EliteSelector` takes up to `elites` best candidates and asks its selector only for the remaining count. A fraction is a share of the requested count, not of the population, and is rounded up. When the elites fill the request, the selector is not called and consumes no random draws.
 - `GenderSpecificSelector` returns female 0, male 0, female 1, male 1 and so on. For an odd requested count, the female selector supplies the last candidate.
 - For requests of complete parent pairs, `DistinctParentPairsSelector` asks its child selector up to `maximumAttempts` times. It keeps pairs whose objective vectors differ and fills any remaining places with equal-vector pairs from the last attempt. A limit of zero or less asks once, like one.
 - `ObjectiveProjectingSelector` runs its selector on one objective of the problem, in that objective's direction, and returns the selected candidates with their complete objective vectors. A selector that needs a single objective, such as `ProportionalSelector`, then serves a problem with several objectives. Validation rejects an index of an objective the problem does not have. Its selector must not be written for a specific search space or problem type, because it runs on a single-objective view of the problem. The selector must return the population members it receives: a member it builds itself is rejected when it is selected.
@@ -372,7 +377,7 @@ var constructed = new OperatorCountBudgetAlgorithm<RealVector, PopulationState<R
 
 ## Observation and inspection boundaries
 
-Source counters, durations, analyzers and `Observing`, placed with `Substitute`, add `Counted`, `Timed` or `Observed` wrappers around the configurations they select.
+Source counters, durations, analyzers and `Observing`, placed with `Substitute`, add `CountedOperator`, `TimedOperator` or `ObservedOperator` wrappers around the configurations they select.
 
 Measure `TransformedCrossover` to include mutation or its child crossover to exclude it. Name a child with `mutator.Named("exploration")` for easy selection.
 

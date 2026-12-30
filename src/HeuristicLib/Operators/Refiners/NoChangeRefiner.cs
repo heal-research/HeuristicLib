@@ -1,10 +1,10 @@
-using HEAL.HeuristicLib.Operators.Refiners;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
+/// <summary>Returns every candidate unchanged.</summary>
+[Configuration("NoChangeRefiner")]
 public record NoChangeRefiner<TCandidate> : SingleCandidateRefiner<TCandidate>
 {
     public static readonly NoChangeRefiner<TCandidate> Instance = new();

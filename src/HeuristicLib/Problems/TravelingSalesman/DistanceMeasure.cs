@@ -1,4 +1,4 @@
-namespace HEAL.HeuristicLib.Problems.TravelingSalesman;
+namespace HEAL.HeuristicLib.TravelingSalesman;
 
 /// <summary>
 /// How the distance between two cities is computed from their coordinates.

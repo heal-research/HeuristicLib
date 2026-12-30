@@ -1,9 +1,7 @@
 #region varying-objective-imports
-using HEAL.HeuristicLib.Collections;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.RealVectors;
 #endregion varying-objective-imports
 
 namespace HEAL.HeuristicLib.Tests.Docs.Extending;

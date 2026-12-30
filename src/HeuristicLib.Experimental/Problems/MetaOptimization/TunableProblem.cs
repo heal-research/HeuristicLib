@@ -1,11 +1,9 @@
-using HEAL.HeuristicLib.Encodings.Composite;
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.CompositeCandidates;
+using HEAL.HeuristicLib.IntegerVectors;
+using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Problems.MetaOptimization;
+namespace HEAL.HeuristicLib.MetaOptimization;
 
 /// <summary>The problem of finding the values of a <see cref="Tunable{TConfiguration}"/> whose configuration scores best.</summary>
 /// <remarks>A candidate encodes the varied values. <see cref="Tunable{TConfiguration}.Decode"/> returns its configuration.</remarks>

@@ -1,8 +1,7 @@
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Problems.QuadraticAssignment;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.QuadraticAssignment;
 
-namespace HEAL.HeuristicLib.Tests.Problems.QuadraticAssignment;
+namespace HEAL.HeuristicLib.Tests.QuadraticAssignment;
 
 public class QuadraticAssignmentProblemTests
 {

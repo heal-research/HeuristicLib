@@ -1,13 +1,10 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.MachineLearning;
-using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Refiners;
 using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.MachineLearning;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.SymbolicRegression;
 
 namespace HEAL.HeuristicLib.PythonInterop;
 
@@ -103,7 +100,7 @@ public class PythonInterOptEquationScoring(
         {
             Creator = new ProbabilisticTreeCreator(),
             Crossover = new SubtreeCrossover { InternalNodeProbability = 0.9 },
-            Mutator = new ChoosePerItem<Mutation, ExpressionTree>(
+            Mutator = new ChoosePerItemOperator<Mutation, ExpressionTree>(
                 [.. SymbolicExpressionMutators.Default]),
             MutationRate = 0.1,
             Selector = new TournamentSelector<ExpressionTree>(4),

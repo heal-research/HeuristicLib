@@ -1,12 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
 using CsCheck;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 using HEAL.HeuristicLib.Tests.TestSupport;
 
-namespace HEAL.HeuristicLib.Tests.Problems.TestFunctions;
+namespace HEAL.HeuristicLib.Tests.TestFunctions;
 
 [SuppressMessage("Usage", "xUnit1015", Justification = "Concrete fixtures supply Names for inherited MemberData.")]
 public abstract class SingleObjectiveTestFunctionContractTests<TFunction> where TFunction : ITestFunction

@@ -1,4 +1,4 @@
-namespace HEAL.HeuristicLib.Objectives;
+namespace HEAL.HeuristicLib;
 
 public static class MultiObjective
 {

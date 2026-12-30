@@ -1,8 +1,4 @@
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
-
-namespace HEAL.HeuristicLib.Problems;
+namespace HEAL.HeuristicLib;
 
 /// <summary>
 /// What every problem has regardless of what it is searched over.

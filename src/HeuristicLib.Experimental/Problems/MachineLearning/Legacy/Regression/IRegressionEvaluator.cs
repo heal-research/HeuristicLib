@@ -1,6 +1,4 @@
-using HEAL.HeuristicLib.Objectives;
-
-namespace HEAL.HeuristicLib.Problems.MachineLearning.Legacy;
+namespace HEAL.HeuristicLib.MachineLearning.Legacy;
 
 public interface IRegressionEvaluator<in TModel>
 {

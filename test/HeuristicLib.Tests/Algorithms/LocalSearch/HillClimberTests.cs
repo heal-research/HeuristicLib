@@ -1,13 +1,10 @@
 using System.Collections.Concurrent;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Operators.Creators;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.Tests.Algorithms;
 using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
-namespace HEAL.HeuristicLib.Tests.Algorithms.LocalSearch;
+namespace HEAL.HeuristicLib.Tests.LocalSearch;
 
 public class HillClimberTests
 {

@@ -43,17 +43,17 @@ The calling thread does the work, also with `RunToCompletionAsync` and `RunStrea
 
 `Progress<T>` calls back on the user interface thread that created it. [Experiments](./experiments#control-concurrency) run their trials on the thread pool for you.
 
-Do not call the blocking `RunToCompletion` or `Complete` on a user interface thread, and do not read an algorithm's stream there with a synchronous `foreach`. Any algorithm that awaits, such as a `CycleAlgorithm` after a cycle without any state, would wait forever for the thread you block.
+Do not call the blocking `RunToCompletion` or `Complete` on a user interface thread, and do not read an algorithm's stream there with a synchronous `foreach`. An algorithm of your own that awaits something, such as a request to a simulation server, would wait forever for the thread you block.
 
 ## Stopping budgets
 
-Population algorithms stop after `MaximumGenerations` at the latest, 1000 by default. `CMAEvolutionStrategy` can stop earlier and gives its reason in `StopReason`. `OffspringSelectionGeneticAlgorithm` also stops when a generation reaches `MaximumSelectionPressure`. `HillClimber` has no generation limit and ends when a step finds no improvement.
+Population algorithms stop after `MaximumGenerations` at the latest, 1000 by default. `CMAEvolutionStrategy` can stop earlier and gives its reason in `StopReason`. `OffspringSelectionGeneticAlgorithm` also stops when a generation reaches `MaximumSelectionPressure`. `ParticleSwarmOptimization` stops after `MaximumIterations`, also 1000 by default. `HillClimber` has no generation limit and ends when a step finds no improvement. `RandomSearch` stops after `MaximumCandidates` candidates, 100,000 by default.
 
 To stop on something else, wrap the algorithm. `GeneticAlgorithm` and `OffspringSelectionGeneticAlgorithm` also accept a `Terminator` of their own. Set `MaximumGenerations` to `null` to remove the generation limit. The other criteria of the algorithm still apply:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#stopping-budgets{csharp}
 
-The limits are extension methods in `HEAL.HeuristicLib.Algorithms`. `TargetTerminator` and the [other terminators](/reference/operators#terminators) are in `HEAL.HeuristicLib.Operators`.
+The limits are extension methods of the algorithm in `HEAL.HeuristicLib`. The [operator reference](/reference/operators#terminators) lists all terminators.
 
 | Limit                               | How it ends the run                                 |
 | ----------------------------------- | --------------------------------------------------- |
@@ -92,7 +92,7 @@ Streaming a stopped run again returns an empty stream, and `Complete` returns it
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/RunningAlgorithmsDocumentationSpecs.cs#start-from-last-state{csharp}
 
-The new run gets fresh executors and its own random source. What carries over depends on the state. A genetic algorithm starts with the supplied population. [CMA-ES](/guide/fundamentals/algorithms#cma-es) also retains its learned distribution. If you may want to continue a search, pause it instead.
+The new run gets fresh executors and its own random source. What carries over depends on the state. A genetic algorithm starts with the supplied population. [CMA-ES](/guide/fundamentals/algorithms#cma-es) also retains its learned distribution, and a [particle swarm](/guide/algorithms/particle-swarm) its velocities and remembered positions. If you may want to continue a search, pause it instead.
 
 A cancellation token exists only in the running process and cannot be saved. Add the terminator right before the run, as above, to keep it out of a configuration you want to save.
 
@@ -206,7 +206,7 @@ In the [pause and resume recipe](/examples/cookbook#pause-and-resume), leaving t
 
 Successful cleanup sets `Completed`. Exceptions propagate after disposal. `OperationCanceledException` sets `Canceled` only when the run token was canceled. Other errors, including evaluation timeouts, set `Failed`. Neither state can resume. Construction failure also closes the resolution scope tree.
 
-A canceled run stays `Canceled` even if cleaning up its iterator throws. [Experiment runs](/guide/execution/experiments#pause-or-cancel-an-experiment) pause, resume and cancel the same way.
+The run is still `Running` while it cleans up. Once `LifecycleState` is `Completed`, `Canceled` or `Failed`, its results no longer change, so another thread that waits for the end can read them. A canceled run ends as `Canceled` even if cleaning up its iterator throws. [Experiment runs](/guide/execution/experiments#pause-or-cancel-an-experiment) pause, resume and cancel the same way.
 
 ## Next steps
 

@@ -1,17 +1,21 @@
-using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Operators.Terminators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
+/// <summary>Terminates on a state for which every child terminator fires.</summary>
+/// <remarks>
+/// Every child checks every state, also after another child did not fire. A child that counts states, such as
+/// <see cref="AfterIterationsTerminator{TCandidate}"/>, therefore counts all of them, whatever the order of the children.
+/// <see cref="AnyTerminator{TCandidate}"/> stops at the first child that fires instead.
+/// </remarks>
+[Configuration("AllTerminator")]
 public sealed record AllTerminator<TCandidate>
     : MultiOperator<Termination, TCandidate>
 {
-    public AllTerminator(params IReadOnlyList<IOperator<Termination, TCandidate>> childTerminators)
-        : base(childTerminators)
+    public AllTerminator(params IReadOnlyList<IOperator<Termination, TCandidate>> childOperators)
+        : base(childOperators)
     {
     }
 
@@ -26,8 +30,17 @@ public sealed record AllTerminator<TCandidate>
         : TerminationExecutor<TSearchState>
         where TSearchState : class, ISearchState
     {
-        public override bool IsTerminalState(TSearchState state, IRandomNumberGenerator random) =>
-            childTerminators.Index().All(child => child.Item.IsTerminalState(state, random.Fork(child.Index)));
+        public override bool IsTerminalState(TSearchState state, IRandomNumberGenerator random)
+        {
+            var isTerminal = true;
+            foreach (var (index, terminator) in childTerminators.Index())
+            {
+                // This operator does not short-circuit, so every child sees the state.
+                isTerminal &= terminator.IsTerminalState(state, random.Fork(index));
+            }
+
+            return isTerminal;
+        }
     }
 }
 

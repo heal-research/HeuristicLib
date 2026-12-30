@@ -1,6 +1,6 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Problems.TestFunctions;
+namespace HEAL.HeuristicLib.TestFunctions;
 
 /// <summary>
 /// ZDT4, with g = 1 + 10 (n - 1) + sum(x[i]^2 - 10 cos(4 pi x[i])) over x2..xn and h = 1 - sqrt(f1 / g), on

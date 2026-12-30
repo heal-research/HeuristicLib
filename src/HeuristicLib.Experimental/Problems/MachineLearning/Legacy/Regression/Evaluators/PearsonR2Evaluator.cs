@@ -1,7 +1,4 @@
-using HEAL.HeuristicLib.MachineLearning;
-using HEAL.HeuristicLib.Objectives;
-
-namespace HEAL.HeuristicLib.Problems.MachineLearning.Legacy;
+namespace HEAL.HeuristicLib.MachineLearning.Legacy;
 
 public class PearsonR2Evaluator : RegressionEvaluator
 {

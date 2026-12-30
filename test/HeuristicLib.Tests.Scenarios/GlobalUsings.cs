@@ -1,6 +1,10 @@
 global using HEAL.HeuristicLib.Algorithms;
 global using HEAL.HeuristicLib.Analysis;
+global using HEAL.HeuristicLib.CompositeCandidates;
+global using HEAL.HeuristicLib.Composition;
+global using HEAL.HeuristicLib.DynamicProblems;
+global using HEAL.HeuristicLib.Evolutionary;
 global using HEAL.HeuristicLib.Execution;
+global using HEAL.HeuristicLib.LocalSearch;
+global using HEAL.HeuristicLib.MetaOptimization;
 global using HEAL.HeuristicLib.Operators;
-global using HEAL.HeuristicLib.Operators.Crossovers;
-global using HEAL.HeuristicLib.Random;

@@ -1,12 +1,9 @@
 #region custom-wrapper-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.RealVectors;
 #endregion custom-wrapper-imports
 
 namespace HEAL.HeuristicLib.Tests.Docs.Extending;
@@ -144,8 +141,8 @@ public sealed class CustomWrapperDocumentationSpecs
         #endregion custom-wrapper-run
 
         messages.Count.ShouldBe(2);
-        messages[0].ShouldBe("NoChangeMutator`1: call 1, 4 offspring");
-        messages[1].ShouldBe("NoChangeMutator`1: call 2, 4 offspring");
+        messages[0].ShouldBe("NoChangeMutator`1: call 1, 3 offspring");
+        messages[1].ShouldBe("NoChangeMutator`1: call 2, 3 offspring");
     }
 
     [Fact]

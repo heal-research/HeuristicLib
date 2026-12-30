@@ -1,8 +1,7 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Algorithms;
+namespace HEAL.HeuristicLib.Evolutionary;
 
 /// <summary>
 /// The update equations of the (μ/μ_W, λ)-CMA-ES with the default parameters of Hansen (2016), The CMA Evolution

@@ -1,16 +1,13 @@
-using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators.Terminators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
 /// <summary>
 /// Terminates after a configured number of consecutive produced search states without strict objective improvement.
 /// </summary>
+[Configuration("StagnationTerminator")]
 public sealed record StagnationTerminator<TCandidate>
     : Terminator<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, IPopulationState<TCandidate>>
 {

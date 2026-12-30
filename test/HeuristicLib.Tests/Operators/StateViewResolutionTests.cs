@@ -1,8 +1,3 @@
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Operators.Interceptors;
-using HEAL.HeuristicLib.Operators.Terminators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.ExecutionInfrastructure.OperatorFoundation;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 

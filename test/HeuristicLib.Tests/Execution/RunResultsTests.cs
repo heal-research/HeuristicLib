@@ -1,11 +1,7 @@
 using System.Runtime.CompilerServices;
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Operators.Evaluators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
-namespace HEAL.HeuristicLib.Tests.ExecutionInfrastructure;
+namespace HEAL.HeuristicLib.Tests.Execution;
 
 // Covers the run's results: one per configuration, created at the first lookup and kept for the run, and the time the
 // root algorithm has spent executing.

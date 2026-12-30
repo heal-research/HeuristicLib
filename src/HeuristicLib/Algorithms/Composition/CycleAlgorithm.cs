@@ -1,19 +1,23 @@
 using System.Runtime.CompilerServices;
+using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
 
-namespace HEAL.HeuristicLib.Algorithms;
+namespace HEAL.HeuristicLib.Composition;
 
+/// <summary>
+/// Runs its algorithms in order and repeats them, each one continuing from the last state of the one before.
+/// </summary>
 /// <remarks>
 /// Every turn resolves its algorithm in a new child scope, so private executor data such as terminator counts restarts
 /// each turn. Share a configuration through <c>Sharing</c> on the Cycle to keep one executor for it across turns.
 /// </remarks>
+[Configuration("CycleAlgorithm")]
 public record CycleAlgorithm<TCandidate, TSearchState>
     : Algorithm<CycleAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
+    /// <summary>The algorithms of one cycle, in the order they run. At least one is required.</summary>
     public ValueArray<IAlgorithm<TCandidate, TSearchState>> Algorithms { get; init; }
 
     public static ListParameter<CycleAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> AlgorithmsParameter { get; } =
@@ -35,7 +39,9 @@ public record CycleAlgorithm<TCandidate, TSearchState>
     /// <summary>
     /// Gets the cycle limit, or <see langword="null"/> for unlimited cycling. The expected value is positive.
     /// </summary>
-    /// <remarks>A nonpositive limit runs no cycles.</remarks>
+    /// <remarks>
+    /// A nonpositive limit runs no cycles. Without a limit, algorithms that yield no states cycle until the run is canceled.
+    /// </remarks>
     public int? MaximumCycles { get; init; }
 
     public CycleAlgorithm(IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> algorithms)
@@ -78,7 +84,6 @@ public record CycleAlgorithm<TCandidate, TSearchState>
             foreach (var cycleCount in cycleCountGenerator)
             {
                 ct.ThrowIfCancellationRequested();
-                var producedState = false;
                 var cycleRng = random.Fork(cycleCount);
                 foreach (var (algorithm, algorithmIndex) in Algorithms.Select((a, i) => (a, i)))
                 {
@@ -88,15 +93,9 @@ public record CycleAlgorithm<TCandidate, TSearchState>
 
                     await foreach (var newState in algorithmExecutor.RunStreamingAsync(algorithmRng, state, ct))
                     {
-                        producedState = true;
                         state = newState;
                         yield return newState;
                     }
-                }
-
-                if (!producedState)
-                {
-                    await Task.Yield();
                 }
             }
         }
@@ -108,6 +107,10 @@ public static class CycleAlgorithm
     public static CycleAlgorithm<TCandidate, TSearchState> Create<TCandidate, TSearchState>(
         params IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> algorithms)
         where TSearchState : class, ISearchState => new([.. algorithms]);
+
+    public static CycleAlgorithm<TCandidate, TSearchState> Create<TCandidate, TSearchState>(
+        IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> algorithms, int? maximumCycles)
+        where TSearchState : class, ISearchState => new([.. algorithms]) { MaximumCycles = maximumCycles };
 }
 
 public static class CycleAlgorithmExtensions

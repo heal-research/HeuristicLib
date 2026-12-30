@@ -1,23 +1,44 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.Composite;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.CompositeCandidates;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Decoding;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.Experiments;
+using HEAL.HeuristicLib.Permutations;
 using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Problems.TravelingSalesman;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
+using HEAL.HeuristicLib.TravelingSalesman;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Genotypes;
 
 public sealed class DecoderSpecs(ITestOutputHelper output)
 {
-    // A real-vector genetic algorithm solves a traveling salesman problem through random keys. The results hold the keys,
-    // and the decoder gives the tour they represent.
+    // A real-vector genetic algorithm solves a traveling salesman problem through random keys. The decoded problem is an
+    // ordinary real-vector problem. The results hold the keys, and the decoded problem gives the tour they represent.
     [Fact]
     public void RandomKeys_LetARealVectorAlgorithmSolveAPermutationProblem()
+    {
+        var problem = TravelingSalesmanProblem.CreateDefault();
+        var keys = problem.DecodedBy(RandomKeys.Instance);
+        var algorithm = GeneticAlgorithm.Create(
+            creator: new UniformDistributedCreator(),
+            crossover: new UniformArithmeticCrossover(),
+            mutator: new GaussianMutator(0.2, 0.1),
+            populationSize: 50,
+            maximumGenerations: 60);
+
+        var state = algorithm.RunToCompletion(keys, RandomNumberGenerator.Create(3), cancellationToken: TestContext.Current.CancellationToken);
+
+        var best = Best(state.Population, problem.Objective);
+        var tour = keys.Decode(best.Candidate);
+        output.WriteLine($"best tour length {best.ObjectiveVector[0]}");
+        problem.SearchSpace.Contains(tour).ShouldBeTrue();
+        problem.Evaluate(tour, RandomNumberGenerator.Create(0), TestContext.Current.CancellationToken)[0].ShouldBe(best.ObjectiveVector[0]);
+    }
+
+    // The same algorithm can take the decoder instead, and then runs on the problem itself.
+    [Fact]
+    public void DecodedAlgorithm_RunsOnThePermutationProblemItself()
     {
         var problem = TravelingSalesmanProblem.CreateDefault();
         var algorithm = GeneticAlgorithm.Create(
@@ -31,10 +52,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
         var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(3), cancellationToken: TestContext.Current.CancellationToken);
 
         var best = Best(state.Population, problem.Objective);
-        var tour = RandomKeys.Instance.Decode(best.Candidate, problem.SearchSpace);
-        output.WriteLine($"best tour length {best.ObjectiveVector[0]}");
-        problem.SearchSpace.Contains(tour).ShouldBeTrue();
-        problem.Evaluate(tour, RandomNumberGenerator.Create(0), TestContext.Current.CancellationToken)[0].ShouldBe(best.ObjectiveVector[0]);
+        problem.SearchSpace.Contains(RandomKeys.Instance.Decode(best.Candidate, problem.SearchSpace)).ShouldBeTrue();
     }
 
     // The wrapped algorithm evaluates genotypes, so its analyzers see genotypes: a self-adaptive candidate with its step
@@ -60,7 +78,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
     {
         var problem = new TestFunctionProblem(new SphereFunction(3));
         var stepSizes = StepSizeSelfAdaptation.ForVectors();
-        var algorithm = (SelfAdaptiveSphereStrategy(stepSizes) with { Evaluator = DecodingEvaluator.Create(stepSizes, new ProblemEvaluator<RealVector>()) })
+        var algorithm = (SelfAdaptiveSphereStrategy(stepSizes) with { Evaluator = DecodingEvaluator.For(stepSizes, new ProblemEvaluator<RealVector>()) })
             .Decoded(stepSizes);
         var bestSoFar = Analyzer.BestSoFar<RealVector>();
 
@@ -76,59 +94,51 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
     public void CachingEvaluator_EvaluatesEachDecodedCandidateOnce()
     {
         var problem = new CountingPermutationProblem(length: 4);
+        var keys = problem.DecodedBy(RandomKeys.Instance);
         var algorithm = GeneticAlgorithm.Create(
-                creator: new UniformDistributedCreator(),
-                crossover: new SinglePointCrossover(),
-                mutator: new GaussianMutator(1.0, 0.1),
-                evaluator: DecodingEvaluator.Create(RandomKeys.Instance, new CachingEvaluator<Permutation>(new ProblemEvaluator<Permutation>())),
-                populationSize: 20,
-                maximumGenerations: 10)
-            .Decoded(RandomKeys.Instance);
+            creator: new UniformDistributedCreator(),
+            crossover: new SinglePointCrossover(),
+            mutator: new GaussianMutator(1.0, 0.1),
+            evaluator: DecodingEvaluator.For(keys, new ProblemEvaluator<Permutation>().Cached()),
+            populationSize: 20,
+            maximumGenerations: 10);
 
-        algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(2), cancellationToken: TestContext.Current.CancellationToken);
+        algorithm.RunToCompletion(keys, RandomNumberGenerator.Create(2), cancellationToken: TestContext.Current.CancellationToken);
 
         output.WriteLine($"problem evaluations: {problem.Evaluations}");
         problem.Evaluations.ShouldBeLessThanOrEqualTo(24);
     }
 
-    // A decoding evaluator decodes with the decoder of the decoding algorithm it runs in; another decoder is rejected
-    // when the run builds its executors.
+    // A decoding evaluator decodes with the decoder of the problem it runs on, so an experiment varies the decoder in one
+    // place.
     [Fact]
-    public void DecodingEvaluator_RejectsAnotherDecoderThanTheDecodingAlgorithms()
+    public void ParameterGrid_VariesTheDecoderOfADecodingEvaluatorToo()
     {
         var problem = new TestFunctionProblem(new SphereFunction(3));
         var stepSizes = StepSizeSelfAdaptation.ForVectors();
         var otherStepSizes = StepSizeSelfAdaptation.ForVectors(stepSizePerPosition: false);
-        var algorithm = (SelfAdaptiveSphereStrategy(stepSizes) with { Evaluator = DecodingEvaluator.Create(otherStepSizes, new ProblemEvaluator<RealVector>()) })
+        var algorithm = (SelfAdaptiveSphereStrategy(stepSizes) with { Evaluator = DecodingEvaluator.For(stepSizes, new ProblemEvaluator<RealVector>()) })
             .Decoded(stepSizes);
 
-        Should.Throw<InvalidOperationException>(() =>
-        {
-            algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
-        }).Message.ShouldContain("decoder");
+        var results = Experiment.Create(algorithm.AsParameterGrid().VaryBy("Decoder", [stepSizes, otherStepSizes]))
+            .RunToCompletion(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
+
+        results.Select(result => result.State.Population.EvaluatedCandidates[0].Candidate.StrategyParameters.Count).ShouldBe([3, 1]);
     }
 
-    // Decoders compose: a self-adaptive evolution strategy searches random keys for a traveling salesman problem.
+    // Decoding chains: a self-adaptive evolution strategy, which decodes its candidates to real vectors, searches random keys
+    // for a traveling salesman problem.
     [Fact]
-    public void ComposedDecoders_RunASelfAdaptiveEvolutionStrategyOnAPermutationProblem()
+    public void DecodedProblem_LetsASelfAdaptiveEvolutionStrategySolveAPermutationProblem()
     {
         var problem = TravelingSalesmanProblem.CreateDefault();
-        var stepSizes = StepSizeSelfAdaptation.ForVectors();
-        var selfAdaptiveKeys = stepSizes.Then(RandomKeys.Instance);
-        var algorithm = EvolutionStrategy.Create(
-                creator: CompositeCreator.Create(
-                    new UniformDistributedCreator().On(stepSizes.ObjectParameters),
-                    new ConstantVectorCreator(0.3).On(stepSizes.StepSizes)),
-                mutator: new LogNormalSelfAdaptiveMutator(),
-                populationSize: 15,
-                numberOfChildren: 60,
-                maximumGenerations: 60)
-            .Decoded(selfAdaptiveKeys);
+        var keys = problem.DecodedBy(RandomKeys.Instance);
+        var algorithm = EvolutionStrategy.SelfAdaptive(initialStepSize: 0.3, maximumGenerations: 60);
 
-        var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(4), cancellationToken: TestContext.Current.CancellationToken);
+        var state = algorithm.RunToCompletion(keys, RandomNumberGenerator.Create(4), cancellationToken: TestContext.Current.CancellationToken);
 
         var best = Best(state.Population, problem.Objective);
-        var tour = selfAdaptiveKeys.Decode(best.Candidate, problem.SearchSpace);
+        var tour = keys.Decode(best.Candidate.ObjectParameters);
         output.WriteLine($"best tour length {best.ObjectiveVector[0]}");
         problem.SearchSpace.Contains(tour).ShouldBeTrue();
     }
@@ -166,7 +176,7 @@ public sealed class DecoderSpecs(ITestOutputHelper output)
                 new ConstantVectorCreator(1.0).On(stepSizes.StepSizes)),
             mutator: new LogNormalSelfAdaptiveMutator(),
             populationSize: 5,
-            numberOfChildren: 10,
+            numberOfOffspring: 10,
             maximumGenerations: 10);
     }
 

@@ -1,5 +1,5 @@
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.IntegerVectors;
+using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
@@ -185,7 +185,7 @@ public sealed class CrossoverParameterSemanticsTests
     [InlineData(double.NaN, 2.0)]
     public void BoundedCrossover_EtaControlsTheClampedSpread(double eta, double expected)
     {
-        var crossover = new BoundedSimulatedBinaryCrossover { Eta = eta, ProbVar = 1, ProbExch = 1, ProbBin = 0 };
+        var crossover = new BoundedSimulatedBinaryCrossover { Eta = eta, VariableProbability = 1, ExchangeProbability = 1, SwapProbability = 0 };
         var searchSpace = new BoundedRealVectorSearchSpace(1, minimum: 0, maximum: 10);
         var parents = Parents.From(RealVector.Create(2.0), RealVector.Create(8.0));
 
@@ -198,7 +198,7 @@ public sealed class CrossoverParameterSemanticsTests
     [MemberData(nameof(VariableAndSwapThresholds))]
     public void BoundedCrossover_UsesTheVariableThreshold(double probability, double draw, bool crosses)
     {
-        var crossover = new BoundedSimulatedBinaryCrossover { Eta = 0, ProbVar = probability, ProbExch = 1, ProbBin = 0 };
+        var crossover = new BoundedSimulatedBinaryCrossover { Eta = 0, VariableProbability = probability, ExchangeProbability = 1, SwapProbability = 0 };
         var searchSpace = new BoundedRealVectorSearchSpace(1, minimum: 0, maximum: 10);
         var parents = Parents.From(RealVector.Create(2.0), RealVector.Create(8.0));
 
@@ -211,17 +211,16 @@ public sealed class CrossoverParameterSemanticsTests
     [MemberData(nameof(VariableAndSwapThresholds))]
     public void BoundedCrossover_UsesTheSwapThresholdAtACrossedVariable(double probability, double draw, bool swaps)
     {
-        var crossover = new BoundedSimulatedBinaryCrossover { Eta = 0, ProbVar = 1, ProbExch = 1, ProbBin = probability };
         var searchSpace = new BoundedRealVectorSearchSpace(1, minimum: 0, maximum: 10);
 
-        var (first, second) = crossover.Do(RealVector.Create(2.0), RealVector.Create(8.0), searchSpace,
-            new SequenceRandomNumberGenerator(0.25, 0.0, 0.5, draw));
+        var (first, second) = BoundedSimulatedBinaryCrossover.Cross(RealVector.Create(2.0), RealVector.Create(8.0),
+            new SequenceRandomNumberGenerator(0.25, 0.0, 0.5, draw), searchSpace, eta: 0, variableProbability: 1, exchangeProbability: 1, swapProbability: probability);
 
         first.ShouldHaveSingleItem().ShouldBe(swaps ? 7.1 : 2.9, tolerance: 1e-12);
         second.ShouldHaveSingleItem().ShouldBe(swaps ? 2.9 : 7.1, tolerance: 1e-12);
     }
 
-    // ProbExch is a threshold rate: never for NaN or values at most zero, a draw strictly below it in (0, 1), always from one.
+    // ExchangeProbability is a threshold rate: never for NaN or values at most zero, a draw strictly below it in (0, 1), always from one.
     // The parents are ascending, so the lower child is also the first parent's side.
     [Theory]
     [InlineData(double.NaN, 0.0, false)]
@@ -237,11 +236,11 @@ public sealed class CrossoverParameterSemanticsTests
     [InlineData(double.PositiveInfinity, Boundaries.JustBelowOne, true)]
     public void BoundedCrossover_ChecksWholeCallExchangeOnce(double probability, double draw, bool exchanges)
     {
-        var crossover = new BoundedSimulatedBinaryCrossover { Eta = 0, ProbVar = 1, ProbExch = probability, ProbBin = 1 };
         var searchSpace = new BoundedRealVectorSearchSpace(2, minimum: 0, maximum: 10);
         var random = new SequenceRandomNumberGenerator(draw, 0.0, 0.5, 0.25, 0.0, 0.5, 0.25);
 
-        var (first, second) = crossover.Do(RealVector.Create(2.0, 2.0), RealVector.Create(8.0, 8.0), searchSpace, random);
+        var (first, second) = BoundedSimulatedBinaryCrossover.Cross(RealVector.Create(2.0, 2.0), RealVector.Create(8.0, 8.0), random, searchSpace,
+            eta: 0, variableProbability: 1, exchangeProbability: probability, swapProbability: 1);
 
         first.Count.ShouldBe(2);
         second.Count.ShouldBe(2);
@@ -256,10 +255,10 @@ public sealed class CrossoverParameterSemanticsTests
     [Fact]
     public void BoundedCrossover_WithoutTheExchangeTheFirstChildTakesTheLowerSide()
     {
-        var crossover = new BoundedSimulatedBinaryCrossover { Eta = double.PositiveInfinity, ProbVar = 1, ProbExch = 0, ProbBin = 1 };
         var searchSpace = new BoundedRealVectorSearchSpace(1, minimum: 0, maximum: 10);
 
-        var (first, second) = crossover.Do(RealVector.Create(8.0), RealVector.Create(2.0), searchSpace, new SequenceRandomNumberGenerator(0.0, 0.0, 0.5, 0.0));
+        var (first, second) = BoundedSimulatedBinaryCrossover.Cross(RealVector.Create(8.0), RealVector.Create(2.0),
+            new SequenceRandomNumberGenerator(0.0, 0.0, 0.5, 0.0), searchSpace, eta: double.PositiveInfinity, variableProbability: 1, exchangeProbability: 0, swapProbability: 1);
 
         first.ShouldBe(RealVector.Create(2.0));
         second.ShouldBe(RealVector.Create(8.0));
@@ -273,11 +272,10 @@ public sealed class CrossoverParameterSemanticsTests
     public void BoundedCrossover_HugeParentsDoNotMeetOppositeInfinities(double eta, double first, double second)
     {
         var unit = Math.ScaleB(1.0, 1022);
-        var crossover = new BoundedSimulatedBinaryCrossover { Eta = eta, ProbVar = 1, ProbExch = 1, ProbBin = 0 };
         var searchSpace = new BoundedRealVectorSearchSpace(1, minimum: 1.5 * unit, maximum: 3 * unit);
 
-        var (child1, child2) = crossover.Do(RealVector.Create(2 * unit), RealVector.Create(3 * unit), searchSpace,
-            new SequenceRandomNumberGenerator(0.0, 0.0, 0.5, 0.5));
+        var (child1, child2) = BoundedSimulatedBinaryCrossover.Cross(RealVector.Create(2 * unit), RealVector.Create(3 * unit),
+            new SequenceRandomNumberGenerator(0.0, 0.0, 0.5, 0.5), searchSpace, eta, variableProbability: 1, exchangeProbability: 1, swapProbability: 0);
 
         child1.ShouldBe(RealVector.Create(first * unit));
         child2.ShouldBe(RealVector.Create(second * unit));
@@ -290,11 +288,10 @@ public sealed class CrossoverParameterSemanticsTests
     [InlineData(double.PositiveInfinity)]
     public void BoundedCrossover_ASpreadOfOneKeepsDistantParentsExactly(double eta)
     {
-        var crossover = new BoundedSimulatedBinaryCrossover { Eta = eta, ProbVar = 1, ProbExch = 1, ProbBin = 0 };
         var searchSpace = new BoundedRealVectorSearchSpace(1, minimum: 0, maximum: 1e20);
 
-        var (child1, child2) = crossover.Do(RealVector.Create(1.0), RealVector.Create(1e20), searchSpace,
-            new SequenceRandomNumberGenerator(0.0, 0.0, 0.5, 0.5));
+        var (child1, child2) = BoundedSimulatedBinaryCrossover.Cross(RealVector.Create(1.0), RealVector.Create(1e20),
+            new SequenceRandomNumberGenerator(0.0, 0.0, 0.5, 0.5), searchSpace, eta, variableProbability: 1, exchangeProbability: 1, swapProbability: 0);
 
         child1.ShouldBe(RealVector.Create(1.0));
         child2.ShouldBe(RealVector.Create(1e20));
@@ -305,11 +302,10 @@ public sealed class CrossoverParameterSemanticsTests
     [Fact]
     public void BoundedCrossover_KeepsTheBoundRatioWhenTheParentDistanceOverflows()
     {
-        var crossover = new BoundedSimulatedBinaryCrossover { Eta = 0, ProbVar = 1, ProbExch = 1, ProbBin = 0 };
         var searchSpace = new BoundedRealVectorSearchSpace(1, minimum: -1.5e308, maximum: 1.5e308);
 
-        var (child1, child2) = crossover.Do(RealVector.Create(-1e308), RealVector.Create(1e308), searchSpace,
-            new SequenceRandomNumberGenerator(0.0, 0.0, 0.5, 0.5));
+        var (child1, child2) = BoundedSimulatedBinaryCrossover.Cross(RealVector.Create(-1e308), RealVector.Create(1e308),
+            new SequenceRandomNumberGenerator(0.0, 0.0, 0.5, 0.5), searchSpace, eta: 0, variableProbability: 1, exchangeProbability: 1, swapProbability: 0);
 
         child1.ShouldHaveSingleItem().ShouldBe(-2.0 / 3.0 * 1e308, tolerance: 1e294);
         child2.ShouldHaveSingleItem().ShouldBe(2.0 / 3.0 * 1e308, tolerance: 1e294);

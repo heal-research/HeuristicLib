@@ -1,13 +1,7 @@
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Operators.Creators;
-using HEAL.HeuristicLib.Operators.Interceptors;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 using HEAL.HeuristicLib.Tests.TestSupport;
-using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+using UniformDistributedCreator = HEAL.HeuristicLib.RealVectors.UniformDistributedCreator;
 
 namespace HEAL.HeuristicLib.Tests.Analysis;
 

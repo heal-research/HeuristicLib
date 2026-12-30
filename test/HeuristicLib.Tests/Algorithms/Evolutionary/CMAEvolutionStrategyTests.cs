@@ -1,11 +1,7 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Operators.Evaluators;
-using HEAL.HeuristicLib.Operators.Interceptors;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 
-namespace HEAL.HeuristicLib.Tests.Algorithms.Evolutionary;
+namespace HEAL.HeuristicLib.Tests.Evolutionary;
 
 public class CMAEvolutionStrategyTests
 {

@@ -92,11 +92,11 @@ Setting `0.9` gives the conventional bias toward internal nodes (Koza, 1992).
 
 Node replacement and shrinking are the point and shrink mutations of Poli et al. (2008).
 
-Combine them with the general `ChoosePerItem` rather than a symbolic-expression
+Combine them with the general `ChoosePerItemOperator` rather than a symbolic-expression
 specific multi-mutator:
 
 ```csharp
-Mutator = new ChoosePerItem<Mutation, ExpressionTree>(
+Mutator = new ChoosePerItemOperator<Mutation, ExpressionTree>(
     [new NodeReplacementMutator(), new SubtreeMutator(), new LocalPerturbationMutator()])
 {
     Weights = [1.0, 1.0, 1.0]
@@ -137,9 +137,15 @@ its root:
 - A variable scores 2 and any other terminal, such as a constant, scores 1.
 - Negation keeps the score of its operand.
 - Addition and subtraction add the scores of their operands.
-- Multiplication and division score `(1 + left) * (1 + right)`.
-- Exponential and logarithm score 2 raised to the score of their operand, and square
-  root scores the cube of its operand's score.
+- Multiplication, division and analytic quotient score
+  `(1 + left) * (1 + right)`.
+- Exponential, logarithm, sine, cosine, tangent, hyperbolic tangent and sigmoid score 2
+  raised to the score of their operand.
+- Square scores the square of its operand's score. Cube, square root and cube root score
+  its cube.
+- Power and root score the score of their first operand, raised to a value that depends on
+  the exponent or degree. A constant counts by its magnitude, rounded to an integer, and by
+  the reciprocal of its magnitude below 1. Any other expression counts twice its score.
 - Any other operation scores 1 plus the scores of its operands.
 
 Regression metrics are calculated once from one shared prediction vector and appear
@@ -159,7 +165,7 @@ identity, length, containment, mutation, or crossover. See [data and machine lea
 var algorithm = GeneticAlgorithm.Create(
     new RampedHalfAndHalfTreeCreator(),
     new SubtreeCrossover(),
-    ChoosePerItem.Create(
+    ChoosePerItemOperator.Create(
         new NodeReplacementMutator(),
         new SubtreeMutator(),
         new LocalPerturbationMutator()),

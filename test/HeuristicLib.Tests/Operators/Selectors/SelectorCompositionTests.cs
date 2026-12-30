@@ -1,6 +1,3 @@
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Operators.Selectors;
-using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
@@ -87,7 +84,7 @@ public class SelectorCompositionTests
     [InlineData(0, new[] { 1, 2, 1, 2 })]
     [InlineData(1, new[] { 1, 2, 1, 2 })]
     [InlineData(2, new[] { 3, 4, 1, 2 })]
-    public void DistinctParentPairsSelector_WithoutPositiveMaxAttemptsSelectsOnceWithoutRetrying(int maximumAttempts, int[] expected)
+    public void DistinctParentPairsSelector_WithoutPositiveMaximumAttemptsSelectsOnceWithoutRetrying(int maximumAttempts, int[] expected)
     {
         var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(
             new ScriptedPairsSelector().DistinctParentPairs(maximumAttempts), CreateProblem());

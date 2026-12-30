@@ -1,4 +1,3 @@
-using HEAL.HeuristicLib.Problems;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Terminators;
@@ -40,6 +39,6 @@ public class PopulationStateTerminatorTests
 
     private sealed record LayeredState(ValueArray<Population<int>> Layers) : SearchState, IPopulationState<int>
     {
-        public Population<int> Population => global::HEAL.HeuristicLib.Algorithms.Population.From(Layers.SelectMany(layer => layer.EvaluatedCandidates));
+        public Population<int> Population => HEAL.HeuristicLib.Population.From(Layers.SelectMany(layer => layer.EvaluatedCandidates));
     }
 }

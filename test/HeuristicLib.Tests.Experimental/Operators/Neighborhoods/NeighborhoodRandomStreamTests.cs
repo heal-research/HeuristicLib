@@ -1,10 +1,5 @@
-using HEAL.HeuristicLib.APIs.RoarNet;
-using HEAL.HeuristicLib.Operators.Creators;
-using HEAL.HeuristicLib.Operators.Evaluators;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Operators.Neighborhoods;
+using HEAL.HeuristicLib.Interop.RoarNet;
 using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 

@@ -1,17 +1,16 @@
-using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Operators.Terminators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
+/// <summary>Terminates on a state for which any child terminator fires.</summary>
+[Configuration("AnyTerminator")]
 public sealed record AnyTerminator<TCandidate>
     : MultiOperator<Termination, TCandidate>
 {
-    public AnyTerminator(params IReadOnlyList<IOperator<Termination, TCandidate>> childTerminators)
-        : base(childTerminators)
+    public AnyTerminator(params IReadOnlyList<IOperator<Termination, TCandidate>> childOperators)
+        : base(childOperators)
     {
     }
 

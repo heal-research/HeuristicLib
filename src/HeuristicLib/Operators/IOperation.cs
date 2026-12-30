@@ -1,7 +1,7 @@
-using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
 /// <summary>Identifies an operation, such as mutation or evaluation, and supplies what resolution and wrappers need of it.</summary>
 /// <remarks>
@@ -35,8 +35,8 @@ public interface IOperation<TSelf> where TSelf : IOperation<TSelf>
 /// <summary>An operation whose calls split into items that each yield one result, such as mutated parents or evaluated candidates.</summary>
 /// <remarks>
 /// Routing is what an item operation adds: <see cref="Route{TCandidate, TSearchState}"/> runs
-/// each item of a call on another executor, which lets <see cref="ChoosePerItem{TOperation, TCandidate}"/> choose a
-/// child per item.
+/// each item of a call on another executor, which lets
+/// <see cref="Composition.ChoosePerItemOperator{TOperation, TCandidate}"/> choose a child per item.
 /// </remarks>
 public interface IItemOperation<TSelf> : IOperation<TSelf> where TSelf : IItemOperation<TSelf>
 {

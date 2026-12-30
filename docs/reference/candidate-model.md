@@ -2,7 +2,7 @@
 
 Decide whether a value belongs to the candidate, its search strategy or the surrounding state. A tour affects the score, a step size affects the next move and an age can determine replacement.
 
-The types for composite candidates, decoders and self-adaptation are in the Experimental package, whose API may change between prereleases.
+The types for composite candidates and self-adaptation are in the Experimental package, whose API may change between prereleases.
 
 ## Three kinds of data
 
@@ -69,7 +69,7 @@ A mutator or crossover may work on some components only. Then state where the ot
 | `OthersFromRandomParent()` | all come from one parent, chosen at random          |
 | `Others(op)`               | come from the result of `op` on the whole candidate |
 
-`new SwapMutator().On(tour).KeepOthers()` changes the tour of a thief candidate and leaves the packing alone. To mutate one randomly chosen component per candidate, choose among such mutators with `ChoosePerItem`.
+`new SwapMutator().On(tour).KeepOthers()` changes the tour of a thief candidate and leaves the packing alone. To mutate one randomly chosen component per candidate, choose among such mutators with `ChoosePerItemOperator`.
 
 The search space of a plain vector lists no components. A mutator or crossover on some of its positions therefore always needs one of these calls, which validation checks.
 
@@ -112,12 +112,24 @@ An algorithm may search other values than the problem's candidates. A **decoder*
 | Binary coding            | Bit vectors                              | Real numbers                    |
 | Grammatical evolution    | Integer vectors                          | A derivation through a grammar  |
 
+`DecodedBy` turns a problem into the derived one, which any algorithm for the genotypes can search:
+
+<<< ../../test/HeuristicLib.Tests.Docs/Reference/CandidateModelDocumentationSpecs.cs#decoded-problem{csharp}
+
 This has four consequences:
 
 - The decoder derives the algorithm's search space from the problem's, such as `n` keys for permutations of length `n`.
-- Search states and results hold genotypes. Decode a result to get the problem's candidate.
+- Search states and results hold genotypes. `Decode` returns the problem's candidate.
 - Many genotypes may decode to one candidate, such as key vectors with the same sort order. Caching by genotype misses those repeats, so cache by the decoded candidate.
-- Decoders chain. A self-adaptive evolution strategy can search random keys for a permutation problem.
+- Decoding chains, because a decoded problem can be decoded again. A self-adaptive evolution strategy can search random keys for a permutation problem.
+
+A `DecodingEvaluator` evaluates the decoded candidates with an evaluator of your choice. With a cache, the problem evaluates each permutation once:
+
+<<< ../../test/HeuristicLib.Tests.Docs/Reference/CandidateModelDocumentationSpecs.cs#decoding-evaluator{csharp}
+
+`algorithm.Decoded(decoder)` attaches the decoder to the algorithm instead, which then runs on the original problem. Use it to vary the decoder in a [parameter grid](/reference/glossary#parameter-grid).
+
+To write a decoder, implement `IDecoder` as a record with two methods. `DeriveSearchSpace` returns the search space of the genotypes and `Decode` returns the candidate. A decoder that needs problem data, such as the durations of a schedule, names the problem type as its last type argument and receives the problem in `Decode`.
 
 ## Strategy parameters and self-adaptation
 

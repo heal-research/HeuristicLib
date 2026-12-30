@@ -1,8 +1,7 @@
 #region custom-problem-problem-imports
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.IntegerVectors;
 using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
 #endregion custom-problem-problem-imports
 
 namespace HEAL.HeuristicLib.Tests.Docs.Examples.CustomProblem;

@@ -13,11 +13,11 @@ const layers = [
         does: "results from observations",
         types: ["Analyzer<TResult>", "AggregateAnalyzer"],
     },
-    { id: "L4", name: "Hosting", does: "start and coordinate runs", types: ["AlgorithmRun", "ExperimentRun"] },
+    { id: "L4", name: "Hosting", does: "configurations and runs", types: ["ConfigurationCatalog", "AlgorithmRun"] },
     {
         id: "L3",
         name: "Library content",
-        does: "algorithms, operators, encodings",
+        does: "algorithms, operators, representations",
         types: ["GeneticAlgorithm", "CounterClock"],
     },
     { id: "L2", name: "Resolution", does: "run results, executor graphs", types: ["ResolutionScope", "Substitution"] },

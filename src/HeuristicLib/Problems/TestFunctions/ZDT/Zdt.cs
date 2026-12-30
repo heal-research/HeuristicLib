@@ -1,7 +1,6 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Problems.TestFunctions;
+namespace HEAL.HeuristicLib.TestFunctions;
 
 /// <summary>
 /// Base of the real-valued ZDT problems, which minimize f1(x1) and f2(x) = g(x2..xn) h(f1, g), on [0, 1]^n

@@ -1,13 +1,12 @@
 using System.Diagnostics.CodeAnalysis;
 using CsCheck;
-using HEAL.HeuristicLib.Encodings.BoolVectors;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.BoolVectors;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
-namespace HEAL.HeuristicLib.Tests.Problems.TestFunctions.ZDT;
+namespace HEAL.HeuristicLib.Tests.TestFunctions.ZDT;
 
 [SuppressMessage("Usage", "xUnit1015", Justification = "Concrete fixtures supply Names for inherited MemberData.")]
 public abstract class ZdtContractTests<TZdt>

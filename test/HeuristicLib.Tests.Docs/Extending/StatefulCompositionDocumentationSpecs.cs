@@ -1,15 +1,9 @@
 #region stateful-composition-imports
 using System.Collections.Immutable;
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.RealVectors;
 #endregion stateful-composition-imports
 
 namespace HEAL.HeuristicLib.Tests.Docs.Extending;
@@ -77,7 +71,7 @@ public sealed class StatefulCompositionDocumentationSpecs
             BoundedRealVectorSearchSpace,
             IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem)
             .Resolve(composition);
-        original.Mutate(parents, random); // First child.
+        original.Mutate(parents, random.Fork(0)); // First child.
 
         var firstCalls = new Counter();
         var secondCalls = new Counter();
@@ -88,8 +82,8 @@ public sealed class StatefulCompositionDocumentationSpecs
             IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem)
             .Resolve(composition.Substitute(first.Invocations.Counting(firstCalls), second.Invocations.Counting(secondCalls)));
 
-        observed.Mutate(parents, random); // First child with its own cursor.
-        original.Mutate(parents, random); // Second child with the original cursor.
+        observed.Mutate(parents, random.Fork(1)); // First child with its own cursor.
+        original.Mutate(parents, random.Fork(2)); // Second child with the original cursor.
         #endregion stateful-composition-usage
 #pragma warning restore xUnit1051
 
@@ -105,7 +99,7 @@ public sealed class StatefulCompositionDocumentationSpecs
             BoundedRealVectorSearchSpace,
             IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem)
             .Resolve(composition.Substitute(first.Invocations.Counting(independentFirstCalls)));
-        independent.Mutate(parents, random); // First child with a fresh cursor.
+        independent.Mutate(parents, random.Fork(3)); // First child with a fresh cursor.
         #endregion stateful-composition-independent
 #pragma warning restore xUnit1051
 

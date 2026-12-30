@@ -1,16 +1,16 @@
 #region problem-function-imports
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib;
 using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.RealVectors;
 #endregion problem-function-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.Knapsack;
 using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Problems.QuadraticAssignment;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Problems.TravelingSalesman;
-using HEAL.HeuristicLib.Random;
-using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.QuadraticAssignment;
+using HEAL.HeuristicLib.TestFunctions;
+using HEAL.HeuristicLib.TravelingSalesman;
+using UniformDistributedCreator = HEAL.HeuristicLib.RealVectors.UniformDistributedCreator;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Fundamentals;
 
@@ -66,6 +66,7 @@ public sealed class ProblemDocumentationSpecs
             new TravelingSalesmanCoordinatesData([(0, 0), (0, 3), (4, 3), (4, 0)]));
         var layout = new QuadraticAssignmentProblem(
             new QuadraticAssignmentProblemData(new RealMatrix(flowValues), new RealMatrix(distanceValues)));
+        var knapsack = new KnapsackProblem(weights: [12, 2, 1, 4, 1], values: [4, 2, 1, 10, 2], capacity: 15);
         #endregion built-in-problems
 
         ackley.SearchSpace.Length.ShouldBe(10);
@@ -75,6 +76,9 @@ public sealed class ProblemDocumentationSpecs
         Evaluate(tour, Permutation.Range(4)).ShouldBe(14);
         // Facility pairs in both directions: 3 * 5 + 1 * 5.
         Evaluate(layout, Permutation.Range(2)).ShouldBe(20);
+        // All items except the heaviest fit. All five weigh 5 more than the capacity.
+        Evaluate(knapsack, [false, true, true, true, true]).ShouldBe(15);
+        Evaluate(knapsack, [true, true, true, true, true]).ShouldBe(-5);
         // Shifting by s moves the optimum of the sphere to -s.
         Evaluate(shifted, new RealVector(-1.0, 2.0)).ShouldBe(0);
         // The optimum of the Rosenbrock function lies at one, so a shift by 0.5 moves it to 0.5.
@@ -119,7 +123,7 @@ public sealed class ProblemDocumentationSpecs
 
     private static double Evaluate<TSelf, TCandidate, TSearchSpace>(SingleSolutionProblem<TSelf, TCandidate, TSearchSpace> problem, TCandidate candidate)
         where TSelf : Problem<TSelf, TCandidate, TSearchSpace>
-        where TSearchSpace : class, HEAL.HeuristicLib.SearchSpaces.ISearchSpace<TCandidate>
+        where TSearchSpace : class, HEAL.HeuristicLib.ISearchSpace<TCandidate>
     {
         return problem.Evaluate(candidate, RandomNumberGenerator.Create(seed: 0), TestContext.Current.CancellationToken)[0];
     }

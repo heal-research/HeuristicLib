@@ -93,12 +93,12 @@ Builders, factories, extensions and helper bases may support the conceptual core
 
 ### § 3.3 Treat consumer-provided types as first class
 
-An operator, operator role, algorithm, encoding, search space, problem or invariant declared in a consumer's
+An operator, operator role, algorithm, representation, search space, problem or invariant declared in a consumer's
 assembly participates on the same terms as one shipped in the package. Shipping first is not a privilege, and there
 is no tier of built-in types that mechanisms serve better.
 
 The failure mode is a mechanism that **enumerates** the built-in cases: a base class implementing the built-in roles'
-interfaces, a switch over the known encodings, a registry seeded with the package's own types. Each works for what it
+interfaces, a switch over the known representations, a registry seeded with the package's own types. Each works for what it
 lists and silently demotes everything else into a second tier a consumer cannot join without editing the library.
 Reach a type through what that type declares about itself, not through a list of types the library happens to know.
 
@@ -167,6 +167,11 @@ only words an exception message is acceptable. Architecture and arity tests read
 the architecture tests build, and reading assembly references from metadata remains acceptable. A check that must see
 undeclared members belongs in a Roslyn analyzer, because only source shows what a declaration omits.
 
+The configuration integration layer may use reflection for discovery and construction. A host selects the assemblies
+to inspect and filters the types that opt in with `[Configuration]`. Bind a document through that catalog. Use the same
+declared parameters for generated and handwritten configurations. Keep reflection out of traversal, validation,
+substitution and execution.
+
 ## § 4 Configuration and execution ownership
 
 See [execution resolution](/contributing/architecture/execution-resolution) for executor construction, state sharing and contextual node binding.
@@ -181,7 +186,7 @@ Search states are public progress values. Do not use them to carry private count
 
 ### § 4.3 Resolve declared children through the resolution scope
 
-Every configuration's construction hook receives a resolution scope: `CreateExecutor` is typed to the run for operators and algorithms, while `CreateExecutionNode` builds other execution nodes. Resolve children through it and pass them to the executor. Retain a scope only for delayed child construction. To keep one executor for a configuration across several uses, share it with `Sharing` on the node whose lifetime it should follow rather than caching executors yourself. Do not add another scope abstraction or call a child's hook directly.
+A configuration's construction hook receives a resolution scope: `CreateExecutor` is typed to the run for operators and algorithms, while `CreateExecutionNode` builds other execution nodes. Resolve children through it and pass them to the executor. Retain a scope only for delayed child construction. To keep one executor for a configuration across several uses, share it with `Sharing` on the node whose lifetime it should follow rather than caching executors yourself. Do not add another scope abstraction or call a child's hook directly.
 
 Algorithms resolve only their configured parameters and create no operators of their own. Keep those parameters as supplied. Behavior derived from a parameter, such as a mutation rate, belongs in the algorithm's execution code. Independent operators doing real work must be parameters so observations and budgets can see them.
 
@@ -191,7 +196,7 @@ Constructing a node never changes the rules for its siblings. A `CreateExecutor`
 
 ### § 4.4 Expose one construction hook
 
-Every configuration exposes one construction hook, which resolution calls for every build. Operation-parameterized operators expose `CreateExecutor<TSearchSpace, TProblem, TSearchState>(scope)`, which builds an executor for the operation and run types. Algorithms expose `CreateExecutor<TSearchSpace, TProblem>(scope)` with a scope typed to the run and their search state. A consumer-defined role implements `IConfigurationNode<TExecutionNode>.CreateExecutionNode(ResolutionScope)`. Private data belongs to executor fields. Use `Sharing` to share executors and `scope.Results.Result(configuration)` to read run results. Do not add a second initializer per operation, role-named alternatives or a competing public entry.
+Every configuration that resolves into an execution node exposes one construction hook, which resolution calls for every build. A strategy without run data, such as a criterion or an aggregator, has none, and the executor calls it directly. Operation-parameterized operators expose `CreateExecutor<TSearchSpace, TProblem, TSearchState>(scope)`, which builds an executor for the operation and run types. Algorithms expose `CreateExecutor<TSearchSpace, TProblem>(scope)` with a scope typed to the run and their search state. A consumer-defined role implements `IConfigurationNode<TExecutionNode>.CreateExecutionNode(ResolutionScope)`. Private data belongs to executor fields. Use `Sharing` to share executors and `scope.Results.Result(configuration)` to read run results. Do not add a second initializer per operation, role-named alternatives or a competing public entry.
 
 Operator authoring bases own the public entry. Fixed-signature leaves override protected `CreateExecutor` with a scope typed to their candidate, search space, problem and search state. Generic compositions override the protected run-generic `CreateExecutor` and resolve current children through its typed scope. Transparent generic wrappers return `scope.ResolveOperator(ChildOperator)` or wrap that resolved child with `TOperation.Wrap<TCandidate, TSearchState, TWrapper>(childOperator, wrapper)`. Their canonical configuration properties are `ChildOperator` and `ChildOperators`.
 
@@ -207,7 +212,7 @@ Keep public constructors as the direct path. Add `Create` for generic inference 
 
 A setting has one input path.
 
-- Required values are constructor parameters without defaults.
+- Required values are constructor parameters without defaults. A setting that callers should name may be a `required` `init` property instead.
 - Optional values are `init` properties with defaults. Do not also put them in the constructor.
 - Every configuration property is `{ get; init; }` so `with` can vary it.
 - Executor children and run data are `{ get; }` because executors are not reconfigured.
@@ -222,6 +227,8 @@ Retain configuration values unchanged during construction and `with`. Check them
 - Skip a check that needs the problem or search space when the context does not know it.
 - Call `base.Validate(context)` first in an override.
 
+Analyzers and small value types may check their own values at creation, because the validation before a run does not reach them.
+
 Validation calls the hook for every declared configuration before a run starts. Resolution calls it again right before it builds a configuration, so `CreateExecutor` only runs with valid settings, also for a direct resolution, a child created during the run and a run created with `validate: false`. A rejection at that point leaves the scope usable unless another configuration was being built.
 
 A composition that runs a child on another problem states `ChildExecution` on the child's parameter, also when the other problem has the types of its own. Validation otherwise checks the child against the run's problem and search space.
@@ -232,7 +239,9 @@ Analyzer result creation must not depend on a requesting executor or its childre
 
 ### § 4.8 Represent configured behavior with value strategies
 
-Configurations are data: by convention they compare by value and can be serialized. Represent configured behavior with a strategy interface whose implementations are immutable values.
+Configurations are data: by convention they compare by value and can be serialized. Represent configured behavior with a strategy interface or an abstract base record whose implementations are immutable values.
+
+Derive the strategy interface or abstract base record from `IConfigurationNode`, as `IImprovementCriterion`, `IObjectiveVectorAggregator` and `TraceRetention` do. Its implementations then declare their settings, catalogs offer them for the slot and documents store them, also when they come from another assembly. An executor calls the strategy directly, so it needs no execution node.
 
 A configuration may hold a delegate or another live object, such as a host callback. It is not forbidden, but the configuration then leaves the convention: it cannot be serialized, nor can any graph that contains it. Its equality depends on the delegate's method and target. And captured state is not part of the configuration. Whether that matters is the author's decision, and many users never serialize a configuration. Document such a type as holding a runtime value, and link the [user-facing explanation](/guide/fundamentals/configurations#configurations-that-hold-delegates).
 
@@ -240,9 +249,11 @@ Library configurations hold runtime values only when there is a technical need, 
 
 Library configurations that hold runtime values:
 
-- Analyzers and `Observing` may retain value functions and runtime callbacks, including Python callbacks, and `CreateRun` or `Substitute` may place them in a configuration. The source of a role of your own retains the function that places its wrapper, and a trace over it reaches that function.
+- Analyzers that `Trace`, `Aggregate` and `Observing` create may retain value functions and runtime callbacks, including Python callbacks, and `CreateRun` or `Substitute` may place them in a configuration. The source of a role of your own retains the function that places its wrapper, and a trace over it reaches that function.
 - `HeuristicLib.PythonInterop` operators such as `VisualizationCallbackEvaluator` hold Python-facing callbacks.
 - `EpochClock` in `HeuristicLib.Experimental` holds its live dynamic problem, so a configuration holding it is not serializable.
+- `CancellationTokenTerminator` holds a cancellation token.
+- `FuncBestKnownObjectiveProvider` in `HeuristicLib.Experimental` holds a delegate that supplies the best-known objective vector.
 - `DynamicRacingAlgorithm` and `DelegatingRacingStateMerger` in `HeuristicLib.Experimental` hold delegates that build, inspect and merge contenders.
 
 ### § 4.9 Use records only for value semantics
@@ -271,6 +282,7 @@ A child slot has one public name.
 
 - Use the wrapping or multi base when a child has no role beyond being a child. Do not add an alias for its canonical property.
 - Derive from the role base when children have distinct responsibilities. Declare and resolve each child by its role, as `SelectorForRemaining`, `FemaleSelector` and `MaleSelector` do.
+- Name a constructor argument after the slot it initializes, such as `childOperators` for `ChildOperators`, so configuration documents match it by the slot's public name. `[ConfigurationArgument]` remains for external configurations whose arguments keep names of their own.
 
 ### § 4.14 Choose an operator base by execution ownership
 
@@ -291,6 +303,10 @@ A single-candidate base seals the batch operation and exposes `int MaxDegreeOfPa
 ### § 4.16 Keep operator scaffolding out of the build
 
 Operator scaffolding remains checked in source. Do not add source generators, IDE actions or scaffolding commands for operator families. Coding agents may prepare ordinary source. Review, test and maintain it like handwritten code.
+
+For ordinary configuration properties, authors may opt into [typed parameter generation](/contributing/architecture/operator-implementation#optional-parameter-generation)
+with `[Parameter]` on a partial record. This generates only parameter declarations. A second generator copies the summaries of configurations and their settings into the assembly as [help texts](/extend/configuration#explain-the-component-and-its-inputs). Keep construction hooks, executors,
+child mappings and other execution behavior in source. Choosing generation and opting into external discovery are independent.
 
 ### § 4.17 Give algorithms explicit executors
 
@@ -315,9 +331,12 @@ A wrapping executor derives from `WrappingExecutor<TExecutor, TWrapper>`. A rout
 Never pass one RNG to two calls that may fork it. This covers operator calls, child algorithm runs and problem evaluations. Single-candidate bases fork the RNG they receive by batch position, so two calls with the same RNG draw the same numbers.
 
 - Fork once per call by the operator's property name, such as `random.Fork(nameof(Crossover))`. Fork again by the call's index when an operator is called several times.
-- Do not draw a value to derive the fork key. Drawing changes the parent's state and fails with `RandomHelpers.NoRandom`.
+- Do not draw a value to derive the fork key. Drawing changes the parent's state and fails with `RandomNumberGenerator.NoRandom`.
 - A call that is the only one may receive the RNG itself.
 - Code that only draws may keep using one RNG.
+- To repeat the same draws on purpose, fork twice under the same key. The equal keys show the intent.
+
+The [`HLib0008` analyzer](/contributing/architecture/operator-implementation#reused-generators) reports a reuse within one method. Check generators that pass through other methods, copies, fields and stored delegates manually.
 
 [Give every operator call its own generator](/extend/writing-algorithms#random-streams) shows the pattern.
 
@@ -373,6 +392,8 @@ A record has value semantics, so what it holds has value semantics too, and its 
 
 This member rule covers every public or protected record and every record whose equality, hashing or serialization is used. A private or internal record that nothing compares, hashes or serializes and that only carries values as a named tuple is exempt. Executors keep `ImmutableArray<T>`. Experimental code may keep arrays and mutable data in records until it is promoted (§ 9.6). The BBoB test-function data does.
 
+The [`HLib0007` analyzer](/contributing/architecture/operator-implementation#retained-collections) checks the stored members of configuration records. Review computed members and other records manually.
+
 ### § 5.5 Construct value arrays without accidental nesting
 
 Use `ValueArray.Create(a, b, c)` or a collection expression for elements. A single list argument becomes one element, so use `items.ToValueArray()` to snapshot a sequence. Use `ValueArray.FromOwnedArray(array)` only when the caller transfers ownership and will not mutate the array.
@@ -402,7 +423,7 @@ A setting is a value an operator or algorithm configuration holds, such as a rat
 
 1. **Intended range.** The values the operator or algorithm was designed for. Run the documented behavior.
 2. **Arguable range.** Values outside the intended range for which one behavior follows from the formula, from IEEE arithmetic or from the nearest intended value. Run that behavior instead of throwing. A negative rate never applies, `IteratedRefiner` with zero iterations returns its candidates unchanged, a negative `CachingEvaluator` size limit caches nothing, and `NonUniformMutator` past its last iteration keeps the zero step of the schedule's end.
-3. **Failure range.** Values for which no behavior can be determined, because the operation would have no result or the definition it implements does not exist there. Reject them in `Validate` (§ 4.7), so that a run never starts with them. `Retry.MaximumAttempts` and `RepeatingEvaluator.Repetitions` below one, a nonpositive concurrency limit and a tree depth the search space cannot hold are in this tier.
+3. **Failure range.** Values for which no behavior can be determined, because the operation would have no result or the definition it implements does not exist there. Reject them in `Validate` (§ 4.7), so that a run never starts with them. `RetryOperator.MaximumAttempts` and `RepeatingEvaluator.Repetitions` below one, a nonpositive concurrency limit and a tree depth the search space cannot hold are in this tier.
 
 Prefer the arguable range to the failure range, so that an experiment or a schedule can push a setting past its usual range without crashing the run. Preserve unusual floating point values when IEEE behavior gives them stable meaning, and do not reject or clamp them by convention. § 6.3 lists the shared semantics for rates, weights and bounds.
 
@@ -485,6 +506,7 @@ Make intended use easy and misuse difficult.
 - Add capability interfaces only for concrete use cases.
 - Do not add marker interfaces without behavior or a concrete static typing requirement.
 - Do not preserve unclear overloads or bases for symmetry.
+- Prefer `init` properties with defaults for optional settings, especially booleans or multiple independent options, consistent with § 4.6. Where a non-configuration type validates an optional argument in its constructor, use a single constructor with default parameters rather than adding constructor overloads. Reserve constructor overloads for distinct input types.
 - Add a self type parameter only when a consumer needs the exact derived type, as fluent experiment composition does. Do not add one for symmetry.
 - Seal completed composition policies. Keep topology and authoring bases open.
 
@@ -564,6 +586,8 @@ Expose a direct static implementation when the candidate or genotype does not al
 - Use search space overloads as thin adapters unless the search space is the true dependency.
 - Order adapters before the core overload and delegate inward.
 - Validate at the public boundary. Use a trusted private implementation to avoid repeated checks.
+- Put the static method on the operator, not in a separate class beside it. Do not collect shared logic in a class named `Helper` or `Utils`.
+- An operator may call another operator's public static methods, but not its internal ones (§ 3.3). `RoundedBlendAlphaBetaCrossover`, for example, uses `BlendAlphaBetaCrossover.BlendEnds`.
 
 ### § 8.9 Group extensions by user facing concern
 
@@ -642,7 +666,7 @@ covers every implementer: `Ensures` includes creators that establish an invarian
 
 ### § 8.14 Say item for a split call and candidate for the candidates
 
-A name says item when it belongs to splitting or routing a call, which any item operation can use, such as `IItemOperation<TSelf>` and `ChoosePerItem`. A name says candidate when it is about candidates themselves: an operation's candidate inputs and outputs (`SingleCandidateMutator`, `MutateCandidate`), candidate work (`SupportsCandidateWork`, `CountCandidateWork`, `CountingCandidates`, `LimitedToCandidates`). Rate helpers such as `AppliedAtRate` return `ChoosePerItem` and describe each operation's own unit in their documentation, such as each parent, parent group or candidate.
+A name says item when it belongs to splitting or routing a call, which any item operation can use, such as `IItemOperation<TSelf>` and `ChoosePerItemOperator`. A name says candidate when it is about candidates themselves: an operation's candidate inputs and outputs (`SingleCandidateMutator`, `MutateCandidate`), candidate work (`SupportsCandidateWork`, `CountCandidateWork`, `CountingCandidates`, `LimitedToCandidates`). Rate helpers such as `AppliedAtRate` return `ChoosePerItemOperator` and describe each operation's own unit in their documentation, such as each parent, parent group or candidate.
 
 An item does not always yield a candidate: evaluation yields an objective vector for each candidate, and a crossover item is a group of parents. That is why a name that works for every item operation says item.
 
@@ -650,17 +674,16 @@ An item does not always yield a candidate: evaluation yields an objective vector
 
 ### § 9.1 Document nonobvious public contracts
 
-Add XML documentation only for a nonobvious contract, invariant, lifecycle, failure, algorithm detail or usage constraint. Prefer a clear name and signature.
+Add XML documentation for a nonobvious contract, invariant, lifecycle, failure, algorithm detail or usage constraint, and for the components of the catalog. Elsewhere, prefer a clear name and signature.
 
-- Do not add summaries that only repeat a type, member or parameter name.
+- Give every type with `[Configuration]` and every setting and child that it declares a summary, also when it is brief. Catalogs show these texts to users who do not see the C# API. Say what the value means and its expected range, without starting with "Gets", refer to other settings with `<see cref="..."/>` and put implementation detail in `<remarks>`. A test checks that no catalog entry lacks a text.
+- Otherwise, do not add summaries that only repeat a type, member or parameter name.
 - Put design rationale and examples in `docs`.
 - Do not add XML documentation to tests.
 
 ### § 9.2 Keep policy and public documentation in their assigned documents
 
 - Use glossary terms instead of ad hoc alternatives.
-- Keep user facing namespaces focused on concepts. Folders may be more detailed.
-- Do not assume that one folder must map to one namespace.
 - Keep public behavioral explanations in topic documentation.
 - Keep contributor implementation rules in this document.
 
@@ -668,7 +691,16 @@ Add XML documentation only for a nonobvious contract, invariant, lifecycle, fail
 
 Name a type for the narrowest domain or representation that binds it. Use genotype names for types that work with any problem over that genotype. Use domain names for types that require one problem.
 
-Place a type with the concept it implements, not with the representation that binds it. A problem, including an authoring base bound to one representation such as `RealVectorProblem`, belongs in `Problems`. An operator authoring base belongs in its role namespace. An encoding holds its representation's candidate types, search spaces and the operators that work with any problem over that representation. Put an operator that requires one problem beside that problem, as `NumericParameterFittingRefiner` sits in `Problems.MachineLearning`.
+The first of these that applies decides the namespace of a type:
+
+1. It serves one special purpose: `Configuration`, `Experiments`, `MachineLearning`, `Numerics`, `Random` for random engines and key combiners, `Execution` for executor contracts, resolution and the run result types `IRunResult` and `RunResults`, or `Interop.*` for an external library.
+2. It is a general base class for users' own components: `Operators`, `Algorithms`, `Problems`, `Representations` or `Analysis`. Contracts and helpers that only authors of such components need are there too, such as `IAdaptation` and `OperatorContractVerification` in `Operators`. `Analysis` also holds the observation records and sources that custom analyzers build on.
+3. It belongs to one choice: the problem domain first, then the kind of algorithm, then the representation. Intended use decides, not current callers, so `TournamentSelector` is in `Evolutionary`. A base bound to one representation, such as `RealVectorProblem`, is in that representation's namespace, and an operator that requires one problem is in that problem's, as `NumericParameterFittingRefiner` is in `SymbolicRegression`. The same holds for analysis: `GenealogyAnalyzer` is in `Evolutionary`.
+4. It observes, counts, times, analyzes or stops any run: the main namespace, `HEAL.HeuristicLib`. This includes quality curves, counters, clocks, terminators and their combinations, `TerminatedBy` and the budgets. An extensive, specialized analysis gets a namespace of its own.
+5. It is built from other operators or algorithms: `Composition`.
+6. Otherwise it is in the main namespace.
+
+The main namespace is for programs that combine ready-made components. A type belongs there when such a program names it, receives it or reads it, when its extension methods should be available without another import, or when every kind of custom component needs it, as with `Parameter`. Make a type `internal` when only the library uses it, such as the binder behind `ConfigurationCatalog`. A configuration that a document can hold is public, because catalogs discover only public types, such as `EveryNthRetention` behind `TraceRetention.EveryNth`. When a public type fits none of these, reconsider rules 1 to 5.
 
 Name a role-specific configuration interface for its role, without a `Node` suffix. `IOperator<Mutation, TCandidate>`, `IAlgorithm<TCandidate>` and `IClock` are configuration nodes by deriving from `IConfigurationNode`, and the `IConfigurationNode` interfaces are the only configuration interfaces named for the graph concept.
 
@@ -680,15 +712,23 @@ An authoring type may depend on a search space even when the candidate represent
 
 For example, `ExpressionDraft` takes an `ExpressionTreeSearchSpace` to resolve symbols while building, even though `ExpressionTree` itself does not depend on a search space.
 
-### § 9.5 Match namespaces and folders by audience
+### § 9.5 Match namespaces and folders to user choices
 
-- Put user facing types in concept namespaces.
-- Use detailed namespaces only for contracts, bases and machinery that authors reach for rather than users.
-- Give a concept one namespace. Do not split it into small public namespaces that a user has to import together.
-- A source subfolder adds a namespace segment only when it changes the audience. Folders may organize implementation categories without adding a namespace segment.
-- Every namespace segment must map to its corresponding source folder. Additional grouping folders belong beneath that namespace folder: types in `HEAL.HeuristicLib.Execution` may live in `Execution/Runs` or `Execution/Concurrency` without adding a namespace segment.
-- Use architecture tests for reviewed concept boundaries. Do not enforce a mechanical namespace to path equation across the project.
-- Keep project roots free of source files. Put every type in the folder for its owning concept even when its namespace is intentionally broader than that folder.
+A program imports the main namespace and one namespace for each choice it makes: the algorithm, the representation and the problem.
+
+- Give a choice one namespace. Do not split it into small public namespaces that a user has to import together.
+- The main namespace, the base class namespaces and `Execution` do not depend on a choice or on `Composition`. They may use `Numerics`, `Random` and the configuration attributes. In the main namespace, only the files in `Analysis` and `Observation` use the `Analysis` namespace, counters or timers.
+- Keep base classes out of the main namespace, so users see `IOperator` without `Operator` next to it.
+- The first source folder is a concept, such as `Algorithms`, `Operators`, `Representations` or `Problems`, and holds everything about it. Its own files are in the main namespace.
+- A choice has a folder in its concept, and the concept is not part of the namespace: `Representations/RealVectors` is `HEAL.HeuristicLib.RealVectors`. Base classes for users' own components are in the concept's `BaseClasses` folder: `Operators/BaseClasses` is `HEAL.HeuristicLib.Operators`.
+- `Execution` and `Numerics` hold only the namespace of the same name. `Problems/MachineLearning` holds the data, predictors and metrics that learning problems share. `Composition` is one namespace with a folder in `Algorithms` and one in `Operators`. In `Configuration`, the files for configuration nodes, parameters and validation are in the main namespace, and `Documents` and `Declarations` are in the `Configuration` namespace. `Random/Engines` is the `Random` namespace.
+- Every other folder only sorts files: `Representations/RealVectors/Mutators/GaussianMutator.cs` is in `HEAL.HeuristicLib.RealVectors`, and `Operators/Terminators` is in the main namespace.
+- Only `Interop.*`, `TestFunctions.BBoB`, `Numerics.AutomaticDifferentiation`, `Numerics.LeastSquares` and `Legacy`, for code awaiting removal, have a second namespace level.
+- Keep sorting folders optional and shallow. Folders for operator roles, such as `Creators` and `Mutators`, have the same names everywhere.
+- `Observation` and `Analysis/BaseClasses/Observation` hold the counters, timers and observations that operators of a choice may use, and `Configuration/Declarations` holds the attributes that every layer may use. The architecture tests rely on these folders.
+- Experimental follows the same rules and shares the core namespaces. PythonInterop is one namespace. Test projects use the same folders as the source they test, without `BaseClasses`.
+- `SourceFolders` in the architecture tests lists every folder that has its own namespace or layer, so adding one is a deliberate act. The tests compare the listed namespaces with the source. `IDE0130` stays off because it cannot express these rules.
+- Keep project roots free of source files.
 
 ### § 9.6 Keep package placement deliberate
 
@@ -792,4 +832,35 @@ Do not write `x is { } y`. Bind a nullable value with a type pattern, such as `S
 
 ### § 10.7 Limit style changes to touched code
 
-Bring a member in line with § 10.3, § 10.5 and § 10.6 when a change edits it. Leave other members alone, also in the same file, and do not sweep the repository for style.
+Bring a member in line with § 10.3, § 10.5, § 10.6 and § 10.9 when a change edits it. Leave other members alone, also in the same file.
+
+Only a pull request that changes nothing but style may go through the whole repository. Give it one commit per rule and keep behavior, API and documentation changes out of it.
+
+### § 10.8 Prefer LINQ method chains to query syntax
+
+Prefer LINQ method chains such as `items.Where(item => item.IsValid).Select(item => item.Name)`. Check this manually during review.
+
+### § 10.9 Break long lines the same way everywhere
+
+Keep a line of C# within 140 characters. Shorten an existing longer line only when a change edits it.
+
+- Keep the closing `)` on the line of the last parameter or argument.
+- Give each `where` clause a line of its own.
+- Start a wrapped line with the `.` of the next call, and with the `?` or `:` of a conditional expression.
+
+```csharp
+public static IReadOnlyList<ObjectiveVector> EvaluateFinite<TCandidate, TSearchSpace>(
+    IProblem<TCandidate, TSearchSpace> problem, IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+    where TCandidate : notnull
+    where TSearchSpace : class, ISearchSpace<TCandidate>
+{
+    var worst = problem.Objective.Worst;
+    return problem.Evaluate(candidates, random)
+        .Select(vector => vector.All(double.IsFinite)
+            ? vector
+            : worst)
+        .ToArray();
+}
+```
+
+No formatter enforces these breaks. Check them during review.

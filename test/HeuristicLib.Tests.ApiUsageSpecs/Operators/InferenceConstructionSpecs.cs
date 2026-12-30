@@ -1,23 +1,34 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Experiments;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Interceptors;
-using HEAL.HeuristicLib.Operators.Terminators;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
-using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
+using UniformDistributedCreator = HEAL.HeuristicLib.RealVectors.UniformDistributedCreator;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Operators;
 
 public class InferenceConstructionSpecs
 {
+    [Fact]
+    public void Create_AcceptsTheOptionalMembers()
+    {
+        var problem = new TestFunctionProblem(new RastriginFunction(dimension: 3));
+        var algorithm = CreateAlgorithm(problem);
+        var adaptation = new ScaleAdaptation();
+
+        var cycle = CycleAlgorithm.Create([algorithm], maximumCycles: 2);
+        var repeating = RepeatingEvaluator.Create(
+            algorithm.Evaluator, repetitions: 3, ObjectiveVectorAggregation.Median, maxDegreeOfParallelism: -1);
+        var relative = RelativeQualityEvaluator.Create(algorithm.Evaluator, bestKnown: 0.0, RelativeQualityZeroBestKnownPolicy.Difference);
+        var strategy = EvolutionStrategy.Create(algorithm.Creator, algorithm.Mutator, mutationStrengthAdaptation: adaptation);
+
+        cycle.MaximumCycles.ShouldBe(2);
+        repeating.Aggregator.ShouldBe(ObjectiveVectorAggregation.Median);
+        repeating.MaxDegreeOfParallelism.ShouldBe(-1);
+        relative.ZeroBestKnownPolicy.ShouldBe(RelativeQualityZeroBestKnownPolicy.Difference);
+        strategy.MutationStrengthAdaptation.ShouldBeSameAs(adaptation);
+    }
+
     [Fact]
     public void StaticAndFluentCompositionHelpers_InferTheirGenericArguments()
     {
@@ -134,8 +145,8 @@ public class InferenceConstructionSpecs
         fluentGenderSpecificSelector.MaleSelector.ShouldBeSameAs(algorithm.Selector);
         objectiveProjectingSelector.Selector.ShouldBeSameAs(algorithm.Selector);
         fluentObjectiveProjectingSelector.Selector.ShouldBeSameAs(algorithm.Selector);
-        distinctParentPairsSelector.MaxAttempts.ShouldBe(3);
-        fluentDistinctParentPairsSelector.MaxAttempts.ShouldBe(3);
+        distinctParentPairsSelector.MaximumAttempts.ShouldBe(3);
+        fluentDistinctParentPairsSelector.MaximumAttempts.ShouldBe(3);
         predefinedCreator.PredefinedCandidates.Count.ShouldBe(1);
         fluentPredefinedCreator.PredefinedCandidates.Count.ShouldBe(1);
         unchangedMutator.ShouldBeSameAs(NoChangeMutator<RealVector>.Instance);

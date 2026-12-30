@@ -1,5 +1,3 @@
-using HEAL.HeuristicLib.Inspection;
-
 namespace HEAL.HeuristicLib.Tests.Operators.Evaluators;
 
 public class EvaluatorInspectionTests

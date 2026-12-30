@@ -1,14 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Collections;
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.RealVectors;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Architecture;
 
@@ -130,7 +125,7 @@ public static class EstimationObservations
         public InvocationSource<Estimation, TCandidate, EstimationObservation<TCandidate>> Invocations =>
             ObservationSource.Create<Estimation, TCandidate, EstimationObservation<TCandidate>>(estimator);
 
-        public Observed<Estimation, TCandidate, EstimationObservation<TCandidate>> Observed(IObservationReceiver<EstimationObservation<TCandidate>> receiver)
+        public ObservedOperator<Estimation, TCandidate, EstimationObservation<TCandidate>> Observed(IObservationReceiver<EstimationObservation<TCandidate>> receiver)
         {
             return new(estimator, receiver);
         }
@@ -159,9 +154,9 @@ public sealed class OperationDefinitionDocumentationSpecs
     {
         var searchSpace = new BoundedRealVectorSearchSpace(1, -10.0, 10.0);
         var problem = FuncProblem.Create((RealVector candidate) => candidate[0] * candidate[0], searchSpace, SingleObjective.Minimize);
-        IOperator<Estimation, RealVector> estimator = ChoosePerItem.Create<Estimation, RealVector>(new ScaledEstimator(1.0), new ScaledEstimator(10.0));
+        IOperator<Estimation, RealVector> estimator = ChoosePerItemOperator.Create<Estimation, RealVector>(new ScaledEstimator(1.0), new ScaledEstimator(10.0));
         var counts = estimator.Invocations.Trace(observation => observation.Estimates.Count);
-        var root = ResolutionScope.Create();
+        var root = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var scope = root.For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(problem);
         RealVector[] candidates = [new(1.0), new(2.0), new(3.0)];
 

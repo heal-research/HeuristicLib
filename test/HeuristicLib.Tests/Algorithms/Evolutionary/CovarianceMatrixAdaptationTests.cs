@@ -1,6 +1,6 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Tests.Algorithms.Evolutionary;
+namespace HEAL.HeuristicLib.Tests.Evolutionary;
 
 // The weights come from pycma 4.6.0, RecombinationWeights. The rates are the formulas of Table 1 in Hansen (2016), The CMA
 // Evolution Strategy: A Tutorial, arXiv:1604.00772, evaluated outside this repository.

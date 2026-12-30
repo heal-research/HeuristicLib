@@ -1,7 +1,7 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 
-namespace HEAL.HeuristicLib.Tests.Problems.TestFunctions;
+namespace HEAL.HeuristicLib.Tests.TestFunctions;
 
 public class CombinedTestFunctionTests
 {

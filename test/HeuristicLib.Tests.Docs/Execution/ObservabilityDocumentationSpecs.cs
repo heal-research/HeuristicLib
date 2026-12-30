@@ -1,17 +1,11 @@
 #region observability-imports
-using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib;
 using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Experiments;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Operators.Terminators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.RealVectors;
 #endregion observability-imports
 
 namespace HEAL.HeuristicLib.Tests.Docs.Execution;
@@ -197,7 +191,8 @@ public sealed class ObservabilityDocumentationSpecs
 
         #region observability-analyzed-grid
         var best = Analyzer.BestSoFar<RealVector>();
-        var grid = ga.AsParameterGrid()
+        var wholeGenerations = ga with { NumberOfOffspring = 1.0 };
+        var grid = wholeGenerations.AsParameterGrid()
             .VaryBy(GeneticAlgorithm<RealVector>.PopulationSizeParameter, [4, 8])
             .VaryBy("MutationRate", [0.1, 0.3]);
         var run = Experiment.Create(grid, repetitions: 5).CreateRun(problem, random, [best],
@@ -205,7 +200,8 @@ public sealed class ObservabilityDocumentationSpecs
         await run.CompleteAsync();
 
         // Read every trial at one evaluation budget, so a larger population gets no extra evaluations.
-        // 16 completes four batches of 4 and two batches of 8, so every trial reaches it exactly.
+        // With as many children as members, 16 completes four batches of 4 and two batches of 8, so every trial
+        // reaches it exactly.
         const int budget = 16;
         foreach (var trials in run.Trials.GroupBy(trial => trial.ParameterCandidateIndex))
         {
@@ -311,7 +307,7 @@ public sealed class ObservabilityDocumentationSpecs
         var byEvaluations = snapshot.By(evaluations.Clock);
         #endregion observability-snapshot
 
-        byEvaluations.Select(point => point.Time).ShouldBe([4L, 8L, 12L]);
+        byEvaluations.Select(point => point.Time).ShouldBe([4L, 7L, 10L]);
         run.Result(best).Count.ShouldBeGreaterThan(0);
     }
 
@@ -376,7 +372,7 @@ public sealed class ObservabilityDocumentationSpecs
         var run = algorithm.CreateRun(Problem, RandomNumberGenerator.Create(seed: 42), [summary], cancellationToken: TestContext.Current.CancellationToken);
         await run.CompleteAsync();
 
-        run.Result(summary).Value.Candidates.Count.ShouldBe(12);
+        run.Result(summary).Value.Candidates.Count.ShouldBe(10);
     }
 
     [Fact]
@@ -397,7 +393,7 @@ public sealed class ObservabilityDocumentationSpecs
         var counts = run.Result(mutationsPerIteration).Snapshot();
         #endregion observability-mixed-analyzer-usage
 
-        counts.ShouldBe([0, 4, 4]);
+        counts.ShouldBe([0, 3, 3]);
     }
 
     [Fact]
@@ -463,7 +459,7 @@ public sealed class ObservabilityDocumentationSpecs
             objectiveComparer: new LexicographicComparer(problem.Objective.Directions));
         #endregion observability-lexicographic
 
-        ResolutionScope.Create().Results.Result(best).Count.ShouldBe(0);
+        ResolutionScope.Create(TestContext.Current.CancellationToken).Results.Result(best).Count.ShouldBe(0);
     }
 
     [Fact]
@@ -515,7 +511,7 @@ public sealed class ObservabilityDocumentationSpecs
         #endregion observability-analyzers
 
         run.Result(counting).CurrentCount.ShouldBe(2L);
-        offspring.ShouldBe([4, 4]);
+        offspring.ShouldBe([3, 3]);
     }
 
     [Fact]
@@ -554,7 +550,7 @@ public sealed class ObservabilityDocumentationSpecs
         var run = algorithm.Substitute(counting).CreateRun(Problem, RandomNumberGenerator.Create(seed: 42), cancellationToken: TestContext.Current.CancellationToken);
         await run.CompleteAsync();
 
-        run.Result(counter).CurrentCount.ShouldBe(8L);
+        run.Result(counter).CurrentCount.ShouldBe(6L);
 
         #region observability-predicate-selection
         var smallMutations = Substitution.Of<IOperator<Mutation, RealVector>>(
@@ -562,7 +558,7 @@ public sealed class ObservabilityDocumentationSpecs
             mutator => mutator.Counted(counter, OperatorCountMetric.Candidates));
         #endregion observability-predicate-selection
 
-        algorithm.Substitute(smallMutations).Mutator.ShouldBeOfType<Counted<Mutation, RealVector>>();
+        algorithm.Substitute(smallMutations).Mutator.ShouldBeOfType<CountedOperator<Mutation, RealVector>>();
     }
 
     private static GeneticAlgorithm<RealVector> CreateAlgorithm(int maximumGenerations) =>

@@ -8,6 +8,8 @@ import ChoiceGranularity from "./figures/ChoiceGranularity.vue";
 import CompositionTrees from "./figures/CompositionTrees.vue";
 import ConceptFlow from "./figures/ConceptFlow.vue";
 import ConfigurationExecutors from "./figures/ConfigurationExecutors.vue";
+import ConfigurationExchange from "./figures/ConfigurationExchange.vue";
+import ConfigurationRoutes from "./figures/ConfigurationRoutes.vue";
 import CycleSharing from "./figures/CycleSharing.vue";
 import DominanceRegions from "./figures/DominanceRegions.vue";
 import EncodingGallery from "./figures/EncodingGallery.vue";
@@ -49,6 +51,8 @@ export default {
         app.component("CompositionTrees", CompositionTrees);
         app.component("ConceptFlow", ConceptFlow);
         app.component("ConfigurationExecutors", ConfigurationExecutors);
+        app.component("ConfigurationExchange", ConfigurationExchange);
+        app.component("ConfigurationRoutes", ConfigurationRoutes);
         app.component("CycleSharing", CycleSharing);
         app.component("DominanceRegions", DominanceRegions);
         app.component("EncodingGallery", EncodingGallery);

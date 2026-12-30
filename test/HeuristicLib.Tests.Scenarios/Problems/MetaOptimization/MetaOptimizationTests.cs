@@ -1,12 +1,9 @@
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Problems.MetaOptimization;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using IntegerUniformMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformMutator;
-using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
+using IntegerUniformMutator = HEAL.HeuristicLib.IntegerVectors.UniformMutator;
+using UniformDistributedCreator = HEAL.HeuristicLib.RealVectors.UniformDistributedCreator;
 
-namespace HEAL.HeuristicLib.Tests.Scenarios.Problems.MetaOptimization;
+namespace HEAL.HeuristicLib.Tests.Scenarios.MetaOptimization;
 
 public class MetaOptimizationTests
 {
@@ -47,7 +44,7 @@ public class MetaOptimizationTests
         var hc = HillClimber.Create(
           creator: metaSpace.CombineCreators(
             new UniformDistributedCreator(),
-            new Encodings.IntegerVectors.UniformDistributedCreator()), //operator name clash ...
+            new HEAL.HeuristicLib.IntegerVectors.UniformDistributedCreator()), //operator name clash ...
           mutator: metaSpace.CombineMutators(
             new PolynomialMutator(),
             new IntegerUniformMutator()),

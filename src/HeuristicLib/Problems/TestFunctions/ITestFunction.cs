@@ -1,8 +1,7 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Problems.TestFunctions;
+namespace HEAL.HeuristicLib.TestFunctions;
 
 public interface ITestFunction
 {

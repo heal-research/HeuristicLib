@@ -1,11 +1,7 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Selectors;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Fundamentals;
 
@@ -81,8 +77,8 @@ public sealed class OperatorDocumentationSpecs
 
         EvaluatedCandidate<RealVector>[] population =
         [
-            new(parent1, problem.Evaluate(parent1, random)),
-            new(parent2, problem.Evaluate(parent2, random)),
+            new(parent1, problem.Evaluate(parent1, random.Fork("parent 1"))),
+            new(parent2, problem.Evaluate(parent2, random.Fork("parent 2"))),
         ];
         var selected = executor.Select(population, count: 4, random.Fork("selection"));
         #endregion resolve-operator

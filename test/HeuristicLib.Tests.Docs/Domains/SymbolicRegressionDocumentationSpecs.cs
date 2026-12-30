@@ -1,11 +1,8 @@
 using System.Text.Json.Nodes;
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Data;
-using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.MachineLearning;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems.MachineLearning;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.SymbolicRegression;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Domains;
 
@@ -39,7 +36,7 @@ public sealed class SymbolicRegressionDocumentationSpecs
         var algorithm = GeneticAlgorithm.Create(
             new RampedHalfAndHalfTreeCreator(),
             new SubtreeCrossover(),
-            ChoosePerItem.Create(
+            ChoosePerItemOperator.Create(
                 new NodeReplacementMutator(),
                 new SubtreeMutator(),
                 new LocalPerturbationMutator()),

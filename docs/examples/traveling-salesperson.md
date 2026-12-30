@@ -64,7 +64,7 @@ Edge recombination (Whitley et al., 1989) tries to retain city adjacencies from 
 
 ## Read the quality curve
 
-`TracePopulationCandidates` ranks the population of each generation, so the three columns describe the current population, not the whole run. The best column is the shortest tour in that generation's population. It can differ from the shortest tour evaluated so far, because an evaluated offspring that replacement discards never appears in a population. Read the best found so far with `Analyzer.BestSoFar<Permutation>()`. The median shows whether improvement reaches the population rather than one elite.
+`TracePopulationCandidates` ranks the population of each generation, so the three columns describe the current population, not the whole run. The best column is the shortest tour in that generation's population. Here it is also the shortest tour evaluated so far, because every offspring joins the population and the elite keeps its place. For algorithms that discard offspring, read the best found so far with `Analyzer.BestSoFar<Permutation>()`. The median shows whether improvement reaches the population rather than one elite.
 
 <LineChart v-bind="curve">
 

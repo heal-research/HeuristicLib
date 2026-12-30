@@ -1,8 +1,6 @@
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Problems;
 
-namespace HEAL.HeuristicLib.Problems.MachineLearning.Legacy;
+namespace HEAL.HeuristicLib.MachineLearning.Legacy;
 
 public abstract class DataAnalysisProblem<TSelf, TProblemData, TCandidate, TSearchSpace>(TProblemData problemData, ObjectiveDirections objective, TSearchSpace encoding)
     : SingleSolutionProblem<TSelf, TCandidate, TSearchSpace>(objective, encoding)

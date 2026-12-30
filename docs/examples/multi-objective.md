@@ -124,8 +124,6 @@ These analyzers are in the Experimental package, whose API may change between pr
 
 The reference point must be worse than every relevant design on both objectives. Material stays below about 2790 within the bounds and volume is never negative, so `(3000, 0)` works here. Keep it fixed when you compare runs, because the hypervolume depends on it.
 
-<<< ../../test/HeuristicLib.Tests.Docs/Examples/MultiObjectiveDocumentationSpecs.cs#multi-objective-hypervolume-imports{csharp}
-
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/MultiObjectiveDocumentationSpecs.cs#multi-objective-hypervolume{csharp}
 
 For seed `5` it prints:

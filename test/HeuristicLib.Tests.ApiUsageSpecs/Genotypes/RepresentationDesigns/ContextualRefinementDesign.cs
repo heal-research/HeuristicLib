@@ -1,15 +1,12 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.BoolVectors;
-using HEAL.HeuristicLib.Encodings.Composite;
-using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.BoolVectors;
+using HEAL.HeuristicLib.CompositeCandidates;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Refiners;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
-using ThiefCandidate = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector>;
-using ThiefSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVectorSearchSpace>;
+using HEAL.HeuristicLib.Permutations;
+using ThiefCandidate = HEAL.HeuristicLib.CompositeCandidates.CompositeCandidate<HEAL.HeuristicLib.Permutations.Permutation, HEAL.HeuristicLib.BoolVectors.BoolVector>;
+using ThiefSpace = HEAL.HeuristicLib.CompositeCandidates.CompositeSearchSpace<HEAL.HeuristicLib.Permutations.Permutation, HEAL.HeuristicLib.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.BoolVectors.BoolVector, HEAL.HeuristicLib.BoolVectors.BoolVectorSearchSpace>;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Genotypes.RepresentationDesigns;
 
@@ -100,7 +97,7 @@ public sealed class ContextualRefinementDesignSpecs
     {
         var problem = new ThiefProblem(cities: 6, items: 8);
         var hillClimb = new IteratedRefiner<BoolVector>(ImprovementCheckingRefiner.Create(new FlipOneBitRefiner()), iterations: 20).OnInContext(ThiefSpace.Part2);
-        var executor = ResolutionScope.Create().Resolve<ThiefCandidate, ThiefSpace, IProblem<ThiefCandidate, ThiefSpace>>(hillClimb, problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<ThiefCandidate, ThiefSpace, IProblem<ThiefCandidate, ThiefSpace>>(hillClimb, problem);
         var random = RandomNumberGenerator.Create(8);
         ThiefCandidate[] candidates = [new([5, 0, 4, 1, 3, 2], [false, true, false, false, true, false, false, false]), new([0, 1, 2, 3, 4, 5], [false, false, false, false, false, false, false, true])];
 
@@ -120,7 +117,7 @@ public sealed class ContextualRefinementDesignSpecs
         var algorithm = GeneticAlgorithm.Create(
                 creator: problem.SearchSpace.CombineCreators(new RandomPermutationCreator(), new RandomBoolVectorCreator()),
                 crossover: problem.SearchSpace.CombineCrossovers(new OrderCrossover(), new BitUniformCrossover()),
-                mutator: ChoosePerItem.Create(new SwapMutator().On(ThiefSpace.Part1).KeepOthers(), new BitFlipMutator().On(ThiefSpace.Part2).KeepOthers()),
+                mutator: ChoosePerItemOperator.Create(new SwapMutator().On(ThiefSpace.Part1).KeepOthers(), new BitFlipMutator().On(ThiefSpace.Part2).KeepOthers()),
                 populationSize: 10,
                 maximumGenerations: 5)
             with

@@ -1,7 +1,5 @@
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.Tests.Architecture;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 using Microsoft.CodeAnalysis;
@@ -94,7 +92,7 @@ public class OperatorStaticMethodGuidelineTests
 
     [Theory]
     [InlineData(typeof(NormalDistributedCreator))]
-    [InlineData(typeof(Encodings.IntegerVectors.NormalDistributedCreator))]
+    [InlineData(typeof(HEAL.HeuristicLib.IntegerVectors.NormalDistributedCreator))]
     [InlineData(typeof(BalancedTreeCreator))]
     [InlineData(typeof(BoundedSimulatedBinaryCrossover))]
     [InlineData(typeof(SubtreeCrossover))]

@@ -1,15 +1,7 @@
-using HEAL.HeuristicLib.Operators.Creators;
-using HEAL.HeuristicLib.Operators.Evaluators;
-using HEAL.HeuristicLib.Operators.Interceptors;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Operators.Refiners;
-using HEAL.HeuristicLib.Operators.Selectors;
-using HEAL.HeuristicLib.Operators.Terminators;
 using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport;
 
-namespace HEAL.HeuristicLib.Tests.Algorithms.Evolutionary;
+namespace HEAL.HeuristicLib.Tests.Evolutionary;
 
 public class OffspringSelectionGeneticAlgorithmTests
 {
@@ -635,8 +627,8 @@ public class OffspringSelectionGeneticAlgorithmTests
         run.Result(count).CurrentCount.ShouldBe(4);
     }
 
-    // ratio: no successes required for NaN or ratio <= 0; ceil(ratio * size) of the written decimal ratio for
-    // 0 < ratio < 1, at least one; all members for ratio >= 1. In binary, 0.07 * 100 and 0.55 * 100 lie above 7 and 55.
+    // ratio: no successes required for NaN or ratio <= 0; the share rounded up for 0 < ratio < 1, at least one; all members
+    // for ratio >= 1. CountOrFractionTests covers the rounding.
     [Theory]
     [InlineData(double.NaN, 4, 0)]
     [InlineData(double.NegativeInfinity, 4, 0)]
@@ -646,7 +638,8 @@ public class OffspringSelectionGeneticAlgorithmTests
     [InlineData(0.6, 4, 3)]
     [InlineData(0.07, 100, 7)]
     [InlineData(0.55, 100, 55)]
-    [InlineData(0.5000000000000001, 2, 2)]
+    [InlineData(5.0 / 6, 6, 5)]
+    [InlineData(0.5000000000000001, 2, 1)]
     [InlineData(Boundaries.JustBelowOne, 4, 4)]
     [InlineData(1, 4, 4)]
     [InlineData(Boundaries.JustAboveOne, 4, 4)]
@@ -722,6 +715,19 @@ public class OffspringSelectionGeneticAlgorithmTests
     public void ElitesAreCappedAtThePopulation(int elites, double[] expected)
     {
         Run(Algorithm([10, 20], [1, 2]) with { Elites = elites })[^1].Population.Candidates.ShouldBe(expected);
+    }
+
+    // elites as a share of the two members: none for NaN or share <= 0; rounded up for share > 0; all for share >= 1
+    [Theory]
+    [InlineData(double.NaN, new[] { 1.0, 2.0 })]
+    [InlineData(-0.5, new[] { 1.0, 2.0 })]
+    [InlineData(0, new[] { 1.0, 2.0 })]
+    [InlineData(0.05, new[] { 10.0, 1.0 })]
+    [InlineData(1, new[] { 10.0, 20.0 })]
+    [InlineData(double.PositiveInfinity, new[] { 10.0, 20.0 })]
+    public void AShareOfElitesRefersToThePopulationSize(double share, double[] expected)
+    {
+        Run(Algorithm([10, 20], [1, 2]) with { Elites = share })[^1].Population.Candidates.ShouldBe(expected);
     }
 
     [Fact]

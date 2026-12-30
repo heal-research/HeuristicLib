@@ -1,9 +1,7 @@
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
-using IntegerNormalCreator = HEAL.HeuristicLib.Encodings.IntegerVectors.NormalDistributedCreator;
-using IntegerUniformCreator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformDistributedCreator;
-using RealNormalCreator = HEAL.HeuristicLib.Encodings.RealVectors.NormalDistributedCreator;
+using IntegerNormalCreator = HEAL.HeuristicLib.IntegerVectors.NormalDistributedCreator;
+using IntegerUniformCreator = HEAL.HeuristicLib.IntegerVectors.UniformDistributedCreator;
+using RealNormalCreator = HEAL.HeuristicLib.RealVectors.NormalDistributedCreator;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Creators;
 

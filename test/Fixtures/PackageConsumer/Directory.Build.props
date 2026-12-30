@@ -1,0 +1,17 @@
+<Project>
+    <!-- Consumers build without the repository's settings and see HeuristicLib only through its packages. -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <!-- Advisories for third-party dependencies would make the result depend on the day of the run. -->
+        <NuGetAudit>false</NuGetAudit>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <!-- HeuristicLib.Tests.Packaging passes HeuristicLibVersion, which is new for each pack. -->
+        <!-- The packed versions stay out of the global package folder, where they would accumulate. -->
+        <RestorePackagesPath>$(MSBuildThisFileDirectory)../../../artifacts/package-tests/packages</RestorePackagesPath>
+    </PropertyGroup>
+</Project>

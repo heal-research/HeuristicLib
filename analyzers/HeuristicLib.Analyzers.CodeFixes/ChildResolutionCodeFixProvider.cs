@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Composition;
+using HEAL.HeuristicLib.Analyzers.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
@@ -41,14 +42,15 @@ public sealed class ChildResolutionCodeFixProvider : CodeFixProvider
             || model.GetSymbolInfo(construction, cancellationToken).Symbol is not IMethodSymbol { Name: "CreateExecutor" or "CreateExecutionNode" } hook)
             return false;
         var scope = construction.ArgumentList.Arguments[0].Expression;
-        if (model.GetTypeInfo(scope, cancellationToken).Type is not INamedTypeSymbol scopeType || !ExecutionTypes.Is(scopeType, "ResolutionScope"))
+        if (model.GetTypeInfo(scope, cancellationToken).Type is not INamedTypeSymbol scopeType || !ExecutionTypes.Is(scopeType, ExecutionTypes.ResolutionScope))
             return false;
 
         // A leaf hook names its role. A run-generic operator hook returns its executor untyped, as ResolveOperator does; a
         // run-generic algorithm hook returns the executor its typed scope's Resolve infers.
-        replacement = !scopeType.IsGenericType
-            ? CreateResolve(model, member.Expression, scope, hook.ReturnType)
-            : CreateInvocation(scope, SyntaxFactory.IdentifierName(ExecutionTypes.Is(hook.ReturnType, "IExecutor") ? "ResolveOperator" : "Resolve"), member.Expression);
+        var runGenericResolve = ExecutionTypes.Is(hook.ReturnType, ExecutionTypes.Executor) ? "ResolveOperator" : "Resolve";
+        replacement = scopeType.IsGenericType
+            ? CreateInvocation(scope, SyntaxFactory.IdentifierName(runGenericResolve), member.Expression)
+            : CreateResolve(model, member.Expression, scope, hook.ReturnType);
         return true;
     }
 
@@ -71,7 +73,7 @@ public sealed class ChildResolutionCodeFixProvider : CodeFixProvider
     {
         // The common configuration contract supports inference. Role contracts need the execution's run arguments.
         var sourceType = model.GetTypeInfo(source).Type as INamedTypeSymbol;
-        var commonContract = model.Compilation.GetTypeByMetadataName("HEAL.HeuristicLib.Execution.IConfigurationNode`1");
+        var commonContract = model.Compilation.GetTypeByMetadataName("HEAL.HeuristicLib.IConfigurationNode`1");
         var inferArguments = sourceType is not null && (SymbolEqualityComparer.Default.Equals(sourceType.OriginalDefinition, commonContract)
             || sourceType.AllInterfaces.Any(contract => SymbolEqualityComparer.Default.Equals(contract.OriginalDefinition, commonContract)));
         SimpleNameSyntax resolve = SyntaxFactory.IdentifierName("Resolve");

@@ -1,4 +1,4 @@
-namespace HEAL.HeuristicLib.Random;
+namespace HEAL.HeuristicLib;
 
 /// <summary>
 /// Repeatedly samples an index from a weighted set of entries.

@@ -1,9 +1,7 @@
-using HEAL.HeuristicLib.Encodings.Permutations;
 using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.Permutations;
 
-namespace HEAL.HeuristicLib.Problems.QuadraticAssignment;
+namespace HEAL.HeuristicLib.QuadraticAssignment;
 
 /// <summary>
 /// Assigns each facility to a location so that the sum of flow(i, j) times distance(location of i, location of j) over

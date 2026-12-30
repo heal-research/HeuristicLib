@@ -107,6 +107,18 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     ],
                 },
                 {
+                    text: "Configuration discovery and persistence",
+                    items: [
+                        { text: "Overview", link: "/guide/configuration/" },
+                        { text: "Configuration catalogs", link: "/guide/configuration/catalogs" },
+                        { text: "Inspecting configurations", link: "/guide/configuration/descriptions" },
+                        { text: "Finding compatible components", link: "/guide/configuration/compatibility" },
+                        { text: "Configuration documents", link: "/guide/configuration/documents" },
+                        { text: "Constructing configurations", link: "/guide/configuration/construction" },
+                        { text: "Saving and loading configurations", link: "/guide/configuration/persistence" },
+                    ],
+                },
+                {
                     text: "Extending HeuristicLib",
                     items: [{ text: "Choose an extension point", link: "/extend/" }],
                 },
@@ -119,6 +131,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                         { text: "Offspring selection", link: "/guide/algorithms/offspring-selection" },
                         { text: "Evolution strategy", link: "/guide/algorithms/evolution-strategy" },
                         { text: "CMA-ES", link: "/guide/algorithms/cma-es" },
+                        { text: "Particle swarm", link: "/guide/algorithms/particle-swarm" },
                         { text: "NSGA-II", link: "/guide/algorithms/nsga-ii" },
                     ],
                 },
@@ -132,7 +145,10 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                 },
                 {
                     text: "Interop",
-                    items: [{ text: "Python", link: "/guide/interop/python" }],
+                    items: [
+                        { text: "Integrating external applications", link: "/guide/interop/configuration" },
+                        { text: "Python", link: "/guide/interop/python" },
+                    ],
                 },
             ],
             "/examples/": [
@@ -149,6 +165,8 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                         { text: "Compare algorithms", link: "/examples/compare-algorithms" },
                         { text: "Traveling salesperson", link: "/examples/traveling-salesperson" },
                         { text: "Offspring selection", link: "/examples/offspring-selection" },
+                        { text: "Age layers", link: "/examples/age-layers" },
+                        { text: "Islands", link: "/examples/islands" },
                         { text: "Symbolic regression", link: "/examples/symbolic-regression" },
                         { text: "Custom problems", link: "/examples/custom-problem" },
                         { text: "Multiobjective optimization", link: "/examples/multi-objective" },
@@ -158,9 +176,12 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     text: "Experimental",
                     items: [
                         { text: "Evolve step sizes", link: "/examples/self-adaptation" },
-                        { text: "Age layers", link: "/examples/age-layers" },
                         { text: "Tune settings", link: "/examples/tune-settings" },
                     ],
+                },
+                {
+                    text: "Configuration",
+                    items: [{ text: "Build and save a search", link: "/examples/configuration" }],
                 },
                 {
                     text: "Connect from Python",
@@ -179,7 +200,17 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                 },
                 {
                     text: "Foundations",
-                    items: [{ text: "How execution works", link: "/extend/how-execution-works" }],
+                    items: [
+                        { text: "How execution works", link: "/extend/how-execution-works" },
+                        { text: "Declare parameters", link: "/extend/declaring-parameters" },
+                    ],
+                },
+                {
+                    text: "Configuration authoring",
+                    items: [
+                        { text: "Authoring discoverable configurations", link: "/extend/configuration" },
+                        { text: "Advanced configuration authoring", link: "/extend/configuration-advanced" },
+                    ],
                 },
                 {
                     text: "Operators",
@@ -218,10 +249,15 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     ],
                 },
                 {
+                    text: "Formats",
+                    items: [{ text: "Configuration document format", link: "/reference/configuration-format" }],
+                },
+                {
                     text: "Catalogs",
                     items: [
                         { text: "Algorithms and defaults", link: "/reference/algorithms" },
-                        { text: "Operators by encoding", link: "/reference/operators" },
+                        { text: "Operators by representation", link: "/reference/operators" },
+                        { text: "Problems and test functions", link: "/reference/problems" },
                         { text: "Analyzers and traces", link: "/reference/analyzers" },
                     ],
                 },

@@ -1,7 +1,6 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Problems.TestFunctions;
+namespace HEAL.HeuristicLib.TestFunctions;
 
 /// <summary>
 /// 1 plus the sum of x[i]^2 / 4000 minus the product of cos(x[i] / sqrt(i + 1)), with its minimum of zero at the

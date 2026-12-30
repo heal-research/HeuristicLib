@@ -1,6 +1,8 @@
+using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
 
-namespace HEAL.HeuristicLib.Algorithms;
+namespace HEAL.HeuristicLib.Composition;
 
 /// <summary>Runs its child algorithm with one shared executor for each of the given configurations.</summary>
 /// <remarks>
@@ -12,17 +14,17 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// configurations share a child only when that child is shared too. Resolving this algorithm in another scope, for
 /// example in the next Cycle turn or another run, creates new shared executors.
 /// </remarks>
+[Configuration("SharingAlgorithm")]
 public sealed record SharingAlgorithm<TCandidate, TSearchState> : WrappingAlgorithm<TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
     public SharingAlgorithm(IAlgorithm<TCandidate, TSearchState> childAlgorithm, IReadOnlyList<IConfigurationNode> shared)
         : base(childAlgorithm)
     {
-        if (shared.Count == 0)
-            throw new ArgumentException("At least one configuration must be shared.", nameof(shared));
         Shared = shared.ToValueArray();
     }
 
+    /// <summary>The configurations that keep one executor each. At least one is required.</summary>
     public ValueArray<IConfigurationNode> Shared { get; init; }
 
     public static ReferenceListParameter<SharingAlgorithm<TCandidate, TSearchState>> SharedParameter { get; } =
@@ -31,6 +33,12 @@ public sealed record SharingAlgorithm<TCandidate, TSearchState> : WrappingAlgori
     public new static IReadOnlyList<IParameter> Parameters { get; } = [SharedParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        context.Require(Shared.Count > 0, SharedParameter, "must not be empty");
+    }
 
     protected override IAlgorithmExecutor<TSearchState> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)

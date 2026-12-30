@@ -1,9 +1,8 @@
 using CsCheck;
-using HEAL.HeuristicLib.Encodings.BoolVectors;
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.BoolVectors;
+using HEAL.HeuristicLib.IntegerVectors;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Mutators;
 
@@ -18,7 +17,7 @@ public sealed class RealVectorMutatorContractTests
             ["Gaussian"] = () => new GaussianMutator(0.5, 5.0),
             ["NonUniform"] = () => new NonUniformMutator(maximumIterations: 10),
             ["Polynomial"] = () => new PolynomialMutator { Eta = 20 },
-            ["Uniform"] = () => new HEAL.HeuristicLib.Encodings.RealVectors.UniformMutator()
+            ["Uniform"] = () => new HEAL.HeuristicLib.RealVectors.UniformMutator()
         };
 
     public static TheoryData<string> Names => new(Mutators.Keys);
@@ -37,7 +36,7 @@ public sealed class IntegerVectorMutatorContractTests
         new Dictionary<string, Func<IOperator<Mutation, IntegerVector>>>
         {
             ["RoundedNormal"] = () => new RoundedNormalMutator { Sigma = 0.5 },
-            ["Uniform"] = () => new HEAL.HeuristicLib.Encodings.IntegerVectors.UniformMutator { Positions = 0.5 }
+            ["Uniform"] = () => new HEAL.HeuristicLib.IntegerVectors.UniformMutator { Positions = 0.5 }
         };
 
     public static TheoryData<string> Names => new(Mutators.Keys);

@@ -1,6 +1,6 @@
 using CsCheck;
 
-namespace HEAL.HeuristicLib.Tests.Optimization;
+namespace HEAL.HeuristicLib.Tests.Objectives;
 
 public class HyperVolumeCalculatorTests
 {

@@ -1,8 +1,8 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Problems.TravelingSalesman;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.LocalSearch;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.TravelingSalesman;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Usage;
 

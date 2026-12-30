@@ -1,9 +1,9 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
+using HEAL.HeuristicLib.Tests.Algorithms;
 using HEAL.HeuristicLib.Tests.TestSupport;
 
-namespace HEAL.HeuristicLib.Tests.Algorithms.Evolutionary;
+namespace HEAL.HeuristicLib.Tests.Evolutionary;
 
 public class NSGA2Tests
 {

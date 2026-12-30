@@ -1,7 +1,7 @@
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
 /// <summary>Identifies applying a move to a candidate when declaring an operator slot.</summary>
 public sealed class MoveApplication<TMove> : IOperation<MoveApplication<TMove>>

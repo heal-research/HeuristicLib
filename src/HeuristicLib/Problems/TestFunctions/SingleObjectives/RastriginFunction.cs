@@ -1,7 +1,6 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Problems.TestFunctions;
+namespace HEAL.HeuristicLib.TestFunctions;
 
 /// <summary>
 /// 10 n plus the sum of x[i]^2 - 10 cos(2 pi x[i]), with its minimum of zero at the origin.

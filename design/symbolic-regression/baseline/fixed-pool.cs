@@ -10,11 +10,9 @@
 // Exit code 0 means that everything agrees, 1 that a tree differs and 2 that the arguments or the file are unusable.
 
 using System.Globalization;
-using HEAL.HeuristicLib.Data;
-using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
+using HEAL.HeuristicLib;
 using HEAL.HeuristicLib.MachineLearning;
-using HEAL.HeuristicLib.Problems.MachineLearning;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.SymbolicRegression;
 
 const int poolSize = 1000;
 const int poolNodes = 13498;

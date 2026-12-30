@@ -1,31 +1,13 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.Composite;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.MetaOptimization;
-using HEAL.HeuristicLib.SearchSpaces;
-using IntegerVector = HEAL.HeuristicLib.Encodings.IntegerVectors.IntegerVector;
-using PairSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace, HEAL.HeuristicLib.Encodings.RealVectors.RealVector, HEAL.HeuristicLib.Encodings.RealVectors.BoundedRealVectorSearchSpace>;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
+using IntegerVector = HEAL.HeuristicLib.IntegerVectors.IntegerVector;
+using PairSpace = HEAL.HeuristicLib.CompositeCandidates.CompositeSearchSpace<HEAL.HeuristicLib.RealVectors.RealVector, HEAL.HeuristicLib.RealVectors.BoundedRealVectorSearchSpace, HEAL.HeuristicLib.RealVectors.RealVector, HEAL.HeuristicLib.RealVectors.BoundedRealVectorSearchSpace>;
 
 namespace HEAL.HeuristicLib.Tests.Experimental.Problems;
 
 // Canceling a run has to reach the innermost problem, so everything that evaluates on another problem passes its token on.
 public class WrappingProblemCancellationTests
 {
-    [Fact]
-    public void DecodedProblem_PassesTheTokenOn()
-    {
-        using var cancellation = new CancellationTokenSource();
-        var inner = new TokenRecordingProblem<Permutation, PermutationSearchSpace>(new PermutationSearchSpace(2));
-        IProblem<RealVector, BoundedRealVectorSearchSpace> problem = new DecodedProblem<RealVector, BoundedRealVectorSearchSpace, Permutation, PermutationSearchSpace>(inner, RandomKeys.Instance);
-
-        _ = problem.Evaluate([new RealVector(0.1, 0.2)], RandomNumberGenerator.Create(42), cancellation.Token);
-
-        inner.Token.ShouldBe(cancellation.Token);
-    }
-
     [Fact]
     public void ComponentProblem_PassesTheTokenOn()
     {

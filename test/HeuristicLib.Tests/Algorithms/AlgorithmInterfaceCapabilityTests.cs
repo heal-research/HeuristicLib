@@ -41,15 +41,14 @@ public class AlgorithmInterfaceCapabilityTests
     private const string ProbeTemplate = """
         using System;
         using System.Collections.Generic;
-        using HEAL.HeuristicLib.Algorithms;
+        using HEAL.HeuristicLib;
         using HEAL.HeuristicLib.Analysis;
-        using HEAL.HeuristicLib.Encodings.Permutations;
+        using HEAL.HeuristicLib.Composition;
+        using HEAL.HeuristicLib.Evolutionary;
         using HEAL.HeuristicLib.Execution;
         using HEAL.HeuristicLib.Experiments;
-        using HEAL.HeuristicLib.Inspection;
-        using HEAL.HeuristicLib.Operators;
-        using HEAL.HeuristicLib.Problems.TravelingSalesman;
-        using HEAL.HeuristicLib.Random;
+        using HEAL.HeuristicLib.Permutations;
+        using HEAL.HeuristicLib.TravelingSalesman;
 
         public static class CapabilityProbe
         {

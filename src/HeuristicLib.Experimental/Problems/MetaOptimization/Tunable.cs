@@ -1,13 +1,9 @@
 using System.Diagnostics;
-using HEAL.HeuristicLib.Encodings.Composite;
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.CompositeCandidates;
+using HEAL.HeuristicLib.IntegerVectors;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Problems.MetaOptimization;
+namespace HEAL.HeuristicLib.MetaOptimization;
 
 /// <summary>The prototype of an algorithm, operator or other configuration and the parameters a meta-optimization varies on it, each named by its path, with the values it may take.</summary>
 /// <remarks>

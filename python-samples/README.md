@@ -50,7 +50,7 @@ python -m pip install --group demonstrator --group notebooks
 
 On Linux or macOS, activate the environment with `source .venv/bin/activate`. pip resolves the latest matching versions instead of the locked ones.
 
-Run the notebooks in VS Code or another Jupyter client with the `python-samples/.venv` kernel and the working directory set to `python-samples/PythonInteroperability`, because they load the assemblies and the data set by relative paths.
+Run the notebooks in VS Code or another Jupyter client with the `python-samples/.venv` kernel and the working directory set to `python-samples/PythonInteroperability`, because they load the assemblies and the data set by relative paths. In your own notebook, call `clr.setPreload(False)` before the first import from `HEAL.HeuristicLib`, as the sample notebooks do.
 
 After changing dependencies in `pyproject.toml`, run `uv lock` and commit `uv.lock`.
 

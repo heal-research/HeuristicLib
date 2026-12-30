@@ -1,11 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
-using HEAL.HeuristicLib.Encodings.Permutations;
 using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.Permutations;
 
-namespace HEAL.HeuristicLib.Problems.TravelingSalesman;
+namespace HEAL.HeuristicLib.TravelingSalesman;
 
 /// <summary>
 /// Finds a shortest closed tour that visits every city exactly once. The permutation lists the cities in visiting order,
@@ -18,7 +15,7 @@ namespace HEAL.HeuristicLib.Problems.TravelingSalesman;
 /// Journal on Computing 3(4).
 /// </remarks>
 public class TravelingSalesmanProblem(ITravelingSalesmanProblemData problemData)
-    : PermutationProblem<TravelingSalesmanProblem>(SingleObjective.Minimize, GetEncoding(problemData)),
+    : PermutationProblem<TravelingSalesmanProblem>(SingleObjective.Minimize, CreateSearchSpace(problemData)),
       IRecommends<IOperator<Crossover, Permutation>>
 {
 
@@ -57,7 +54,7 @@ public class TravelingSalesmanProblem(ITravelingSalesmanProblemData problemData)
         return totalDistance + distances[solution[^1], solution[0]];
     }
 
-    private static PermutationSearchSpace GetEncoding(ITravelingSalesmanProblemData problemData) => new(problemData.NumberOfCities);
+    private static PermutationSearchSpace CreateSearchSpace(ITravelingSalesmanProblemData problemData) => new(problemData.NumberOfCities);
 
     #region Default Instance
 

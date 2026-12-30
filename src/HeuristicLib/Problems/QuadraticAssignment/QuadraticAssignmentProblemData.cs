@@ -1,6 +1,6 @@
 using HEAL.HeuristicLib.Numerics;
 
-namespace HEAL.HeuristicLib.Problems.QuadraticAssignment;
+namespace HEAL.HeuristicLib.QuadraticAssignment;
 
 public interface IQuadraticAssignmentProblemData
 {

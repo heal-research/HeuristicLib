@@ -1,7 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using CsCheck;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Selectors;
@@ -91,7 +89,7 @@ public abstract class SelectorContractTests<TCandidate, TSearchSpace, TProblem>
     public void EverySelector_IsListedOrExempted()
     {
         OperatorContractGuard.AssertListed<Selection, TCandidate>(
-            static name => name == "HEAL.HeuristicLib.Operators",
+            static name => name == "HEAL.HeuristicLib.Evolutionary",
             Implementations.Values.Select(create => create().GetType()), GuardExemptions);
     }
 

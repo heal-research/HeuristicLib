@@ -1,5 +1,3 @@
-using HEAL.HeuristicLib.Objectives;
-
 namespace HEAL.HeuristicLib.PythonInterop;
 
 internal static class PopulationCallbackScores

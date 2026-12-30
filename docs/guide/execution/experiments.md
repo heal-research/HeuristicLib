@@ -31,10 +31,10 @@ Call `AsParameterGrid()`, then `VaryBy` for each dimension. Supply at least one 
 - A **typed lambda** sets several related values together.
 
 ::: details How numeric values and fractions are interpreted
-Lossless conversions work. For `CountOrFraction`, integers count positions and real numbers specify fractions. C# infers `[1, 0.5]` as doubles, making `1` mean 100%. To mix counts and fractions use a descriptor, composed path or `VaryBy<CountOrFraction>`.
+Lossless conversions work. For `CountOrFraction`, integers are counts and real numbers are fractions. C# infers `[1, 0.5]` as doubles, making `1` mean 100%. To mix counts and fractions use a descriptor, composed path or `VaryBy<CountOrFraction>`.
 :::
 
-Dimensions apply in declaration order. The last varies fastest. Set `Mutator` before `Mutator.MutationStrength` so replacing the mutator does not discard the strength. A later lambda can derive the elite count from population size.
+Dimensions apply in declaration order. The last varies fastest. Set `Mutator` before `Mutator.MutationStrength` so replacing the mutator does not discard the strength. `Elites = 0.05` needs no lambda to follow the population size, because the share is taken from the `PopulationSize` of each trial. It keeps 3, 5 and 10 elites for 50, 100 and 200 candidates.
 
 ::: details How trial labels work
 `trial.Settings` lists each path once, in first declaration order, with the descriptor and value from the final configuration. Descriptors use their names, paths use normalized text (`Algorithms[00]` becomes `Algorithms[0]`), and lambdas produce no labels.
@@ -46,8 +46,8 @@ Group trials by population size and mutation rate. Compare the median final scor
 
 ```text
 population  mutation   median      best
-        50       0.1   1.0418    0.0009
-        50       0.3   0.9950    0.0000
+        50       0.1   0.9979    0.0023
+        50       0.3   0.9957    0.0000
        100       0.1   0.9983    0.0015
        100       0.3   0.0001    0.0000
        200       0.1   0.0009    0.0006

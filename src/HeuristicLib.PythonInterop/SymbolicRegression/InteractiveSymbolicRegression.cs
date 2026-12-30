@@ -1,13 +1,9 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Data;
-using HEAL.HeuristicLib.Encodings.SymbolicExpressions;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.MachineLearning;
-using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Evaluators;
-using HEAL.HeuristicLib.Problems.MachineLearning;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.SymbolicRegression;
 
 namespace HEAL.HeuristicLib.PythonInterop;
 
@@ -66,15 +62,24 @@ public static class InteractiveSymbolicRegression
             new Series<double>("y", yValues));
     }
 
+    /// <summary>Creates the search space for the named symbols, see <see cref="GetAvailableSymbols"/>.</summary>
+    /// <remarks>Expressions contain constants only if <c>constant</c> is among the symbols. They can always use the variables.</remarks>
     public static ExpressionTreeSearchSpace BuildSearchSpace(string[] allowedSymbols, string[] variableNames, bool useLinearScaling, int treeLength, int treeDepth)
     {
         var operations = new List<OperationSymbol>();
+        ConstantSymbol[] constants = [];
         foreach (var symbolName in allowedSymbols)
         {
             var name = symbolName.Trim();
             if (OperationSymbols.TryGetValue(name, out var operation))
             {
                 operations.Add(operation);
+                continue;
+            }
+
+            if (name.Equals("constant", StringComparison.OrdinalIgnoreCase))
+            {
+                constants = [new EvolvableConstantSymbol()];
                 continue;
             }
 
@@ -85,7 +90,7 @@ public static class InteractiveSymbolicRegression
             }
         }
 
-        return new ExpressionTreeSearchSpace(treeLength, treeDepth, operations, variableNames, [new EvolvableConstantSymbol()]);
+        return new ExpressionTreeSearchSpace(treeLength, treeDepth, operations, variableNames, constants);
     }
 
     public static string FormatTree(ExpressionTree tree)
@@ -116,7 +121,7 @@ public static class InteractiveSymbolicRegression
         {
             Creator = new RampedHalfAndHalfTreeCreator(),
             Crossover = new SubtreeCrossover(),
-            Mutator = new ChoosePerItem<Mutation, ExpressionTree>(
+            Mutator = new ChoosePerItemOperator<Mutation, ExpressionTree>(
                 [
                     new NodeReplacementMutator(),
                     new LocalPerturbationMutator(),

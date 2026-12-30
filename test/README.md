@@ -3,6 +3,9 @@
 ## Where new tests go
 
 - `HeuristicLib.Tests`: fast unit tests for types, operators, algorithms and invariants of the core assembly.
+- `HeuristicLib.Tests.Packaging`: explicit tests that pack the solution and consume the NuGet packages.
+- `Fixtures/PackageConsumer`: standalone projects outside the solution that the packaging tests build and run against the local packages.
+- `Fixtures/ConfigurationConsumer`: fixtures compiled with the opt-in parameter generator in a separate assembly for the core discovery and construction tests.
 - `HeuristicLib.Tests.Experimental`: fast unit tests for the experimental assembly.
 - `HeuristicLib.Tests.Scenarios`: composed workflows, execution composition, data-backed checks and integration across the main, experimental and integration libraries.
 - `HeuristicLib.Tests.ApiUsageSpecs`: executable specs of intended public API usage.
@@ -19,6 +22,16 @@ Choose `HeuristicLib.Tests.ApiUsageSpecs` when the test's main value is showing 
 - prefers realistic names and explicit setup over compressed helpers;
 - may keep current-state and desired-state specs side by side when that clarifies a refactoring;
 - leaves edge cases and invariants to the unit test projects.
+
+## Package tests
+
+`HeuristicLib.Tests.Packaging` packs the solution, so its tests are explicit: solution and IDE runs report them as skipped and do not pack. Run them with `--explicit only`, as the Test NuGet packages job does:
+
+```console
+dotnet test --project test/HeuristicLib.Tests.Packaging/HeuristicLib.Tests.Packaging.csproj --configuration Release --explicit only
+```
+
+Mark every test of this suite with `Explicit = true`, and pack through `LocalPackages`, which packs when the first test asks for it. xUnit creates class fixtures even when it skips all explicit tests, so packing in a fixture constructor or `InitializeAsync` would slow down every solution run. The [package consumer README](Fixtures/PackageConsumer/README.md) describes the consumers and the generated files.
 
 ## Examples published in the guides
 
@@ -60,7 +73,7 @@ Use the pinned Stryker tool to check that a test consolidation preserves mutatio
 ```powershell
 dotnet tool restore
 Set-Location test/HeuristicLib.Tests
-dotnet stryker --disable-bail --mutate "**/Encodings/RealVectors/RealVector.cs"
+dotnet stryker --disable-bail --mutate "**/RealVectors/RealVector.cs"
 ```
 
 Use the `killedBy` entries in the ignored `StrykerOutput` report to see which cases caught each mutation. Preserve a case or add a replacement when it alone catches a mutation. Then run the focused tests on the final version and use the validation order below.
@@ -76,4 +89,5 @@ Use the narrowest scope that gives confidence:
 5. `uv run pytest` in `python-samples` for changes to the Python interop, public APIs that the Python samples call, the Python samples or the Python code of the documentation.
 6. `HeuristicLib.Tests.Experimental` for experimental changes or affected consumers.
 7. `HeuristicLib.Tests.Scenarios` for broad workflow validation or near completion; these runs are slow.
-8. The complete solution test suite for final validation of substantial cross-project changes.
+8. `HeuristicLib.Tests.Packaging` with `--explicit only` for changes to package contents, packaging settings, the analyzers package or the package consumers.
+9. The complete solution test suite for final validation of substantial cross-project changes. It skips the package tests.

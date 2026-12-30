@@ -29,11 +29,7 @@ This step can ignore the previous state. A hill climber would use it to decide w
 
 ### Why the configuration declares its properties
 
-Validation and substitution reach a child only through its declared parameter. An undeclared child is not checked and cannot be replaced. The declarations sit in a second part of the partial record, so the first part shows only what the algorithm does. Each parameter names a property, reads it and copies the record with a new value. Its name must be one a C# identifier can have, usually `nameof` the property, because paths address it by that name. `GetParameters` adds the inherited parameters, here the interceptor of the iterative base:
-
-<<< ../../test/HeuristicLib.Tests.Docs/Extending/AlgorithmAuthoringDocumentationSpecs.cs#iterative-algorithm-parameters{csharp}
-
-Other examples in these pages fold this part away. Every configuration with settings or children needs it.
+Validation and substitution reach a child only through its declared parameter. An undeclared child is not checked and cannot be replaced. `[Parameter]` generates a declaration for the marked property, here `CreatorParameter` and `EvaluatorParameter`, and adds both to the inherited parameters that `GetParameters()` returns. Every configuration with settings or children needs these declarations. [Declaring parameters](/extend/declaring-parameters) shows the generated code, the package it needs and when to write the declarations by hand.
 
 ### Why the configuration names only the candidate
 
@@ -71,7 +67,7 @@ Fork the step's generator by the name of the operator, as the example does with 
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/AlgorithmAuthoringDocumentationSpecs.cs#fork-repeated-calls{csharp}
 
-Keep the keys fixed. Renaming an operator property changes the results of seeded runs. A key that depends on thread IDs or completion order makes runs irreproducible. Runs of child algorithms and evaluations of a problem count as calls too.
+Keep the keys fixed. Renaming an operator property changes the results of seeded runs. A key that depends on thread IDs or completion order makes runs irreproducible. Runs of child algorithms and evaluations of a problem count as calls too. The `HLib0008` analyzer reports a generator that one method passes to several of these calls.
 
 ## An objective that changes during a run
 

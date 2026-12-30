@@ -2,6 +2,8 @@
 
 Why can a mutator compile and still fail when you create a run? A slot checks the candidate type and role. Validation also checks the [run types](#the-other-question-was-it-written-for-this-run-at-all), [candidate invariants](#operator-invariants) and [settings](#settings).
 
+If you are still choosing operators, [query the catalog](/guide/configuration/compatibility) to narrow the choices. Once you have a configured algorithm, check it against the actual problem as described below.
+
 ## Check whether an operator fits your search space
 
 For compatibility with a problem and search space, check two things.
@@ -122,13 +124,13 @@ var report = algorithm.Validate(problem);
 
 foreach (var diagnostic in report.Diagnostics)
 {
-    Console.WriteLine($"{diagnostic.Path}: {diagnostic.Message}");
+    Console.WriteLine($"[{diagnostic.Code}] {diagnostic}");
 }
 ```
 
 `algorithm.ValidateAndThrow(problem)` is the same check as a guard clause. `SearchConfigurationValidation.Validate(configuration, searchSpace)` checks any configuration — a single operator, a composition — against a space directly, without a problem. It skips the checks that need the objective or the run's types.
 
-`SearchConfigurationValidation`, `ValidationContext`, `ObjectiveValidationExtensions`, `WeightedChoiceValidationExtensions`, `ValidationReport` and `ValidationDiagnostic` are in the `HEAL.HeuristicLib.Execution` namespace. The report exposes its diagnostics as a `ValueArray<ValidationDiagnostic>`.
+`ValidationContext`, `ObjectiveValidationExtensions` and `WeightedChoiceValidationExtensions` are in the `HEAL.HeuristicLib.Execution` namespace. `SearchConfigurationValidation`, `ValidationReport`, `ValidationDiagnostic`, `ValidationLocation`, `ValidationSegment` and `ValidationCodes` are in `HEAL.HeuristicLib`. The report exposes its diagnostics as a `ValueArray<ValidationDiagnostic>`.
 
 Every form reports **every** failure it finds rather than stopping at the first, so one pass tells you everything to fix.
 
@@ -144,7 +146,7 @@ Validation follows declared parameters, including nested operators and stages th
 
 For a child running on another problem, `ChildExecution` declares its types. `ChildSearchSpace` enables invariant checks when the space is known, as for a component of a composite candidate. Checks requiring the new problem wait until construction.
 
-Diagnostics carry the [parameter path](/guide/fundamentals/configurations#settings-by-path) that leads from the validated configuration to the operator or setting. The path is empty for the validated configuration itself:
+Each diagnostic has a location that leads from the validated configuration to the operator or setting. `Path` shows it as text, which is empty for the validated configuration itself:
 
 ```csharp
 var pipeline = PipelineMutator.Create(new BitSwapMutator(), new BitFlipMutator());
@@ -152,6 +154,8 @@ var report = SearchConfigurationValidation.Validate(pipeline, constrained);
 
 Console.WriteLine(report.Diagnostics.Single().Path); // ChildOperators[1]
 ```
+
+An editor can follow `Location.Segments` instead of parsing the path. Use the `Code` to decide how to respond, such as `invalid-setting` for a setting that must change. `ValidationCodes` defines the [codes](/reference/configuration-format#codes). Their meaning does not change when the wording of a message does.
 
 Resolution checks type compatibility even with `validate: false`. Errors identify incompatible slots by path or report the types required by the operator.
 
@@ -161,11 +165,11 @@ The walk runs once per validation and never during a run, so it costs nothing pe
 
 ## Choose the right check
 
-| Question                                                  | Use                                                                   |
-| --------------------------------------------------------- | --------------------------------------------------------------------- |
-| Can this configuration be used for this problem at all?   | `CreateRun` by default, or `Validate` and `ValidateAndThrow` up front |
-| Does this one candidate belong to the search space?       | `ISearchSpace.Contains`                                               |
-| Does my operator's output actually keep what it declares? | `OperatorContractVerification.Verify` in a test of the operator       |
+| Question                                                  | Use                                                                                                  |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Can this configuration be used for this problem at all?   | `CreateRun` by default, or `Validate` and `ValidateAndThrow` up front                                |
+| Does this one candidate belong to the search space?       | `ISearchSpace.Contains`                                                                              |
+| Does my operator's output actually keep what it declares? | `OperatorContractVerification.Verify`, from `HEAL.HeuristicLib.Operators`, in a test of the operator |
 
 Validation refuses an incompatible configuration and never repairs a candidate. An operator that can leave its space
 repairs or rejects the candidate itself. A search space that states no invariants gives the output check nothing to

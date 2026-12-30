@@ -1,11 +1,8 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators.Evaluators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
 /// <summary>
 /// Evaluates candidates directly through the problem. This is the ordinary evaluator and the innermost child of every
@@ -34,6 +31,8 @@ public record ProblemEvaluator<TCandidate, TSearchSpace, TProblem>
     }
 }
 
+/// <inheritdoc/>
+[Configuration("ProblemEvaluator")]
 public record ProblemEvaluator<TCandidate>
     : ProblemEvaluator<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>>;
 

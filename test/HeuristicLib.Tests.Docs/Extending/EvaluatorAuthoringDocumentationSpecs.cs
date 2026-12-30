@@ -1,13 +1,11 @@
 #region evaluator-authoring-imports
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Evaluators;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 #endregion evaluator-authoring-imports
-using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Evolutionary;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Extending;
 
@@ -30,7 +28,7 @@ public sealed record ClampingEvaluator
 #endregion clamping-evaluator
 
 #region forwarding-evaluator
-public sealed partial record ForwardingEvaluator(IOperator<Evaluation, RealVector> Inner)
+public sealed partial record ForwardingEvaluator([property: Parameter] IOperator<Evaluation, RealVector> Inner)
     : Evaluator<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>
 {
     protected override IEvaluationExecutor<RealVector> CreateExecutor<TSearchState>(
@@ -52,21 +50,6 @@ public sealed partial record ForwardingEvaluator(IOperator<Evaluation, RealVecto
     }
 }
 #endregion forwarding-evaluator
-
-#region forwarding-evaluator-parameters
-public sealed partial record ForwardingEvaluator
-{
-    public static Parameter<ForwardingEvaluator, IOperator<Evaluation, RealVector>> InnerParameter { get; } =
-        new(nameof(Inner), static evaluator => evaluator.Inner, static (evaluator, value) => evaluator with { Inner = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [InnerParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters()
-    {
-        return [.. base.GetParameters(), .. Parameters];
-    }
-}
-#endregion forwarding-evaluator-parameters
 
 public sealed class EvaluatorAuthoringDocumentationSpecs
 {

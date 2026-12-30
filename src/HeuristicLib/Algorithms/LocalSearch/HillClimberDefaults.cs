@@ -1,6 +1,6 @@
-using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Evolutionary;
 
-namespace HEAL.HeuristicLib.Algorithms;
+namespace HEAL.HeuristicLib.LocalSearch;
 
 /// <inheritdoc cref="GeneticAlgorithmDefaults" path="/summary"/>
 /// <remarks><inheritdoc cref="GeneticAlgorithmDefaults" path="/remarks/node()"/></remarks>

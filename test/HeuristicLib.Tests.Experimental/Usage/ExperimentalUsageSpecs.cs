@@ -1,8 +1,7 @@
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Problems.QuadraticAssignment;
-using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.QuadraticAssignment;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.Usage;
 

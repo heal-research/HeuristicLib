@@ -1,5 +1,3 @@
-using HEAL.HeuristicLib.Operators.Mutators;
-
 namespace HEAL.HeuristicLib.Tests.TestSupport.SpecialTestEncoding;
 
 public record SpecialGenotypeMutator : SingleCandidateMutator<SpecialGenotype, SpecialSearchSpace, SpecialProblem>

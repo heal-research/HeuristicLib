@@ -1,6 +1,6 @@
 using HEAL.HeuristicLib.Numerics;
 
-namespace HEAL.HeuristicLib.Problems.TravelingSalesman;
+namespace HEAL.HeuristicLib.TravelingSalesman;
 
 public sealed record TravelingSalesmanDistanceMatrixProblemData : ITravelingSalesmanProblemData
 {

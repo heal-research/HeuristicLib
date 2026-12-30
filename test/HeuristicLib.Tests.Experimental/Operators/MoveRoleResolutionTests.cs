@@ -1,7 +1,5 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Operators.Neighborhoods;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.Experimental.Operators;
 
@@ -99,7 +97,7 @@ public class MoveRoleResolutionTests
     public void BoundMoveOperators_ResolveOverTheirOwnSearchSpaceAndProblem()
     {
         INeighborhood<RealVector, int> neighborhood = new ShiftNeighborhood();
-        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(new TestFunctionProblem(new HEAL.HeuristicLib.Problems.TestFunctions.SphereFunction(1)));
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken).For<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>(new TestFunctionProblem(new HEAL.HeuristicLib.TestFunctions.SphereFunction(1)));
 
         scope.Resolve(neighborhood.MoveCreator).ShouldNotBeNull();
         scope.Resolve(neighborhood.MoveApplier).ShouldNotBeNull();
@@ -111,7 +109,7 @@ public class MoveRoleResolutionTests
     {
         INeighborhood<RealVector, int> neighborhood = new ShiftNeighborhood();
         var scope = ResolutionScope.Create(TestContext.Current.CancellationToken)
-            .For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(new TestFunctionProblem(new HEAL.HeuristicLib.Problems.TestFunctions.SphereFunction(1)));
+            .For<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(new TestFunctionProblem(new HEAL.HeuristicLib.TestFunctions.SphereFunction(1)));
 
         scope.TryResolve(neighborhood.MoveCreator, out _, out var reason).ShouldBeFalse();
         reason.ShouldContain(nameof(ShiftNeighborhood));

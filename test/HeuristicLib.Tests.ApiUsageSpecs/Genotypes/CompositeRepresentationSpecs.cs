@@ -1,19 +1,15 @@
 using System.Collections;
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.BoolVectors;
-using HEAL.HeuristicLib.Encodings.Composite;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.BoolVectors;
+using HEAL.HeuristicLib.CompositeCandidates;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Crossovers;
-using HEAL.HeuristicLib.Operators.Mutators;
+using HEAL.HeuristicLib.Permutations;
 using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
-using ThiefCandidate = HEAL.HeuristicLib.Encodings.Composite.CompositeCandidate<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector>;
-using ThiefSpace = HEAL.HeuristicLib.Encodings.Composite.CompositeSearchSpace<HEAL.HeuristicLib.Encodings.Permutations.Permutation, HEAL.HeuristicLib.Encodings.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVector, HEAL.HeuristicLib.Encodings.BoolVectors.BoolVectorSearchSpace>;
+using HEAL.HeuristicLib.RealVectors;
+using ThiefCandidate = HEAL.HeuristicLib.CompositeCandidates.CompositeCandidate<HEAL.HeuristicLib.Permutations.Permutation, HEAL.HeuristicLib.BoolVectors.BoolVector>;
+using ThiefSpace = HEAL.HeuristicLib.CompositeCandidates.CompositeSearchSpace<HEAL.HeuristicLib.Permutations.Permutation, HEAL.HeuristicLib.Permutations.PermutationSearchSpace, HEAL.HeuristicLib.BoolVectors.BoolVector, HEAL.HeuristicLib.BoolVectors.BoolVectorSearchSpace>;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Genotypes;
 
@@ -33,7 +29,7 @@ public sealed class CompositeRepresentationSpecs
             crossover: CompositeCrossover.Create(
                 new OrderCrossover().On(ThiefSpace.Part1),
                 new BitUniformCrossover().On(ThiefSpace.Part2)),
-            mutator: ChoosePerItem.Create(
+            mutator: ChoosePerItemOperator.Create(
                 new SwapMutator().On(ThiefSpace.Part1).KeepOthers(),
                 new BitFlipMutator().On(ThiefSpace.Part2).KeepOthers()),
             populationSize: 20,
@@ -98,7 +94,7 @@ public sealed class CompositeRepresentationSpecs
                 CompositeCrossover.Create(
                     new BitUniformCrossover().On(MachineSpace.Enabled),
                     new SinglePointCrossover().On(MachineSpace.Speeds)).On(PlanSpace.Machine)),
-            mutator: ChoosePerItem.Create(
+            mutator: ChoosePerItemOperator.Create(
                 new SwapMutator().On(PlanSpace.Order).KeepOthers(),
                 new BitFlipMutator().On(PlanSpace.Machine.Then(MachineSpace.Enabled)).KeepOthers(),
                 new GaussianMutator(1.0, 0.2).On(PlanSpace.Machine.Then(MachineSpace.Speeds)).KeepOthers()),
@@ -136,14 +132,14 @@ public sealed class CompositeRepresentationSpecs
         var firstTwo = new Positions(Start: 0, Count: 2);
         var mother = new RealVector(0.5, 0.5, 0.5, 0.5);
         var father = new RealVector(1.5, 1.5, 1.5, 1.5);
-        var scope = ResolutionScope.Create();
+        var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var mutator = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(new GaussianMutator(1.0, 0.1).On(firstTwo).KeepOthers(), problem);
         var crossover = scope.Resolve<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(SelectSecondParentCrossover<RealVector>.Instance.On(firstTwo).OthersFromFirstParent(), problem);
 
         var mutated = mutator.Mutate([mother], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
         var child = crossover.Cross([Parents.From(mother, father)], RandomNumberGenerator.Create(0)).ShouldHaveSingleItem();
 
-        mutated.Take(2).ShouldAllBe(value => value != 0.5);
+        mutated.Take(2).ShouldNotContain(0.5);
         mutated.Skip(2).ShouldBe([0.5, 0.5]);
         child.ShouldBe(new RealVector(1.5, 1.5, 0.5, 0.5));
     }
@@ -205,7 +201,7 @@ public sealed class CompositeRepresentationSpecs
 
         public RealVector Get(RealVector vector) => new(Indices.Select(index => vector[index]));
         public RealVector With(RealVector vector, RealVector values) => new(vector.Select((value, index) => index >= Start && index < Start + Count ? values[index - Start] : value));
-        public BoundedRealVectorSearchSpace SearchSpace(BoundedRealVectorSearchSpace searchSpace) => new(Count, new RealVector(Indices.Select(searchSpace.GetMinimum)), new RealVector(Indices.Select(searchSpace.GetMaximum)));
+        public BoundedRealVectorSearchSpace DeriveSearchSpace(BoundedRealVectorSearchSpace searchSpace) => new(Count, new RealVector(Indices.Select(searchSpace.GetMinimum)), new RealVector(Indices.Select(searchSpace.GetMaximum)));
     }
 
     private sealed record Plan(Permutation Order, Machine Machine);
@@ -226,14 +222,14 @@ public sealed class CompositeRepresentationSpecs
         {
             public Permutation Get(Plan plan) => plan.Order;
             public Plan With(Plan plan, Permutation order) => plan with { Order = order };
-            public PermutationSearchSpace SearchSpace(PlanSpace searchSpace) => searchSpace.Orders;
+            public PermutationSearchSpace DeriveSearchSpace(PlanSpace searchSpace) => searchSpace.Orders;
         }
 
         public sealed record MachineComponent : ICandidateComponent<Plan, PlanSpace, Machine, MachineSpace>
         {
             public Machine Get(Plan plan) => plan.Machine;
             public Plan With(Plan plan, Machine machine) => plan with { Machine = machine };
-            public MachineSpace SearchSpace(PlanSpace searchSpace) => searchSpace.Machines;
+            public MachineSpace DeriveSearchSpace(PlanSpace searchSpace) => searchSpace.Machines;
         }
     }
 
@@ -251,14 +247,14 @@ public sealed class CompositeRepresentationSpecs
         {
             public BoolVector Get(Machine machine) => machine.Enabled;
             public Machine With(Machine machine, BoolVector enabled) => machine with { Enabled = enabled };
-            public BoolVectorSearchSpace SearchSpace(MachineSpace searchSpace) => searchSpace.EnabledMachines;
+            public BoolVectorSearchSpace DeriveSearchSpace(MachineSpace searchSpace) => searchSpace.EnabledMachines;
         }
 
         public sealed record SpeedsComponent : ICandidateComponent<Machine, MachineSpace, RealVector, BoundedRealVectorSearchSpace>
         {
             public RealVector Get(Machine machine) => machine.Speeds;
             public Machine With(Machine machine, RealVector speeds) => machine with { Speeds = speeds };
-            public BoundedRealVectorSearchSpace SearchSpace(MachineSpace searchSpace) => searchSpace.MachineSpeeds;
+            public BoundedRealVectorSearchSpace DeriveSearchSpace(MachineSpace searchSpace) => searchSpace.MachineSpeeds;
         }
     }
 

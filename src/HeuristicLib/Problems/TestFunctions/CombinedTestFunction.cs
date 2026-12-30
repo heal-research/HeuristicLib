@@ -1,8 +1,7 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Encodings.Vectors;
-using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.Representations;
 
-namespace HEAL.HeuristicLib.Problems.TestFunctions;
+namespace HEAL.HeuristicLib.TestFunctions;
 
 /// <summary>
 /// Evaluates several test functions of the same dimension as the objectives of one function. The bounds are the
@@ -38,7 +37,7 @@ public class CombinedTestFunction : IMultiObjectiveTestFunction
         var result = new double[Vector.BroadcastLength(a, b)];
         for (var i = 0; i < result.Length; i++)
         {
-            result[i] = combine(a.Count == 1 ? a[0] : a[i], b.Count == 1 ? b[0] : b[i]);
+            result[i] = combine(a.BroadcastAt(i), b.BroadcastAt(i));
         }
 
         return RealVector.FromOwnedArray(result);

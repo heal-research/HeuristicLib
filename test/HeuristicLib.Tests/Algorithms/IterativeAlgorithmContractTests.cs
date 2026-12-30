@@ -1,9 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using CsCheck;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.Algorithms;
 
@@ -63,7 +61,7 @@ public abstract class IterativeAlgorithmContractTests<TCandidate, TSearchSpace, 
     {
         ExemptIfDeclared(nameof(EveryState_HasConfiguredPopulationSize), name);
         if (PopulationSize is not { } size)
-            Assert.Skip("Not applicable: HillClimber has one solution and no population size setting.");
+            Assert.Skip("Not applicable: the algorithm keeps one solution and has no population size setting.");
         else
             foreach (var state in Stream(name, 42))
                 Members(state).Count.ShouldBe(size);
@@ -115,6 +113,17 @@ public sealed class OffspringSelectionAlgorithmContractTests
         new Dictionary<string, Func<IAlgorithm<RealVector, OffspringSelectionState<RealVector>>>> { ["OffspringSelectionGeneticAlgorithm"] = () => AlgorithmTrial.OffspringSelection(Problem.SearchSpace) };
 }
 
+public sealed class IslandAlgorithmContractTests
+    : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, IslandState<RealVector>>
+{
+    public static TheoryData<string> Names => new() { "IslandGeneticAlgorithm" };
+    protected override TestFunctionProblem Problem { get; } = new(new SphereFunction(3));
+    protected override int? PopulationSize => 3 * 6;
+    protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(IslandState<RealVector> state) => state.Population.EvaluatedCandidates;
+    protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, IslandState<RealVector>>>> Implementations =>
+        new Dictionary<string, Func<IAlgorithm<RealVector, IslandState<RealVector>>>> { ["IslandGeneticAlgorithm"] = () => AlgorithmTrial.Islands(Problem.SearchSpace) };
+}
+
 public sealed class Nsga2AlgorithmContractTests
     : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, MultiObjectiveTestFunctionProblem, PopulationState<RealVector>>
 {
@@ -137,6 +146,21 @@ public sealed class CMAEvolutionStrategyContractTests
         new Dictionary<string, Func<IAlgorithm<RealVector, CMAEvolutionStrategyState>>> { ["CMAEvolutionStrategy"] = () => new CMAEvolutionStrategy { PopulationSize = 6, MaximumGenerations = 5 } };
 }
 
+public sealed class ParticleSwarmOptimizationContractTests
+    : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, ParticleSwarmState>
+{
+    public static TheoryData<string> Names => new() { "ParticleSwarmOptimization" };
+    protected override TestFunctionProblem Problem { get; } = new(new SphereFunction(3));
+    protected override int? PopulationSize => 6;
+    protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(ParticleSwarmState state) =>
+        state.Population.EvaluatedCandidates;
+    protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, ParticleSwarmState>>> Implementations =>
+        new Dictionary<string, Func<IAlgorithm<RealVector, ParticleSwarmState>>>
+        {
+            ["ParticleSwarmOptimization"] = () => new ParticleSwarmOptimization { SwarmSize = 6, MaximumIterations = 5 }
+        };
+}
+
 public sealed class HillClimberAlgorithmContractTests
     : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>
 {
@@ -145,6 +169,19 @@ public sealed class HillClimberAlgorithmContractTests
     protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(SingleSolutionState<RealVector> state) => [state.EvaluatedCandidate];
     protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, SingleSolutionState<RealVector>>>> Implementations =>
         new Dictionary<string, Func<IAlgorithm<RealVector, SingleSolutionState<RealVector>>>> { ["HillClimber"] = () => AlgorithmTrial.Climber(Problem.SearchSpace).TerminatedAfterIterations(5) };
+}
+
+public sealed class RandomSearchAlgorithmContractTests
+    : IterativeAlgorithmContractTests<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, SingleSolutionState<RealVector>>
+{
+    public static TheoryData<string> Names => new() { "RandomSearch" };
+    protected override TestFunctionProblem Problem { get; } = new(new SphereFunction(3));
+    protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(SingleSolutionState<RealVector> state) => [state.EvaluatedCandidate];
+    protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, SingleSolutionState<RealVector>>>> Implementations =>
+        new Dictionary<string, Func<IAlgorithm<RealVector, SingleSolutionState<RealVector>>>>
+        {
+            ["RandomSearch"] = () => new RandomSearch<RealVector> { Creator = new UniformDistributedCreator(Problem.SearchSpace), MaximumCandidates = 18, BatchSize = 4 }
+        };
 }
 
 internal static class AlgorithmTrial
@@ -178,6 +215,21 @@ internal static class AlgorithmTrial
         };
     }
 
+    internal static IslandGeneticAlgorithm<RealVector> Islands(BoundedRealVectorSearchSpace space)
+    {
+        return new()
+        {
+            Creator = new UniformDistributedCreator(space),
+            Crossover = new SinglePointCrossover(),
+            Mutator = new GaussianMutator(1.0, 0.1),
+            NumberOfIslands = 3,
+            IslandSize = 6,
+            MigrationInterval = 2,
+            MaximumGenerations = 5,
+            MutationRate = 1
+        };
+    }
+
     internal static EvolutionStrategy<RealVector> Strategy(BoundedRealVectorSearchSpace space, EvolutionStrategyType strategy)
     {
         var adaptation = new ScaleAdaptation();
@@ -188,7 +240,7 @@ internal static class AlgorithmTrial
             MutationStrengthAdaptation = adaptation,
             Selector = new TournamentSelector<RealVector>(2),
             PopulationSize = 6,
-            NumberOfChildren = 8,
+            NumberOfOffspring = 8,
             MaximumGenerations = 5,
             Strategy = strategy
         };

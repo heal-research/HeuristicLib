@@ -1,4 +1,6 @@
-namespace HEAL.HeuristicLib.Operators.Neighborhoods;
+using HEAL.HeuristicLib.Operators;
+
+namespace HEAL.HeuristicLib;
 #region neighborhoods
 /// <summary>
 /// The three move operators that make up a neighborhood.

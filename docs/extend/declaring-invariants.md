@@ -93,7 +93,7 @@ another problem and declare that on its parameter, see
 
 Nothing forces `Ensures` to be truthful. An operator can claim to preserve cardinality and not do it, and the compatibility check believes it. The check compares declarations and does not execute operators.
 
-`OperatorContractVerification.Verify` closes that loop by running the operator over sample candidates and testing the result with `Holds`:
+`OperatorContractVerification.Verify`, from `HEAL.HeuristicLib.Operators`, closes that loop by running the operator over sample candidates and testing the result with `Holds`:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/InvariantDocumentationSpecs.cs#verify-contract{csharp}
 

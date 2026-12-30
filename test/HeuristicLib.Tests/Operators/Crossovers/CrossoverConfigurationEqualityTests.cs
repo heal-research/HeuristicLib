@@ -1,6 +1,3 @@
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Crossovers;
@@ -24,7 +21,7 @@ public class CrossoverConfigurationEqualityTests
     [Fact]
     public void MultiCrossoverTopologies_WithEqualChildCrossovers_AreNotEqualAcrossTypes()
     {
-        var chooseOne = ChoosePerItem.Create(new OffsetCrossover(1), new OffsetCrossover(2));
+        var chooseOne = ChoosePerItemOperator.Create(new OffsetCrossover(1), new OffsetCrossover(2));
         var firstOf = new FirstOfCrossover([new OffsetCrossover(1), new OffsetCrossover(2)]);
 
         chooseOne.ShouldNotBe<object>(firstOf);
@@ -88,7 +85,7 @@ public class CrossoverConfigurationEqualityTests
     [Fact]
     public void RequiredChildCollection_CanBeReplacedWithAWithExpression()
     {
-        var original = ChoosePerItem.Create(new OffsetCrossover(1), new OffsetCrossover(2));
+        var original = ChoosePerItemOperator.Create(new OffsetCrossover(1), new OffsetCrossover(2));
 
         var reconfigured = original with { ChildOperators = [new OffsetCrossover(3)], Weights = [1.0] };
 
@@ -109,8 +106,8 @@ public class CrossoverConfigurationEqualityTests
     [Fact]
     public void NestedCrossoverComposition_WithEqualParts_IsEqual()
     {
-        var left = ChoosePerItem.Create(new OffsetCrossover(1).TransformWith(new AddOneMutator()), new OffsetCrossover(2));
-        var right = ChoosePerItem.Create(new OffsetCrossover(1).TransformWith(new AddOneMutator()), new OffsetCrossover(2));
+        var left = ChoosePerItemOperator.Create(new OffsetCrossover(1).TransformWith(new AddOneMutator()), new OffsetCrossover(2));
+        var right = ChoosePerItemOperator.Create(new OffsetCrossover(1).TransformWith(new AddOneMutator()), new OffsetCrossover(2));
 
         left.ShouldBe(right);
         left.GetHashCode().ShouldBe(right.GetHashCode());
@@ -119,8 +116,8 @@ public class CrossoverConfigurationEqualityTests
     [Fact]
     public void NestedCrossoverComposition_WithDifferentNestedChildCrossover_IsNotEqual()
     {
-        var left = ChoosePerItem.Create(new OffsetCrossover(1).TransformWith(new AddOneMutator()), new OffsetCrossover(2));
-        var right = ChoosePerItem.Create(new OffsetCrossover(9).TransformWith(new AddOneMutator()), new OffsetCrossover(2));
+        var left = ChoosePerItemOperator.Create(new OffsetCrossover(1).TransformWith(new AddOneMutator()), new OffsetCrossover(2));
+        var right = ChoosePerItemOperator.Create(new OffsetCrossover(9).TransformWith(new AddOneMutator()), new OffsetCrossover(2));
 
         left.ShouldNotBe(right);
     }

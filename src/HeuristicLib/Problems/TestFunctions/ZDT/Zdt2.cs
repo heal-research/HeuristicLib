@@ -1,6 +1,6 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Problems.TestFunctions;
+namespace HEAL.HeuristicLib.TestFunctions;
 
 /// <summary>
 /// ZDT2, with g = 1 + 9 sum(x2..xn) / (n - 1) and h = 1 - (f1 / g)^2, which has a nonconvex Pareto-optimal front.

@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using HEAL.HeuristicLib.Numerics;
 
-namespace HEAL.HeuristicLib.Objectives;
+namespace HEAL.HeuristicLib;
 
 public sealed class ObjectiveDirections
 {

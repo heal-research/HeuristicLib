@@ -1,6 +1,3 @@
-using HEAL.HeuristicLib.Operators.Refiners;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Refiners;
@@ -11,7 +8,7 @@ public class RefinerConfigurationEqualityTests
     public void MultiRefinerTopologies_WithEqualChildRefiners_AreNotEqualAcrossTypes()
     {
         var pipeline = PipelineRefiner.Create(new AddOffsetRefiner(1), new AddOffsetRefiner(2));
-        var chooseOne = ChoosePerItem.Create(new AddOffsetRefiner(1), new AddOffsetRefiner(2));
+        var chooseOne = ChoosePerItemOperator.Create(new AddOffsetRefiner(1), new AddOffsetRefiner(2));
 
         pipeline.ShouldNotBe<object>(chooseOne);
     }

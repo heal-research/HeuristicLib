@@ -15,9 +15,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.MSBuild;
 using Microsoft.CodeAnalysis.Operations;
 
-const string expressions = "HEAL.HeuristicLib.Encodings.SymbolicExpressions";
+const string expressions = "HEAL.HeuristicLib.SymbolicRegression";
 const string learning = "HEAL.HeuristicLib.MachineLearning";
-const string problems = "HEAL.HeuristicLib.Problems.MachineLearning";
 
 // Members whose references are listed, as "type.member". A type alone lists its type references.
 var members = new Dictionary<string, string>
@@ -31,7 +30,7 @@ var members = new Dictionary<string, string>
     [$"{expressions}.Symbols.Variable"] = "variable symbol",
     [$"{expressions}.VariableSymbol.SelectionWeights"] = "variable weights",
     [$"{expressions}.ExpressionTreeSearchSpace.SelectionWeights"] = "space weights",
-    [$"{learning}.SymbolicRegressorExtensions.ToRegressor"] = "raw predictor",
+    [$"{expressions}.SymbolicRegressorExtensions.ToRegressor"] = "raw predictor",
     [$"{learning}.LinearlyScaledRegressorExtensions.FitLinearScaling"] = "calibrated predictor",
     [$"{learning}.LinearlyScaledRegressor.Fit"] = "calibrated predictor",
     [$"{expressions}.ExpressionEvaluationExtensions.Evaluate"] = "raw evaluation",
@@ -48,8 +47,8 @@ var created = new Dictionary<string, string>
     [$"{expressions}.FixedConstantSymbol"] = "fixed symbol",
     [$"{expressions}.VariableSymbol"] = "variable symbol",
     [$"{expressions}.NumericConstantExpressionNode"] = "constant node",
-    [$"{learning}.SymbolicRegressor"] = "raw predictor",
-    [$"{problems}.SymbolicRegressionProblem"] = "regression problem",
+    [$"{expressions}.SymbolicRegressor"] = "raw predictor",
+    [$"{expressions}.SymbolicRegressionProblem"] = "regression problem",
 };
 // Every member of these types reads or writes expression text.
 string[] textTypes = ["InfixExpressionParser", "InfixExpressionFormattingExtensions", "CSharpExpressionFormattingExtensions", "PythonExpressionFormattingExtensions", "LatexExpressionFormattingExtensions", "ExpressionFormatters"];

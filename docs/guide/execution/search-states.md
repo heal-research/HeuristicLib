@@ -4,7 +4,7 @@ Read a search state to see what the algorithm kept at a particular step. To see 
 
 <ConceptFlow :steps="[['Evaluate', 'Score a batch of offspring'], ['Replace', 'Decide which candidates survive'], ['Yield', 'Expose the new population']]">
 
-In a genetic algorithm, a discarded offspring can appear in an evaluation trace and never appear in a yielded population.
+In an evolution strategy, a discarded child appears in an evaluation trace but never in a yielded population.
 
 </ConceptFlow>
 
@@ -28,7 +28,7 @@ The counter in this example belongs to the consumer. The state contains search d
 
 The best score stays at `3.1857` in the reports of generations 10 through 30. That alone cannot tell you whether the population has stopped changing. Compare the median or count distinct candidates with an [analyzer](/guide/execution/observability-and-analysis).
 
-Some algorithms keep their population in a state of their own, such as the layers of `AlpsState<T>`. Such a state implements `IPopulationState<TCandidate>`, which gives all its candidates as one population. Population traces such as `TracePopulationQuality` and terminators such as `TargetTerminator` and `StagnationTerminator` read that interface, so they work with every state that has a population.
+Some algorithms keep their population in a state of their own, such as the layers of `AlpsState<T>` or the islands of `IslandState<T>`. Such a state implements `IPopulationState<TCandidate>`, which gives all its candidates as one population. Population traces such as `TracePopulationQuality` and terminators such as `TargetTerminator` and `StagnationTerminator` read that interface, so they work with every state that has a population.
 
 ### What CMA-ES keeps between generations
 
@@ -36,9 +36,13 @@ In [CMA-ES](/guide/fundamentals/algorithms#cma-es), `Population` contains only t
 
 The distribution carries what the next generation needs to sample new vectors. This is why CMA-ES has no [reevaluation trigger](/reference/algorithms#reevaluate-retained-candidates) for parents.
 
+### What a particle swarm remembers
+
+In a [particle swarm](/guide/algorithms/particle-swarm), `Population` contains the current positions, and particles leave good positions again. Read `state.PersonalBests` for the best position of every particle.
+
 ## Single candidate states
 
-`HillClimber` yields `SingleSolutionState<TCandidate>`. Read its current solution from `EvaluatedCandidate`:
+`HillClimber` and `RandomSearch` yield `SingleSolutionState<TCandidate>`. It holds the current solution of a hill climber and the best candidate so far of a random search. Read it from `EvaluatedCandidate`:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/SearchStateDocumentationSpecs.cs#single-solution-states{csharp}
 

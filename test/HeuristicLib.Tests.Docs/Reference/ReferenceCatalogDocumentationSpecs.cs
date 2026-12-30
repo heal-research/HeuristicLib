@@ -1,29 +1,32 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Analysis;
+using HEAL.HeuristicLib.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Reference;
 
 /// <summary>
-/// Keeps the reference catalogs complete: every public algorithm and operator of the core package has a row, and every
-/// row names a type that exists.
+/// Keeps the reference catalogs complete: every public algorithm, operator, problem and test function of the core
+/// package has a row, and every row of the operator and problem catalogs names a type that exists.
 /// </summary>
 /// <remarks>
-/// Operators that wrap another operator of any operation, such as <c>Named</c> or <c>Counted</c>, belong to the
-/// composition and analysis pages and are left out.
+/// Operators that wrap another operator of any operation, such as <c>NamedOperator</c> or <c>CountedOperator</c>, belong
+/// to the composition and analysis pages and are left out.
 /// </remarks>
 public sealed partial class ReferenceCatalogDocumentationSpecs
 {
     // Enumerate the compiled exports so additions appear in the catalog check automatically.
     private static readonly Assembly Core = typeof(IOperator).Assembly;
 
+    // They measure another algorithm and are created through Count, Time and Observe, so the catalog does not list them.
+    private static readonly Type[] MeasuringAlgorithms = [typeof(CountedAlgorithm<,,>), typeof(TimedAlgorithm<,>), typeof(ObservedAlgorithm<,,>)];
+
     [Fact]
     public void TheOperatorCatalogListsEveryOperator()
     {
         var operators = Core.GetExportedTypes()
             .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IOperator).IsAssignableFrom(type))
-            .Where(type => type.Namespace != "HEAL.HeuristicLib.Inspection" && !IsOperationGeneric(type))
+            .Where(type => !IsOperationGeneric(type))
             .Select(Name);
 
         ShouldListExactly("operators.md", operators);
@@ -34,10 +37,24 @@ public sealed partial class ReferenceCatalogDocumentationSpecs
     {
         var algorithms = Core.GetExportedTypes()
             .Where(type => type is { IsClass: true, IsAbstract: false } && ImplementsAlgorithm(type))
-            .Where(type => type.Namespace != "HEAL.HeuristicLib.Inspection")
+            .Where(type => !MeasuringAlgorithms.Contains(type))
             .Select(Name);
 
         ShouldListExactly("algorithms.md", algorithms, rejectUnknownRows: false);
+    }
+
+    [Fact]
+    public void TheProblemCatalogListsEveryProblemAndTestFunction()
+    {
+        var problems = Core.GetExportedTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IProblem).IsAssignableFrom(type))
+            .Select(Name);
+        var functions = Core.GetExportedTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false })
+            .Where(type => typeof(ITestFunction).IsAssignableFrom(type) || typeof(IMultiObjectiveTestFunction).IsAssignableFrom(type))
+            .Select(Name);
+
+        ShouldListExactly("problems.md", problems.Concat(functions));
     }
 
     private static void ShouldListExactly(string page, IEnumerable<string> types, bool rejectUnknownRows = true)

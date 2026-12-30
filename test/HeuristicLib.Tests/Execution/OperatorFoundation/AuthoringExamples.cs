@@ -1,36 +1,28 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Interceptors;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 using HEAL.HeuristicLib.Tests.ExecutionInfrastructure.OperatorFoundation.Fixtures.Authoring;
 
 namespace HEAL.HeuristicLib.Tests.ExecutionInfrastructure.OperatorFoundation;
 
-public sealed record IdentityMutation : StatelessMutator<RealVector>
+public sealed record IdentityMutation : Fixtures.Authoring.StatelessMutator<RealVector>
 {
     public override IReadOnlyList<RealVector> Mutate(IReadOnlyList<RealVector> parents,
         IRandomNumberGenerator random) => parents;
 }
 
-public sealed record SphereEvaluation : StatelessEvaluator<RealVector>
+public sealed record SphereEvaluation : Fixtures.Authoring.StatelessEvaluator<RealVector>
 {
     public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<RealVector> candidates,
         IRandomNumberGenerator random) =>
         candidates.Select(candidate => (ObjectiveVector)(candidate[0] * candidate[0])).ToArray();
 }
 
-public sealed record CountingMutation : Mutator<RealVector>
+public sealed record CountingMutation : Fixtures.Authoring.Mutator<RealVector>
 {
     protected override IMutationExecutor<RealVector> CreateExecutor<TRunSearchState>(ResolutionScope<RealVector, ISearchSpace<RealVector>, IProblem<RealVector, ISearchSpace<RealVector>>, TRunSearchState> scope) =>
             new Executor();
 
-    private sealed class Executor : HEAL.HeuristicLib.Operators.Mutators.MutationExecutor<RealVector>
+    private sealed class Executor : HEAL.HeuristicLib.Operators.MutationExecutor<RealVector>
     {
         private int invocations;
 
@@ -43,7 +35,7 @@ public sealed record CountingMutation : Mutator<RealVector>
 }
 
 public sealed record ContextualMutation(IOperator<Mutation, RealVector> ChildOperator)
-    : Mutator<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>
+    : Fixtures.Authoring.Mutator<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>
 {
     protected override IMutationExecutor<RealVector> CreateExecutor<TRunSearchState>(ResolutionScope<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem, TRunSearchState> scope)
     {
@@ -52,7 +44,7 @@ public sealed record ContextualMutation(IOperator<Mutation, RealVector> ChildOpe
     }
 
     private sealed class Executor(IMutationExecutor<RealVector> child)
-        : HEAL.HeuristicLib.Operators.Mutators.MutationExecutor<RealVector>
+        : HEAL.HeuristicLib.Operators.MutationExecutor<RealVector>
     {
         public override IReadOnlyList<RealVector> Mutate(IReadOnlyList<RealVector> parents, IRandomNumberGenerator random) =>
             child.Mutate(parents, random);
@@ -124,12 +116,12 @@ public sealed record IdentityInterceptor(ProbeLog Log) : IOperator<Interception<
 }
 
 // An external test probe numbers constructions without adding shared operator data.
-public sealed record NodeTokenMutation(ProbeLog Log) : Mutator<RealVector>
+public sealed record NodeTokenMutation(ProbeLog Log) : Fixtures.Authoring.Mutator<RealVector>
 {
     protected override IMutationExecutor<RealVector> CreateExecutor<TRunSearchState>(ResolutionScope<RealVector, ISearchSpace<RealVector>, IProblem<RealVector, ISearchSpace<RealVector>>, TRunSearchState> scope) =>
         new Executor(++Log.Constructions);
 
-    private sealed class Executor(int token) : HEAL.HeuristicLib.Operators.Mutators.MutationExecutor<RealVector>
+    private sealed class Executor(int token) : HEAL.HeuristicLib.Operators.MutationExecutor<RealVector>
     {
         public override IReadOnlyList<RealVector> Mutate(IReadOnlyList<RealVector> parents, IRandomNumberGenerator random) =>
             parents.Select(_ => new RealVector((double)token)).ToArray();

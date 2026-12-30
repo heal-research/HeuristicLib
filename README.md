@@ -31,12 +31,10 @@ dotnet add package HEAL.HeuristicLib --prerelease
 Replace `Program.cs` with the following code and run `dotnet run`. The genetic algorithm searches for four numbers that minimize the Rastrigin function.
 
 ```csharp
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 
 var problem = new TestFunctionProblem(new RastriginFunction(dimension: 4));
 
@@ -92,17 +90,17 @@ The complete application is in [`python-samples/PythonInteractiveDemonstrator`](
 
 ## What is included
 
-| Area                      | Available components                                                                          |
-| ------------------------- | --------------------------------------------------------------------------------------------- |
-| Algorithms                | Genetic algorithm, offspring selection, evolution strategy, CMA-ES, NSGA-II and hill climbing |
-| Candidate representations | Real, integer, Boolean and permutation vectors plus symbolic expression trees                 |
-| Operators                 | Creation, crossover, mutation, selection, replacement, refinement and composition             |
-| Execution                 | Streamed states, cancellation, deterministic random streams and configurable concurrency      |
-| Experiments               | Repetitions, typed parameter grids, concurrent trials and analyzers                           |
-| Analysis                  | Quality progress, evaluation counts, duration and run observability                           |
-| Problems                  | Numerical test functions, traveling salesperson and symbolic regression                       |
+| Area                      | Available components                                                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Algorithms                | Genetic algorithm, offspring selection, age layers, islands, evolution strategy, CMA-ES, particle swarm, NSGA-II and hill climbing |
+| Candidate representations | Real, integer, Boolean and permutation vectors plus symbolic expression trees                                                      |
+| Operators                 | Creation, crossover, mutation, selection, replacement, refinement and composition                                                  |
+| Execution                 | Streamed states, cancellation, deterministic random streams and configurable concurrency                                           |
+| Experiments               | Repetitions, typed parameter grids, concurrent trials and analyzers                                                                |
+| Analysis                  | Quality progress, evaluation counts, duration and run observability                                                                |
+| Problems                  | Numerical test functions, traveling salesperson, quadratic assignment, knapsack and symbolic regression                            |
 
-Research algorithms such as ALPS and the open ended relevant alleles preserving genetic algorithm are in `HEAL.HeuristicLib.Experimental`. The Experimental package also owns genealogy workflows and population level or Pareto history analyzers. Static Quadratic Assignment is part of the main package, while its dynamic variants remain Experimental. Add an explicit package reference when an example or application uses an Experimental feature:
+Research algorithms such as the open ended relevant alleles preserving genetic algorithm are in `HEAL.HeuristicLib.Experimental`. The Experimental package also owns genealogy workflows and population level or Pareto history analyzers. Static Quadratic Assignment is part of the main package, while its dynamic variants remain Experimental. Add an explicit package reference when an example or application uses an Experimental feature:
 
 ```console
 dotnet add package HEAL.HeuristicLib.Experimental --prerelease

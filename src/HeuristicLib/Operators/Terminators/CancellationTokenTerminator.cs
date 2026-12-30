@@ -1,9 +1,6 @@
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Operators.Terminators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
 /// <summary>Stops an algorithm after the current iteration once a token is canceled.</summary>
 /// <remarks>

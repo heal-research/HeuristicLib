@@ -1,9 +1,6 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Operators.Interceptors;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
 public sealed record RemoveDuplicatesInterceptor<TCandidate, TSearchState>
     : StatelessInterceptor<TCandidate, TSearchState>

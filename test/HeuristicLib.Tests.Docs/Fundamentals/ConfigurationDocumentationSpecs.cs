@@ -1,12 +1,9 @@
 #region configuration-rewrite-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 #endregion configuration-rewrite-imports
 
 namespace HEAL.HeuristicLib.Tests.Docs.Fundamentals;
@@ -262,21 +259,21 @@ public sealed class ConfigurationDocumentationSpecs
         var swappedPipeline = swappedSecond.Mutator.ShouldBeOfType<PipelineMutator<RealVector>>();
         swapped.Mutator.ShouldBeOfType<PolynomialMutator>();
         swappedPipeline.ChildOperators[0].ShouldBeSameAs(swapped.Mutator);
-        swappedPipeline.ChildOperators[1].ShouldBeOfType<Counted<Mutation, RealVector>>().ChildOperator.ShouldBeSameAs(b);
+        swappedPipeline.ChildOperators[1].ShouldBeOfType<CountedOperator<Mutation, RealVector>>().ChildOperator.ShouldBeSameAs(b);
         swapped.Evaluator.ShouldBeSameAs(first.Evaluator);
 
         var counted = countFirst.Algorithms[0].ShouldBeOfType<GeneticAlgorithm<RealVector>>();
         var countedSecond = countFirst.Algorithms[1].ShouldBeOfType<GeneticAlgorithm<RealVector>>();
         var countedPipeline = countedSecond.Mutator.ShouldBeOfType<PipelineMutator<RealVector>>();
         countedPipeline.ChildOperators[0].ShouldBeSameAs(counted.Mutator);
-        counted.Mutator.ShouldBeOfType<Counted<Mutation, RealVector>>().ChildOperator.ShouldBeOfType<PolynomialMutator>();
-        countedPipeline.ChildOperators[1].ShouldBeOfType<Counted<Mutation, RealVector>>().ChildOperator.ShouldBeSameAs(b);
+        counted.Mutator.ShouldBeOfType<CountedOperator<Mutation, RealVector>>().ChildOperator.ShouldBeOfType<PolynomialMutator>();
+        countedPipeline.ChildOperators[1].ShouldBeOfType<CountedOperator<Mutation, RealVector>>().ChildOperator.ShouldBeSameAs(b);
     }
 
     [Theory]
-    [InlineData(0, 100)]
-    [InlineData(1, 180)]
-    [InlineData(2, 140)]
+    [InlineData(0, 96)]
+    [InlineData(1, 176)]
+    [InlineData(2, 136)]
     public async Task ReevaluationAddsAParentBatchWhenDue(int interval, long expected)
     {
         var problem = new TestFunctionProblem(new SphereFunction(dimension: 2));

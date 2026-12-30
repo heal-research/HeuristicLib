@@ -1,9 +1,7 @@
+using HEAL.HeuristicLib.Analysis;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Analysis;
+namespace HEAL.HeuristicLib;
 
 /// <summary>
 /// Accumulates the Pareto front over every candidate the observed evaluators produce.

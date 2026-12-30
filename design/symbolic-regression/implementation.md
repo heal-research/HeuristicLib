@@ -22,7 +22,7 @@ Start in order. Preserve the existing scalar workflow throughout. When a public 
 The fixtures, measurements and bound migration sites are recorded in the [scalar baseline](baseline.md).
 
 - [x] Record the integration base, SDK, runtime and hardware. [Replay the workload](performance.md#replay-the-baseline) before changing any declaration. Capture timings, allocations, pool size and validity. Keep a fixed set of trees, bindings, inputs and raw and calibrated predictions for later comparisons.
-- [x] Pin scaling explicitly. Exercise the existing [API usage specifications](../../test/HeuristicLib.Tests.ApiUsageSpecs/MachineLearning/Supervised/Regression/SymbolicRegressionRedesignSpecs.cs), [vertical scenario](../../test/HeuristicLib.Tests.Scenarios/Core/Problems/MachineLearning/SymbolicRegressionVerticalSliceScenario.cs) and [documentation example](../../test/HeuristicLib.Tests.Docs/Examples/SymbolicRegressionExampleDocumentationSpecs.cs). Reproduce the arithmetic in [S1](acceptance.md#s1-ordinary-regression) with existing APIs.
+- [x] Pin scaling explicitly. Exercise the existing [API usage specifications](../../test/HeuristicLib.Tests.ApiUsageSpecs/Problems/SymbolicRegression/SymbolicRegressionRedesignSpecs.cs), [vertical scenario](../../test/HeuristicLib.Tests.Scenarios/Problems/SymbolicRegression/SymbolicRegressionVerticalSliceScenario.cs) and [documentation example](../../test/HeuristicLib.Tests.Docs/Examples/SymbolicRegressionExampleDocumentationSpecs.cs). Reproduce the arithmetic in [S1](acceptance.md#s1-ordinary-regression) with existing APIs.
 - [x] Confirm the [migration inventory](performance.md#migration-scope) against bound symbols. Include saved text, parsing, formatting, reflection, indirectly constructed spaces, Python integration and samples.
 
 **Exit check.** Another checkout of the same revision can replay the fixtures, compute the expected values and run all seven workloads. Keep the fixtures independent of the random sequence of future creators.
@@ -39,7 +39,7 @@ The fixtures, measurements and bound migration sites are recorded in the [scalar
 
 ## M2 Establish the expression core
 
-- [ ] Update [symbols, draft authoring and editing](../../src/HeuristicLib/Encodings/SymbolicExpressions). Separate payload from arity. Migrate fixed and adjustable literals, including integer overloads. Preserve specialized storage.
+- [ ] Update [symbols, draft authoring and editing](../../src/HeuristicLib/Problems/SymbolicRegression). Separate payload from arity. Migrate fixed and adjustable literals, including integer overloads. Preserve specialized storage.
 - [ ] Implement scoped parameter identity, immutable edits, point-based extraction and ordered inspection. Test independent occurrences, shared names, conflicting declarations and retained recipient bindings.
 
 **Exit check.** The [three-coordinate example](expressions.md#fixed-and-adjustable-quantities) round-trips with sharing intact. Editing one occurrence preserves the parent. Rerun scalar compilation, mutation and crossover. Measure ordinary node size.

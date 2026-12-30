@@ -1,8 +1,4 @@
-using HEAL.HeuristicLib.Operators.Creators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
-
-namespace HEAL.HeuristicLib.Tests.Algorithms.Evolutionary;
+namespace HEAL.HeuristicLib.Tests.Evolutionary;
 
 public sealed class GeneticAlgorithmReevaluationTests
 {

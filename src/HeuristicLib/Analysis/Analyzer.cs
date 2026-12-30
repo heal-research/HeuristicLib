@@ -1,9 +1,6 @@
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Analysis;
 
-namespace HEAL.HeuristicLib.Analysis;
+namespace HEAL.HeuristicLib;
 
 /// <summary>Builds analyses over the observations of algorithms and operators.</summary>
 /// <remarks>
@@ -42,7 +39,7 @@ public static class Analyzer
     /// <param name="objectiveComparer">Orders objective vectors; when omitted, each observation's problem must supply a total order.</param>
     public static BestSoFarAnalyzer<TCandidate> BestSoFar<TCandidate>(IReadOnlyList<IClock>? clocks = null,
         TraceRetention? retention = null, IComparer<ObjectiveVector>? objectiveComparer = null) =>
-        new(null, clocks, retention, objectiveComparer);
+        CreateBestSoFar<TCandidate>(evaluator: null, clocks, retention, objectiveComparer);
 
     /// <summary>Records improvements at the named evaluator, counting its evaluated candidates.</summary>
     /// <param name="evaluator">The evaluator to observe, matched by reference, including any wrapper explicitly named.</param>
@@ -51,7 +48,18 @@ public static class Analyzer
     /// <param name="objectiveComparer">Orders objective vectors; when omitted, the observation's problem must supply a total order.</param>
     public static BestSoFarAnalyzer<TCandidate> BestSoFar<TCandidate>(IOperator<Evaluation, TCandidate> evaluator,
         IReadOnlyList<IClock>? clocks = null, TraceRetention? retention = null, IComparer<ObjectiveVector>? objectiveComparer = null) =>
-        new(evaluator, clocks, retention, objectiveComparer);
+        CreateBestSoFar(evaluator, clocks, retention, objectiveComparer);
+
+    private static BestSoFarAnalyzer<TCandidate> CreateBestSoFar<TCandidate>(IOperator<Evaluation, TCandidate>? evaluator,
+        IReadOnlyList<IClock>? clocks, TraceRetention? retention, IComparer<ObjectiveVector>? objectiveComparer)
+    {
+        return new BestSoFarAnalyzer<TCandidate>(new Counter(), evaluator)
+        {
+            Clocks = [.. clocks ?? []],
+            Retention = retention ?? TraceRetention.OnChange(),
+            ObjectiveComparer = objectiveComparer
+        };
+    }
 
     /// <summary>Creates one state per run and updates it for observations from any source, once per configuration reference.</summary>
     /// <remarks>The analyzer holds delegates, so a configuration it is placed in is not serializable. Updates are serialized per result.</remarks>
@@ -130,21 +138,4 @@ public static class ObservationAggregates
         public AggregateAnalyzer<TObservation, TState> Aggregate<TState>(Func<TState> create, Action<TState, TObservation> update)
             where TState : class => Analyzer.Aggregate([source], create, update);
     }
-}
-
-/// <summary>A configuration whose execution node is one run's analysis result.</summary>
-/// <remarks>
-/// Recording and result lookup use the root scope and span the run, including every turn of a Cycle.
-/// <see cref="ResolutionScope.Share"/> does not narrow the result that recording and <c>run.Result(analyzer)</c> use; resolving
-/// a shared analyzer directly through a scope gives a separate execution node that nothing records into.
-/// Definitions use reference identity and own no run data; synchronization belongs to the result or its recorder.
-/// </remarks>
-public abstract class Analyzer<TResult> : SubstitutionGroup, IConfigurationNode<TResult> where TResult : class, IRunResult
-{
-    protected Analyzer() { }
-
-    /// <summary>Creates one run's empty result.</summary>
-    /// <param name="scope">The construction scope; use <see cref="ResolutionScope.Results"/> to read other results.</param>
-    /// <returns>A fresh result, with no mutable state shared with another run.</returns>
-    public abstract TResult CreateExecutionNode(ResolutionScope scope);
 }

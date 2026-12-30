@@ -1,9 +1,8 @@
 using CsCheck;
-using HEAL.HeuristicLib.Encodings.BoolVectors;
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.BoolVectors;
+using HEAL.HeuristicLib.IntegerVectors;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Creators;
 
@@ -13,8 +12,8 @@ public sealed class RealVectorCreatorContractTests
     private static readonly IReadOnlyDictionary<string, Func<IOperator<Creation, RealVector>>> Creators =
         new Dictionary<string, Func<IOperator<Creation, RealVector>>>
         {
-            ["NormalDistributed"] = () => new HEAL.HeuristicLib.Encodings.RealVectors.NormalDistributedCreator(RealVector.Create(0.0), RealVector.Create(0.5)),
-            ["UniformDistributed"] = () => new HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator()
+            ["NormalDistributed"] = () => new HEAL.HeuristicLib.RealVectors.NormalDistributedCreator(RealVector.Create(0.0), RealVector.Create(0.5)),
+            ["UniformDistributed"] = () => new HEAL.HeuristicLib.RealVectors.UniformDistributedCreator()
         };
 
     public static TheoryData<string> Names => new(Creators.Keys);
@@ -31,8 +30,8 @@ public sealed class IntegerVectorCreatorContractTests
     private static readonly IReadOnlyDictionary<string, Func<IOperator<Creation, IntegerVector>>> Creators =
         new Dictionary<string, Func<IOperator<Creation, IntegerVector>>>
         {
-            ["NormalDistributed"] = () => new HEAL.HeuristicLib.Encodings.IntegerVectors.NormalDistributedCreator(RealVector.Create(0.0), RealVector.Create(0.5)),
-            ["UniformDistributed"] = () => new HEAL.HeuristicLib.Encodings.IntegerVectors.UniformDistributedCreator()
+            ["NormalDistributed"] = () => new HEAL.HeuristicLib.IntegerVectors.NormalDistributedCreator(RealVector.Create(0.0), RealVector.Create(0.5)),
+            ["UniformDistributed"] = () => new HEAL.HeuristicLib.IntegerVectors.UniformDistributedCreator()
         };
 
     public static TheoryData<string> Names => new(Creators.Keys);

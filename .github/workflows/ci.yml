@@ -40,6 +40,23 @@ jobs:
       - name: Build
         run: dotnet build --configuration "${{ env.CONFIGURATION }}" --no-restore
 
+  test-packages:
+    name: Test NuGet packages
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          global-json-file: global.json
+
+      - name: Test
+        run: dotnet test --project test/HeuristicLib.Tests.Packaging/HeuristicLib.Tests.Packaging.csproj --configuration "${{ env.CONFIGURATION }}" --explicit only
+
   test:
     name: Test
     runs-on: ubuntu-latest
@@ -170,6 +187,7 @@ jobs:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     needs:
       - test
+      - test-packages
       - build-docs
     environment: nuget
     permissions:

@@ -1,8 +1,7 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
 using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Problems.TestFunctions;
+namespace HEAL.HeuristicLib.TestFunctions;
 
 /// <summary>
 /// -20 exp(-0.2 sqrt(mean of x[i]^2)) - exp(mean of cos(2 pi x[i])) + 20 + e, with its minimum of zero at the origin.

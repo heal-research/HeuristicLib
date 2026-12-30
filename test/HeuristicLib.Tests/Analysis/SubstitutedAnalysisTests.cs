@@ -1,16 +1,12 @@
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Operators.Evaluators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 using HEAL.HeuristicLib.Tests.ExecutionInfrastructure.OperatorFoundation;
 using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
-using static HEAL.HeuristicLib.Tests.Execution.SubstitutionFixture;
-using GaussianMutator = HEAL.HeuristicLib.Encodings.RealVectors.GaussianMutator;
-using SinglePointCrossover = HEAL.HeuristicLib.Encodings.RealVectors.SinglePointCrossover;
-using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+using static HEAL.HeuristicLib.Tests.Configuration.SubstitutionFixture;
+using GaussianMutator = HEAL.HeuristicLib.RealVectors.GaussianMutator;
+using SinglePointCrossover = HEAL.HeuristicLib.RealVectors.SinglePointCrossover;
+using UniformDistributedCreator = HEAL.HeuristicLib.RealVectors.UniformDistributedCreator;
 
 namespace HEAL.HeuristicLib.Tests.Analysis;
 

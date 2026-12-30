@@ -1,7 +1,3 @@
-using HEAL.HeuristicLib.Operators.Creators;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Creators;
@@ -25,7 +21,7 @@ public class CreatorConfigurationEqualityTests
     [Fact]
     public void MultiCreatorTopologies_WithEqualChildCreators_AreNotEqualAcrossTypes()
     {
-        var chooseOne = ChoosePerItem.Create(new ConstantCreator(1), new ConstantCreator(2));
+        var chooseOne = ChoosePerItemOperator.Create(new ConstantCreator(1), new ConstantCreator(2));
         var firstOf = new FirstOfCreator([new ConstantCreator(1), new ConstantCreator(2)]);
 
         chooseOne.ShouldNotBe<object>(firstOf);
@@ -110,8 +106,8 @@ public class CreatorConfigurationEqualityTests
     [Fact]
     public void NestedCreatorComposition_WithEqualParts_IsEqual()
     {
-        var left = ChoosePerItem.Create(new ConstantCreator(1).TransformWith(new AddOneMutator()), new ConstantCreator(2));
-        var right = ChoosePerItem.Create(new ConstantCreator(1).TransformWith(new AddOneMutator()), new ConstantCreator(2));
+        var left = ChoosePerItemOperator.Create(new ConstantCreator(1).TransformWith(new AddOneMutator()), new ConstantCreator(2));
+        var right = ChoosePerItemOperator.Create(new ConstantCreator(1).TransformWith(new AddOneMutator()), new ConstantCreator(2));
 
         left.ShouldBe(right);
         left.GetHashCode().ShouldBe(right.GetHashCode());
@@ -120,8 +116,8 @@ public class CreatorConfigurationEqualityTests
     [Fact]
     public void NestedCreatorComposition_WithDifferentNestedChildCreator_IsNotEqual()
     {
-        var left = ChoosePerItem.Create(new ConstantCreator(1).TransformWith(new AddOneMutator()), new ConstantCreator(2));
-        var right = ChoosePerItem.Create(new ConstantCreator(9).TransformWith(new AddOneMutator()), new ConstantCreator(2));
+        var left = ChoosePerItemOperator.Create(new ConstantCreator(1).TransformWith(new AddOneMutator()), new ConstantCreator(2));
+        var right = ChoosePerItemOperator.Create(new ConstantCreator(9).TransformWith(new AddOneMutator()), new ConstantCreator(2));
 
         left.ShouldNotBe(right);
     }

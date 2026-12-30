@@ -1,20 +1,13 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Experiments;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.IntegerVectors;
+using HEAL.HeuristicLib.LocalSearch;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Crossovers;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Operators.Terminators;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
-using NormalDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.NormalDistributedCreator;
-using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
+using NormalDistributedCreator = HEAL.HeuristicLib.RealVectors.NormalDistributedCreator;
+using UniformDistributedCreator = HEAL.HeuristicLib.RealVectors.UniformDistributedCreator;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Usage;
 
@@ -71,7 +64,7 @@ public class PractitionerUsageSpecs
         var directPermutationFromSearchSpace = RandomNumberGenerator.Create(2026).NextPermutation(new PermutationSearchSpace(5));
         directPermutationFromSearchSpace.Order().ToArray().ShouldBe([0, 1, 2, 3, 4]);
 
-        var integerVector = Encodings.IntegerVectors.UniformDistributedCreator.Create(
+        var integerVector = HEAL.HeuristicLib.IntegerVectors.UniformDistributedCreator.Create(
           RandomNumberGenerator.Create(2027),
           length: 4,
           minimum: -2,
@@ -79,9 +72,9 @@ public class PractitionerUsageSpecs
         integerVector.Count.ShouldBe(4);
         integerVector.All(x => x is >= -2 and <= 2).ShouldBeTrue();
 
-        var searchSpaceIntegerVector = Encodings.IntegerVectors.UniformDistributedCreator.Create(
-          integerSearchSpace,
-          RandomNumberGenerator.Create(2027));
+        var searchSpaceIntegerVector = HEAL.HeuristicLib.IntegerVectors.UniformDistributedCreator.Create(
+          RandomNumberGenerator.Create(2027),
+          integerSearchSpace);
         searchSpaceIntegerVector.Count.ShouldBe(3);
         searchSpaceIntegerVector.All(x => x is >= -2 and <= 2).ShouldBeTrue();
 
@@ -123,7 +116,7 @@ public class PractitionerUsageSpecs
           sigmas: [0.0]);
         randomNormalRealVectorFromSearchSpace.ShouldBe(RealVector.Repeat(0.25, 3));
 
-        var normalIntegerVector = Encodings.IntegerVectors.NormalDistributedCreator.Create(
+        var normalIntegerVector = HEAL.HeuristicLib.IntegerVectors.NormalDistributedCreator.Create(
           RandomNumberGenerator.Create(2029),
           length: 3,
           means: [1.6],
@@ -132,7 +125,7 @@ public class PractitionerUsageSpecs
           maximum: integerSearchSpace.Maximum);
         normalIntegerVector.ShouldBe(new IntegerVector(2, 2, 2));
 
-        var normalIntegerVectorFromSearchSpace = Encodings.IntegerVectors.NormalDistributedCreator.Create(
+        var normalIntegerVectorFromSearchSpace = HEAL.HeuristicLib.IntegerVectors.NormalDistributedCreator.Create(
           RandomNumberGenerator.Create(2029),
           integerSearchSpace,
           means: [1.6],
@@ -458,6 +451,22 @@ public class PractitionerUsageSpecs
     }
 
     [Fact]
+    public async Task RandomSearch_BaselineExample_UsesTheWholeEvaluationBudget()
+    {
+        var problem = CreateRastriginProblem(dimension: 4);
+        var baseline = RandomSearch.Create(new UniformDistributedCreator(), maximumCandidates: 250);
+        var evaluations = new Counter();
+        var run = baseline.CreateRun(problem, RandomNumberGenerator.Create(321),
+            [baseline.Evaluator.Invocations.CountingCandidates(evaluations)],
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        var best = (await run.CompleteAsync()).EvaluatedCandidate;
+
+        run.Result(evaluations).CurrentCount.ShouldBe(250);
+        problem.SearchSpace.Contains(best.Candidate).ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task HillClimber_BenchmarkExample_RunsToCompletion()
     {
         var problem = CreateRastriginProblem(dimension: 4);
@@ -531,7 +540,7 @@ public class PractitionerUsageSpecs
         var algorithm = new EvolutionStrategy<RealVector>
         {
             PopulationSize = 8,
-            NumberOfChildren = 8,
+            NumberOfOffspring = 8,
             Strategy = EvolutionStrategyType.Plus,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
             Mutator = new GaussianMutator(positions: 0.2, mutationStrength: 0.15),

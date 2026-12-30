@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace HEAL.HeuristicLib.Problems.MetaOptimization;
+namespace HEAL.HeuristicLib.MetaOptimization;
 
 /// <summary>Creates the values a <see cref="Tunable{TConfiguration}"/> searches for one parameter.</summary>
 /// <remarks>

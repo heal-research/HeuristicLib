@@ -1,4 +1,3 @@
-using HEAL.HeuristicLib.Operators;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -16,8 +15,8 @@ public sealed class OperatorContractCompilationTests
     [InlineData("Forward<Mutation, RealVector>(algorithm);", "CS1503")]
     [InlineData("_ = Substitution.Of<IOperator<Mutation, RealVector>>(mutator => mutation);", null)]
     [InlineData("_ = Substitution.Of<IOperator<Mutation, RealVector>>(mutator => evaluation);", "CS1662")]
-    [InlineData("_ = ChoosePerItem.Create(mutation);", null)]
-    [InlineData("_ = ChoosePerItem.Create<Selection, RealVector>();", "CS0311")]
+    [InlineData("_ = ChoosePerItemOperator.Create(mutation);", null)]
+    [InlineData("_ = ChoosePerItemOperator.Create<Selection, RealVector>();", "CS0311")]
     [InlineData("IOperator<Interception<PopulationState<RealVector>>, RealVector> slot = new IdentityInterceptor<RealVector, PopulationState<RealVector>>();", null)]
     [InlineData("IOperator<Interception<PopulationState<RealVector>>, RealVector> slot = new IdentityInterceptor<RealVector, SingleSolutionState<RealVector>>();", "CS0029")]
     public void CandidateOperationAlgorithmAndSubstitutionBoundariesAreCheckedByTheCompiler(string statement, string? expectedDiagnostic)
@@ -95,12 +94,10 @@ public sealed class OperatorContractCompilationTests
     {
         var tree = CSharpSyntaxTree.ParseText($$"""
             using System;
-            using HEAL.HeuristicLib.Algorithms;
-            using HEAL.HeuristicLib.Encodings.RealVectors;
+            using HEAL.HeuristicLib;
+            using HEAL.HeuristicLib.Composition;
             using HEAL.HeuristicLib.Execution;
-            using HEAL.HeuristicLib.Operators;
-            using HEAL.HeuristicLib.Problems;
-            using HEAL.HeuristicLib.SearchSpaces;
+            using HEAL.HeuristicLib.RealVectors;
 
             {{declarations}}
             """);

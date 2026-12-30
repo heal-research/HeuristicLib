@@ -1,4 +1,4 @@
-namespace HEAL.HeuristicLib.Problems.TestFunctions.BBoB;
+namespace HEAL.HeuristicLib.TestFunctions.BBoB;
 
 public static class Functions
 {

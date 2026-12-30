@@ -1,7 +1,6 @@
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
 
-namespace HEAL.HeuristicLib.Analysis;
+namespace HEAL.HeuristicLib;
 
 /// <summary>
 /// The non-dominated candidates seen so far, kept as one growing set.

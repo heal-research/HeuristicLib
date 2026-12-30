@@ -1,6 +1,6 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Problems.TestFunctions;
+namespace HEAL.HeuristicLib.TestFunctions;
 
 /// <summary>
 /// Evaluates the inner function at the solution plus the shift vector <c>s</c>, so the optimum moves by <c>-s</c>.

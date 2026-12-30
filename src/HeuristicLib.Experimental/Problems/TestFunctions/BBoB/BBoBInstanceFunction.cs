@@ -1,6 +1,6 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Problems.TestFunctions.BBoB;
+namespace HEAL.HeuristicLib.TestFunctions.BBoB;
 
 /// <summary>
 /// One instance of a BBOB function with COCO's transformations applied.

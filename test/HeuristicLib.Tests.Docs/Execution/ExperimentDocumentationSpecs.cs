@@ -1,21 +1,16 @@
 #region experiment-tunable-imports
-using HEAL.HeuristicLib.Encodings.Composite;
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems.MetaOptimization;
-using IntegerCreator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformDistributedCreator;
-using IntegerMutator = HEAL.HeuristicLib.Encodings.IntegerVectors.UniformMutator;
-using RealCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.MetaOptimization;
+using IntegerCreator = HEAL.HeuristicLib.IntegerVectors.UniformDistributedCreator;
+using IntegerMutator = HEAL.HeuristicLib.IntegerVectors.UniformMutator;
+using RealCreator = HEAL.HeuristicLib.RealVectors.UniformDistributedCreator;
 #endregion experiment-tunable-imports
 using System.Text.Json.Nodes;
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Experiments;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.LocalSearch;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Execution;
 
@@ -81,7 +76,7 @@ public class ExperimentDocumentationSpecs
         var grid = algorithm.AsParameterGrid()
             .VaryBy(populationSize, [50, 100, 200])
             .VaryBy("MutationRate", [0.1, 0.3])
-            .VaryBy([0.05], (ga, fraction) => ga with { Elites = (int)(ga.PopulationSize * fraction) });
+            .VaryBy("Elites", [0.05]);
 
         var experiment = Experiment.Create(grid, repetitions: 5);
         var gridResults = await experiment.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 999), cancellationToken: cancellationToken);
@@ -107,8 +102,8 @@ public class ExperimentDocumentationSpecs
         // The page quotes this output as (median, best) per population size and mutation rate.
         var quoted = new Dictionary<(int, double), (double Median, double Best)>
         {
-            [(50, 0.1)] = (1.0418, 0.0009),
-            [(50, 0.3)] = (0.9950, 0.0000),
+            [(50, 0.1)] = (0.9979, 0.0023),
+            [(50, 0.3)] = (0.9957, 0.0000),
             [(100, 0.1)] = (0.9983, 0.0015),
             [(100, 0.3)] = (0.0001, 0.0000),
             [(200, 0.1)] = (0.0009, 0.0006),

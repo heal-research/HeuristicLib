@@ -1,5 +1,3 @@
-using HEAL.HeuristicLib.Operators.Creators;
-
 namespace HEAL.HeuristicLib.Tests.TestSupport.SpecialTestEncoding;
 
 public record SpecialGenotypeCreator(int parameter) : SingleCandidateCreator<SpecialGenotype, SpecialSearchSpace, SpecialProblem>

@@ -1,12 +1,9 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Problems.TravelingSalesman;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.TravelingSalesman;
 
 // A problem that states its own operator preferences configures an algorithm on its own: no operators are supplied
-// here, and the crossover, mutator and creator come from the problem first and its encoding for whatever it declines.
+// here, and the crossover, mutator and creator come from the problem first and its representation for whatever it declines.
 var problem = new TravelingSalesmanProblem();
 var cityCount = problem.SearchSpace.Length;
 

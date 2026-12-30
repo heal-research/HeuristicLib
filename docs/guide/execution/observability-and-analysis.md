@@ -204,7 +204,7 @@ Name a configured operator through `.Named(name)` and select that boundary expli
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/ObservabilityDocumentationSpecs.cs#observability-named-selection{csharp}
 
-`.Named(name)` works for algorithms and operators. The receiver’s type selects the operation. Alternatives include `Named.Create(child, name)`, `NamedAlgorithm.Create(child, name)` and implementing `INamedConfiguration`.
+`.Named(name)` is in `HEAL.HeuristicLib.Composition` and works for algorithms and operators. The receiver’s type selects the operation. Alternatives include `NamedOperator.Create(child, name)`, `NamedAlgorithm.Create(child, name)` and implementing `INamedConfiguration`.
 
 Names match all exact, case-sensitive occurrences, even across separately built configurations. A name selects the wrapper. Role selection may match both wrapper and child. Naming changes neither sharing nor caller paths. Access concrete properties on the child.
 
@@ -229,6 +229,10 @@ Select an objective comparer explicitly when the trace needs a total order:
 An `IComparer<ObjectiveVector>` changes only this trace’s rankings. `ObjectiveDirections.GetRequiredTotalOrder()` retrieves the problem’s own order. A missing order fails when an observation is ranked.
 
 To follow progress by dominance instead of imposing an order, measure the accumulated front. [Track progress toward the front](/examples/multi-objective#track-progress-toward-the-front) traces its hypervolume with the Experimental package.
+
+## Saved algorithms
+
+A best-so-far analyzer that you place with `Substitute` is [saved with the algorithm](/guide/configuration/persistence#save-an-analysis-with-the-search). A trace, an aggregate or a callback holds a function, so attach it after loading.
 
 ## Experiments
 

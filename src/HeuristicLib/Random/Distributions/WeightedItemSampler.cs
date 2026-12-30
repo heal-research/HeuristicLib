@@ -1,4 +1,4 @@
-namespace HEAL.HeuristicLib.Random;
+namespace HEAL.HeuristicLib;
 
 /// <summary>Repeatedly samples an item from a fixed weighted collection.</summary>
 /// <remarks>

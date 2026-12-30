@@ -14,10 +14,10 @@ Compare the original graph with the graph after substitution. Solid branches sho
 
 </AnalyzerPlacement>
 
-An analyzer that combines different observation types derives from `Analyzer<TResult>` and implements `IObservationReceiver<TObservation>` once for each type. It needs three parts:
+An analyzer that combines different observation types derives from `Analyzer<TResult>` and implements `IObservationReceiver<TObservation>` once for each type. These types and the observation records are in `HEAL.HeuristicLib.Analysis`. The analyzer needs three parts:
 
 - `CreateSubstitutions` places one observation wrapper per boundary with `source.RecordingInto(this)`.
-- `CreateExecutionNode` creates an empty result for each run. The result implements `IRunResult` and synchronizes its own updates.
+- `CreateExecutionNode` creates an empty result for each run. The result implements `IRunResult`, from `HEAL.HeuristicLib.Execution`, and synchronizes its own updates.
 - Each `CreateRecorder` looks up the run's result with `results.Result(this)` and returns the callback for its observation type.
 
 This analyzer counts the candidates the mutator produces in each yielded iteration. Mutation observations add to a pending count, and each iteration observation closes it:
@@ -32,13 +32,27 @@ The first iteration is the initial population, which the mutator has not touched
 
 For built-in alternatives, see [analysis tools](/guide/execution/observability-and-analysis). For a new operation, see [Make the operation observable](/extend/defining-operations#make-the-operation-observable).
 
+## Save an analyzer with the algorithm
+
+An analyzer that is placed in an algorithm can be [saved with it](/guide/configuration/persistence#save-an-analysis-with-the-search) like any other configuration. Give it a `[Configuration]` identifier, one public constructor for the catalog and parameter declarations, as [Authoring discoverable configurations](/extend/configuration) describes.
+
+- **Declare what creates the result**, such as clocks, counters, a retention policy and settings. They then appear as children of the analyzer, so substitutions and documents reach them.
+- **Do not declare what the analyzer observes.** After placement, the wrapper around the observed operator or algorithm holds the analyzer. A declared source would hold the original operator a second time, and a later substitution would copy the analyzer to replace the operator in it. The copy is not the instance that you read the result with. If the analyzer keeps a source in a field, suppress `HLib0004` there and give that reason.
+- **Name the observation if it is your own.** Mark an observation record with `[ConfigurationOption]`, so that a document can select it for the `Observation` of an `ObservedOperator` or `ObservedAlgorithm`.
+
+A retention policy of your own is a record that derives from `TraceRetention`. Give it an identifier and override `GetParameters` with its settings to save it too.
+
+## An algorithm boundary of your own
+
+An algorithm offers its yielded states as `Iterations` and the start and end of each call as `Calls`. To observe another boundary, such as the final state of each call, declare an observation record that implements `IAlgorithmObservation<TCandidate, TSearchState, TSelf>`. Its static `Wrap` wraps the algorithm's executor, for example in a `WrappingAlgorithmExecutor<TSearchState>`, and passes what it observes to `record`. Create the source with `ObservationSource.Create<TCandidate, TSearchState, TObservation>(algorithm)`, as the built-in boundaries do. The source traces, counts and records into an analyzer like theirs, and `new ObservedAlgorithm<TCandidate, TSearchState, TObservation>(algorithm, receiver)` places its wrapper explicitly.
+
 ## A clock of your own
 
 A custom clock implements `IClock<TTime>`. Its typed `CreateExecutionNode(ResolutionScope)` creates a reading for the run. The boxed construction delegates to it. The root owns one reading per clock instance and run. Its `Read()` may be called concurrently and must preserve the observed computation.
 
 Typed reads such as `At(clock)` and `By(clock)` infer `TTime` through `IClock<TTime>`. Mixed clock lists use `IReadOnlyList<IClock>`, and `results.Result(clock)` infers its type through `IClock`. Through `IClock<TTime>` it needs an explicit result type because the typed interface has two configuration-node constructions.
 
-A clock only reads. If it also needs wrappers to update its value, it implements `ISubstitution`, and the caller lists it after the analyzers that read it. A clock that observes calls holds a private `Counter`: its recorder increments the run's accumulator, and its reading reads that same root accumulator. It places an `Observed` wrapper for itself through a `SubstitutionGroup`. Traces and best-so-far analyzers place no clocks. `Clock.Elapsed` needs no placement.
+A clock only reads. If it also needs wrappers to update its value, it implements `ISubstitution`, and the caller lists it after the analyzers that read it. A clock that observes calls holds a private `Counter`: its recorder increments the run's accumulator, and its reading reads that same root accumulator. It places an observation wrapper for itself through a `SubstitutionGroup`. Traces and best-so-far analyzers place no clocks. `Clock.Elapsed` needs no placement.
 
 ## Next steps
 

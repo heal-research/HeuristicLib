@@ -1,6 +1,6 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Problems.TestFunctions;
+namespace HEAL.HeuristicLib.TestFunctions;
 
 /// <summary>
 /// ZDT1, with g = 1 + 9 sum(x2..xn) / (n - 1) and h = 1 - sqrt(f1 / g), which has a convex Pareto-optimal front.

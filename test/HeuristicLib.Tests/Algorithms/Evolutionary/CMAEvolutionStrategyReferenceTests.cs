@@ -1,8 +1,7 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems;
+using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
-namespace HEAL.HeuristicLib.Tests.Algorithms.Evolutionary;
+namespace HEAL.HeuristicLib.Tests.Evolutionary;
 
 // Four generations of pycma 4.6.0 that received the same normal draws, with a sample x = m + σ C^½ z. pycma ran with the
 // rates of Table 1 and the approximate E‖N(0, I)‖ of the tutorial, because its own defaults have moved on, and started

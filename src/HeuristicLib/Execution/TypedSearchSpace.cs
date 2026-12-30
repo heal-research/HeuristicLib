@@ -1,6 +1,3 @@
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.SearchSpaces;
-
 namespace HEAL.HeuristicLib.Execution;
 
 /// <summary>
@@ -17,7 +14,6 @@ public abstract class TypedSearchSpace
     {
     }
 
-    /// <summary>Gets the search space.</summary>
     public abstract ISearchSpace SearchSpace { get; }
 
     /// <summary>Returns <paramref name="searchSpace"/> together with its candidate type.</summary>

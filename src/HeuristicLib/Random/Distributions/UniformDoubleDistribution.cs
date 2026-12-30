@@ -1,4 +1,4 @@
-namespace HEAL.HeuristicLib.Random;
+namespace HEAL.HeuristicLib;
 
 /// <summary>Samples a uniformly distributed value between a minimum and a maximum.</summary>
 /// <remarks>

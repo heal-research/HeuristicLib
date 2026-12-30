@@ -1,12 +1,10 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Encodings.Vectors;
+using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.Representations;
 
-namespace HEAL.HeuristicLib.Algorithms;
+namespace HEAL.HeuristicLib.Evolutionary;
 
 /// <summary>
 /// Optimizes real vectors by sampling a normal distribution and adapting its mean, step size and covariance matrix to
@@ -31,6 +29,7 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// </para>
 /// </remarks>
 #pragma warning disable S101
+[Configuration("CMAEvolutionStrategy")]
 public record CMAEvolutionStrategy
 #pragma warning restore S101
     : IterativeAlgorithm<CMAEvolutionStrategy, RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, CMAEvolutionStrategyState>
@@ -48,7 +47,7 @@ public record CMAEvolutionStrategy
     /// <summary>
     /// Gets the initial standard deviation of each variable, with one value for all variables or one for each, or
     /// <see langword="null"/> for 30% of the distance between its bounds. The optimum should lie within about three
-    /// of them from the start.
+    /// of them from the start. The expected values are positive and finite.
     /// </summary>
     /// <remarks>
     /// Their ratios also set the units the algorithm measures the variables in. Negative values act as their absolute
@@ -61,6 +60,7 @@ public record CMAEvolutionStrategy
     /// <remarks>To start from a known vector, use <c>new NormalDistributedCreator(start, 0.0)</c>.</remarks>
     public IOperator<Creation, RealVector> Creator { get; init; } = CMAEvolutionStrategyDefaults.Creator();
 
+    /// <summary>Evaluates the candidates of each generation.</summary>
     public IOperator<Evaluation, RealVector> Evaluator { get; init; } = CMAEvolutionStrategyDefaults.Evaluator();
 
     /// <summary>
@@ -126,7 +126,7 @@ public record CMAEvolutionStrategy
         if (minimum >= maximum)
             return 0;
         if (InitialStepSizes is not null)
-            return Math.Abs(InitialStepSizes.Count == 1 ? InitialStepSizes[0] : InitialStepSizes[variable]);
+            return Math.Abs(InitialStepSizes.BroadcastAt(variable));
 
         // Halving the bounds first keeps the distance between extreme bounds finite.
         return 2 * CMAEvolutionStrategyDefaults.InitialStepSizeRatio * ((maximum / 2) - (minimum / 2));

@@ -1,5 +1,7 @@
 # Glossary
 
+The glossary defines the concepts HeuristicLib is built on. The [guide](/guide/using) and the [reference](/reference/) cover the algorithms, representations and problems built with them.
+
 Each heading below names a **canonical term**. Related terms may be aliases or have a narrower meaning. Follow the links between definitions or [see how the concepts fit together](/guide/).
 
 <PageLookup label="Find a term" example="Try resolution scope or mutator" />
@@ -25,10 +27,10 @@ Candidates are the values that algorithms and operators manipulate directly. Use
 Related terms:
 
 - `Evaluated candidate`: a candidate paired with the objective vector produced by evaluating it. Use it when the distinction between the searched object and its evaluation matters. An evaluated candidate is not necessarily final, optimal, or selected for future search steps.
-- `Genotype`: `Alias`. Use when an evolutionary-algorithm-flavored distinction between encoded representation and phenotype/domain expression is useful.
+- `Genotype`: a candidate that a [decoder](#decoder) maps to a candidate of the problem. Use it when the searched value differs from the value the problem evaluates.
 - `Solution`: `Alias`. Use in user-facing or domain-facing prose when the candidate is discussed as a possible answer to the problem. Avoid solution when the distinction between unevaluated and evaluated candidates matters.
 
-See [Encoding](#encoding), [Search space](#search-space), [Search state](#search-state).
+See [Representation](#representation), [Search space](#search-space), [Search state](#search-state).
 
 ### Search space
 
@@ -142,7 +144,7 @@ See [Creator](#creator), [Evaluator](#evaluator), [Mutator](#mutator), [Operator
 
 #### Replacer
 
-A replacer is the operator role that chooses the evaluated candidates that form the next population or survivor set.
+A replacer is the operator role that chooses the evaluated candidates that form the next population or survivor set. The algorithm decides how many offspring it creates, and the replacer chooses the survivors for whatever number it receives.
 
 Do not use replacer as a synonym for selector. A selector usually chooses parents or inputs for another operation, while a replacer chooses survivors after previous candidates and offspring are available.
 
@@ -245,6 +247,12 @@ A parameter path names a parameter from a root configuration through the paramet
 
 See Configuration node, [Parameter](#parameter), [Parameter grid](#parameter-grid).
 
+### Validation location
+
+A validation location says where a finding was made, such as `root.Mutator` in a configuration document or `ChildOperators[1].Moves` in a configuration graph. It is a list of names, indices and keys. It can name an input that does not exist, so it is not a parameter path.
+
+See [Parameter path](#parameter-path).
+
 ### Substitution
 
 A substitution is a rewrite applied while building a configuration, such as placing an analyzer or a wrapper around selected nodes. It is never stored or serialized: persist the ordinary configuration it produced, which contains the nodes it placed.
@@ -278,6 +286,12 @@ A child scope inherits explicit sharing while constructing independent executors
 See [execution resolution](/contributing/architecture/execution-resolution) for state, construction and observation rules.
 
 See [Configuration](#configuration), [Executor](#executor), [Run](#run), [Run result](#run-result), [Shared configuration](#shared-configuration).
+
+### Composition
+
+Composition builds an algorithm or operator from other configurations, for example by running them in sequence, choosing among them, repeating them or limiting their work. A configuration that does so declares its children.
+
+See [Child operator](#child-operator), [Configuration graph](#configuration-graph), [Meta-algorithm](#meta-algorithm).
 
 ### Meta-algorithm
 
@@ -349,6 +363,12 @@ An adaptation configuration resolves to an `IAdaptation`, the execution node tha
 
 See [Configuration](#configuration), [Parameter](#parameter), [Resolution scope](#resolution-scope).
 
+### Analysis
+
+Analysis observes a run and collects data about it without changing what the run computes. Observations, counters and timers capture what happens, and analyzers collect results from them. Other code may use observations and counters, for example to stop on a budget.
+
+See [Analyzer](#analyzer), [Clock](#clock), [Observation](#observation), [Trace](#trace).
+
 ### Analyzer
 
 An analyzer defines what a run collects from observations and how the observation wrappers are placed. A result-producing analyzer is an immutable configuration that creates one run result for each run, read with `run.Result(analyzer)`. It is a substitution group: pass it to `CreateRun` to analyze one run, or place it with `Substitute` to keep it in the resulting configuration.
@@ -385,7 +405,7 @@ See [Algorithm](#algorithm), [Clock](#clock), [Iteration](#iteration).
 
 ### Observation source
 
-An observation source names a boundary of one configuration at which observations are captured: `Invocations` on an operator for its successful invocations, or `Iterations` and `Calls` on an algorithm for its yielded states and for call starts and outcomes. `ObservationSource<TObservation>` represents it, and `ObservationSource.Create` supports a consumer-defined role.
+An observation source names a boundary of one configuration at which observations are captured: `Invocations` on an operator for its successful invocations, or `Iterations` and `Calls` on an algorithm for its yielded states and for call starts and outcomes. `ObservationSource<TObservation>` represents it. `ObservationSource.Create` creates the source of an operation of your own, of an algorithm boundary that your own observation record names, and of a consumer-defined role.
 
 Creating a source installs nothing. An analyzer places the wrapper that captures its observations, and `Observing` forwards them to a callback without collecting a result.
 
@@ -465,18 +485,33 @@ See [Analyzer](#analyzer), [Invocation wrapper](#invocation-wrapper), [Observati
 
 ## Domain vocabulary
 
-### Encoding
+### Representation
 
-An encoding is the representation scheme used to express domain-facing solutions as candidates.
+A representation is the scheme used to express domain-facing solutions as candidates.
 
-In HeuristicLib, encoding is usually reflected by the candidate type and the way a problem interprets candidates. It is not normally a separate object. Do not use encoding as a synonym for search space: the search space defines which candidate values are valid for a problem, while the encoding describes how candidate values represent possible solutions.
+In HeuristicLib, a representation is usually reflected by the candidate type and the way a problem interprets candidates. It is not normally a separate object. Do not use representation as a synonym for search space: the search space defines which candidate values are valid for a problem, while the representation describes how candidate values represent possible solutions.
 
 Related terms:
 
-- `Representation`: `Alias`. Common in optimization and evolutionary-algorithm literature.
-- `Genotype`: related evolutionary-algorithm term for the encoded candidate.
+- `Encoding`: `Alias`. Common in evolutionary-algorithm literature.
+- `Genotype`: related evolutionary-algorithm term for the encoded candidate, which a decoder maps to a candidate of the problem.
 
-See [Candidate](#candidate), [Problem](#problem), [Search space](#search-space).
+See [Candidate](#candidate), [Decoder](#decoder), [Problem](#problem), [Search space](#search-space).
+
+### Decoder
+
+A decoder maps genotypes, the values an algorithm searches, to candidates of a problem. It lets an algorithm search another representation than the problem's.
+
+A decoder also derives the search space of the genotypes from the search space of the problem. It is not an operator. The decoded problem calls it, so the algorithm and its variation and selection operators see only genotypes.
+
+Related terms:
+
+- `Decoded problem`: the problem over genotypes that a decoder and a problem form. Evaluating a genotype decodes it and evaluates the resulting candidate on the original problem.
+- `Genotype`: a candidate of the decoded problem. Use it to tell the searched value from the candidate it decodes to.
+
+See [Searching another representation](/reference/candidate-model#searching-another-representation) for examples.
+
+See [Candidate](#candidate), [Problem](#problem), [Representation](#representation), [Search space](#search-space).
 
 ### Problem instance
 

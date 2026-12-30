@@ -1,6 +1,6 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Problems.TestFunctions.BBoB;
+namespace HEAL.HeuristicLib.TestFunctions.BBoB;
 
 // The transformations that turn the raw BBOB functions into instances, ported from COCO's transform_vars_* and
 // transform_obj_* functions. Shifts and scalings use the operators of RealVector.

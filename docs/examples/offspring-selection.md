@@ -43,7 +43,7 @@ Each generation repeats these steps in batches of `OffspringBatchSize`:
 
 The generation is complete when the population is full. `SuccessRatio` sets the share of places that only successful offspring can take. The remaining places go to the first unsuccessful offspring. Affenzeller et al. (2009) choose them at random from all unsuccessful offspring instead. With the default of 1, every place needs a success.
 
-The best `Elites` of the previous population then replace the worst offspring. Copying an elite costs no extra evaluation. If a [reevaluation trigger](/guide/fundamentals/algorithms#reevaluation) fires, the algorithm refreshes the parent scores once before selection and uses them across all batches in that generation.
+The best `Elites` of the previous population then replace the worst offspring. An integer is a count, and a fraction such as `0.05` is a share of the population size, rounded up. Copying an elite costs no extra evaluation. If a [reevaluation trigger](/guide/fundamentals/algorithms#reevaluation) fires, the algorithm refreshes the parent scores once before selection and uses them across all batches in that generation.
 
 With `CompareBeforeMutation`, the comparison judges the offspring right after crossover. The refiner and evaluator run before the comparison, and again for every offspring that is mutated afterwards. The population receives the mutated offspring, but whether it succeeded was decided before mutation. This costs one more refinement and evaluation per mutated offspring.
 
@@ -83,7 +83,7 @@ A number sets a fixed factor. Affenzeller et al. (2009) raise the factor from a 
 
 A linear factor uses `MaximumGenerations` minus one as its schedule length because the initial population occupies one slot. Set `Generations` on the factor to give it its own schedule length. The ramp reaches its end value in the last scheduled offspring generation if the run gets that far. When the start and end values differ, validation requires either `Generations` or `MaximumGenerations`. A run that starts from an earlier OSGA state continues the schedule at that state's generation.
 
-For another schedule, derive a record from `ComparisonFactor` and implement `GetValue`. Override `RequiresGenerationLimit` if the schedule needs the configured limit on offspring generations.
+For another schedule, derive a record from `ComparisonFactor` and implement `GetValue`. Override `RequiresGenerationLimit` if the schedule needs the configured limit on offspring generations. A schedule is a configuration of its own: [declare its settings](/extend/declaring-parameters) to change them by path, such as `ComparisonFactor.End` of a linear factor, and [give it an identifier](/extend/configuration) to save it in documents.
 
 ## Observe and limit the work
 

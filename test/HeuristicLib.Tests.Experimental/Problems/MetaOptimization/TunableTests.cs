@@ -1,10 +1,7 @@
-using HEAL.HeuristicLib.Encodings.Composite;
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.MetaOptimization;
+using HEAL.HeuristicLib.IntegerVectors;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Tests.Experimental.Problems.MetaOptimization;
+namespace HEAL.HeuristicLib.Tests.Experimental.MetaOptimization;
 
 public class TunableTests
 {
@@ -15,7 +12,7 @@ public class TunableTests
     {
         return new()
         {
-            Creator = new HeuristicLib.Encodings.RealVectors.UniformDistributedCreator(),
+            Creator = new HEAL.HeuristicLib.RealVectors.UniformDistributedCreator(),
             Crossover = SelectFirstParentCrossover<RealVector>.Instance,
             Mutator = Gaussian,
             Selector = new TournamentSelector<RealVector>(3),
@@ -247,8 +244,8 @@ public class TunableTests
             tunable = tunable.VaryBy("PopulationSize", ParameterRange.Between(1, 100));
         var problem = tunable.AsProblem(SingleObjective.Minimize, (algorithm, _, _) => algorithm.PopulationSize + ((GaussianMutator)algorithm.Mutator).MutationStrength);
         var tuner = HillClimber.Create(
-            problem.SearchSpace.CombineCreators(new HeuristicLib.Encodings.RealVectors.UniformDistributedCreator(), new HeuristicLib.Encodings.IntegerVectors.UniformDistributedCreator()),
-            problem.SearchSpace.CombineMutators(Polynomial, new HeuristicLib.Encodings.IntegerVectors.UniformMutator()),
+            problem.SearchSpace.CombineCreators(new HEAL.HeuristicLib.RealVectors.UniformDistributedCreator(), new HEAL.HeuristicLib.IntegerVectors.UniformDistributedCreator()),
+            problem.SearchSpace.CombineMutators(Polynomial, new HEAL.HeuristicLib.IntegerVectors.UniformMutator()),
             batchSize: 4);
 
         var best = tuner.TerminatedAfterIterations(5)
@@ -267,8 +264,8 @@ public class TunableTests
             .VaryBy("Mutator.MutationStrength", ParameterRange.Between(0.01, 0.5))
             .AsProblem(SingleObjective.Minimize, (algorithm, random, ct) => algorithm.RunToCompletion(scored, random, cancellationToken: ct).Population.EvaluatedCandidates[0].ObjectiveVector);
         var run = HillClimber.Create(
-            problem.SearchSpace.CombineCreators(new HeuristicLib.Encodings.RealVectors.UniformDistributedCreator(), new HeuristicLib.Encodings.IntegerVectors.UniformDistributedCreator()),
-            problem.SearchSpace.CombineMutators(Polynomial, new HeuristicLib.Encodings.IntegerVectors.UniformMutator()))
+            problem.SearchSpace.CombineCreators(new HEAL.HeuristicLib.RealVectors.UniformDistributedCreator(), new HEAL.HeuristicLib.IntegerVectors.UniformDistributedCreator()),
+            problem.SearchSpace.CombineMutators(Polynomial, new HEAL.HeuristicLib.IntegerVectors.UniformMutator()))
             .CreateRun(problem, RandomNumberGenerator.Create(1), cancellationToken: cancellation.Token);
 
         Should.Throw<OperationCanceledException>(() => run.Complete());
@@ -298,8 +295,9 @@ public class TunableTests
         Should.Throw<ArgumentException>(() => Ga().AsTunable().VaryBy("MaximumGenerations", ParameterRange.Between(0.5, 1.5))).Message.ShouldContain("'MaximumGenerations' is declared as Int32; state bounds of that type");
         Should.Throw<ArgumentException>(() => Ga().AsTunable().VaryBy("Mutator", ParameterRange.Between(1, 2))).Message.ShouldContain("list its values with ParameterRange.OneOf");
         Should.Throw<ArgumentException>(() => Ga().AsTunable().VaryBy("Mutator", ParameterRange.OneOf("gaussian"))).Message.ShouldContain("Mutator");
-        Should.Throw<ArgumentException>(() => Ga().AsTunable().VaryBy(GeneticAlgorithm<RealVector>.SelectorParameter.Then(TournamentSelector<RealVector>.TournamentSizeParameter), ParameterRange.Between(0.5, 1.5)))
-            .Message.ShouldContain("'Selector.TournamentSize' is declared as Int32; state bounds of that type");
+        var repeated = Ga() with { Evaluator = Ga().Evaluator.AsRepeated(2) };
+        Should.Throw<ArgumentException>(() => repeated.AsTunable().VaryBy(GeneticAlgorithm<RealVector>.EvaluatorParameter.Then(RepeatingEvaluator<RealVector>.RepetitionsParameter), ParameterRange.Between(0.5, 1.5)))
+            .Message.ShouldContain("'Evaluator.Repetitions' is declared as Int32; state bounds of that type");
     }
 
     // A descriptor of the same name is still another parameter, as it is for a composed path.

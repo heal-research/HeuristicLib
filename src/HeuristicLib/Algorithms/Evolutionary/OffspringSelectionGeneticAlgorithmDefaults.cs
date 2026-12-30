@@ -1,6 +1,4 @@
-using HEAL.HeuristicLib.Operators;
-
-namespace HEAL.HeuristicLib.Algorithms;
+namespace HEAL.HeuristicLib.Evolutionary;
 
 /// <summary>
 /// The starting points an offspring selection genetic algorithm uses for settings and operators the caller does not
@@ -16,7 +14,7 @@ public static class OffspringSelectionGeneticAlgorithmDefaults
 
     public const double MutationRate = GeneticAlgorithmDefaults.MutationRate;
 
-    public const int Elites = GeneticAlgorithmDefaults.Elites;
+    public static CountOrFraction Elites { get; } = GeneticAlgorithmDefaults.Elites;
 
     public const double SuccessRatio = 1;
 

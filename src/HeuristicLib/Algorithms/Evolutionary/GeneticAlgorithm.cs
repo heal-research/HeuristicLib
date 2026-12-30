@@ -1,26 +1,47 @@
+using HEAL.HeuristicLib.Algorithms;
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
 
-namespace HEAL.HeuristicLib.Algorithms;
+namespace HEAL.HeuristicLib.Evolutionary;
 
+/// <summary>Evolves a population by selecting parents, crossing them and mutating some of the offspring.</summary>
+[Configuration("GeneticAlgorithm")]
 public record GeneticAlgorithm<TCandidate>
     : IterativeAlgorithm<GeneticAlgorithm<TCandidate>, TCandidate, PopulationState<TCandidate>>
 {
     /// <summary>The number of candidates in each population. The expected value is positive.</summary>
-    /// <remarks>Building the executor rejects zero or less, which leaves no population to evolve.</remarks>
+    /// <remarks>Validation rejects zero or less, which leaves no population to evolve.</remarks>
     public int PopulationSize { get; init; } = GeneticAlgorithmDefaults.PopulationSize;
+
+    /// <summary>Creates the initial population.</summary>
     public required IOperator<Creation, TCandidate> Creator { get; init; }
+
+    /// <summary>Combines two selected parents into each offspring.</summary>
     public required IOperator<Crossover, TCandidate> Crossover { get; init; }
+
+    /// <summary>Mutates offspring, each with the probability <see cref="MutationRate"/>.</summary>
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
+
+    /// <summary>
+    /// Ends the run after the first state for which it fires, or <see langword="null"/> for no terminator.
+    /// </summary>
     public IOperator<Termination, TCandidate>? Terminator { get; init; }
+
+    /// <summary>Evaluates the initial population and the offspring.</summary>
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = GeneticAlgorithmDefaults.Evaluator<TCandidate>();
 
-    /// <summary>When due, evaluate the retained population once before selection. Null disables reevaluation.</summary>
+    /// <summary>
+    /// When due, evaluate the retained population once before selection. <see langword="null"/>
+    /// disables reevaluation.
+    /// </summary>
     public ITrigger? Reevaluation { get; init; }
+
+    /// <summary>
+    /// Refines the initial population and the offspring before they are evaluated, or <see langword="null"/> for no
+    /// refinement.
+    /// </summary>
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
 
     /// <summary>
@@ -29,7 +50,33 @@ public record GeneticAlgorithm<TCandidate>
     /// <remarks>A nonpositive limit completes before the first generation is produced.</remarks>
     public int? MaximumGenerations { get; init; } = GeneticAlgorithmDefaults.MaximumGenerations;
 
-    public int Elites { get; init; } = GeneticAlgorithmDefaults.Elites;
+    /// <summary>
+    /// Gets the best candidates of the previous population that can survive into the next one. An integer is an exact count,
+    /// which is expected to be nonnegative and below <see cref="PopulationSize"/>. A fraction is a share of
+    /// <see cref="PopulationSize"/>, rounded up and expected in <c>[0, 1]</c>, so <c>0.05</c> keeps five percent.
+    /// </summary>
+    /// <remarks>
+    /// An elite loses its place only to better offspring, and only when there are more offspring than the elites leave places
+    /// for. That takes a larger <see cref="NumberOfOffspring"/>, or elites that take every place.
+    /// <para>
+    /// <see cref="CountOrFraction.ToCount"/> describes the rounding, by which a positive share keeps at least one candidate.
+    /// A value at most zero and <c>NaN</c> keep none. A larger value keeps at most <see cref="PopulationSize"/> candidates.
+    /// </para>
+    /// </remarks>
+    public CountOrFraction Elites { get; init; } = GeneticAlgorithmDefaults.Elites;
+
+    /// <summary>
+    /// Gets the number of offspring created each generation, or <see langword="null"/> to create one for every place that the
+    /// <see cref="Elites"/> leave. An integer is an exact count. A fraction is a multiple of <see cref="PopulationSize"/>,
+    /// rounded up, so <c>1.0</c> creates as many offspring as the population has members. Both are expected to be positive,
+    /// and to fill the places that the elites leave.
+    /// </summary>
+    /// <remarks>
+    /// The best <see cref="PopulationSize"/> of the elites and the offspring survive. With <see langword="null"/>, there are no
+    /// more of them than places, so all survive. If the elites take every place, one offspring is still created and competes
+    /// with them. Validation rejects a number that is not positive or leaves places empty, and an infinite one.
+    /// </remarks>
+    public CountOrFraction? NumberOfOffspring { get; init; }
 
     /// <summary>
     /// Gets the probability that an offspring is mutated. The expected value is in <c>[0, 1]</c>.
@@ -40,6 +87,7 @@ public record GeneticAlgorithm<TCandidate>
     /// </remarks>
     public double MutationRate { get; init; } = GeneticAlgorithmDefaults.MutationRate;
 
+    /// <summary>Selects two parents for each offspring.</summary>
     public IOperator<Selection, TCandidate> Selector { get; init; } = GeneticAlgorithmDefaults.Selector<TCandidate>();
 
     public static Parameter<GeneticAlgorithm<TCandidate>, int> PopulationSizeParameter { get; } =
@@ -69,8 +117,11 @@ public record GeneticAlgorithm<TCandidate>
     public static Parameter<GeneticAlgorithm<TCandidate>, int?> MaximumGenerationsParameter { get; } =
         new(nameof(MaximumGenerations), static algorithm => algorithm.MaximumGenerations, static (algorithm, value) => algorithm with { MaximumGenerations = value });
 
-    public static Parameter<GeneticAlgorithm<TCandidate>, int> ElitesParameter { get; } =
+    public static Parameter<GeneticAlgorithm<TCandidate>, CountOrFraction> ElitesParameter { get; } =
         new(nameof(Elites), static algorithm => algorithm.Elites, static (algorithm, value) => algorithm with { Elites = value });
+
+    public static Parameter<GeneticAlgorithm<TCandidate>, CountOrFraction?> NumberOfOffspringParameter { get; } =
+        new(nameof(NumberOfOffspring), static algorithm => algorithm.NumberOfOffspring, static (algorithm, value) => algorithm with { NumberOfOffspring = value });
 
     public static Parameter<GeneticAlgorithm<TCandidate>, double> MutationRateParameter { get; } =
         new(nameof(MutationRate), static algorithm => algorithm.MutationRate, static (algorithm, value) => algorithm with { MutationRate = value });
@@ -78,7 +129,7 @@ public record GeneticAlgorithm<TCandidate>
     public static Parameter<GeneticAlgorithm<TCandidate>, IOperator<Selection, TCandidate>> SelectorParameter { get; } =
         new(nameof(Selector), static algorithm => algorithm.Selector, static (algorithm, value) => algorithm with { Selector = value });
 
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PopulationSizeParameter, CreatorParameter, CrossoverParameter, MutatorParameter, TerminatorParameter, EvaluatorParameter, ReevaluationParameter, RefinerParameter, MaximumGenerationsParameter, ElitesParameter, MutationRateParameter, SelectorParameter];
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [PopulationSizeParameter, CreatorParameter, CrossoverParameter, MutatorParameter, TerminatorParameter, EvaluatorParameter, ReevaluationParameter, RefinerParameter, MaximumGenerationsParameter, ElitesParameter, NumberOfOffspringParameter, MutationRateParameter, SelectorParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
@@ -86,8 +137,24 @@ public record GeneticAlgorithm<TCandidate>
     {
         base.Validate(context);
         context.Require(PopulationSize > 0, PopulationSizeParameter, "must be positive");
-        if (Elites > 0)
+        if (Elites.ToCount(referenceCount: 1) > 0)
             context.RequireTotalOrder(ElitesParameter);
+
+        if (NumberOfOffspring is not CountOrFraction numberOfOffspring)
+            return;
+
+        var isPositive = numberOfOffspring.ToCount(referenceCount: 1) > 0;
+        var isFinite = numberOfOffspring.Fraction is not double.PositiveInfinity;
+        context.Require(isPositive, NumberOfOffspringParameter, "must be positive");
+        context.Require(isFinite, NumberOfOffspringParameter, "must be finite");
+        if (PopulationSize <= 0 || !isPositive || !isFinite)
+            return;
+
+        var offspring = numberOfOffspring.ToCount(PopulationSize);
+        var elites = Math.Clamp(Elites.ToCount(PopulationSize), 0, PopulationSize);
+        context.Require(offspring >= PopulationSize - elites, NumberOfOffspringParameter, $"must fill the {nameof(PopulationSize)} together with the {nameof(Elites)}");
+        if (offspring > PopulationSize)
+            context.RequireTotalOrder(NumberOfOffspringParameter);
     }
 
     protected override IterativeAlgorithmExecutor<PopulationState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(
@@ -103,7 +170,7 @@ public record GeneticAlgorithm<TCandidate>
         var terminator = scope.ResolveOptional(Terminator);
         var refiner = scope.ResolveOptional(Refiner);
         return new Executor(interceptor, evaluator, reevaluation, creator, crossover, mutator, selector, terminator, refiner,
-            PopulationSize, MaximumGenerations, Elites, MutationRate, scope.Problem);
+            PopulationSize, MaximumGenerations, Math.Clamp(Elites.ToCount(PopulationSize), 0, PopulationSize), NumberOfOffspring?.ToCount(PopulationSize), MutationRate, scope.Problem);
     }
 
     private sealed class Executor(
@@ -119,6 +186,7 @@ public record GeneticAlgorithm<TCandidate>
         int populationSize,
         int? maximumGenerations,
         int elites,
+        int? numberOfOffspring,
         double mutationRate, IProblem problem)
         : IterativeAlgorithmExecutor<PopulationState<TCandidate>>(interceptor)
     {
@@ -151,8 +219,8 @@ public record GeneticAlgorithm<TCandidate>
                 oldPopulation = candidates.ToEvaluated(evaluator.Evaluate(candidates, random.Fork(nameof(Reevaluation))));
             }
 
-            var parentCount = populationSize * 2;
-            var parents = selector.Select(oldPopulation, parentCount, random.Fork(nameof(Selector)));
+            var offspringCount = numberOfOffspring ?? Math.Max(populationSize - Math.Min(elites, oldPopulation.Count), 1);
+            var parents = selector.Select(oldPopulation, checked(offspringCount * 2), random.Fork(nameof(Selector)));
             var offspring = crossover.Cross(parents.ToParents(), random.Fork(nameof(Crossover)));
             offspring = mutationRouter.Route(offspring, random.Fork(nameof(Mutator)), (selected, batch, batchRandom) =>
                 selected is null ? batch : selected.Mutate(batch, batchRandom));
@@ -176,7 +244,7 @@ public static class GeneticAlgorithm
     /// </summary>
     /// <remarks>
     /// The creator, crossover and mutator are selected independently. An explicit argument wins, followed by a
-    /// problem recommendation and then a search space recommendation. The selector and evaluator come from
+    /// problem recommendation and then a search space recommendation. The selector, evaluator and elites come from
     /// <see cref="GeneticAlgorithmDefaults"/> when omitted. Other omitted operators remain null.
     /// </remarks>
     /// <exception cref="InvalidOperationException">No value or recommendation is available for one or more required operators.</exception>
@@ -193,7 +261,8 @@ public static class GeneticAlgorithm
         int populationSize = GeneticAlgorithmDefaults.PopulationSize,
         int? maximumGenerations = GeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = GeneticAlgorithmDefaults.MutationRate,
-        int elites = GeneticAlgorithmDefaults.Elites,
+        CountOrFraction? elites = null,
+        CountOrFraction? numberOfOffspring = null,
         ITrigger? reevaluation = null)
         where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
         where TSearchSpace : class, ISearchSpace<TCandidate>
@@ -210,6 +279,7 @@ public static class GeneticAlgorithm
             maximumGenerations: maximumGenerations,
             mutationRate: mutationRate,
             elites: elites,
+            numberOfOffspring: numberOfOffspring,
             reevaluation: reevaluation);
     }
 
@@ -221,7 +291,7 @@ public static class GeneticAlgorithm
     /// recommendations should be consulted.
     /// <para>
     /// The creator, crossover and mutator are selected independently. An explicit argument wins over the search
-    /// space recommendation. The selector and evaluator come from <see cref="GeneticAlgorithmDefaults"/> when
+    /// space recommendation. The selector, evaluator and elites come from <see cref="GeneticAlgorithmDefaults"/> when
     /// omitted. Other omitted operators remain null.
     /// </para>
     /// </remarks>
@@ -239,7 +309,8 @@ public static class GeneticAlgorithm
         int populationSize = GeneticAlgorithmDefaults.PopulationSize,
         int? maximumGenerations = GeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = GeneticAlgorithmDefaults.MutationRate,
-        int elites = GeneticAlgorithmDefaults.Elites,
+        CountOrFraction? elites = null,
+        CountOrFraction? numberOfOffspring = null,
         ITrigger? reevaluation = null)
     {
         var recommendations = new OperatorRecommendationResolution(problem: null, searchSpace);
@@ -253,6 +324,7 @@ public static class GeneticAlgorithm
             maximumGenerations: maximumGenerations,
             mutationRate: mutationRate,
             elites: elites,
+            numberOfOffspring: numberOfOffspring,
             reevaluation: reevaluation);
     }
 
@@ -276,7 +348,8 @@ public static class GeneticAlgorithm
         int populationSize = GeneticAlgorithmDefaults.PopulationSize,
         int? maximumGenerations = GeneticAlgorithmDefaults.MaximumGenerations,
         double mutationRate = GeneticAlgorithmDefaults.MutationRate,
-        int elites = GeneticAlgorithmDefaults.Elites,
+        CountOrFraction? elites = null,
+        CountOrFraction? numberOfOffspring = null,
         ITrigger? reevaluation = null)
     {
         return new()
@@ -293,7 +366,8 @@ public static class GeneticAlgorithm
             PopulationSize = populationSize,
             MaximumGenerations = maximumGenerations,
             MutationRate = mutationRate,
-            Elites = elites
+            Elites = elites ?? GeneticAlgorithmDefaults.Elites,
+            NumberOfOffspring = numberOfOffspring
         };
     }
 }

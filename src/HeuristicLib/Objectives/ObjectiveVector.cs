@@ -2,9 +2,9 @@ using System.Collections;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 
-namespace HEAL.HeuristicLib.Objectives;
+namespace HEAL.HeuristicLib;
 
-[CollectionBuilder(typeof(ObjectiveVectorBuilder), nameof(ObjectiveVectorBuilder.Create))]
+[CollectionBuilder(typeof(ObjectiveVector), nameof(Create))]
 public sealed class ObjectiveVector : IReadOnlyList<double>, IEquatable<ObjectiveVector>
 {
     private readonly double[] values;
@@ -18,6 +18,8 @@ public sealed class ObjectiveVector : IReadOnlyList<double>, IEquatable<Objectiv
     {
         this.values = values.ToArray();
     }
+
+    public static ObjectiveVector Create(ReadOnlySpan<double> values) => new(values);
 
     public bool IsSingleObjective => Count == 1;
     public ObjectiveValue? SingleObjectiveValue => Count == 1 ? new ObjectiveValue(values[0]) : null;
@@ -113,8 +115,12 @@ public sealed class ObjectiveVector : IReadOnlyList<double>, IEquatable<Objectiv
     public override string ToString() =>
         $"[{string.Join(", ", values.Select(v => v.ToString(CultureInfo.InvariantCulture)))}]";
 
+    /// <exception cref="ArgumentException">The vectors have different lengths.</exception>
     public ObjectiveVector Add(ObjectiveVector apply)
     {
+        if (Count != apply.Count)
+            throw new ArgumentException("Objective vectors must have the same length.", nameof(apply));
+
         return this.Zip(apply, (a, b) => a + b).ToArray();
     }
 }

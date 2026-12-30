@@ -1,10 +1,3 @@
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Operators.Creators;
-using HEAL.HeuristicLib.Operators.Interceptors;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Algorithms;
@@ -20,6 +13,9 @@ public sealed class ConcreteAlgorithmResolutionTests
     [InlineData(nameof(OffspringSelectionGeneticAlgorithm<int>))]
     [InlineData(nameof(EvolutionStrategy<int>))]
     [InlineData(nameof(NSGA2<int>))]
+    [InlineData(nameof(RandomSearch<int>))]
+    [InlineData(nameof(AlpsGeneticAlgorithm<int>))]
+    [InlineData(nameof(IslandGeneticAlgorithm<int>))]
     public async Task EachScopeKeepsItsExecutorsAndAChildScopeObservesOnlyItsOwn(string kind)
     {
         var creatorPreparations = 0;
@@ -61,6 +57,8 @@ public sealed class ConcreteAlgorithmResolutionTests
     [InlineData(nameof(OffspringSelectionGeneticAlgorithm<int>))]
     [InlineData(nameof(EvolutionStrategy<int>))]
     [InlineData(nameof(NSGA2<int>))]
+    [InlineData(nameof(AlpsGeneticAlgorithm<int>))]
+    [InlineData(nameof(IslandGeneticAlgorithm<int>))]
     public async Task PausedIterator_KeepsItsInterceptorAndPreviousStateAcrossRebinding(string kind)
     {
         var creator = new CounterCreator(static () => { });
@@ -105,6 +103,13 @@ public sealed class ConcreteAlgorithmResolutionTests
             return (hillClimber, counter => solutionInterceptor.Invocations.Counting(counter));
         }
 
+        if (kind == nameof(RandomSearch<int>))
+        {
+            var solutionInterceptor = new IdentityInterceptor<SingleSolutionState<int>>(prepareInterceptor);
+            var randomSearch = new RandomSearch<int> { Creator = creator, Interceptor = solutionInterceptor, MaximumCandidates = 1 };
+            return (randomSearch, counter => solutionInterceptor.Invocations.Counting(counter));
+        }
+
         if (kind == nameof(OffspringSelectionGeneticAlgorithm<int>))
         {
             var offspringSelectionInterceptor = new IdentityInterceptor<OffspringSelectionState<int>>(prepareInterceptor);
@@ -121,6 +126,42 @@ public sealed class ConcreteAlgorithmResolutionTests
                 MutationRate = mutationRate
             };
             return (offspringSelection, counter => offspringSelectionInterceptor.Invocations.Counting(counter));
+        }
+
+        if (kind == nameof(AlpsGeneticAlgorithm<int>))
+        {
+            var alpsInterceptor = new IdentityInterceptor<AlpsState<int>>(prepareInterceptor);
+            var alps = new AlpsGeneticAlgorithm<int>
+            {
+                Creator = creator,
+                Crossover = SelectFirstParentCrossover<int>.Instance,
+                Mutator = new ImprovingMutator(),
+                Interceptor = alpsInterceptor,
+                Selector = new RandomSelector<AgedCandidate<int>>(),
+                LayerSize = 1,
+                Elites = 0,
+                MaximumGenerations = 3,
+                MutationRate = mutationRate
+            };
+            return (alps, counter => alpsInterceptor.Invocations.Counting(counter));
+        }
+
+        if (kind == nameof(IslandGeneticAlgorithm<int>))
+        {
+            var islandInterceptor = new IdentityInterceptor<IslandState<int>>(prepareInterceptor);
+            var islands = new IslandGeneticAlgorithm<int>
+            {
+                Creator = creator,
+                Crossover = SelectFirstParentCrossover<int>.Instance,
+                Mutator = new ImprovingMutator(),
+                Interceptor = islandInterceptor,
+                NumberOfIslands = 1,
+                IslandSize = 1,
+                Elites = 0,
+                MaximumGenerations = 3,
+                MutationRate = mutationRate
+            };
+            return (islands, counter => islandInterceptor.Invocations.Counting(counter));
         }
 
         var interceptor = new IdentityInterceptor<PopulationState<int>>(prepareInterceptor);
@@ -145,7 +186,7 @@ public sealed class ConcreteAlgorithmResolutionTests
                 Interceptor = interceptor,
                 Selector = new RandomSelector<int>(),
                 PopulationSize = 1,
-                NumberOfChildren = 1,
+                NumberOfOffspring = 1,
                 MaximumGenerations = 3
             },
             nameof(NSGA2<int>) => new NSGA2<int>
@@ -165,17 +206,19 @@ public sealed class ConcreteAlgorithmResolutionTests
         return (algorithm, counter => interceptor.Invocations.Counting(counter));
     }
 
-    private static IAsyncEnumerable<PopulationState<int>> Run(ResolutionScope scope, IAlgorithm<int> algorithm)
+    private static IAsyncEnumerable<IPopulationState<int>> Run(ResolutionScope scope, IAlgorithm<int> algorithm)
     {
         return algorithm switch
         {
-            HillClimber<int> => Run<SingleSolutionState<int>>(scope, algorithm),
+            HillClimber<int> or RandomSearch<int> => Run<SingleSolutionState<int>>(scope, algorithm),
             OffspringSelectionGeneticAlgorithm<int> => Run<OffspringSelectionState<int>>(scope, algorithm),
+            AlpsGeneticAlgorithm<int> => Run<AlpsState<int>>(scope, algorithm),
+            IslandGeneticAlgorithm<int> => Run<IslandState<int>>(scope, algorithm),
             _ => Run<PopulationState<int>>(scope, algorithm)
         };
     }
 
-    private static IAsyncEnumerable<TState> Run<TState>(ResolutionScope scope, IAlgorithm<int> algorithm) where TState : PopulationState<int>
+    private static IAsyncEnumerable<TState> Run<TState>(ResolutionScope scope, IAlgorithm<int> algorithm) where TState : class, ISearchState, IPopulationState<int>
     {
         return scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, TState>(algorithm, Problem)
             .RunStreamingAsync(RandomNumberGenerator.Create(7), ct: TestContext.Current.CancellationToken);
@@ -188,7 +231,7 @@ public sealed class ConcreteAlgorithmResolutionTests
         return Candidate(iterator.Current);
     }
 
-    private static int Candidate(PopulationState<int> state) => state.Population.EvaluatedCandidates.Single().Candidate;
+    private static int Candidate(IPopulationState<int> state) => state.Population.EvaluatedCandidates.Single().Candidate;
 
     private sealed record CounterCreator(Action Prepare) : Creator<int>
     {

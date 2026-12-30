@@ -1,8 +1,7 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Operators.Refiners;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using SinglePointCrossover = HEAL.HeuristicLib.Encodings.RealVectors.SinglePointCrossover;
-using UniformDistributedCreator = HEAL.HeuristicLib.Encodings.RealVectors.UniformDistributedCreator;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
+using SinglePointCrossover = HEAL.HeuristicLib.RealVectors.SinglePointCrossover;
+using UniformDistributedCreator = HEAL.HeuristicLib.RealVectors.UniformDistributedCreator;
 
 namespace HEAL.HeuristicLib.Tests.Algorithms;
 
@@ -15,6 +14,7 @@ public class AlgorithmRefinementTests
 
         CreateAlgorithm(problem).Refiner.ShouldBeNull();
         CreateHillClimber(problem).Refiner.ShouldBeNull();
+        CreateRandomSearch(problem).Refiner.ShouldBeNull();
     }
 
     [Fact]
@@ -53,10 +53,9 @@ public class AlgorithmRefinementTests
         (CreateAlgorithm(problem) with { Refiner = refiner, Elites = 2 })
             .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
-        // The initial population, then one offspring per later generation: the algorithm selects twice the population
-        // size in parents and pairs them, so each generation produces exactly PopulationSize offspring. Two elites per
-        // generation would add six more refined candidates if they were passed through the refiner again.
-        refiner.RefinedCount.ShouldBe(PopulationSize * Generations);
+        // The initial population, then in each later generation one offspring for every place that the two elites leave.
+        // The elites would add six more refined candidates if they were passed through the refiner again.
+        refiner.RefinedCount.ShouldBe(PopulationSize + ((PopulationSize - 2) * (Generations - 1)));
     }
 
     [Fact]
@@ -132,7 +131,7 @@ public class AlgorithmRefinementTests
         new EvolutionStrategy<RealVector>
         {
             PopulationSize = PopulationSize,
-            NumberOfChildren = PopulationSize,
+            NumberOfOffspring = PopulationSize,
             Strategy = EvolutionStrategyType.Plus,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
             Mutator = new GaussianMutator(0.1, 0.1),
@@ -156,31 +155,6 @@ public class AlgorithmRefinementTests
 
         strategyRefiner.BatchCount.ShouldBe(Generations);
         nsga2Refiner.BatchCount.ShouldBe(Generations);
-    }
-
-    [Fact]
-    public void AlpsGeneticAlgorithm_RefinesTheInitialPopulationAndEachOffspringBatch()
-    {
-        var problem = CreateProblem();
-        var refiner = new CountingRefiner();
-
-        (CreateAlps(problem) with { Refiner = refiner })
-            .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
-
-        refiner.BatchCount.ShouldBe(Generations);
-    }
-
-    // ALPS carries its elites over and creates offspring only for the places they leave.
-    [Fact]
-    public void AlpsGeneticAlgorithm_DoesNotRefineCarriedElites()
-    {
-        var problem = CreateProblem();
-        var refiner = new CountingRefiner();
-
-        (CreateAlps(problem) with { Refiner = refiner, Elites = 2 })
-            .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
-
-        refiner.RefinedCount.ShouldBe(PopulationSize + ((PopulationSize - 2) * (Generations - 1)));
     }
 
     // The plus strategy carries the parents into the next generation, so only the children are produced and refined.
@@ -250,11 +224,11 @@ public class AlgorithmRefinementTests
             .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Population));
         yield return ("hill climber", refiner => ObjectiveVectorsOf((CreateHillClimber(problem) with { Refiner = refiner })
             .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Population));
+        yield return ("random search", refiner => ObjectiveVectorsOf((CreateRandomSearch(problem) with { Refiner = refiner })
+            .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Population));
         yield return ("evolution strategy", refiner => ObjectiveVectorsOf((CreateEvolutionStrategy(problem) with { Refiner = refiner })
             .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Population));
         yield return ("nsga2", refiner => ObjectiveVectorsOf((CreateNsga2(problem) with { Refiner = refiner })
-            .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Population));
-        yield return ("alps", refiner => ObjectiveVectorsOf((CreateAlps(problem) with { Refiner = refiner })
             .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Population));
         yield return ("open ended", refiner => ObjectiveVectorsOf((CreateOpenEnded(problem) with { Refiner = refiner })
             .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).Population));
@@ -292,6 +266,14 @@ public class AlgorithmRefinementTests
             BatchSize = 2
         };
 
+    private static RandomSearch<RealVector> CreateRandomSearch(TestFunctionProblem problem) =>
+        new()
+        {
+            Creator = new UniformDistributedCreator(problem.SearchSpace),
+            MaximumCandidates = 7,
+            BatchSize = 2
+        };
+
     private sealed record CountingRefiner : Refiner<RealVector, BoundedRealVectorSearchSpace, TestFunctionProblem>
     {
         private readonly Counter counter = new();
@@ -323,7 +305,7 @@ public class AlgorithmRefinementTests
         new()
         {
             PopulationSize = PopulationSize,
-            NumberOfChildren = Children,
+            NumberOfOffspring = Children,
             Strategy = EvolutionStrategyType.Plus,
             Creator = new UniformDistributedCreator(problem.SearchSpace),
             Mutator = new GaussianMutator(0.1, 0.1),
@@ -341,18 +323,6 @@ public class AlgorithmRefinementTests
             Mutator = new GaussianMutator(0.1, 0.1),
             Selector = RandomSelector.For(problem),
             Replacer = ParetoCrowdingReplacer.For(problem, dominateOnEqualities: true),
-            MaximumGenerations = Generations
-        };
-
-    private static AlpsGeneticAlgorithm<RealVector> CreateAlps(TestFunctionProblem problem) =>
-        new()
-        {
-            LayerSize = PopulationSize,
-            Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Crossover = new SinglePointCrossover(),
-            Mutator = new GaussianMutator(0.1, 0.1),
-            MutationRate = 0.5,
-            Selector = new RandomSelector<AgedCandidate<RealVector>>(),
             MaximumGenerations = Generations
         };
 

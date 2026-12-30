@@ -1,10 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
-using HEAL.HeuristicLib.Algorithms;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
 public interface IOperator : IConfigurationNode;
 
@@ -34,8 +31,6 @@ public interface IOperator<TOperation, TCandidate> : IOperator<TCandidate>
 {
     IOperatorContract<TCandidate>? CandidateContract => this as IOperatorContract<TCandidate>;
 }
-
-public interface IOperatorExecutor : IExecutor;
 
 /// <summary>
 /// Declares that a value recommends an operator for a specific operator role.

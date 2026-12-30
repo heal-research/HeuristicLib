@@ -1,4 +1,4 @@
-using HEAL.HeuristicLib.Encodings.Vectors;
+using HEAL.HeuristicLib.Representations;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Genotypes;
 

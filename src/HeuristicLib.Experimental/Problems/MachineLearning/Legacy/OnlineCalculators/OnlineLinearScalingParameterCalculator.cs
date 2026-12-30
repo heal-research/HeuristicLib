@@ -1,7 +1,7 @@
 using HEAL.HeuristicLib.Numerics;
 
 #pragma warning disable S2178
-namespace HEAL.HeuristicLib.Problems.MachineLearning.Legacy;
+namespace HEAL.HeuristicLib.MachineLearning.Legacy;
 
 public class OnlineLinearScalingParameterCalculator
 {

@@ -17,7 +17,7 @@ A page belongs to one section. Link to a page in another section rather than rep
 ## Write the text
 
 - Describe how the library works today. Do not write that it "now" works some way, and leave design history to the issues.
-- Use the terms of the [glossary](/reference/glossary).
+- Use the terms of the [glossary](/reference/glossary). Add a term only for a concept HeuristicLib is built on, not for a namespace or for a particular algorithm, representation or problem.
 - Keep sentences short. Use no semicolons except between the sources of one citation. Split the sentence instead.
 - Start a page with what the reader can do with it, in one or two sentences.
 - Cite the literature a page describes, as [developer guidelines](/contributing/developer-guidelines) § 9.10 states.
@@ -35,7 +35,7 @@ The suite compiles and runs that code, and the build fails when a path or region
 
 - Keep test attributes and assertions outside the region.
 - Give methods a block body, as [developer guidelines](/contributing/developer-guidelines) § 10.3 states.
-- Put `Parameter` declarations in a second part of a `partial record`. Show them in a collapsed `::: details` block, so the first part shows what the component does.
+- Declare parameters with `[Parameter]`. Where the generator does not support a property, put the declarations in a second part of a `partial record` and show them in a collapsed `::: details` block.
 - When a page quotes output, the spec asserts the same text.
 - Output that differs between processors, such as a tree that genetic programming finds, is shown as an example. The spec asserts its properties instead, such as an error below a bound, and compares computed numbers with a tolerance.
 
@@ -81,7 +81,7 @@ Use `hl-choices` for groups of buttons and expose the selection with `aria-press
 
 ## Keep the catalogs complete
 
-The [operator](/reference/operators) and [algorithm](/reference/algorithms) catalogs list every public type of the core package. `ReferenceCatalogDocumentationSpecs` fails when a type is missing or a row names a type that does not exist. Add a row when you add an operator or an algorithm.
+The [operator](/reference/operators), [algorithm](/reference/algorithms) and [problem](/reference/problems) catalogs list every public type of the core package. `ReferenceCatalogDocumentationSpecs` fails when a type is missing or a row of the operator or problem catalog names a type that does not exist. Add a row when you add an operator, an algorithm, a problem or a test function.
 
 ## Check the change
 

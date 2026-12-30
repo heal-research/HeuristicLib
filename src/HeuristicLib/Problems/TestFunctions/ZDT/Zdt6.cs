@@ -1,6 +1,6 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Problems.TestFunctions;
+namespace HEAL.HeuristicLib.TestFunctions;
 
 /// <summary>
 /// ZDT6, with f1 = 1 - exp(-4 x1) sin^6(6 pi x1), g = 1 + 9 (sum(x2..xn) / (n - 1))^0.25 and h = 1 - (f1 / g)^2, which

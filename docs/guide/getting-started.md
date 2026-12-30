@@ -100,7 +100,7 @@ Each grid line represents a factor of 100. Mutation keeps exploring even as the 
 
 ## Quality curves {#record-a-quality-curve}
 
-To keep a quality curve, add `using HEAL.HeuristicLib.Analysis;` to `Program.cs` and append this code.
+To keep a quality curve, append this code to `Program.cs`.
 
 <<< ../../test/HeuristicLib.Tests.Docs/GettingStarted/GettingStartedDocumentationSpecs.cs#getting-started-best-so-far{csharp}
 
@@ -109,12 +109,12 @@ Improvements: 76
 Best within   1000 evaluations: 6.30305031
 Best within  10000 evaluations: 0.00383421
 Best within  50000 evaluations: 0.00001091
-Best reached at 97200 evaluations: 0.00000013
+Best reached at 97113 evaluations: 0.00000013
 ```
 
-`Analyzer.BestSoFar<RealVector>()` records each improvement and the evaluation count. Read the curve with `run.Result(bestSoFar)`. Here the last improvement came after 97,200 evaluations.
+`Analyzer.BestSoFar<RealVector>()` records each improvement and the evaluation count. Read the curve with `run.Result(bestSoFar)`. Here the last improvement came after 97,113 evaluations.
 
-Compare runs at equal evaluation counts. The curve includes discarded offspring, so its best score can beat the best surviving candidate.
+Compare runs at equal evaluation counts. The curve covers every evaluated candidate, also those that an algorithm discards.
 
 [Analysis of algorithm runs](/guide/execution/observability-and-analysis) covers other analyzers, clocks such as elapsed time, and observations of individual operators.
 

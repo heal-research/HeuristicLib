@@ -1,14 +1,12 @@
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Operators.Crossovers;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
 /// <summary>
 /// Returns one of the two parents unchanged, chosen at random for each parent group.
 /// </summary>
+[Configuration("RandomCrossover")]
 public record RandomCrossover<TCandidate> : SingleCandidateCrossover<TCandidate>
 {
     /// <summary>

@@ -1,8 +1,7 @@
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 
-namespace HEAL.HeuristicLib.Algorithms;
+namespace HEAL.HeuristicLib;
 
 /// <remarks>
 /// The same walk a run performs, so the two cannot drift. Worth calling when a configuration was assembled

@@ -1,7 +1,7 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Problems.TestFunctions.BBoB;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions.BBoB;
 
-namespace HEAL.HeuristicLib.Tests.Problems.TestFunctions.BBoB;
+namespace HEAL.HeuristicLib.Tests.TestFunctions.BBoB;
 
 public class LunacekBiRastriginFunctionTests
 {

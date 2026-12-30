@@ -1,9 +1,7 @@
-using HEAL.HeuristicLib.Collections;
-using HEAL.HeuristicLib.Encodings.BoolVectors;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
-using LibrarySpace = HEAL.HeuristicLib.Encodings.BoolVectors.FixedCardinalityBoolVectorSearchSpace;
+using HEAL.HeuristicLib.BoolVectors;
+using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Representations;
+using LibrarySpace = HEAL.HeuristicLib.BoolVectors.FixedCardinalityBoolVectorSearchSpace;
 
 // The page explains the library's own declarations, so these types repeat them under the same names.
 namespace HEAL.HeuristicLib.Tests.Docs.Extending.Invariants;
@@ -63,7 +61,7 @@ public sealed record BitSwapMutator
         IRandomNumberGenerator random,
         FixedCardinalityBoolVectorSearchSpace searchSpace)
     {
-        return HEAL.HeuristicLib.Encodings.BoolVectors.BitSwapMutator.Mutate(parent, random, searchSpace.Cardinality);
+        return HEAL.HeuristicLib.BoolVectors.BitSwapMutator.Mutate(parent, random, searchSpace.Cardinality);
     }
     #region operator-contract
 }
@@ -94,8 +92,8 @@ public sealed class InvariantDocumentationSpecs
         cardinality.Implies(new BoolVectorMinimumSetElements(2)).ShouldBeTrue();
         cardinality.Implies(new BoolVectorMinimumSetElements(6)).ShouldBeFalse();
         // The library declares the same.
-        new HEAL.HeuristicLib.Encodings.BoolVectors.BoolVectorCardinality(5).Implies(new BoolVectorMinimumSetElements(2)).ShouldBeTrue();
-        cardinality.Name.ShouldBe(new HEAL.HeuristicLib.Encodings.BoolVectors.BoolVectorCardinality(5).Name);
+        new HEAL.HeuristicLib.BoolVectors.BoolVectorCardinality(5).Implies(new BoolVectorMinimumSetElements(2)).ShouldBeTrue();
+        cardinality.Name.ShouldBe(new HEAL.HeuristicLib.BoolVectors.BoolVectorCardinality(5).Name);
         new FixedCardinalityBoolVectorSearchSpace(8, 5).Invariants.Select(invariant => invariant.Name)
             .ShouldBe(new LibrarySpace(8, 5).Invariants.Select(invariant => invariant.Name));
     }
@@ -104,11 +102,11 @@ public sealed class InvariantDocumentationSpecs
     public void TheShownContractIsTheOneOfTheLibrary()
     {
         IOperatorContract<BoolVector> shown = new BitSwapMutator();
-        IOperatorContract<BoolVector> library = new HEAL.HeuristicLib.Encodings.BoolVectors.BitSwapMutator();
+        IOperatorContract<BoolVector> library = new HEAL.HeuristicLib.BoolVectors.BitSwapMutator();
 
         // Each mutator answers for the cardinality type it is written against.
         shown.Ensures(new BoolVectorCardinality(5)).ShouldBe(true);
-        library.Ensures(new HEAL.HeuristicLib.Encodings.BoolVectors.BoolVectorCardinality(5)).ShouldBe(true);
+        library.Ensures(new HEAL.HeuristicLib.BoolVectors.BoolVectorCardinality(5)).ShouldBe(true);
         shown.Ensures(new BoolVectorLength(8)).ShouldBe(true);
         library.Ensures(new BoolVectorLength(8)).ShouldBe(true);
         shown.Ensures(new BoolVectorMinimumSetElements(2)).ShouldBeNull();

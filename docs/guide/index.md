@@ -50,4 +50,5 @@ You can still run the original `algorithm`. To [compare the two fairly](/example
 
 - [Build your first optimizer](/guide/getting-started) in a .NET 10 console project.
 - [Apply the same ideas to your own problem](./using) and compare runs.
+- [Discover, build and save a search](/guide/configuration/) when the choices come from a user or a file.
 - [Browse the examples](/examples/) to find a problem like yours.

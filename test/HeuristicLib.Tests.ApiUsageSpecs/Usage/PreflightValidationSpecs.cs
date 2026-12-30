@@ -1,16 +1,11 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.BoolVectors;
-using HEAL.HeuristicLib.Encodings.Permutations;
+using HEAL.HeuristicLib.BoolVectors;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
+using HEAL.HeuristicLib.LocalSearch;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Creators;
-using HEAL.HeuristicLib.Operators.Crossovers;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Operators.Selectors;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TravelingSalesman;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.TravelingSalesman;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Usage;
 
@@ -42,6 +37,7 @@ public class PreflightValidationSpecs
 
         report.IsValid.ShouldBeFalse();
         var diagnostic = report.Diagnostics.ShouldHaveSingleItem();
+        diagnostic.Code.ShouldBe(ValidationCodes.IncompatibleInvariant);
         diagnostic.Path.ShouldBe("ChildOperators[1]");
         diagnostic.Message.ShouldContain(nameof(FlipOneBitMutator));
         diagnostic.Message.ShouldContain("Cardinality(2)");

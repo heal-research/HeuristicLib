@@ -1,9 +1,10 @@
-using HEAL.HeuristicLib.Operators.Terminators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
+/// <summary>Never terminates.</summary>
+[Configuration("NeverTerminator")]
 public sealed record NeverTerminator<TCandidate>
     : StatelessTerminator<TCandidate>
 {

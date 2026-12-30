@@ -1,15 +1,8 @@
 #region multi-objective-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.RealVectors;
 #endregion multi-objective-imports
-#region multi-objective-hypervolume-imports
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Inspection;
-#endregion multi-objective-hypervolume-imports
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -162,7 +155,7 @@ public sealed class MultiObjectiveDocumentationSpecs
             minimum: [2.0, 2.0],
             maximum: [12.0, 25.0]);
 
-        var problem = new FuncProblem<RealVector, BoundedRealVectorSearchSpace>(
+        var problem = FuncProblem.Create(
             (RealVector candidate) =>
             {
                 var radius = candidate[0];

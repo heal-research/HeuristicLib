@@ -1,6 +1,4 @@
-using HEAL.HeuristicLib.Operators;
-
-namespace HEAL.HeuristicLib.Algorithms;
+namespace HEAL.HeuristicLib.Evolutionary;
 
 /// <summary>
 /// The starting points a genetic algorithm uses for settings and operators the caller does not supply.
@@ -24,7 +22,7 @@ public static class GeneticAlgorithmDefaults
 
     public const double MutationRate = 0.1;
 
-    public const int Elites = 1;
+    public static CountOrFraction Elites { get; } = 1;
 
     public static IOperator<Selection, TCandidate> Selector<TCandidate>() =>
         new TournamentSelector<TCandidate>(TournamentSize);

@@ -1,14 +1,8 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Objectives;
 using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Refiners;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Execution;
 
@@ -76,8 +70,8 @@ public class RunningAlgorithmsDocumentationSpecs
         var overshooting = unlimited.LimitedToCandidates(unlimited.Evaluator, 25).CreateRun(problem, RandomNumberGenerator.Create(seed: 1),
             [unlimited.Evaluator.Invocations.CountingCandidates(overshootEvaluations)], cancellationToken: cancellationToken);
         await overshooting.CompleteAsync();
-        // The third batch of ten candidates crosses the budget and is finished.
-        overshooting.Result(overshootEvaluations).CurrentCount.ShouldBe(30);
+        // Ten candidates and two generations of nine: the last one crosses the budget and is finished.
+        overshooting.Result(overshootEvaluations).CurrentCount.ShouldBe(28);
 
         Best(await byTarget.RunToCompletionAsync(problem, RandomNumberGenerator.Create(seed: 1), cancellationToken: cancellationToken)).ShouldBeLessThanOrEqualTo(0.01);
         byTime.MaximumDuration.ShouldBe(TimeSpan.FromSeconds(30));
@@ -345,48 +339,6 @@ public class RunningAlgorithmsDocumentationSpecs
         }
     }
 
-    private sealed partial record SmoothingRefiner
-    {
-        public static Parameter<SmoothingRefiner, int> StepsParameter { get; } =
-            new(nameof(Steps), static refiner => refiner.Steps, static (refiner, value) => refiner with { Steps = value });
-
-        public static IReadOnlyList<IParameter> Parameters { get; } = [StepsParameter];
-
-        public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-    }
-
-    #region cancelable-refiner
-    private sealed partial record SmoothingRefiner : Refiner<RealVector>
-    {
-        public int Steps { get; init; } = 1000;
-
-        protected override IRefinementExecutor<RealVector> CreateExecutor<TSearchState>(
-            ResolutionScope<RealVector, ISearchSpace<RealVector>, IProblem<RealVector, ISearchSpace<RealVector>>, TSearchState> scope)
-        {
-            return new Executor(Steps, scope.CancellationToken);
-        }
-
-        private sealed class Executor(int steps, CancellationToken cancellationToken) : RefinementExecutor<RealVector>
-        {
-            public override IReadOnlyList<RealVector> Refine(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random)
-            {
-                return [.. candidates.Select(Smooth)];
-            }
-
-            private RealVector Smooth(RealVector candidate)
-            {
-                for (var step = 0; step < steps; step++)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    candidate *= 0.5;
-                }
-
-                return candidate;
-            }
-        }
-    }
-    #endregion cancelable-refiner
-
     #region slow-problem
     private sealed class WingProblem(FlowSimulator simulator)
         : RealVectorProblem<WingProblem>(SingleObjective.Minimize, new BoundedRealVectorSearchSpace(2, 0, 1))
@@ -398,3 +350,36 @@ public class RunningAlgorithmsDocumentationSpecs
     }
     #endregion slow-problem
 }
+
+#region cancelable-refiner
+internal sealed partial record SmoothingRefiner : Refiner<RealVector>
+{
+    [Parameter]
+    public int Steps { get; init; } = 1000;
+
+    protected override IRefinementExecutor<RealVector> CreateExecutor<TSearchState>(
+        ResolutionScope<RealVector, ISearchSpace<RealVector>, IProblem<RealVector, ISearchSpace<RealVector>>, TSearchState> scope)
+    {
+        return new Executor(Steps, scope.CancellationToken);
+    }
+
+    private sealed class Executor(int steps, CancellationToken cancellationToken) : RefinementExecutor<RealVector>
+    {
+        public override IReadOnlyList<RealVector> Refine(IReadOnlyList<RealVector> candidates, IRandomNumberGenerator random)
+        {
+            return [.. candidates.Select(Smooth)];
+        }
+
+        private RealVector Smooth(RealVector candidate)
+        {
+            for (var step = 0; step < steps; step++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                candidate *= 0.5;
+            }
+
+            return candidate;
+        }
+    }
+}
+#endregion cancelable-refiner

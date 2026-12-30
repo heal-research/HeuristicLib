@@ -1,8 +1,7 @@
-using HEAL.HeuristicLib.Encodings.BoolVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.BoolVectors;
+using HEAL.HeuristicLib.Problems;
 
-namespace HEAL.HeuristicLib.Problems.TestFunctions;
+namespace HEAL.HeuristicLib.TestFunctions;
 
 /// <summary>
 /// ZDT5, the binary-encoded ZDT problem: x1 has 30 bits and every further variable 5 bits, f1 = 1 + u(x1), g = sum of

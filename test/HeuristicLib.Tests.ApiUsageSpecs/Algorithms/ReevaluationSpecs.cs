@@ -1,22 +1,18 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Analysis;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Inspection;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems.Dynamic;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.Composition;
+using HEAL.HeuristicLib.DynamicProblems;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Algorithms;
 
 public sealed class ReevaluationSpecs
 {
     [Theory]
-    [InlineData(false, false, 20)]
-    [InlineData(false, true, 30)]
-    [InlineData(true, false, 20)]
-    [InlineData(true, true, 30)]
+    [InlineData(false, false, 19)]
+    [InlineData(false, true, 29)]
+    [InlineData(true, false, 19)]
+    [InlineData(true, true, 29)]
     public void SharingCarriesTheEpochReadingAcrossStagesAndTurns(bool cycle, bool share, long expectedEvaluations)
     {
         using var problem = new DynamicTestFunctionProblem(RandomNumberGenerator.Create(1),
@@ -48,7 +44,7 @@ public sealed class ReevaluationSpecs
     {
         using var problem = new DynamicTestFunctionProblem(RandomNumberGenerator.Create(1),
             new TestFunctionProblem(new SphereFunction(dimension: 3)),
-            new EvaluationCountSchedule(20), UpdatePolicy.AfterEachIteration)
+            new EvaluationCountSchedule(19), UpdatePolicy.AfterEachIteration)
         {
             DeviationSigma = new(0.1, 0, 0, 0)
         };
@@ -61,6 +57,6 @@ public sealed class ReevaluationSpecs
 
         // Initialization and generation one exhaust the first epoch. Generation two evaluates parents and offspring.
         var states = run.Stream();
-        states.AsEnumerable().Select(_ => run.Result(evaluations).CurrentCount).ToArray().ShouldBe([10L, 20L, 40L]);
+        states.AsEnumerable().Select(_ => run.Result(evaluations).CurrentCount).ToArray().ShouldBe([10L, 19L, 38L]);
     }
 }

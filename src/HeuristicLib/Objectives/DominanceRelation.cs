@@ -1,4 +1,4 @@
-namespace HEAL.HeuristicLib.Objectives;
+namespace HEAL.HeuristicLib;
 
 /// <summary>
 /// The Pareto relation between two objective vectors, evaluated objective by objective after each objective's

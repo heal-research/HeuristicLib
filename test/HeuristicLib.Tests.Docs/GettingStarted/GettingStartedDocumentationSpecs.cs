@@ -1,14 +1,11 @@
 #region getting-started-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems.TestFunctions;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 #endregion getting-started-imports
 using System.Globalization;
 using System.Text.Json.Nodes;
-using HEAL.HeuristicLib.Analysis;
 
 namespace HEAL.HeuristicLib.Tests.Docs.GettingStarted;
 
@@ -144,14 +141,14 @@ public sealed class GettingStartedDocumentationSpecs
             "Best within   1000 evaluations: 6.30305031",
             "Best within  10000 evaluations: 0.00383421",
             "Best within  50000 evaluations: 0.00001091",
-            "Best reached at 97200 evaluations: 0.00000013"
+            "Best reached at 97113 evaluations: 0.00000013"
         ]);
 
         foreach (var budget in new[] { 1_000, 10_000, 50_000 })
             printed.Add(curve.Last(entry => entry.Evaluations <= budget).Value[0]);
 
-        // The curve covers every evaluated candidate, including offspring that replacement
-        // discarded, so it can only match or beat the best member of the final population.
+        // The curve covers every evaluated candidate, so it can only match or beat the best member of the final
+        // population.
         curve.Count.ShouldBeGreaterThan(1);
         curve.Select(entry => entry.Value[0]).ShouldBeInOrder(SortDirection.Descending);
         printed.ShouldBeInOrder(SortDirection.Descending);

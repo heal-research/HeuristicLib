@@ -1,4 +1,4 @@
-namespace HEAL.HeuristicLib.Problems.MachineLearning.Legacy;
+namespace HEAL.HeuristicLib.MachineLearning.Legacy;
 
 [Flags]
 public enum OnlineCalculatorError

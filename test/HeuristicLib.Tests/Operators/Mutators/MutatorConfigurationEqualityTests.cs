@@ -1,6 +1,3 @@
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.SearchSpaces;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Operators.Mutators;
@@ -15,7 +12,7 @@ public class MutatorConfigurationEqualityTests
     public void MultiMutatorTopologies_WithEqualChildMutators_AreNotEqualAcrossTypes()
     {
         var pipeline = PipelineMutator.Create(new AddOffsetMutator(1), new AddOffsetMutator(2));
-        var chooseOne = ChoosePerItem.Create(new AddOffsetMutator(1), new AddOffsetMutator(2));
+        var chooseOne = ChoosePerItemOperator.Create(new AddOffsetMutator(1), new AddOffsetMutator(2));
 
         pipeline.ShouldNotBe<object>(chooseOne);
     }

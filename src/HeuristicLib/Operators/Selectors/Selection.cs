@@ -1,8 +1,7 @@
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
 /// <summary>Identifies selecting candidates from a population when declaring an operator slot.</summary>
 public sealed class Selection : IOperation<Selection>

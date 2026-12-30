@@ -1,8 +1,7 @@
 #region custom-problem-program-imports
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.IntegerVectors;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib;
+using HEAL.HeuristicLib.Evolutionary;
+using HEAL.HeuristicLib.IntegerVectors;
 #endregion custom-problem-program-imports
 using System.Globalization;
 

@@ -1,6 +1,6 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.RealVectors;
 
-namespace HEAL.HeuristicLib.Problems.TestFunctions.BBoB;
+namespace HEAL.HeuristicLib.TestFunctions.BBoB;
 
 public static partial class BBoBSuite
 {

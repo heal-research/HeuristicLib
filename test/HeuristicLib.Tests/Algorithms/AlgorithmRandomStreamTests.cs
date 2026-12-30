@@ -1,12 +1,5 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
-using HEAL.HeuristicLib.Operators.Evaluators;
-using HEAL.HeuristicLib.Operators.Interceptors;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Operators.Refiners;
-using HEAL.HeuristicLib.Operators.Replacers;
-using HEAL.HeuristicLib.Operators.Selectors;
-using HEAL.HeuristicLib.Operators.Terminators;
-using HEAL.HeuristicLib.Problems.TestFunctions;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TestFunctions;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.Algorithms;
@@ -73,6 +66,61 @@ public sealed class AlgorithmRandomStreamTests
     }
 
     [Fact]
+    public void AlpsGeneticAlgorithm_GivesEveryOperatorCallItsOwnStream()
+    {
+        var algorithm = new AlpsGeneticAlgorithm<RealVector>
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Selector = recorder.Record(new RandomSelector<AgedCandidate<RealVector>>()),
+            Crossover = recorder.Record(new SinglePointCrossover()),
+            Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
+            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
+            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, AlpsState<RealVector>>()),
+            LayerSize = 4,
+            AgeGap = 1,
+            MutationRate = 1,
+            MaximumGenerations = 3
+        };
+
+        Run(algorithm, new TestFunctionProblem(new SphereFunction(3)));
+
+        // Every generation reseeds the bottom layer and opens a layer. Reseeding calls create, refine and evaluate, and each
+        // other layer calls select, cross, mutate, refine and evaluate. Each of the three iterations: intercept.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (3 + 5) + (3 + 5 + 5) + 3);
+    }
+
+    [Fact]
+    public void IslandGeneticAlgorithm_GivesEveryOperatorCallItsOwnStream()
+    {
+        var algorithm = new IslandGeneticAlgorithm<RealVector>
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Selector = recorder.Record(new RandomSelector<RealVector>()),
+            Crossover = recorder.Record(new SinglePointCrossover()),
+            Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
+            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
+            Reevaluation = Trigger.EveryIteration(),
+            EmigrantSelector = recorder.Record(new RandomSelector<RealVector>()),
+            ImmigrantReplacer = recorder.Record(new PlusSelectionReplacer<RealVector>()),
+            Terminator = recorder.Record(new NeverTerminator<RealVector>()),
+            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, IslandState<RealVector>>()),
+            NumberOfIslands = 3,
+            IslandSize = 4,
+            MigrationInterval = 1,
+            MutationRate = 1,
+            MaximumGenerations = 3
+        };
+
+        Run(algorithm, new TestFunctionProblem(new SphereFunction(3)));
+
+        // Initialization of each island: create, refine, evaluate. Each of the two generations, on each island: reevaluate,
+        // select, cross, mutate, refine, evaluate, select emigrants, replace. Each of the three iterations: intercept, terminate.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: (3 * 3) + (2 * 3 * 8) + (3 * 2));
+    }
+
+    [Fact]
     public void Nsga2_GivesEveryOperatorCallItsOwnStream()
     {
         var algorithm = new NSGA2<RealVector>
@@ -110,7 +158,7 @@ public sealed class AlgorithmRandomStreamTests
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
             Interceptor = recorder.Record(new IdentityInterceptor<RealVector, PopulationState<RealVector>>()),
             PopulationSize = 4,
-            NumberOfChildren = 4,
+            NumberOfOffspring = 4,
             MaximumGenerations = 3
         };
 
@@ -139,6 +187,24 @@ public sealed class AlgorithmRandomStreamTests
     }
 
     [Fact]
+    public void ParticleSwarmOptimization_GivesEveryOperatorCallItsOwnStream()
+    {
+        var algorithm = new ParticleSwarmOptimization
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
+            Reevaluation = Trigger.EveryIteration(),
+            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, ParticleSwarmState>()),
+            MaximumIterations = 3
+        };
+
+        Run(algorithm, new TestFunctionProblem(new SphereFunction(3)));
+
+        // Initialization: create, evaluate. Each of the two moves: evaluate twice. Each of the three iterations: intercept.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 2 + (2 * 2) + 3);
+    }
+
+    [Fact]
     public void HillClimber_GivesEveryOperatorCallOfEveryBatchItsOwnStream()
     {
         var algorithm = new HillClimber<RealVector>
@@ -156,6 +222,25 @@ public sealed class AlgorithmRandomStreamTests
         // Initialization: create, refine, evaluate. The only step finds no improvement in three batches: mutate, refine,
         // evaluate.
         recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (3 * 3));
+    }
+
+    [Fact]
+    public void RandomSearch_GivesEveryOperatorCallOfEveryBatchItsOwnStream()
+    {
+        var algorithm = new RandomSearch<RealVector>
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
+            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, SingleSolutionState<RealVector>>()),
+            MaximumCandidates = 6,
+            BatchSize = 2
+        };
+
+        Run(algorithm, new TestFunctionProblem(new SphereFunction(3)));
+
+        // Each of the three batches: create, refine, evaluate, intercept.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 * 4);
     }
 
     [Fact]

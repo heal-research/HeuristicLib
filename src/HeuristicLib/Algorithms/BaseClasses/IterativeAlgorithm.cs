@@ -1,10 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
 
 namespace HEAL.HeuristicLib.Algorithms;
 
@@ -18,6 +14,10 @@ public abstract record IterativeAlgorithm<TSelf, TCandidate, TSearchState>
     where TSelf : IterativeAlgorithm<TSelf, TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
+    /// <summary>
+    /// Transforms the state of each iteration before it is returned and before the next iteration uses it, or
+    /// <see langword="null"/> to leave the states unchanged.
+    /// </summary>
     public IOperator<Interception<TSearchState>, TCandidate>? Interceptor { get; init; }
 
     public static Parameter<IterativeAlgorithm<TSelf, TCandidate, TSearchState>, IOperator<Interception<TSearchState>, TCandidate>?> InterceptorParameter { get; } =
@@ -49,6 +49,7 @@ public abstract record IterativeAlgorithm<TSelf, TCandidate, TSearchSpace, TProb
     where TProblem : class, IProblem<TCandidate, TSearchSpace>
     where TSearchState : class, ISearchState
 {
+    /// <inheritdoc cref="IterativeAlgorithm{TSelf, TCandidate, TSearchState}.Interceptor"/>
     public IOperator<Interception<TSearchState>, TCandidate>? Interceptor { get; init; }
 
     public static Parameter<IterativeAlgorithm<TSelf, TCandidate, TSearchSpace, TProblem, TSearchState>, IOperator<Interception<TSearchState>, TCandidate>?> InterceptorParameter { get; } =

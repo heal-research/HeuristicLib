@@ -1,8 +1,7 @@
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
 /// <summary>Identifies choosing survivors from a population and its offspring when declaring an operator slot.</summary>
 public sealed class Replacement : IOperation<Replacement>

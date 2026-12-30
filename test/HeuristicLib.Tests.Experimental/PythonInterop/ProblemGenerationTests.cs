@@ -1,6 +1,7 @@
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.Permutations;
 using HEAL.HeuristicLib.PythonInterop;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.RealVectors;
+using HEAL.HeuristicLib.TravelingSalesman;
 
 namespace HEAL.HeuristicLib.Tests.PythonInterop;
 
@@ -129,6 +130,36 @@ public class ProblemGenerationTests
         var second = ProblemGeneration.CreateTravellingSalesmanProblem(file.Path);
 
         second.ProblemData.ShouldBeSameAs(first.ProblemData);
+    }
+
+    // Sorting the keys gives the tour 0, 2, 3, 1. The smaller problem reads only its own three cities.
+    [Fact]
+    public void MultiObjectiveTravellingSalesmanProblem_EvaluatesOneTourForEachDistanceProblem()
+    {
+        var rectangle = new TravelingSalesmanProblem(new TravelingSalesmanCoordinatesData(new double[,] { { 0, 0 }, { 0, 3 }, { 4, 0 }, { 4, 3 } }));
+        var line = new TravelingSalesmanProblem(new TravelingSalesmanCoordinatesData(new double[,] { { 0, 0 }, { 3, 4 }, { 6, 8 } }));
+        var problem = new ProblemGeneration.MultiObjectiveTravellingSalesmanProblem([rectangle, line]);
+        RealVector keys = [0.0, 0.3, 0.1, 0.2];
+
+        problem.Evaluate(keys, RandomNumberGenerator.NoRandom, TestContext.Current.CancellationToken).ShouldBe([14.0, 20.0]);
+    }
+
+    // Two problems that fork the same generator would draw the same noise.
+    [Fact]
+    public void MultiObjectiveTravellingSalesmanProblem_GivesEachDistanceProblemItsOwnRandomStream()
+    {
+        var problem = new ProblemGeneration.MultiObjectiveTravellingSalesmanProblem([new NoisyProblem(), new NoisyProblem()]);
+        RealVector keys = [0.0, 0.1];
+
+        var noise = problem.Evaluate(keys, RandomNumberGenerator.Create(0), TestContext.Current.CancellationToken);
+
+        noise[0].ShouldNotBe(noise[1]);
+        problem.Evaluate(keys, RandomNumberGenerator.Create(0), TestContext.Current.CancellationToken).ShouldBe(noise);
+    }
+
+    private sealed class NoisyProblem() : TravelingSalesmanProblem(new TravelingSalesmanCoordinatesData(new double[,] { { 0, 0 }, { 3, 4 } }))
+    {
+        public override ObjectiveVector Evaluate(Permutation solution, IRandomNumberGenerator random, CancellationToken cancellationToken = default) => random.Fork("Noise").NextDouble();
     }
 
     private static string Tsplib(params string[] cities) =>

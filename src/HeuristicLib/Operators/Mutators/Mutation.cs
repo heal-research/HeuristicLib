@@ -1,7 +1,7 @@
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
 /// <summary>Identifies mutating candidates when declaring an operator slot.</summary>
 public sealed class Mutation : IItemOperation<Mutation>

@@ -1,5 +1,4 @@
-using HEAL.HeuristicLib.Analyzers;
-using HEAL.HeuristicLib.Operators.Crossovers;
+using HEAL.HeuristicLib.Analyzers.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -11,15 +10,12 @@ public class ChildResolutionAnalyzerTests
 {
     private const string Preamble = """
         using System.Collections.Generic;
+        using HEAL.HeuristicLib;
         using HEAL.HeuristicLib.Algorithms;
         using HEAL.HeuristicLib.Execution;
         using HEAL.HeuristicLib.Operators;
-        using HEAL.HeuristicLib.Operators.Crossovers;
-        using HEAL.HeuristicLib.Problems;
-        using HEAL.HeuristicLib.Random;
-        using HEAL.HeuristicLib.SearchSpaces;
-        using SS = HEAL.HeuristicLib.SearchSpaces.ISearchSpace<int>;
-        using P = HEAL.HeuristicLib.Problems.IProblem<int, HEAL.HeuristicLib.SearchSpaces.ISearchSpace<int>>;
+        using SS = HEAL.HeuristicLib.ISearchSpace<int>;
+        using P = HEAL.HeuristicLib.IProblem<int, HEAL.HeuristicLib.ISearchSpace<int>>;
 
         file record ChildCrossover : Crossover<int>
         {
@@ -145,6 +141,48 @@ public class ChildResolutionAnalyzerTests
         diagnostics.ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("this")]
+    [InlineData("this!")]
+    [InlineData("((SelfBuilding)this)")]
+    [InlineData("((IConfigurationNode<Value>)this!)")]
+    [InlineData("(this as IConfigurationNode<Value>)!")]
+    public async Task DoesNotReport_WhenTheReceiverIsTheCurrentInstance(string receiver)
+    {
+        var diagnostics = await AnalyzeAsync(Preamble + $$"""
+            file sealed class Value : IExecutionNode;
+            file sealed record SelfBuilding : IConfigurationNode<Value>
+            {
+                public Value CreateExecutionNode(ResolutionScope scope) => new Value();
+                public Value Build(ResolutionScope scope) => {{receiver}}.CreateExecutionNode(scope);
+            }
+            """);
+
+        diagnostics.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("((Leaf)this)")]
+    [InlineData("((Leaf)this!)!")]
+    [InlineData("((IConfigurationNode<Value>)(Leaf)this)")]
+    public async Task Reports_WhenAUserDefinedConversionReturnsAChild(string receiver)
+    {
+        var diagnostics = await AnalyzeAsync(Preamble + $$"""
+            file sealed class Value : IExecutionNode;
+            file sealed record Leaf : IConfigurationNode<Value>
+            {
+                public Value CreateExecutionNode(ResolutionScope scope) => new Value();
+            }
+            file sealed record Holder(Leaf Child) : IConfigurationNode<Value>
+            {
+                public static explicit operator Leaf(Holder holder) => holder.Child;
+                public Value CreateExecutionNode(ResolutionScope scope) => {{receiver}}.CreateExecutionNode(scope);
+            }
+            """);
+
+        diagnostics.ShouldHaveSingleItem().Id.ShouldBe(ChildResolutionAnalyzer.DiagnosticId);
+    }
+
     [Fact]
     public async Task Reports_WhenTheBypassIsInsideAnExplicitInterfaceImplementation()
     {
@@ -268,7 +306,7 @@ public class ChildResolutionAnalyzerTests
     public async Task Reports_WhenASameTypeChildBypassesResolutionThroughTheProtectedHook()
     {
         var diagnostics = await AnalyzeAsync(Preamble + """
-            file sealed record RecursiveLeaf : HEAL.HeuristicLib.Operators.Mutators.Mutator<int>
+            file sealed record RecursiveLeaf : HEAL.HeuristicLib.Operators.Mutator<int>
             {
                 public RecursiveLeaf? Child { get; init; }
                 protected override IMutationExecutor<int> CreateExecutor<TRunSearchState>(ResolutionScope<int, SS, P, TRunSearchState> scope) =>

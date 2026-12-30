@@ -1,10 +1,10 @@
-using HEAL.HeuristicLib.Operators.Crossovers;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
-using HEAL.HeuristicLib.SearchSpaces;
+using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Operators;
 
-namespace HEAL.HeuristicLib.Operators;
+namespace HEAL.HeuristicLib;
 
+/// <summary>Returns the second parent of each pair unchanged.</summary>
+[Configuration("SelectSecondParentCrossover")]
 public record SelectSecondParentCrossover<TCandidate>
     : SingleCandidateCrossover<TCandidate>
 {

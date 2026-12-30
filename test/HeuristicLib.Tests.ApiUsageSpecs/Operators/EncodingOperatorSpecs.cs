@@ -1,15 +1,8 @@
-using HEAL.HeuristicLib.Algorithms;
-using HEAL.HeuristicLib.Encodings.BoolVectors;
-using HEAL.HeuristicLib.Encodings.Permutations;
-using HEAL.HeuristicLib.Encodings.RealVectors;
+using HEAL.HeuristicLib.BoolVectors;
+using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.Execution;
-using HEAL.HeuristicLib.Numerics;
-using HEAL.HeuristicLib.Objectives;
-using HEAL.HeuristicLib.Operators;
-using HEAL.HeuristicLib.Operators.Crossovers;
-using HEAL.HeuristicLib.Operators.Mutators;
-using HEAL.HeuristicLib.Problems;
-using HEAL.HeuristicLib.Random;
+using HEAL.HeuristicLib.Permutations;
+using HEAL.HeuristicLib.RealVectors;
 
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Operators;
 
@@ -151,11 +144,12 @@ public class EncodingOperatorSpecs
         var random = RandomNumberGenerator.Create(42);
         var parents = new Parents<Permutation>(Permutation.Range(8), Permutation.CreateRandom(8, random));
 
-        foreach (var crossover in crossoverChoices)
+        foreach (var (index, crossover) in crossoverChoices.Index())
         {
-            var children = resolver.Resolve(crossover).Cross([parents], random);
-            foreach (var mutator in mutationChoices)
-                resolver.Resolve(mutator).Mutate(children, random).All(space.Contains).ShouldBeTrue();
+            var crossoverRandom = random.Fork(index);
+            var children = resolver.Resolve(crossover).Cross([parents], crossoverRandom.Fork(nameof(Crossover)));
+            foreach (var (mutatorIndex, mutator) in mutationChoices.Index())
+                resolver.Resolve(mutator).Mutate(children, crossoverRandom.Fork(mutatorIndex)).All(space.Contains).ShouldBeTrue();
         }
     }
 
