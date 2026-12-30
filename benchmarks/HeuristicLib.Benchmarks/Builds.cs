@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace HEAL.HeuristicLib.Benchmarks;
 
@@ -12,26 +11,21 @@ public static class Builds
 {
     public const string Project = "benchmarks/HeuristicLib.Benchmarks";
 
-    private static readonly Regex workloadError =
-        new(@"Workloads[\\/](\w+\.cs)\(\d+,\d+\): error CS", RegexOptions.None, TimeSpan.FromSeconds(10));
-
     public static Build Candidate(string root, string work, CancellationToken stop)
     {
         // Read before building, because a later commit is not what was measured.
         var source = Git(root, "rev-parse", "HEAD")[..9];
         if (Git(root, "status", "--porcelain").Length > 0)
             source += " with uncommitted changes";
-        var program = Path.Combine(work, "candidate");
-        return Publish(root, program, stop) is string errors
-            ? throw new UsageException($"The working tree does not build:\n{Shorten(errors)}")
-            : new Build("candidate", Path.Combine(program, "HeuristicLib.Benchmarks.dll"), source);
+        return Publish("candidate", root, work, source, "The working tree does not build", stop);
     }
 
     /// <summary>
-    /// Builds a commit with the candidate's benchmark project, so that an edited workload cannot look like a slower library.
-    /// A workload file that does not compile against the commit is replaced by the commit's own version, or left out.
+    /// Builds a commit with the working tree's benchmark project. Both versions must run the same benchmarks, because an older
+    /// workload can return the same result with less work and look like a faster library.
     /// </summary>
-    public static Build Base(string root, string commit, string work, out IReadOnlyList<string> notes, CancellationToken stop)
+    /// <exception cref="UsageException">The benchmarks do not compile against the commit.</exception>
+    public static Build Base(string root, string commit, string work, CancellationToken stop)
     {
         // An export instead of a Git worktree, which would stay registered in the repository when the runner is killed.
         var archive = Path.Combine(work, "base.zip");
@@ -40,40 +34,17 @@ public static class Builds
         ZipFile.ExtractToDirectory(archive, source);
 
         var project = Path.Combine(source, Project);
-        var own = Path.Combine(work, "own");
         if (Directory.Exists(project))
-            Directory.Move(project, own);
-        // Git otherwise writes names with special characters as escape sequences.
-        string[] list = ["-c", "core.quotePath=false", "ls-files", "--cached", "--others", "--exclude-standard", "--", Project];
-        var files = Git(root, list).Split('\n');
+            Directory.Delete(project, recursive: true);
+        var files = Git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", Project).Split('\0');
+        // Git also lists the files that were deleted since the last commit.
         foreach (var file in files.Where(file => File.Exists(Path.Combine(root, file))))
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(source, file))!);
             File.Copy(Path.Combine(root, file), Path.Combine(source, file));
         }
-
-        var program = Path.Combine(work, "base");
-        var replaced = new SortedDictionary<string, string>();
-        while (Publish(source, program, stop) is string errors)
-        {
-            string[] broken = [.. workloadError.Matches(errors).Select(match => match.Groups[1].Value).Distinct()];
-            if (broken.Length == 0)
-                throw new UsageException($"The base {commit[..9]} does not build:\n{Shorten(errors)}");
-            Console.WriteLine($"Building the base again without the candidate's {string.Join(", ", broken)}:\n{Shorten(errors)}");
-            foreach (var file in broken)
-            {
-                var target = Path.Combine(project, "Workloads", file);
-                var original = Path.Combine(own, "Workloads", file);
-                File.Delete(target);
-                var hasOriginal = File.Exists(original);
-                if (hasOriginal)
-                    File.Move(original, target);
-                var remedy = hasOriginal ? "uses its own version" : "goes without it";
-                replaced[file] = $"{file} does not compile against the base, which {remedy}.";
-            }
-        }
-        notes = [.. replaced.Values];
-        return new Build("base", Path.Combine(program, "HeuristicLib.Benchmarks.dll"), commit[..9]);
+        var failure = $"The base {commit[..9]} does not build with the benchmarks of the working tree, which both versions must run";
+        return Publish("base", source, work, commit[..9], failure, stop);
     }
 
     /// <summary>The commit that a branch, a tag or an abbreviation names.</summary>
@@ -118,18 +89,20 @@ public static class Builds
         return (process.ExitCode, output.Result, error.Result);
     }
 
-    // Returns the output of a build that fails, and null for one that succeeds.
-    private static string? Publish(string source, string target, CancellationToken stop)
+    private static Build Publish(string name, string folder, string work, string source, string failure, CancellationToken stop)
     {
-        Console.WriteLine($"Building {source}");
+        Console.WriteLine($"Building {folder}");
+        var target = Path.Combine(work, name);
         // Build servers would outlive the build, keep files of the temporary folder open and take time from the measurements.
         string[] arguments =
         [
             "publish", Project, "--configuration", "Release", "--output", target, "-p:RunAnalyzers=false",
             "--disable-build-servers", "--nologo", "--verbosity", "quiet"
         ];
-        var (code, output, error) = Execute(source, "dotnet", arguments, stop);
-        return code == 0 ? null : output + error;
+        var (code, output, error) = Execute(folder, "dotnet", arguments, stop);
+        return code == 0
+            ? new Build(name, Path.Combine(target, "HeuristicLib.Benchmarks.dll"), source)
+            : throw new UsageException($"{failure}:\n{Shorten(output + error)}");
     }
 
     private static string Shorten(string errors)

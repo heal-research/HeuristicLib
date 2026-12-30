@@ -16,26 +16,32 @@ public class ComparisonTests
         calls.Count.ShouldBe(2 * 5);
     }
 
-    [Theory]
-    [InlineData(1.25, Verdict.Slower)]
-    [InlineData(0.75, Verdict.Faster)]
-    public void ClearChange_IsMeasuredAgainWithMoreRounds(double factor, Verdict expected)
+    [Fact]
+    public void SlowerWorkload_IsMeasuredAgainWithMoreRounds()
     {
-        var (result, _) = Single(call => Measured(call, factor));
+        var (result, _) = Single(call => Measured(call, 1.25));
 
-        (result.Verdict, result.Pass).ShouldBe((expected, 2));
-        result.Ratio.Estimate.ShouldBe(factor, 1e-9);
+        (result.Verdict, result.Pass).ShouldBe((Verdict.Slower, 2));
+        result.Ratio.Estimate.ShouldBe(1.25, 1e-9);
         calls.Count(call => call.Pass == 1).ShouldBe(2 * 5);
         calls.Count(call => call.Pass == 2).ShouldBe(2 * 10);
     }
 
-    [Theory]
-    [InlineData(1.25, 1.0, Verdict.Within)]
-    [InlineData(1.25, 0.75, Verdict.Faster)]
-    [InlineData(0.75, 1.25, Verdict.Slower)]
-    public void SecondMeasurement_DecidesAlone(double first, double second, Verdict expected)
+    [Fact]
+    public void FasterWorkload_IsMeasuredOnce()
     {
-        var (result, _) = Single(call => Measured(call, call.Pass == 1 ? first : second));
+        var (result, _) = Single(call => Measured(call, 0.75));
+
+        (result.Verdict, result.Pass).ShouldBe((Verdict.Faster, 1));
+        calls.Count.ShouldBe(2 * 5);
+    }
+
+    [Theory]
+    [InlineData(1.0, Verdict.Within)]
+    [InlineData(0.75, Verdict.Faster)]
+    public void SecondMeasurement_DecidesAlone(double second, Verdict expected)
+    {
+        var (result, _) = Single(call => Measured(call, call.Pass == 1 ? 1.25 : second));
 
         (result.Verdict, result.Pass).ShouldBe((expected, 2));
         result.Ratio.Estimate.ShouldBe(second, 1e-9);

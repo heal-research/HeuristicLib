@@ -9,7 +9,7 @@ public delegate Measurement Measure(Build build, string workload);
 /// <summary>A workload that could not be measured. The other workloads continue.</summary>
 public sealed class MeasurementException(string message) : Exception(message);
 
-/// <summary>One process. The second pass repeats the workloads that were not clearly unchanged in the first.</summary>
+/// <summary>One process. The second pass repeats the workloads that were slower or inconclusive in the first.</summary>
 public sealed record Sample(string Build, string Workload, int Pass, int Round, Measurement Measurement);
 
 public sealed record Result(
@@ -48,17 +48,17 @@ public sealed class Comparison(IReadOnlyList<Build> builds, Measure measure, Tex
     }
 
     /// <summary>
-    /// Measures every workload. Everything but "within the threshold" is measured again from scratch, and that second
-    /// measurement decides alone: adding rounds until the answer looks clear would inflate false alarms.
+    /// Measures every workload. Slower and inconclusive ones are measured again from scratch, and that second measurement
+    /// decides alone: adding rounds until the answer looks clear would inflate false alarms. A faster one is not repeated, so
+    /// the report calls it unconfirmed.
     /// </summary>
     public IReadOnlyList<Result> Run(IReadOnlyList<string> workloads, double threshold)
     {
         MeasureRounds(workloads, pass: 1, FirstRounds);
         var results = Judge(workloads, pass: 1, threshold);
-        // Measuring again cannot make different results comparable.
         string[] unclear =
         [
-            .. results.Where(result => result.Verdict is not (Verdict.Within or Verdict.DifferentResults)).Select(result => result.Workload)
+            .. results.Where(result => result.Verdict is Verdict.Slower or Verdict.Inconclusive).Select(result => result.Workload)
         ];
         if (unclear.Length == 0)
             return results;

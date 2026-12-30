@@ -7,16 +7,14 @@ namespace HEAL.HeuristicLib.Benchmarks;
 public static class Report
 {
     public static string Write(
-        Options options, Build baseline, Build candidate, IReadOnlyList<string> notes, Comparison comparison, IReadOnlyList<Result> results)
+        Options options, Build baseline, Build candidate, Comparison comparison, IReadOnlyList<Result> results)
     {
         var limit = $"{options.Threshold:0.##%}";
         var processor = HostEnvironmentInfo.GetCurrent().Cpu.Value?.ProcessorName;
         var text = new StringBuilder()
             .Append($"`{options.Arguments}`\n\n")
             .Append($"- Base {baseline.Source}, candidate {candidate.Source}\n")
-            .Append($"- {processor}, {(FastCores.Mask is null ? "all" : "only the fast")} cores, {RuntimeInformation.OSDescription}\n");
-        foreach (var note in notes)
-            text.Append($"- {note}\n");
+            .Append($"- {processor}, {(options.UseFastCores ? "only the fast" : "all")} cores, {RuntimeInformation.OSDescription}\n");
         foreach (var (workload, reason) in comparison.Failures.OrderBy(failure => failure.Key))
             text.Append($"- **{workload} failed** in the {reason.Split('\n')[0].Trim()}\n");
 
@@ -43,7 +41,9 @@ public static class Report
         var text = result.Verdict == Verdict.Within ? name : $"**{name}**";
         if (result.Agreement == Agreement.Rounding)
             text += ", results differ by rounding";
-        return result.Pass > 1 ? text + ", measured again" : text;
+        if (result.Pass > 1)
+            return text + ", measured again";
+        return result.Verdict == Verdict.Faster ? text + ", not confirmed" : text;
     }
 
     private static string Name(Verdict verdict, string limit)

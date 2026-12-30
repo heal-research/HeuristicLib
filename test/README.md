@@ -36,7 +36,7 @@ Mark every test of this suite with `Explicit = true`, and pack through `LocalPac
 
 ## Benchmark runner tests
 
-The `SessionTests` of `HeuristicLib.Tests.Benchmarks` build and compare small programs in a temporary Git repository. They are explicit, because they take one to two minutes. Run them after a change to the runner:
+The `SessionTests` of `HeuristicLib.Tests.Benchmarks` build and compare small programs in a temporary Git repository. They are explicit, because they take about a minute. Run them after a change to the runner:
 
 ```console
 dotnet test --project test/HeuristicLib.Tests.Benchmarks/HeuristicLib.Tests.Benchmarks.csproj --configuration Release --explicit only

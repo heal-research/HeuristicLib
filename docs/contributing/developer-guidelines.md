@@ -492,7 +492,7 @@ Treat operator and evaluation cost as part of the design. See [Performance as a 
 When a change presents a performance risk or is made for speed, compare it with the revision it starts from, as [Compare performance](/contributing/performance-comparison) describes. Put the report in the pull request when it supports a decision.
 
 - Do not commit measured times or compare them between machines or sessions.
-- Add a workload when no existing one runs the changed code on a hot path.
+- Keep a workload written for a single change local. Commit one only for a hot path that later changes are likely to affect.
 - CI only checks that every workload runs. Failing a build because of times needs a separate accepted decision.
 - Keep an exact allocation guarantee in a unit test.
 

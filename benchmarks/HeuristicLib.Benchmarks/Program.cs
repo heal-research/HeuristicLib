@@ -11,6 +11,7 @@ const string help = """
 
     Options of compare
       --threshold <percent>  the change that counts, default 10
+      --fast-cores           use only the fast cores, on Windows with a processor that also has slow ones
 
     Exit code
       0  nothing is slower

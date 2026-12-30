@@ -7,19 +7,20 @@ public class OptionsTests
     {
         var options = new Options(["compare", "--base", "main"]);
 
-        (options.IsDry, options.Base, options.Threshold).ShouldBe((false, "main", 0.1));
+        (options.IsDry, options.Base, options.Threshold, options.UseFastCores).ShouldBe((false, "main", 0.1, false));
         options.Patterns.ShouldBeEmpty();
     }
 
     [Fact]
     public void ValuesAndPatterns_AreReadInAnyOrder()
     {
-        var options = new Options(["compare", "*.Add", "Selection*", "--threshold", "2.5", "--base", "v1"]);
+        var options = new Options(["compare", "*.Add", "Selection*", "--threshold", "2.5", "--fast-cores", "--base", "v1"]);
 
         options.Base.ShouldBe("v1");
         options.Threshold.ShouldBe(0.025, 1e-15);
+        options.UseFastCores.ShouldBeTrue();
         options.Patterns.ShouldBe(["*.Add", "Selection*"]);
-        options.Arguments.ShouldBe("compare *.Add Selection* --threshold 2.5 --base v1");
+        options.Arguments.ShouldBe("compare *.Add Selection* --threshold 2.5 --fast-cores --base v1");
     }
 
     [Fact]
@@ -40,6 +41,7 @@ public class OptionsTests
     [InlineData("compare --base main --threshold Infinity", "--threshold needs")]
     [InlineData("compare --base main --threshold 5%", "--threshold needs")]
     [InlineData("dry --threshold 5", "no option --threshold")]
+    [InlineData("dry --fast-cores", "no option --fast-cores")]
     public void InvalidCalls_AreRejectedWithTheirReason(string arguments, string message)
     {
         Should.Throw<UsageException>(() => new Options(arguments.Split(' '))).Message.ShouldContain(message);

@@ -17,6 +17,8 @@ public static class Session
         // Without a base, this program is all that needs to run.
         if (options.Base is not string revision)
             return Dry([new Build("candidate", typeof(Session).Assembly.Location, "")], workloads, stop);
+        if (options.UseFastCores && !FastCores.Exist)
+            throw new UsageException("--fast-cores needs Windows and a processor with fast and slow cores.");
         var root = Builds.Git(folder, "rev-parse", "--show-toplevel");
         var commit = Builds.Resolve(root, revision);
         // The programs lie outside the source tree, so later edits cannot reach them.
@@ -24,21 +26,10 @@ public static class Session
         try
         {
             var candidate = Builds.Candidate(root, work, stop);
-            var baseline = Builds.Base(root, commit, work, out var notes, stop);
-            if (notes.Count > 0)
-            {
-                var list = Builds.Execute(work, "dotnet", [baseline.Program, "list"], stop).Output;
-                var known = list.Split('\n', StringSplitOptions.TrimEntries);
-                notes = [.. notes, .. workloads.Except(known).Select(workload => $"The base does not have {workload}.")];
-                workloads = [.. workloads.Intersect(known)];
-            }
-            foreach (var note in notes)
-                Console.WriteLine(note);
-            if (workloads.Length == 0)
-                throw new UsageException("The base has none of these workloads.");
+            var baseline = Builds.Base(root, commit, work, stop);
             return options.IsDry
                 ? Dry([baseline, candidate], workloads, stop)
-                : Compare(options, root, baseline, candidate, notes, workloads, stop);
+                : Compare(options, root, baseline, candidate, workloads, stop);
         }
         finally
         {
@@ -83,13 +74,13 @@ public static class Session
     }
 
     private static int Compare(
-        Options options, string root, Build baseline, Build candidate, IReadOnlyList<string> notes, string[] workloads,
-        CancellationToken stop)
+        Options options, string root, Build baseline, Build candidate, string[] workloads, CancellationToken stop)
     {
         var output = Path.Combine(root, "artifacts", "benchmarks", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
         Directory.CreateDirectory(output);
-        // Both are inherited by the measuring processes. Set after the builds, which may use every core.
-        FastCores.Use();
+        // The measuring processes inherit the cores and the variable. The builds before may use every core.
+        if (options.UseFastCores)
+            FastCores.Use();
         // The runtime otherwise waits for a quiet moment before it recompiles hot code, which in some processes comes too late.
         Environment.SetEnvironmentVariable("DOTNET_TC_CallCountingDelayMs", "0");
         using var lines = new StreamWriter(Path.Combine(output, "measurements.jsonl")) { AutoFlush = true };
@@ -97,7 +88,7 @@ public static class Session
             [baseline, candidate], (build, workload) => Measure(build, workload, dry: false, longestProcess, stop), lines);
         var results = comparison.Run(workloads, options.Threshold);
 
-        var report = Report.Write(options, baseline, candidate, notes, comparison, results);
+        var report = Report.Write(options, baseline, candidate, comparison, results);
         File.WriteAllText(Path.Combine(output, "report.md"), report);
         Console.WriteLine($"\n{report}\nWritten to {output}");
         if (comparison.Failures.Count > 0 || results.Any(result => result.Verdict == Verdict.DifferentResults))

@@ -25,6 +25,9 @@ public sealed class Options
                         ? percent / 100
                         : throw new UsageException("--threshold needs a positive percentage, such as 2.5.");
                     break;
+                case "--fast-cores" when !IsDry:
+                    UseFastCores = true;
+                    break;
                 default:
                     if (argument.StartsWith('-'))
                         throw new UsageException($"{arguments[0]} has no option {argument}.");
@@ -45,6 +48,7 @@ public sealed class Options
     public bool IsDry { get; }
     public string? Base { get; }
     public double Threshold { get; } = 0.1;
+    public bool UseFastCores { get; }
     public List<string> Patterns { get; } = [];
 
     /// <summary>The names that match a pattern, or all of them without a pattern.</summary>

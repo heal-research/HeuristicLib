@@ -11,10 +11,7 @@ using HEAL.HeuristicLib.SymbolicRegression;
 
 namespace HEAL.HeuristicLib.Benchmarks.Workloads;
 
-/// <summary>
-/// Names the values that make up each kind of result. It lies with the workloads, so that a base with other library types can
-/// use its own version.
-/// </summary>
+/// <summary>Names the values that make up each kind of result.</summary>
 public static class Results
 {
     private static readonly Type[] finishedTypes = [typeof(List<>), typeof(ImmutableArray<>), typeof(ValueArray<>)];
