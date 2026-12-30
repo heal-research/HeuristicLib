@@ -1,4 +1,6 @@
+using System.Buffers;
 using HEAL.HeuristicLib.Configuration;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.Permutations;
@@ -14,6 +16,8 @@ namespace HEAL.HeuristicLib.Permutations;
 [Configuration("Permutation.UniformLikeCrossover")]
 public record UniformLikeCrossover : SingleCandidateCrossover<Permutation>
 {
+    private const int FenwickThreshold = 128;
+
     public override Permutation CrossParents(Parents<Permutation> parents, IRandomNumberGenerator random) =>
         Cross(parents.Parent1, parents.Parent2, random);
 
@@ -22,36 +26,91 @@ public record UniformLikeCrossover : SingleCandidateCrossover<Permutation>
         if (parent1.Count < 2)
             return parent1;
 
-        var result = new int[parent1.Count];
-        var used = new bool[result.Length];
-        var gaps = new List<int>();
-        for (var i = 0; i < result.Length; i++)
+        var length = parent1.Count;
+        var p1 = parent1.AsSpan();
+        var p2 = parent2.AsSpan();
+        var result = new int[length];
+
+        var fitsOnStack = (length * (sizeof(int) + sizeof(bool))) <= StackAllocation.MaximumBytes;
+        var rentedUsed = fitsOnStack ? null : ArrayPool<bool>.Shared.Rent(length);
+        var rentedGaps = fitsOnStack ? null : ArrayPool<int>.Shared.Rent(length);
+        try
         {
-            var first = parent1[i];
-            var second = parent2[i];
-            if (first == second)
-                result[i] = first;
-            else if (!used[first] && !used[second])
-                result[i] = random.NextBool() ? first : second;
-            else if (!used[first])
-                result[i] = first;
-            else if (!used[second])
-                result[i] = second;
-            else
+            Span<bool> used = rentedUsed is not null ? rentedUsed.AsSpan(0, length) : stackalloc bool[length];
+            Span<int> gaps = rentedGaps is not null ? rentedGaps.AsSpan(0, length) : stackalloc int[length];
+            used.Clear();
+
+            var gapCount = 0;
+            for (var i = 0; i < length; i++)
             {
-                gaps.Add(i);
-                continue;
+                var first = p1[i];
+                var second = p2[i];
+                int chosen;
+                if (first == second)
+                    chosen = first;
+                else if (!used[first] && !used[second])
+                    chosen = random.NextBool() ? first : second;
+                else if (!used[first])
+                    chosen = first;
+                else if (!used[second])
+                    chosen = second;
+                else
+                {
+                    gaps[gapCount++] = i;
+                    continue;
+                }
+
+                result[i] = chosen;
+                used[chosen] = true;
             }
-            used[result[i]] = true;
+
+            if (gapCount > 0)
+            {
+                var remaining = gapCount;
+                if (gapCount <= FenwickThreshold)
+                {
+                    for (var value = 0; value < length; value++)
+                    {
+                        if (used[value])
+                            continue;
+
+                        var gap = random.NextInt(remaining);
+                        result[gaps[gap]] = value;
+                        remaining--;
+                        var tail = remaining - gap;
+                        if (tail > 0)
+                            gaps.Slice(gap + 1, tail).CopyTo(gaps.Slice(gap));
+                    }
+                }
+                else
+                {
+                    var rentedBit = ArrayPool<int>.Shared.Rent(gapCount + 1);
+                    try
+                    {
+                        var tree = new FenwickTree(rentedBit.AsSpan(0, gapCount + 1), gapCount);
+                        for (var value = 0; value < length; value++)
+                        {
+                            if (used[value])
+                                continue;
+
+                            result[gaps[tree.SelectAndRemove(random.NextInt(remaining--))]] = value;
+                        }
+                    }
+                    finally
+                    {
+                        ArrayPool<int>.Shared.Return(rentedBit);
+                    }
+                }
+            }
+
+            return Permutation.FromOwnedArray(result);
         }
-        for (var value = 0; value < used.Length; value++)
+        finally
         {
-            if (used[value])
-                continue;
-            var gap = random.NextInt(gaps.Count);
-            result[gaps[gap]] = value;
-            gaps.RemoveAt(gap);
+            if (rentedUsed is not null)
+                ArrayPool<bool>.Shared.Return(rentedUsed);
+            if (rentedGaps is not null)
+                ArrayPool<int>.Shared.Return(rentedGaps);
         }
-        return Permutation.FromOwnedArray(result);
     }
 }

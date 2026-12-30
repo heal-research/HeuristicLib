@@ -202,7 +202,9 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
 
     public override RealVector CrossParents(Parents<RealVector> parents, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace)
     {
-        return Cross(parents.Parent1, parents.Parent2, random, searchSpace, Eta, VariableProbability, ExchangeProbability, SwapProbability).Child1;
+        return CrossFirstChildValidated(
+            parents.Parent1, parents.Parent2, random, searchSpace.Minimum, searchSpace.Maximum,
+            Eta, VariableProbability, ExchangeProbability, SwapProbability);
     }
 
     /// <summary>
@@ -212,6 +214,13 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
         RealVector parent1, RealVector parent2, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace,
         double eta, double variableProbability, double exchangeProbability, double swapProbability)
     {
+        if (parent1.Count == searchSpace.Length)
+        {
+            return CrossValidated(
+                parent1, parent2, random, searchSpace.Minimum, searchSpace.Maximum,
+                eta, variableProbability, exchangeProbability, swapProbability);
+        }
+
         return Cross(parent1, parent2, random, searchSpace.Minimum, searchSpace.Maximum, eta, variableProbability, exchangeProbability, swapProbability);
     }
 
@@ -242,42 +251,115 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
     {
         BoundedRealVectorSearchSpace.ThrowIfInvalidBounds(parent1.Count, minimum, maximum);
 
-        var variableSwapProbability = random.NextBool(exchangeProbability) ? swapProbability : 0.0;
+        return CrossValidated(parent1, parent2, random, minimum, maximum, eta, variableProbability, exchangeProbability, swapProbability);
+    }
 
-        // Variables that are not crossed keep their parent values.
-        double[] child1 = [.. parent1];
-        double[] child2 = [.. parent2];
+    // Single-child path for CrossParents: consumes the exact same random draws in the exact same order, computes only
+    // the chosen side's spread, clamps in place, and skips allocating or clamping the discarded second child.
+    private static RealVector CrossFirstChildValidated(
+        RealVector parent1, RealVector parent2, IRandomNumberGenerator random, RealVector minimum, RealVector maximum,
+        double eta, double variableProbability, double exchangeProbability, double swapProbability)
+    {
+        var child1 = new double[parent1.Count];
+        CrossValidatedCore(
+            parent1, parent2, random, minimum, maximum, eta,
+            variableProbability, exchangeProbability, swapProbability, child1, child2: null);
+        return RealVector.FromOwnedArray(child1);
+    }
+
+    private static (RealVector Child1, RealVector Child2) CrossValidated(
+        RealVector parent1, RealVector parent2, IRandomNumberGenerator random, RealVector minimum, RealVector maximum,
+        double eta, double variableProbability, double exchangeProbability, double swapProbability)
+    {
+        var child1 = new double[parent1.Count];
+        var child2 = new double[parent2.Count];
+        CrossValidatedCore(
+            parent1, parent2, random, minimum, maximum, eta,
+            variableProbability, exchangeProbability, swapProbability, child1, child2);
+        return (RealVector.FromOwnedArray(child1), RealVector.FromOwnedArray(child2));
+    }
+
+    private static void CrossValidatedCore(
+        RealVector parent1, RealVector parent2, IRandomNumberGenerator random, RealVector minimum, RealVector maximum,
+        double eta, double variableProbability, double exchangeProbability, double swapProbability,
+        double[] child1, double[]? child2)
+    {
+        var variableSwapProbability = random.NextBool(exchangeProbability) ? swapProbability : 0.0;
+        var p1 = parent1.AsSpan();
+        var p2 = parent2.AsSpan();
+        var minSpan = minimum.AsSpan();
+        var maxSpan = maximum.AsSpan();
+        var scalarMin = minSpan.Length == 1;
+        var scalarMax = maxSpan.Length == 1;
+        var negEtaPlus1 = -(eta + 1.0);
+        var invEtaPlus1 = 1.0 / (eta + 1.0);
+
         for (var i = 0; i < child1.Length; i++)
         {
-            var (value1, value2) = (parent1[i], parent2[i]);
-            var (low, high) = (minimum.BroadcastAt(i), maximum.BroadcastAt(i));
+            var value1 = p1[i];
+            var value2 = p2[i];
+            var low = scalarMin ? minSpan[0] : minSpan[i];
+            var high = scalarMax ? maxSpan[0] : maxSpan[i];
 #pragma warning disable S1244 // exact comparison is the intended semantics here
             if (low == high)
+            {
+                child1[i] = ClampValue(value1, low, high);
+                if (child2 is not null)
+                    child2[i] = ClampValue(value2, low, high);
                 continue;
+            }
 #pragma warning restore S1244
 
             var crosses = random.NextDouble() < variableProbability;
             if (!crosses || Math.Abs(value1 - value2) <= MinimumParentDistance)
+            {
+                child1[i] = ClampValue(value1, low, high);
+                if (child2 is not null)
+                    child2[i] = ClampValue(value2, low, high);
                 continue;
+            }
 
             var lower = Math.Min(value1, value2);
             var upper = Math.Max(value1, value2);
             var distance = upper - lower;
 
-            // Both sides share one draw, but each side limits its spread by the distance to its own bound.
+            // Both sides share one draw, and swaps is drawn next so single- and two-child paths match RNG order.
             var spreadDraw = random.NextDouble();
-            var lowerSpread = SpreadOrNone(CalcBetaQ(1.0 + (2.0 * RatioToDistance(lower, low, lower, upper)), eta, spreadDraw));
-            var upperSpread = SpreadOrNone(CalcBetaQ(1.0 + (2.0 * RatioToDistance(high, upper, lower, upper)), eta, spreadDraw));
-            var lowerChild = SpreadFromMidpoint(lower, upper, -lowerSpread, distance);
-            var upperChild = SpreadFromMidpoint(lower, upper, upperSpread, distance);
+            var swaps = random.NextDouble() < variableSwapProbability;
+            if (child2 is null)
+            {
+                var value = swaps
+                    ? ComputeSideChild(lower, upper, high, upper, distance, negEtaPlus1, invEtaPlus1, spreadDraw, sign: 1.0)
+                    : ComputeSideChild(lower, upper, lower, low, distance, negEtaPlus1, invEtaPlus1, spreadDraw, sign: -1.0);
+                child1[i] = ClampValue(value, low, high);
+                continue;
+            }
+
+            var lowerChild = ComputeSideChild(lower, upper, lower, low, distance, negEtaPlus1, invEtaPlus1, spreadDraw, sign: -1.0);
+            var upperChild = ComputeSideChild(lower, upper, high, upper, distance, negEtaPlus1, invEtaPlus1, spreadDraw, sign: 1.0);
 
             // Unswapped, the first child takes the lower side, whatever the order of the parents.
-            var swaps = random.NextDouble() < variableSwapProbability;
-            (child1[i], child2[i]) = swaps ? (upperChild, lowerChild) : (lowerChild, upperChild);
+            var c1 = swaps ? upperChild : lowerChild;
+            var c2 = swaps ? lowerChild : upperChild;
+            child1[i] = ClampValue(c1, low, high);
+            child2[i] = ClampValue(c2, low, high);
         }
+    }
 
-        return (RealVector.Clamp(RealVector.FromOwnedArray(child1), minimum, maximum),
-            RealVector.Clamp(RealVector.FromOwnedArray(child2), minimum, maximum));
+    private static double ComputeSideChild(
+        double lower, double upper, double a, double b, double distance,
+        double negEtaPlus1, double invEtaPlus1, double spreadDraw, double sign)
+    {
+        var beta = 1.0 + (2.0 * RatioToDistance(a, b, lower, upper));
+        var spread = SpreadOrNone(CalcBetaQ(beta, negEtaPlus1, invEtaPlus1, spreadDraw));
+        return SpreadFromMidpoint(lower, upper, sign * spread, distance);
+    }
+
+    private static double ClampValue(double value, double low, double high)
+    {
+        if (value < low)
+            return low;
+        return value > high ? high : value;
     }
 
     // An undefined spread factor, as from a NaN distribution index, keeps the parent values.
@@ -315,11 +397,11 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
         return ((a * 0.5) - (b * 0.5)) / ((y2 * 0.5) - (y1 * 0.5));
     }
 
-    private static double CalcBetaQ(double beta, double d, double rv)
+    private static double CalcBetaQ(double beta, double negEtaPlus1, double invEtaPlus1, double rv)
     {
-        var alpha = 2.0 - Math.Pow(beta, -(d + 1.0));
+        var alpha = 2.0 - Math.Pow(beta, negEtaPlus1);
         return rv <= 1.0 / alpha
-            ? Math.Pow(rv * alpha, 1.0 / (d + 1.0))
-            : Math.Pow(1.0 / (2.0 - (rv * alpha)), 1.0 / (d + 1.0));
+            ? Math.Pow(rv * alpha, invEtaPlus1)
+            : Math.Pow(1.0 / (2.0 - (rv * alpha)), invEtaPlus1);
     }
 }

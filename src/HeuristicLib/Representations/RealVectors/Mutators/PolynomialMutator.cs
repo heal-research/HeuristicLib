@@ -64,20 +64,32 @@ public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedReal
     public static RealVector Mutate(RealVector candidate, IRandomNumberGenerator random, RealVector minimum, RealVector maximum, double eta, CountOrFraction? positions = null)
     {
         BoundedRealVectorSearchSpace.ThrowIfInvalidFiniteBounds(candidate.Count, minimum, maximum);
+        return MutateValidated(candidate, random, minimum, maximum, eta, positions);
+    }
 
+    private static RealVector MutateValidated(
+        RealVector candidate, IRandomNumberGenerator random, RealVector minimum,
+        RealVector maximum, double eta, CountOrFraction? positions)
+    {
         var length = candidate.Count;
-        var selectedPositions = random.NextPositions(positions ?? CountOrFraction.FromFraction(Math.Min(0.5, 1.0 / length)), length);
         if (length == 0)
             return candidate;
 
-        double[] result = [.. candidate];
-        var mutationExponent = 1.0 / (eta + 1.0);
+        var selectedPositions = random.NextPositions(positions ?? CountOrFraction.FromFraction(Math.Min(0.5, 1.0 / length)), length);
+        var source = candidate.AsSpan();
+        var result = candidate.ToArray();
+        var minSpan = minimum.AsSpan();
+        var maxSpan = maximum.AsSpan();
+        var scalarMin = minSpan.Length == 1;
+        var scalarMax = maxSpan.Length == 1;
+        var etaPlus1 = eta + 1.0;
+        var mutationExponent = 1.0 / etaPlus1;
 
         foreach (var i in selectedPositions)
         {
-            var value = candidate[i];
-            var lowerBound = minimum.BroadcastAt(i);
-            var upperBound = maximum.BroadcastAt(i);
+            var value = source[i];
+            var lowerBound = scalarMin ? minSpan[0] : minSpan[i];
+            var upperBound = scalarMax ? maxSpan[0] : maxSpan[i];
             var range = upperBound - lowerBound;
             if (range == 0)
                 continue;
@@ -94,13 +106,13 @@ public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedReal
             if (sample <= 0.5)
             {
                 var distanceToBoundary = 1.0 - distanceFromLowerBound;
-                var distribution = (2.0 * sample) + ((1.0 - (2.0 * sample)) * Math.Pow(distanceToBoundary, eta + 1.0));
+                var distribution = (2.0 * sample) + ((1.0 - (2.0 * sample)) * Math.Pow(distanceToBoundary, etaPlus1));
                 mutationOffset = Math.Pow(distribution, mutationExponent) - 1.0;
             }
             else
             {
                 var distanceToBoundary = 1.0 - distanceFromUpperBound;
-                var distribution = (2.0 * (1.0 - sample)) + (2.0 * (sample - 0.5) * Math.Pow(distanceToBoundary, eta + 1.0));
+                var distribution = (2.0 * (1.0 - sample)) + (2.0 * (sample - 0.5) * Math.Pow(distanceToBoundary, etaPlus1));
                 mutationOffset = 1.0 - Math.Pow(distribution, mutationExponent);
             }
 
@@ -122,6 +134,18 @@ public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedReal
             result[i] = mutatedValue;
         }
 
-        return RealVector.Clamp(RealVector.FromOwnedArray(result), minimum, maximum);
+        // Clamp any unmutated coordinates in place rather than via a second allocation.
+        for (var i = 0; i < length; i++)
+        {
+            var value = result[i];
+            var lower = scalarMin ? minSpan[0] : minSpan[i];
+            var upper = scalarMax ? maxSpan[0] : maxSpan[i];
+            if (value < lower)
+                result[i] = lower;
+            else if (value > upper)
+                result[i] = upper;
+        }
+
+        return RealVector.FromOwnedArray(result);
     }
 }
