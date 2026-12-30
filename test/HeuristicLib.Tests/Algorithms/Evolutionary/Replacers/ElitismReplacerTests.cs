@@ -144,4 +144,51 @@ public class ElitismReplacerTests
 
         result.Select(candidate => candidate.Candidate).ShouldBe(expected);
     }
+
+    [Fact]
+    public void Replace_RejectsNegativeCount()
+    {
+        var previous = new[] { EvaluatedCandidate.From("a", new ObjectiveVector(1)) };
+        var offspring = new[] { EvaluatedCandidate.From("b", new ObjectiveVector(2)) };
+
+        Should.Throw<ArgumentOutOfRangeException>(() =>
+            ElitismReplacer.Replace(previous, offspring, SingleObjective.Minimize, count: -1, elites: 1));
+    }
+
+    [Theory]
+    [InlineData(20, 1, 10, 20)]
+    [InlineData(20, 2, 10, 20)]
+    [InlineData(20, 8, 10, 20)]
+    [InlineData(20, 9, 10, 20)]
+    [InlineData(255, 9, 255, 255)]
+    [InlineData(256, 12, 256, 256)]
+    [InlineData(257, 15, 257, 300)]
+    [InlineData(257, 9, 300, 100)]
+    public void Replace_MatchesStableOrderingAcrossThresholdsAndSpecialValues(
+        int previousCount, int elites, int count, int offspringCount)
+    {
+        var rng = RandomNumberGenerator.Create(12345);
+        var special = new[] { double.NaN, double.NegativeInfinity, double.PositiveInfinity, -0.0, 0.0, 1.0, 1.0, 2.0 };
+        var previous = Enumerable.Range(0, previousCount)
+            .Select(i => EvaluatedCandidate.From($"p-{i}", new ObjectiveVector(
+                i < special.Length ? special[i] : rng.NextInt(0, 15))))
+            .ToArray();
+        var offspring = Enumerable.Range(0, offspringCount)
+            .Select(i => EvaluatedCandidate.From($"o-{i}", new ObjectiveVector(
+                i < special.Length ? special[i] : rng.NextInt(0, 15))))
+            .ToArray();
+
+        var objective = SingleObjective.Minimize;
+        var order = objective.GetRequiredTotalOrder();
+        var eliteCount = Math.Clamp(CountOrFraction.FromCount(elites).ToCount(count), 0, count);
+        var expectedElites = previous.OrderBy(c => c.ObjectiveVector, order).Take(eliteCount);
+        var combined = expectedElites.Concat(offspring).ToArray();
+        var expected = combined.Length <= count
+            ? combined
+            : combined.OrderBy(c => c.ObjectiveVector, order).Take(count).ToArray();
+
+        var actual = ElitismReplacer.Replace(previous, offspring, objective, count, elites);
+
+        actual.Select(c => c.Candidate).ShouldBe(expected.Select(c => c.Candidate));
+    }
 }
