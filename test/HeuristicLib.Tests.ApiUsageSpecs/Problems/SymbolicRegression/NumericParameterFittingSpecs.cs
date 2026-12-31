@@ -133,11 +133,8 @@ public class NumericParameterFittingSpecs
             perturbation: new AdditiveNumericPerturbation(new NormalDoubleDistribution(0.0, 1.0)));
 
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 15,
-            maximumDepth: 5,
-            operations: [Symbols.Addition, Symbols.Subtraction, Symbols.Multiplication],
-            variables: ["x"],
-            constants: [evolvableConstant]);
+            maximumLength: 15, maximumDepth: 5,
+            symbols: [Symbols.Addition, Symbols.Subtraction, Symbols.Multiplication, Symbols.Variable(["x"]), evolvableConstant]);
 
         return new SymbolicRegressionProblem(data, Metrics.MSE, searchSpace);
     }

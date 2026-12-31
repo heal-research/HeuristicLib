@@ -20,9 +20,27 @@ public sealed record ShrinkSubtreeMutator
         if (candidates.Length == 0)
             return parent;
 
+        if (searchSpace.HasPlacementRestrictions)
+            return ShrinkRestricted(parent, candidates, random, searchSpace);
+
         var point = candidates[random.NextInt(candidates.Length)];
         var replacement = ExpressionTree.FromNode(searchSpace.SelectSymbol(0, random).CreateNode(random), random, parent);
 
-        return parent.Replace(point, replacement);
+        var changed = parent.Replace(point, replacement);
+        return searchSpace.CanCalculate(changed.Root) ? changed : parent;
+    }
+
+    // Some places have no terminal that fits, such as one that needs a truth value.
+    private static ExpressionTree ShrinkRestricted(ExpressionTree parent, ExpressionPoint[] candidates, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
+    {
+        foreach (var point in candidates.OrderBy(_ => random.NextDouble()))
+        {
+            var placement = searchSpace.GetPlacement(point);
+            var builder = placement.CreateBuilder(LeafDepth.Exactly(1));
+            if (builder.TryExpand(builder.Root, random) && builder.TryBuild(out var terminal) && placement.TryReplace(terminal, out var child))
+                return child;
+        }
+
+        return parent;
     }
 }

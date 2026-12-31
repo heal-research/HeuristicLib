@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -8,10 +9,10 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// Natural Selection, MIT Press.
 /// </remarks>
 public sealed record FullTreeCreator
-    : SingleCandidateCreator<ExpressionTree, ExpressionTreeSearchSpace>
+    : SingleCandidateCreator<ExpressionTree, ExpressionTreeSearchSpace>, ISubtreeCreator
 {
     /// <summary>
-    /// Gets the exact tree depth, or <see langword="null"/> to use the deepest depth contained by the search space.
+    /// Gets the exact tree depth, or <see langword="null"/> to use the deepest one that is possible.
     /// An explicit depth must be positive and feasible within the search-space depth and length limits.
     /// </summary>
     public int? Depth { get; init; }
@@ -27,11 +28,14 @@ public sealed record FullTreeCreator
     {
         base.Validate(context);
         context.Require(Depth is null or > 0, DepthParameter, "must be positive");
-        if (Depth > 0 && context.SearchSpace is ExpressionTreeSearchSpace searchSpace)
+        if (Depth is int depth and > 0 && context.SearchSpace is ExpressionTreeSearchSpace searchSpace
+            && FormulaCreation.RequireFullDepth(context, DepthParameter, depth, searchSpace)
+            && searchSpace is { HasPlacementRestrictions: true, KnowsAllTypes: true })
         {
-            var feasible = GetMaximumFeasibleDepth(searchSpace);
-            context.Require(Depth <= feasible, DepthParameter, $"must not exceed {feasible}, the depth of the deepest full tree in the search space");
+            context.Require(searchSpace.GetRootPlacement().GetCandidateFullDepths().Contains(depth), DepthParameter, "must be a depth at which all leaves can be");
         }
+
+        FormulaCreation.RequireFullFormula(context);
     }
 
     public override ExpressionTree CreateCandidate(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
@@ -41,32 +45,82 @@ public sealed record FullTreeCreator
 
     public static ExpressionTree Create(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int? depth = null)
     {
-        var effectiveDepth = depth ?? GetMaximumFeasibleDepth(searchSpace);
-        return CreateSubtreeAtDepth(random, searchSpace, searchSpace.MaximumLength, effectiveDepth);
+        if (!searchSpace.HasPlacementRestrictions)
+        {
+            var effectiveDepth = depth ?? GetMaximumFeasibleDepth(searchSpace);
+            var tree = CreateSubtreeAtDepth(random, searchSpace, searchSpace.MaximumLength, effectiveDepth);
+            if (searchSpace.CanCalculate(tree.Root))
+                return tree;
+        }
+
+        var creator = new FullTreeCreator { Depth = depth };
+        return FormulaCreation.Create(searchSpace, placement => creator.TryCreateSubtree(random, placement, out var tree) ? tree : null);
     }
 
+    /// <inheritdoc/>
+    public bool TryCreateSubtree(IRandomNumberGenerator random, ExpressionPlacement placement, [NotNullWhen(true)] out ExpressionTree? subtree)
+    {
+        subtree = null;
+        if (placement.MaximumLength < 1 || placement.MaximumDepth < 1)
+            return false;
+
+        if (!placement.HasRestrictions)
+        {
+            var depth = Depth ?? GetMaximumFeasibleDepth(placement.SearchSpace, placement.MaximumLength, placement.MaximumDepth);
+            if (depth > placement.MaximumDepth || GetMinimumLength(placement.SearchSpace, depth) > placement.MaximumLength)
+                return false;
+
+            subtree = CreateSubtreeAtDepth(random, placement.SearchSpace, placement.MaximumLength, depth, placement.Destination?.Tree);
+            return true;
+        }
+
+        var possibleDepth = placement.GetCandidateFullDepths().LastOrDefault(depth => Depth is null || depth == Depth);
+        if (possibleDepth == 0)
+            return false;
+
+        var builder = placement.CreateBuilder(LeafDepth.Exactly(possibleDepth));
+        return FormulaCreation.TryExpandInOrder(builder, builder.Root, random, placement.MaximumLength) && builder.TryBuild(out subtree);
+    }
+
+    /// <exception cref="ArgumentException">
+    /// The search space has placement restrictions. Use <see cref="ExpressionPlacement.TryCreate"/> there.
+    /// </exception>
     public static ExpressionTree CreateSubtreeAtDepth(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int maximumLength, int depth)
+    {
+        return CreateSubtreeAtDepth(random, searchSpace, maximumLength, depth, source: null);
+    }
+
+    private static ExpressionTree CreateSubtreeAtDepth(
+        IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int maximumLength, int depth, ExpressionTree? source)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumLength);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumLength, searchSpace.MaximumLength);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(depth);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(depth, searchSpace.MaximumDepth);
+        FormulaCreation.ThrowIfRestricted(searchSpace);
 
         var minimumLength = GetMinimumLength(searchSpace, depth);
         if (minimumLength > maximumLength)
             throw new ArgumentException($"A full tree of depth {depth} requires at least {minimumLength} nodes, but only {maximumLength} are available.", nameof(maximumLength));
 
-        return ExpressionTree.FromNode(CreateNode(random, searchSpace, maximumLength, depth), random);
+        return ExpressionTree.FromNode(CreateNode(random, searchSpace, maximumLength, depth), random, source);
     }
 
     /// <summary>
     /// The depth of the deepest full tree that fits the depth and length limits of the search space. It is at least 1,
-    /// also when the symbols allow only terminals.
+    /// also when the symbols allow only terminals or no full tree at all.
     /// </summary>
     public static int GetMaximumFeasibleDepth(ExpressionTreeSearchSpace searchSpace)
     {
+        return searchSpace.HasPlacementRestrictions
+            ? searchSpace.GetRootPlacement().GetCandidateFullDepths().LastOrDefault(defaultValue: 1)
+            : GetMaximumFeasibleDepth(searchSpace, searchSpace.MaximumLength, searchSpace.MaximumDepth);
+    }
+
+    private static int GetMaximumFeasibleDepth(ExpressionTreeSearchSpace searchSpace, int maximumLength, int maximumDepth)
+    {
         var depth = 1;
-        while (depth < searchSpace.MaximumDepth && GetMinimumLength(searchSpace, depth + 1) <= searchSpace.MaximumLength)
+        while (depth < maximumDepth && GetMinimumLength(searchSpace, depth + 1) <= maximumLength)
             depth++;
 
         return depth;

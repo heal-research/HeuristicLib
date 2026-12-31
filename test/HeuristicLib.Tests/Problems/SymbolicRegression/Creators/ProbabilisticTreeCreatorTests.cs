@@ -16,7 +16,7 @@ public sealed class ProbabilisticTreeCreatorTests
     public void CreateCandidate_UsesTheConfiguredLengthOrSamplesTheInclusiveRange(
         int? requestedLength, double firstDraw, int expectedLength)
     {
-        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation], ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation, Symbols.Variable(["x0"])]);
         var creator = new ProbabilisticTreeCreator
         {
             RequestedLengthDistribution = requestedLength is int length ? new FixedDistribution<int>(length) : null
@@ -37,7 +37,7 @@ public sealed class ProbabilisticTreeCreatorTests
     [InlineData(8)]
     public void CreateCandidate_RejectsAnInvalidSampleBeforeCreatingNodes(int requestedLength)
     {
-        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation], ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation, Symbols.Variable(["x0"])]);
         var creator = new ProbabilisticTreeCreator { RequestedLengthDistribution = new FixedDistribution<int>(requestedLength) };
 
         var error = Should.Throw<ArgumentOutOfRangeException>(() =>
@@ -50,11 +50,8 @@ public sealed class ProbabilisticTreeCreatorTests
     public void Create_ExpandsRandomFrontierPositionsUntilTheRequestedLengthIsReached()
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 5,
-            maximumDepth: 3,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
+            maximumLength: 5, maximumDepth: 3,
+            symbols: [Symbols.Addition, Symbols.Variable(["x0"])]);
         // Selecting from singleton symbol sets is deterministic and does not consume random values.
         var random = new SequenceRandomNumberGenerator(
             0.99, // Expand the root's right child.
@@ -74,11 +71,8 @@ public sealed class ProbabilisticTreeCreatorTests
     public void Create_AllowsTheOriginalPtc2ArityOvershoot()
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 5,
-            maximumDepth: 3,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
+            maximumLength: 5, maximumDepth: 3,
+            symbols: [Symbols.Addition, Symbols.Variable(["x0"])]);
 
         var expression = ProbabilisticTreeCreator.Create(
             RandomNumberGenerator.Create(123),
@@ -93,11 +87,8 @@ public sealed class ProbabilisticTreeCreatorTests
     public void Create_DoesNotExceedTheSearchSpaceWhenArityCannotReachTheRequestedLength()
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 4,
-            maximumDepth: 3,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
+            maximumLength: 4, maximumDepth: 3,
+            symbols: [Symbols.Addition, Symbols.Variable(["x0"])]);
 
         var expression = ProbabilisticTreeCreator.Create(
             RandomNumberGenerator.Create(123),
@@ -114,11 +105,8 @@ public sealed class ProbabilisticTreeCreatorTests
     public void Create_StopsExpandingAtTheMaximumDepth(int maximumDepth, int expectedLength)
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 15,
-            maximumDepth: maximumDepth,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
+            maximumLength: 15, maximumDepth: maximumDepth,
+            symbols: [Symbols.Addition, Symbols.Variable(["x0"])]);
 
         var expression = ProbabilisticTreeCreator.Create(
             RandomNumberGenerator.Create(123),
@@ -136,7 +124,7 @@ public sealed class ProbabilisticTreeCreatorTests
     public void Create_UsesOnlyRootSymbolsThatFitTheAvailableNodes(bool allowUnary, int expectedArity, int expectedLength)
     {
         FunctionSymbol[] operations = allowUnary ? [Symbols.Addition, Symbols.Negation] : [Symbols.Addition];
-        var space = new ExpressionTreeSearchSpace(2, 3, operations, ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(2, 3, [.. operations, Symbols.Variable(["x0"])]);
         var random = new SequenceRandomNumberGenerator(0.0, 0.0, 0.0);
 
         var expression = ProbabilisticTreeCreator.Create(random, space, requestedLength: 2);
@@ -157,11 +145,8 @@ public sealed class ProbabilisticTreeCreatorTests
     public void CreateSubtree_IdentifiesTheInvalidBudget(int maximumLength, int maximumDepth, string expectedParameter)
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 7,
-            maximumDepth: 3,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
+            maximumLength: 7, maximumDepth: 3,
+            symbols: [Symbols.Addition, Symbols.Variable(["x0"])]);
 
         var error = Should.Throw<ArgumentOutOfRangeException>(() =>
             ProbabilisticTreeCreator.CreateSubtree(
@@ -176,7 +161,7 @@ public sealed class ProbabilisticTreeCreatorTests
     [Fact]
     public void CreateSubtree_RejectsARequestThatFitsTheSearchSpaceButExceedsTheSubtreeBudget()
     {
-        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation], ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation, Symbols.Variable(["x0"])]);
 
         var error = Should.Throw<ArgumentOutOfRangeException>(() =>
             ProbabilisticTreeCreator.CreateSubtree(new SequenceRandomNumberGenerator(), space, maximumLength: 3,
@@ -193,11 +178,8 @@ public sealed class ProbabilisticTreeCreatorTests
         int requestedLength, int maximumDepth)
     {
         var space = new ExpressionTreeSearchSpace(
-            maximumLength: int.MaxValue,
-            maximumDepth: maximumDepth,
-            operations: [Symbols.Addition, Symbols.Negation],
-            variables: ["x0"],
-            constants: []);
+            maximumLength: int.MaxValue, maximumDepth: maximumDepth,
+            symbols: [Symbols.Addition, Symbols.Negation, Symbols.Variable(["x0"])]);
 
         var tree = ProbabilisticTreeCreator.Create(
             RandomNumberGenerator.Create(42), space, requestedLength: requestedLength);
@@ -214,11 +196,8 @@ public sealed class ProbabilisticTreeCreatorTests
     public void Create_AcrossStackAndPoolExtensionThresholds_IsDeterministicAndValid(int requestedLength)
     {
         var space = new ExpressionTreeSearchSpace(
-            maximumLength: 400,
-            maximumDepth: 20,
-            operations: [Symbols.Addition, Symbols.Multiplication, Symbols.Negation],
-            variables: ["x0", "x1"],
-            constants: []);
+            maximumLength: 400, maximumDepth: 20,
+            symbols: [Symbols.Addition, Symbols.Multiplication, Symbols.Negation, Symbols.Variable(["x0", "x1"])]);
 
         var firstRng = RandomNumberGenerator.Create(88 + requestedLength);
         var first = ProbabilisticTreeCreator.Create(firstRng, space, requestedLength: requestedLength);

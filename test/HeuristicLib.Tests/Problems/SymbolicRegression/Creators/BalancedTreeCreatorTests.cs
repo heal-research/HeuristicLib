@@ -16,7 +16,7 @@ public sealed class BalancedTreeCreatorTests
     public void CreateCandidate_UsesTheConfiguredLengthOrSamplesTheInclusiveRange(
         int? requestedLength, double firstDraw, int expectedLength)
     {
-        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation], ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation, Symbols.Variable(["x0"])]);
         var creator = new BalancedTreeCreator
         {
             RequestedLengthDistribution = requestedLength is int length ? new FixedDistribution<int>(length) : null
@@ -37,7 +37,7 @@ public sealed class BalancedTreeCreatorTests
     [InlineData(8)]
     public void CreateCandidate_RejectsAnInvalidSampleBeforeCreatingNodes(int requestedLength)
     {
-        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation], ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation, Symbols.Variable(["x0"])]);
         var creator = new BalancedTreeCreator { RequestedLengthDistribution = new FixedDistribution<int>(requestedLength) };
 
         var error = Should.Throw<ArgumentOutOfRangeException>(() =>
@@ -140,11 +140,8 @@ public sealed class BalancedTreeCreatorTests
     public void Create_ReturnsATerminalWhenNoOperationsAreAvailable()
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 15,
-            maximumDepth: 4,
-            operations: [],
-            variables: ["x0"],
-            constants: []);
+            maximumLength: 15, maximumDepth: 4,
+            symbols: [Symbols.Variable(["x0"])]);
 
         var expression = BalancedTreeCreator.Create(
             RandomNumberGenerator.Create(123),
@@ -159,11 +156,8 @@ public sealed class BalancedTreeCreatorTests
     public void Create_UsesUnaryOperationsToReachEvenRequestedLengths()
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 4,
-            maximumDepth: 4,
-            operations: [Symbols.Negation],
-            variables: ["x0"],
-            constants: []);
+            maximumLength: 4, maximumDepth: 4,
+            symbols: [Symbols.Negation, Symbols.Variable(["x0"])]);
 
         var expression = BalancedTreeCreator.Create(
             RandomNumberGenerator.Create(123),
@@ -232,7 +226,7 @@ public sealed class BalancedTreeCreatorTests
     [Fact]
     public void CreateSubtree_RejectsARequestThatFitsTheSearchSpaceButExceedsTheSubtreeBudget()
     {
-        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation], ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(7, 7, [Symbols.Negation, Symbols.Variable(["x0"])]);
 
         var error = Should.Throw<ArgumentOutOfRangeException>(() =>
             BalancedTreeCreator.CreateSubtree(new SequenceRandomNumberGenerator(), space, maximumLength: 3,
@@ -249,11 +243,8 @@ public sealed class BalancedTreeCreatorTests
         int requestedLength, int maximumDepth)
     {
         var space = new ExpressionTreeSearchSpace(
-            maximumLength: int.MaxValue,
-            maximumDepth: maximumDepth,
-            operations: [Symbols.Addition, Symbols.Negation],
-            variables: ["x0"],
-            constants: []);
+            maximumLength: int.MaxValue, maximumDepth: maximumDepth,
+            symbols: [Symbols.Addition, Symbols.Negation, Symbols.Variable(["x0"])]);
 
         var tree = BalancedTreeCreator.Create(
             RandomNumberGenerator.Create(42), space, requestedLength: requestedLength, irregularity: 0.25);
@@ -269,11 +260,8 @@ public sealed class BalancedTreeCreatorTests
     public void Create_AcrossStackAndPoolLevelThresholds_IsDeterministicAndValid(int requestedLength)
     {
         var space = new ExpressionTreeSearchSpace(
-            maximumLength: 400,
-            maximumDepth: 20,
-            operations: [Symbols.Addition, Symbols.Multiplication, Symbols.Negation],
-            variables: ["x0", "x1"],
-            constants: []);
+            maximumLength: 400, maximumDepth: 20,
+            symbols: [Symbols.Addition, Symbols.Multiplication, Symbols.Negation, Symbols.Variable(["x0", "x1"])]);
         var reweighted = space with { SelectionWeights = space.Symbols.Select((_, i) => i + 1.0).ToValueArray() };
 
         var firstRng = RandomNumberGenerator.Create(77 + requestedLength);
@@ -293,11 +281,8 @@ public sealed class BalancedTreeCreatorTests
     private static ExpressionTreeSearchSpace CreateBinarySearchSpace(int maximumLength, int maximumDepth)
     {
         return new ExpressionTreeSearchSpace(
-            maximumLength,
-            maximumDepth,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
+            maximumLength, maximumDepth,
+            symbols: [Symbols.Addition, Symbols.Variable(["x0"])]);
     }
 
     private sealed record FixedDistribution<T>(T Value) : IDistribution<T>

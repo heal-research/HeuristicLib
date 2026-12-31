@@ -53,11 +53,8 @@ public class ProblemGeneration
                 (new MultiplicativeNumericPerturbation(new NormalDoubleDistribution(0.0, 0.03)), 0.5)
             ]));
         var searchSpace = new ExpressionTreeSearchSpace(
-            parameters.TreeLength,
-            parameters.TreeDepth,
-            operations,
-            data.Inputs.Columns.Select(column => column.Name).ToArray(),
-            [constant]);
+            parameters.TreeLength, parameters.TreeDepth,
+            [.. operations, Symbols.Variable(data.Inputs.Columns.Select(column => column.Name).ToArray()), constant]);
 
         return new SymbolicRegressionProblem(
             data,

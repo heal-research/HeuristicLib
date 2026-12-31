@@ -112,7 +112,8 @@ public sealed class ExternalFunctionDocumentationSpecs
             new DataFrame([new Series<double>("x", x)]),
             new Series<double>("y", x.Select(value => Math.Exp(2.0 * value) * Math.Sin(2.0 * value))));
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 15, maximumDepth: 5, [wave, product, exp, Symbols.Multiplication], variables: ["x"]);
+            maximumLength: 15, maximumDepth: 5,
+            symbols: [wave, product, exp, Symbols.Multiplication, Symbols.Variable(["x"]), Symbols.Parameter()]);
         var scaled = Parameter("a", 1.8) * Variable("x");
         var fitted = new NumericParameterFittingRefiner { MaximumIterations = 50 }.RefineCandidate(
             product.Call(exp.Call(scaled), wave.Call(scaled)).Build(), RandomNumberGenerator.Create(42), searchSpace,

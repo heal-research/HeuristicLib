@@ -63,6 +63,8 @@ internal sealed record DefinedFunctionSymbol : FunctionSymbol
 /// <param name="IsNested">Whether the parameter belongs to a function that the formula calls, which hides its name outside.</param>
 internal readonly record struct LocalParameter(ParameterSymbol Declaration, double? Start, bool IsNested)
 {
+    internal bool HasFixedStart => Start is not null || Declaration.HasFixedStart;
+
     internal double CreateValue(IRandomNumberGenerator? random) => Start ?? Declaration.CreateInitialNumber(random);
 
     public bool Equals(LocalParameter other)

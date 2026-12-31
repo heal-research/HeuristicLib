@@ -1,4 +1,6 @@
 using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
+using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
@@ -11,7 +13,7 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// Programming, IEEE Transactions on Evolutionary Computation 4(3).
 /// </remarks>
 public sealed record ProbabilisticTreeCreator
-    : SingleCandidateCreator<ExpressionTree, ExpressionTreeSearchSpace>
+    : SingleCandidateCreator<ExpressionTree, ExpressionTreeSearchSpace>, ISubtreeCreator
 {
     /// <summary>
     /// Gets the requested-length distribution, or <see langword="null"/> to sample uniformly
@@ -26,6 +28,12 @@ public sealed record ProbabilisticTreeCreator
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    protected override void Validate(ValidationContext context)
+    {
+        base.Validate(context);
+        FormulaCreation.RequireFormula(context);
+    }
+
     /// <summary>
     /// Creates a tree whose requested length is sampled from <see cref="RequestedLengthDistribution"/>.
     /// When no distribution is supplied, the requested length is sampled uniformly from the search-space
@@ -39,26 +47,81 @@ public sealed record ProbabilisticTreeCreator
 
     public static ExpressionTree Create(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int? requestedLength = null)
     {
-        return CreateSubtree(random, searchSpace, searchSpace.MaximumLength, searchSpace.MaximumDepth, requestedLength);
+        if (!searchSpace.HasPlacementRestrictions)
+        {
+            var tree = CreateSubtree(random, searchSpace, searchSpace.MaximumLength, searchSpace.MaximumDepth, requestedLength);
+            if (searchSpace.CanCalculate(tree.Root))
+                return tree;
+        }
+
+        FormulaCreation.ThrowIfInvalidLength(requestedLength, searchSpace.MaximumLength);
+        return FormulaCreation.Create(searchSpace, placement => TryCreateSubtree(random, placement, requestedLength, out var tree) ? tree : null);
     }
 
+    /// <inheritdoc/>
+    /// <remarks>A drawn length that the place does not allow becomes the nearest one that it allows.</remarks>
+    public bool TryCreateSubtree(IRandomNumberGenerator random, ExpressionPlacement placement, [NotNullWhen(true)] out ExpressionTree? subtree)
+    {
+        int? requestedLength = RequestedLengthDistribution is null ? null : Math.Clamp(RequestedLengthDistribution.Sample(random), 1, Math.Max(placement.MaximumLength, 1));
+        return TryCreateSubtree(random, placement, requestedLength, out subtree);
+    }
+
+    private static bool TryCreateSubtree(
+        IRandomNumberGenerator random, ExpressionPlacement placement, int? requestedLength, [NotNullWhen(true)] out ExpressionTree? subtree)
+    {
+        subtree = null;
+        if (placement.MaximumLength < 1 || placement.MaximumDepth < 1)
+            return false;
+
+        if (!placement.HasRestrictions)
+        {
+            subtree = CreateSubtree(random, placement.SearchSpace, placement.MaximumLength, placement.MaximumDepth, requestedLength, placement.Destination?.Tree);
+            return true;
+        }
+
+        var length = requestedLength ?? random.NextInt(1, placement.MaximumLength, inclusiveHigh: true);
+        var builder = placement.CreateBuilder(targetLength: length);
+        List<ExpressionTreeBuilder.Position> positions = [builder.Root];
+        while (positions.Count > 0)
+        {
+            var position = FormulaCreation.TakeRandom(positions, random);
+            var preference = builder.ProjectedMinimumLength < length ? ExpansionPreference.Operation : ExpansionPreference.Shortest;
+            if (!builder.TryExpand(position, random, preference))
+                return false;
+
+            positions.AddRange(position.TraverseChildren());
+        }
+
+        return builder.TryBuild(out subtree);
+    }
+
+    /// <exception cref="ArgumentException">
+    /// The search space has placement restrictions. Use <see cref="ExpressionPlacement.TryCreate"/> there.
+    /// </exception>
     public static ExpressionTree CreateSubtree(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int maximumLength, int maximumDepth, int? requestedLength = null)
+    {
+        return CreateSubtree(random, searchSpace, maximumLength, maximumDepth, requestedLength, source: null);
+    }
+
+    private static ExpressionTree CreateSubtree(
+        IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int maximumLength, int maximumDepth, int? requestedLength, ExpressionTree? source)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumLength);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumLength, searchSpace.MaximumLength);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumDepth);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumDepth, searchSpace.MaximumDepth);
 
+        FormulaCreation.ThrowIfRestricted(searchSpace);
+        FormulaCreation.ThrowIfInvalidLength(requestedLength, maximumLength);
+
         var effectiveRequestedLength = requestedLength ?? random.NextInt(1, maximumLength, inclusiveHigh: true);
-        if (effectiveRequestedLength <= 0 || effectiveRequestedLength > maximumLength)
-            throw new ArgumentOutOfRangeException(nameof(requestedLength));
 
         if (effectiveRequestedLength == 1 || maximumDepth == 1 || !searchSpace.HasNonTerminalWithMaxArity(maximumLength - 1))
-            return ExpressionTree.FromNode(searchSpace.SelectSymbol(0, random).CreateNode(random), random);
+            return ExpressionTree.FromNode(searchSpace.SelectSymbol(0, random).CreateNode(random), random, source);
 
         const int stackExtensionCapacity = 64;
         var initialCapacity = Math.Min(effectiveRequestedLength, 128);
-        using var builder = new ExpressionTreeBuilder(initialCapacity, usePool: true);
+        using var builder = new ExpressionSlots(initialCapacity);
         var rootSymbol = searchSpace.SelectSymbol(1, maximumLength - 1, random);
         var rootFirstChild = builder.ExpandRange(builder.Root, rootSymbol, out var rootChildCount);
 
@@ -91,7 +154,7 @@ public sealed record ProbabilisticTreeCreator
 
                 var symbol = searchSpace.SelectSymbol(1, maximumArity, random);
                 var firstChild = builder.ExpandRange(
-                    new ExpressionTreeBuilder.Position(builder, extension.SlotIndex), symbol, out var childCount);
+                    new ExpressionSlots.Position(builder, extension.SlotIndex), symbol, out var childCount);
                 projectedLength += childCount;
                 var required = checked(extensionCount + childCount);
                 if (required > extensionPoints.Length)
@@ -116,7 +179,7 @@ public sealed record ProbabilisticTreeCreator
                 FillWithTerminal(builder, extension.SlotIndex, random, searchSpace);
             }
 
-            return builder.Build(random);
+            return builder.Build(random, source);
         }
         finally
         {
@@ -126,7 +189,7 @@ public sealed record ProbabilisticTreeCreator
     }
 
     private static void FillWithTerminal(
-        ExpressionTreeBuilder builder, int slotIndex, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
+        ExpressionSlots builder, int slotIndex, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
     {
         var terminal = searchSpace.SelectSymbol(0, random).CreateNode(random);
         builder.CompleteWithTerminal(slotIndex, terminal);

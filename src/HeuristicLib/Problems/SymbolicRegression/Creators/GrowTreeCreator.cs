@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.Operators;
 
@@ -8,7 +9,7 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// Natural Selection, MIT Press.
 /// </remarks>
 public sealed record GrowTreeCreator
-    : SingleCandidateCreator<ExpressionTree, ExpressionTreeSearchSpace>
+    : SingleCandidateCreator<ExpressionTree, ExpressionTreeSearchSpace>, ISubtreeCreator
 {
     /// <summary>
     /// Gets the maximum tree depth, or <see langword="null"/> to use the search-space maximum.
@@ -27,8 +28,9 @@ public sealed record GrowTreeCreator
     {
         base.Validate(context);
         context.Require(MaximumDepth is null or > 0, MaximumDepthParameter, "must be positive");
-        if (MaximumDepth is not null && context.SearchSpace is ExpressionTreeSearchSpace searchSpace)
-            context.Require(MaximumDepth <= searchSpace.MaximumDepth, MaximumDepthParameter, $"must not exceed {searchSpace.MaximumDepth}, the maximum depth of the search space");
+        if (MaximumDepth is int maximumDepth && context.SearchSpace is ExpressionTreeSearchSpace searchSpace)
+            FormulaCreation.RequireDepth(context, MaximumDepthParameter, maximumDepth, searchSpace);
+        FormulaCreation.RequireFormula(context, MaximumDepth > 0 ? MaximumDepth : null);
     }
 
     public override ExpressionTree CreateCandidate(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
@@ -39,7 +41,33 @@ public sealed record GrowTreeCreator
     public static ExpressionTree Create(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int? maximumDepth = null)
     {
         var effectiveMaximumDepth = maximumDepth ?? searchSpace.MaximumDepth;
-        return CreateSubtree(random, searchSpace, searchSpace.MaximumLength, effectiveMaximumDepth);
+        if (!searchSpace.HasPlacementRestrictions)
+        {
+            var tree = CreateSubtree(random, searchSpace, searchSpace.MaximumLength, effectiveMaximumDepth);
+            if (searchSpace.CanCalculate(tree.Root))
+                return tree;
+        }
+
+        var creator = new GrowTreeCreator { MaximumDepth = effectiveMaximumDepth };
+        return FormulaCreation.Create(searchSpace, placement => creator.TryCreateSubtree(random, placement, out var tree) ? tree : null);
+    }
+
+    /// <inheritdoc/>
+    public bool TryCreateSubtree(IRandomNumberGenerator random, ExpressionPlacement placement, [NotNullWhen(true)] out ExpressionTree? subtree)
+    {
+        subtree = null;
+        if (placement.MaximumLength < 1 || placement.MaximumDepth < 1)
+            return false;
+
+        var maximumDepth = Math.Min(MaximumDepth ?? int.MaxValue, placement.MaximumDepth);
+        if (!placement.HasRestrictions)
+        {
+            subtree = CreateSubtree(random, placement.SearchSpace, placement.MaximumLength, maximumDepth, placement.Destination?.Tree);
+            return true;
+        }
+
+        var builder = placement.CreateBuilder(LeafDepth.AtMost(maximumDepth));
+        return FormulaCreation.TryExpandInOrder(builder, builder.Root, random, placement.MaximumLength) && builder.TryBuild(out subtree);
     }
 
     /// <param name="random">Draws the shape, the symbols and the data of their occurrences.</param>
@@ -47,12 +75,16 @@ public sealed record GrowTreeCreator
     /// <param name="maximumLength">The length the subtree must not exceed.</param>
     /// <param name="maximumDepth">The depth the subtree must not exceed.</param>
     /// <param name="source">The expression whose values named parameters reuse, or <see langword="null"/> to start them as declared.</param>
+    /// <exception cref="ArgumentException">
+    /// The search space has placement restrictions. Use <see cref="ExpressionPlacement.TryCreate"/> there.
+    /// </exception>
     public static ExpressionTree CreateSubtree(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int maximumLength, int maximumDepth, ExpressionTree? source = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumLength);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumLength, searchSpace.MaximumLength);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumDepth);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumDepth, searchSpace.MaximumDepth);
+        FormulaCreation.ThrowIfRestricted(searchSpace);
 
         return ExpressionTree.FromNode(CreateNode(random, searchSpace, maximumLength, maximumDepth), random, source);
     }

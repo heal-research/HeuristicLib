@@ -68,10 +68,23 @@ M3 has two parts. Each part is reviewed, inspected and committed on its own.
 
 ## M4 Constrain creation and variation
 
-- [ ] Implement the [space, placement and builder](search.md). Combine result types, budgets, grammar membership and structural rules. Add the selection of one element or a segment of a vector, and restrict which shapes a search combines if that is needed. Preserve the unrestricted path. Test correlated alternatives, rejection, undo and bounded failure.
-- [ ] Exercise Grow, Full, population scheduling, crossover, substitution, shrink, insertion, repair and stacked point preferences. Compare complete membership with every successful edit.
+M4 has two parts. Each part is reviewed, inspected and committed on its own.
 
-**Exit check.** The log grammar in S2 accepts only variable arguments. No illegal point re-enters selection in S5. Compare ordinary creation, mutation and crossover with `main`, because [M2 slightly exceeded the budget for creation](expression-core.md#starting-point-for-milestone-3). Run the separate legacy grammar comparison for [#24](https://github.com/heal-research/HeuristicLib/issues/24) without editing legacy code.
+**Part a, types**
+
+- [x] Implement the [space, placement and builder](search.md) for result types, lengths and depths. Add the selection of one element or a segment of an array, and default symbols from the data. Preserve the unrestricted path. Test rejection, undo and bounded failure.
+- [x] Let Grow, Full, population scheduling, crossover, substitution and shrink use the placement. Compare complete membership with every successful edit.
+
+**Exit check of part a.** In small spaces, the builder reaches exactly the formulas of a complete enumeration. Long random runs of all operators only return formulas that the space contains and that compile. The fixed pool keeps its trees and scores. Compare ordinary creation, mutation and crossover with `main`, because [M2 slightly exceeded the budget for creation](expression-core.md#starting-point-for-milestone-3).
+
+**Result of part a.** A whole search takes as long as on `main` (−1 %). Creation takes 3 to 8 % longer, node replacement 21 %, local perturbation 30 % and compile 13 %, at most 0.22 µs per call. Most of this is older than M4. Shrink, crossover and evaluation are 17 to 21 % faster. Building a space takes 8 instead of 2.5 µs, once per space.
+
+**Part b, structure**
+
+- [ ] Add grammar membership and structural rules to the space, placement and builder. Test correlated alternatives.
+- [ ] Add insertion, child promotion, repair and stacked point preferences.
+
+**Exit check of part b.** The log grammar in S2 accepts only variable arguments. No illegal point re-enters selection in S5. Compare ordinary creation, mutation and crossover with `main` once more. Run the separate legacy grammar comparison for [#24](https://github.com/heal-research/HeuristicLib/issues/24) without editing legacy code.
 
 ## M5 Bind templates and outputs
 

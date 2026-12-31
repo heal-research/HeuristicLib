@@ -16,6 +16,10 @@ public readonly record struct Instruction(Operation Operation, int Arity, int Su
     public static Instruction Binary(Operation operation, int leftSubtreeLength, int rightSubtreeLength) =>
         new(operation, Arity: 2, SubtreeLength: checked(leftSubtreeLength + rightSubtreeLength + 1));
 
+    /// <summary>Returns the first element that an element or a segment takes from each row.</summary>
+    /// <param name="array">The shape of the array in one row.</param>
+    internal int GetFirstElement(ArrayShape array) => PayloadIndex * (array.ElementCount / array[0]);
+
     /// <summary>Returns the instructions in post-order that calculate the operands of one of them, in the order of the operands.</summary>
     internal static int[] GetOperandIndices(ReadOnlySpan<Instruction> instructions, int index)
     {

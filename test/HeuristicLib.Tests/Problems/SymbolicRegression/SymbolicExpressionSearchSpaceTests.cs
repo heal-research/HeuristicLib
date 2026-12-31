@@ -6,16 +6,6 @@ namespace HEAL.HeuristicLib.Tests.SymbolicRegression;
 public sealed class SymbolicExpressionSearchSpaceTests
 {
     [Fact]
-    public void Constructor_AddsDefaultEvolvableConstantForCommonAuthoring()
-    {
-        var searchSpace = new ExpressionTreeSearchSpace(10, 5, Symbols.MinimalOperations, ["x0", "x1"]);
-
-        searchSpace.Symbols.OfType<VariableSymbol>().Single().Variables.ShouldBe(["x0", "x1"]);
-        searchSpace.Symbols.OfType<ParameterSymbol<double>>().ShouldHaveSingleItem();
-        searchSpace.GetSymbols(2).ShouldBe([Symbols.Addition, Symbols.Subtraction, Symbols.Multiplication, Symbols.Division]);
-    }
-
-    [Fact]
     public void Contains_IgnoresEvolvableSamplingGuidanceButChecksFixedConstantIdentity()
     {
         var allowed = Symbols.Parameter(new UniformDoubleDistribution(-1, 1), perturbation: new ResampleInitialNumericPerturbation());
@@ -29,7 +19,7 @@ public sealed class SymbolicExpressionSearchSpaceTests
     [Fact]
     public void Contains_AcceptsExpressionsWithinStructuralLimits()
     {
-        var searchSpace = new ExpressionTreeSearchSpace(5, 3, Symbols.MinimalOperations, ["x0", "x1"], [Symbols.Constant(2.0)]);
+        var searchSpace = new ExpressionTreeSearchSpace(5, 3, [.. Symbols.MinimalOperations, Symbols.Variable(["x0", "x1"]), Symbols.Constant(2.0)]);
 
         searchSpace.Contains(CreateLinearExpression()).ShouldBeTrue();
     }
@@ -39,21 +29,21 @@ public sealed class SymbolicExpressionSearchSpaceTests
     {
         var expression = CreateLinearExpression();
 
-        new ExpressionTreeSearchSpace(4, 3, Symbols.MinimalOperations, ["x0", "x1"], [Symbols.Constant(2.0)]).Contains(expression).ShouldBeFalse();
-        new ExpressionTreeSearchSpace(5, 2, Symbols.MinimalOperations, ["x0", "x1"], [Symbols.Constant(2.0)]).Contains(expression).ShouldBeFalse();
+        new ExpressionTreeSearchSpace(4, 3, [.. Symbols.MinimalOperations, Symbols.Variable(["x0", "x1"]), Symbols.Constant(2.0)]).Contains(expression).ShouldBeFalse();
+        new ExpressionTreeSearchSpace(5, 2, [.. Symbols.MinimalOperations, Symbols.Variable(["x0", "x1"]), Symbols.Constant(2.0)]).Contains(expression).ShouldBeFalse();
     }
 
     [Fact]
     public void Contains_RejectsExpressionsAboveTheMaximumLength()
     {
-        new ExpressionTreeSearchSpace(4, 3, Symbols.MinimalOperations, ["x0", "x1"], [Symbols.Constant(2.0)])
+        new ExpressionTreeSearchSpace(4, 3, [.. Symbols.MinimalOperations, Symbols.Variable(["x0", "x1"]), Symbols.Constant(2.0)])
             .Contains(CreateLinearExpression()).ShouldBeFalse();
     }
 
     [Fact]
     public void Contains_RejectsExpressionsAboveTheMaximumDepth()
     {
-        new ExpressionTreeSearchSpace(5, 2, Symbols.MinimalOperations, ["x0", "x1"], [Symbols.Constant(2.0)])
+        new ExpressionTreeSearchSpace(5, 2, [.. Symbols.MinimalOperations, Symbols.Variable(["x0", "x1"]), Symbols.Constant(2.0)])
             .Contains(CreateLinearExpression()).ShouldBeFalse();
     }
 
@@ -62,7 +52,7 @@ public sealed class SymbolicExpressionSearchSpaceTests
     {
         var expression = CreateLinearExpression();
         var operations = new ExpressionTreeSearchSpace(5, 3, [Symbols.Multiplication, new VariableSymbol(["x0", "x1"]), Symbols.Constant(2.0)]);
-        var variables = new ExpressionTreeSearchSpace(5, 3, Symbols.MinimalOperations, ["x0"], [Symbols.Constant(2.0)]);
+        var variables = new ExpressionTreeSearchSpace(5, 3, [.. Symbols.MinimalOperations, Symbols.Variable(["x0"]), Symbols.Constant(2.0)]);
 
         operations.Contains(expression).ShouldBeFalse();
         variables.Contains(expression).ShouldBeFalse();
@@ -79,7 +69,7 @@ public sealed class SymbolicExpressionSearchSpaceTests
     [Fact]
     public void Contains_RejectsDisallowedVariables()
     {
-        var searchSpace = new ExpressionTreeSearchSpace(5, 3, Symbols.MinimalOperations, ["x0"], [Symbols.Constant(2.0)]);
+        var searchSpace = new ExpressionTreeSearchSpace(5, 3, [.. Symbols.MinimalOperations, Symbols.Variable(["x0"]), Symbols.Constant(2.0)]);
 
         searchSpace.Contains(CreateLinearExpression()).ShouldBeFalse();
     }
@@ -123,7 +113,7 @@ public sealed class SymbolicExpressionSearchSpaceTests
     {
         var origin = new VariableSymbol(["x0", "x1"]);
         var expression = ExpressionTree.FromNode(origin.CreateNode("x0"));
-        var searchSpace = new ExpressionTreeSearchSpace(1, 1, Array.Empty<FunctionSymbol>(), ["x0"], constants: []);
+        var searchSpace = new ExpressionTreeSearchSpace(1, 1, [Symbols.Variable(["x0"])]);
 
         searchSpace.Contains(expression).ShouldBeFalse();
     }
@@ -201,7 +191,7 @@ public sealed class SymbolicExpressionSearchSpaceTests
     [Fact]
     public void SelectSymbol_RejectsAnArityRangeWithoutCandidates()
     {
-        var searchSpace = new ExpressionTreeSearchSpace(10, 5, Symbols.MinimalOperations, ["x0"]);
+        var searchSpace = new ExpressionTreeSearchSpace(10, 5, [.. Symbols.MinimalOperations, Symbols.Variable(["x0"]), Symbols.Parameter()]);
 
         Should.Throw<ArgumentException>(() =>
             searchSpace.SelectSymbol(3, 4, new SequenceRandomNumberGenerator(0.5)));
@@ -210,8 +200,8 @@ public sealed class SymbolicExpressionSearchSpaceTests
     [Fact]
     public void Equality_UsesOnlyCanonicalConfigurationValues()
     {
-        var first = new ExpressionTreeSearchSpace(10, 5, Symbols.MinimalOperations, ["x0", "x1"]);
-        var second = new ExpressionTreeSearchSpace(10, 5, Symbols.MinimalOperations, ["x0", "x1"]);
+        var first = new ExpressionTreeSearchSpace(10, 5, [.. Symbols.MinimalOperations, Symbols.Variable(["x0", "x1"]), Symbols.Parameter()]);
+        var second = new ExpressionTreeSearchSpace(10, 5, [.. Symbols.MinimalOperations, Symbols.Variable(["x0", "x1"]), Symbols.Parameter()]);
 
         first.ShouldBe(second);
         first.GetHashCode().ShouldBe(second.GetHashCode());
@@ -221,8 +211,8 @@ public sealed class SymbolicExpressionSearchSpaceTests
     public void Equality_IncludesSymbolSelectionWeights()
     {
         Symbol[] symbols = [Symbols.Addition, new VariableSymbol(["x0"])];
-        var first = new ExpressionTreeSearchSpace(10, 5, symbols, [1.0, 2.0]);
-        var second = new ExpressionTreeSearchSpace(10, 5, symbols, [1.0, 3.0]);
+        var first = new ExpressionTreeSearchSpace(10, 5, symbols) with { SelectionWeights = [1.0, 2.0] };
+        var second = new ExpressionTreeSearchSpace(10, 5, symbols) with { SelectionWeights = [1.0, 3.0] };
 
         first.ShouldNotBe(second);
     }
@@ -240,7 +230,7 @@ public sealed class SymbolicExpressionSearchSpaceTests
     public void Reweighting_RebuildsTheDerivedAritySamplers()
     {
         Symbol[] symbols = [Symbols.Addition, Symbols.Multiplication, new VariableSymbol(["x0"])];
-        var searchSpace = new ExpressionTreeSearchSpace(10, 5, symbols, [1.0, 0.0, 0.0]);
+        var searchSpace = new ExpressionTreeSearchSpace(10, 5, symbols) with { SelectionWeights = [1.0, 0.0, 0.0] };
 
         var reweighted = searchSpace with { SelectionWeights = [0.0, 1.0, 0.0] };
 
@@ -253,13 +243,13 @@ public sealed class SymbolicExpressionSearchSpaceTests
         reweighted.Symbols.ShouldBe(searchSpace.Symbols);
         reweighted.SelectionWeights.ShouldBe([0.0, 1.0, 0.0]);
         reweighted.ShouldNotBe(searchSpace);
-        reweighted.ShouldBe(new ExpressionTreeSearchSpace(10, 5, symbols, [0.0, 1.0, 0.0]));
+        reweighted.ShouldBe(new ExpressionTreeSearchSpace(10, 5, symbols) with { SelectionWeights = [0.0, 1.0, 0.0] });
     }
 
     [Fact]
     public void Reweighting_KeepsTheSymbolCountFixed()
     {
-        var searchSpace = new ExpressionTreeSearchSpace(10, 5, [Symbols.Addition, new VariableSymbol(["x0"])], [1.0, 2.0]);
+        var searchSpace = new ExpressionTreeSearchSpace(10, 5, [Symbols.Addition, new VariableSymbol(["x0"])]) with { SelectionWeights = [1.0, 2.0] };
 
         Should.Throw<ArgumentException>(() => { _ = searchSpace with { SelectionWeights = [1.0] }; });
         (searchSpace with { SelectionWeights = [] }).SelectionWeights.ShouldBeEmpty();
@@ -268,7 +258,7 @@ public sealed class SymbolicExpressionSearchSpaceTests
     [Fact]
     public void ChangingALimit_LeavesTheDerivedSamplersIntact()
     {
-        var searchSpace = new ExpressionTreeSearchSpace(10, 5, [Symbols.Addition, Symbols.Multiplication, new VariableSymbol(["x0"])], [1.0, 0.0, 0.0]);
+        var searchSpace = new ExpressionTreeSearchSpace(10, 5, [Symbols.Addition, Symbols.Multiplication, new VariableSymbol(["x0"])]) with { SelectionWeights = [1.0, 0.0, 0.0] };
 
         var deeper = searchSpace with { MaximumDepth = 8 };
 
@@ -284,17 +274,10 @@ public sealed class SymbolicExpressionSearchSpaceTests
     [Fact]
     public void Constructor_KeepsAnEmptyListOfConstantsEmpty()
     {
-        var searchSpace = new ExpressionTreeSearchSpace(10, 5, Symbols.MinimalOperations, ["x0"], constants: []);
+        var searchSpace = new ExpressionTreeSearchSpace(10, 5, [.. Symbols.MinimalOperations, Symbols.Variable(["x0"])]);
 
         searchSpace.AllowsParameters.ShouldBeFalse();
         searchSpace.TerminalSymbols.ShouldBe([Symbols.Variable(["x0"])]);
-    }
-
-    [Fact]
-    public void Constructor_RejectsSymbolsInTheWrongList()
-    {
-        Should.Throw<ArgumentException>(() => new ExpressionTreeSearchSpace(10, 5, [Symbols.Parameter()], ["x0"])).ParamName.ShouldBe("operations");
-        Should.Throw<ArgumentException>(() => new ExpressionTreeSearchSpace(10, 5, [Symbols.Addition], ["x0"], [Symbols.Negation])).ParamName.ShouldBe("constants");
     }
 
     [Fact]
@@ -336,8 +319,8 @@ public sealed class SymbolicExpressionSearchSpaceTests
         var scaled = Symbols.Define("scaled", x => x * ExpressionDraft.Parameter(1.0));
         var twice = Symbols.Define("twice", x => x + x);
 
-        new ExpressionTreeSearchSpace(5, 3, [scaled], ["x"], constants: []).AllowsParameters.ShouldBeTrue();
-        new ExpressionTreeSearchSpace(5, 3, [twice], ["x"], constants: []).AllowsParameters.ShouldBeFalse();
+        new ExpressionTreeSearchSpace(5, 3, [scaled, Symbols.Variable(["x"])]).AllowsParameters.ShouldBeTrue();
+        new ExpressionTreeSearchSpace(5, 3, [twice, Symbols.Variable(["x"])]).AllowsParameters.ShouldBeFalse();
     }
 
     [Fact]

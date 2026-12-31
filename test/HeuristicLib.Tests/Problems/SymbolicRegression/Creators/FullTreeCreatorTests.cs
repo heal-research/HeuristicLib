@@ -12,7 +12,7 @@ public sealed class FullTreeCreatorTests
     [InlineData(4, 4, 15)]
     public void CreateCandidate_UsesTheExactOrDeepestFeasibleDepth(int? depth, int expectedDepth, int expectedLength)
     {
-        var space = new ExpressionTreeSearchSpace(15, 6, [Symbols.Addition], ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(15, 6, [Symbols.Addition, Symbols.Variable(["x0"])]);
         var creator = new FullTreeCreator { Depth = depth };
 
         var expression = creator.CreateCandidate(RandomNumberGenerator.Create(123), space);
@@ -27,11 +27,8 @@ public sealed class FullTreeCreatorTests
     public void Create_UsesFeasibleAritiesWhenUnaryAndBinaryOperationsAreAvailable()
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 5,
-            maximumDepth: 4,
-            operations: [Symbols.Addition, Symbols.Negation],
-            variables: ["x0"],
-            constants: []);
+            maximumLength: 5, maximumDepth: 4,
+            symbols: [Symbols.Addition, Symbols.Negation, Symbols.Variable(["x0"])]);
 
         var expression = new FullTreeCreator().CreateCandidate(RandomNumberGenerator.Create(123), searchSpace);
 
@@ -48,7 +45,7 @@ public sealed class FullTreeCreatorTests
     public void CreateSubtreeAtDepth_SharesTheLengthBudgetBetweenSiblings(
         double[] draws, int firstChildLength, int secondChildLength)
     {
-        var space = new ExpressionTreeSearchSpace(6, 3, [Symbols.Addition, Symbols.Negation], ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(6, 3, [Symbols.Addition, Symbols.Negation, Symbols.Variable(["x0"])]);
         const double nextDraw = 0.625;
         var random = new SequenceRandomNumberGenerator([.. draws, nextDraw]);
 
@@ -67,7 +64,7 @@ public sealed class FullTreeCreatorTests
     [InlineData(0)]
     public void Create_RejectsNonPositiveDepth(int depth)
     {
-        var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"], constants: []);
+        var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition, Symbols.Variable(["x0"])]);
 
         Should.Throw<ArgumentOutOfRangeException>(() =>
             new FullTreeCreator { Depth = depth }.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace));
@@ -77,11 +74,8 @@ public sealed class FullTreeCreatorTests
     public void CreatorExecution_RejectsDepthBeyondTheSearchSpaceMaximum()
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 3,
-            maximumDepth: 2,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
+            maximumLength: 3, maximumDepth: 2,
+            symbols: [Symbols.Addition, Symbols.Variable(["x0"])]);
 
         Should.Throw<ArgumentOutOfRangeException>(() =>
             new FullTreeCreator { Depth = 3 }.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace));
@@ -91,11 +85,8 @@ public sealed class FullTreeCreatorTests
     public void CreatorExecution_RejectsDepthThatCannotFitWithinTheSearchSpaceLength()
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 3,
-            maximumDepth: 3,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
+            maximumLength: 3, maximumDepth: 3,
+            symbols: [Symbols.Addition, Symbols.Variable(["x0"])]);
 
         Should.Throw<ArgumentException>(() =>
             new FullTreeCreator { Depth = 3 }.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace));
@@ -104,7 +95,7 @@ public sealed class FullTreeCreatorTests
     [Fact]
     public void CreateSubtreeAtDepth_RejectsAnInfeasibleLengthBudget()
     {
-        var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"], constants: []);
+        var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition, Symbols.Variable(["x0"])]);
 
         var error = Should.Throw<ArgumentException>(() =>
             FullTreeCreator.CreateSubtreeAtDepth(
@@ -126,7 +117,7 @@ public sealed class FullTreeCreatorTests
     [InlineData(15, 5, "depth")]
     public void CreateSubtreeAtDepth_IdentifiesTheInvalidBudget(int maximumLength, int depth, string expectedParameter)
     {
-        var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"], constants: []);
+        var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition, Symbols.Variable(["x0"])]);
 
         var error = Should.Throw<ArgumentOutOfRangeException>(() =>
             FullTreeCreator.CreateSubtreeAtDepth(
@@ -141,7 +132,7 @@ public sealed class FullTreeCreatorTests
     [Fact]
     public void Create_ReturnsATerminalWhenNoOperationsAreAvailable()
     {
-        var searchSpace = new ExpressionTreeSearchSpace(15, 4, Array.Empty<FunctionSymbol>(), ["x0"], constants: []);
+        var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Variable(["x0"])]);
 
         var expression = FullTreeCreator.Create(RandomNumberGenerator.Create(123), searchSpace);
 

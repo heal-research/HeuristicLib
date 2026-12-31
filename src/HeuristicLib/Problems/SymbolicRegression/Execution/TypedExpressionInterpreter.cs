@@ -175,6 +175,20 @@ internal static class TypedExpressionInterpreter
             return (value.Position * block.BufferRowCount) + (block.BufferStart * value.Type.Shape.ElementCount);
         }
 
+        /// <summary>
+        /// Copies some neighboring elements of each row. Each result comes before the elements of the later rows, so it can take
+        /// their place.
+        /// </summary>
+        internal void CopyElements(TypedStep step)
+        {
+            var source = Read(step.Left);
+            var result = Write(step.Result);
+            var sourceCount = step.Left.Type.Shape.ElementCount;
+            var resultCount = step.Result.Type.Shape.ElementCount;
+            for (var row = 0; row < block.Count; row++)
+                source.Slice((row * sourceCount) + step.FirstElement, resultCount).CopyTo(result[(row * resultCount)..]);
+        }
+
         /// <summary>Repeats the elements of a value until each row has the shape of <paramref name="target"/>.</summary>
         internal void Expand(TypedValue source, TypedValue target)
         {
@@ -314,6 +328,9 @@ internal static class TypedExpressionInterpreter
                     return true;
                 case OperationKind.ExternalCall:
                     Call(step);
+                    return true;
+                case OperationKind.Indexing:
+                    CopyElements(step);
                     return true;
                 default:
                     if (step.Result.Type.DType == DType.Int32)
@@ -475,6 +492,22 @@ internal static class TypedExpressionInterpreter
                     break;
                 default:
                     TypedKernels.Select(condition, doubles.Read(whenTrue), doubles.Read(whenFalse), doubles.Write(step.Result));
+                    break;
+            }
+        }
+
+        private void CopyElements(TypedStep step)
+        {
+            switch (step.Result.Type.DType)
+            {
+                case DType.Int32:
+                    integers.CopyElements(step);
+                    break;
+                case DType.Boolean:
+                    booleans.CopyElements(step);
+                    break;
+                default:
+                    doubles.CopyElements(step);
                     break;
             }
         }

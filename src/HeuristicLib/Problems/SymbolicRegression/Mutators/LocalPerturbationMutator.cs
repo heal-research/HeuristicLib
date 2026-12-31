@@ -74,14 +74,18 @@ public sealed record LocalPerturbationMutator
 
     public override ExpressionTree MutateCandidate(ExpressionTree parent, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
     {
-        return Mutate(parent, random, TargetSelection);
+        return Mutate(parent, random, TargetSelection, searchSpace);
     }
 
     /// <summary>Perturbs the occurrences that <paramref name="targetSelection"/> selects among those a mutation can change.</summary>
-    public static ExpressionTree Mutate(ExpressionTree parent, IRandomNumberGenerator random, LocalPerturbationTargetSelection targetSelection)
+    /// <param name="parent">The expression to change.</param>
+    /// <param name="random">Draws the occurrences and the changes.</param>
+    /// <param name="targetSelection">Selects the occurrences.</param>
+    /// <param name="searchSpace"><inheritdoc cref="Mutate(ExpressionTree, IRandomNumberGenerator, IReadOnlyList{ExpressionPoint}, ExpressionTreeSearchSpace?)" path="/param[@name='searchSpace']"/></param>
+    public static ExpressionTree Mutate(ExpressionTree parent, IRandomNumberGenerator random, LocalPerturbationTargetSelection targetSelection, ExpressionTreeSearchSpace? searchSpace = null)
     {
         var eligiblePoints = parent.FindLocallyPerturbablePoints().ToArray();
-        return eligiblePoints.Length == 0 ? parent : Mutate(parent, random, targetSelection.Select(eligiblePoints, random));
+        return eligiblePoints.Length == 0 ? parent : Mutate(parent, random, targetSelection.Select(eligiblePoints, random), searchSpace);
     }
 
     /// <summary>Perturbs the given occurrences, in this order, by the rules of their symbols.</summary>
@@ -91,15 +95,20 @@ public sealed record LocalPerturbationMutator
     /// Occurrences of <paramref name="parent"/>, of which one may lie inside another. A repeated point and a further
     /// occurrence of the same shared parameter count once. An occurrence that has nothing to perturb stays as it is.
     /// </param>
+    /// <param name="searchSpace">
+    /// The search space, to which the result belongs, or <see langword="null"/> to change data without regard to their types.
+    /// </param>
     /// <returns>The changed expression, or <paramref name="parent"/> itself if nothing changes.</returns>
     /// <exception cref="ArgumentException">A point belongs to another expression.</exception>
-    public static ExpressionTree Mutate(ExpressionTree parent, IRandomNumberGenerator random, IReadOnlyList<ExpressionPoint> points)
+    public static ExpressionTree Mutate(ExpressionTree parent, IRandomNumberGenerator random, IReadOnlyList<ExpressionPoint> points, ExpressionTreeSearchSpace? searchSpace = null)
     {
         if (points.Any(point => !ReferenceEquals(point.Tree, parent)))
             throw new ArgumentException("An expression point belongs to a different tree.", nameof(points));
 
         var changedNodes = new List<(ExpressionPoint, ExpressionNode)>(points.Count);
         var sharedValues = new List<(ExpressionParameter, double)>();
+        var isRestricted = searchSpace?.HasPlacementRestrictions == true;
+        List<int>? typedPositions = null;
         foreach (var point in points.DistinctBy(GetTarget))
         {
             var symbol = point.Node.Symbol;
@@ -108,6 +117,10 @@ public sealed record LocalPerturbationMutator
                 if (shared.TryPerturbNumber(parent.SharedParameters.GetValue(name), random, out var value))
                     sharedValues.Add((parent.GetParameter(name), value));
             }
+            else if (isRestricted && TypeTable.HasTypedData(symbol))
+            {
+                (typedPositions ??= []).Add(point.GetPosition());
+            }
             else if (symbol.TryPerturb(point.Node, random, out var perturbed) && !point.Node.Equals(perturbed))
             {
                 changedNodes.Add((point, perturbed));
@@ -115,7 +128,16 @@ public sealed record LocalPerturbationMutator
         }
 
         // The entries belong to the parent. The nodes do not depend on the shared values, so they can follow.
-        return parent.WithNumbers(sharedValues).WithNodeData(changedNodes);
+        var changed = parent.WithNumbers(sharedValues).WithNodeData(changedNodes);
+
+        // Such a change can decide about the next one, so they follow each other. The positions stay the same.
+        foreach (var position in typedPositions ?? [])
+        {
+            if (searchSpace!.GetPlacement(changed.GetPoint(position)).TryPerturb(random, out var child))
+                changed = child;
+        }
+
+        return searchSpace?.CanCalculate(changed.Root) == false ? parent : changed;
     }
 
     // All occurrences of a shared parameter are one target. Any other target is a position in the expression.

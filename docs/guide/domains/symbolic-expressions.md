@@ -62,6 +62,16 @@ A number written without a decimal point is an integer, so `Parameter(2)` differ
 
 Give a parameter bounds with `minimum` and `maximum`. Both are inclusive. A start or an edit outside the bounds is an error, and mutation and fitting never leave them.
 
+### Elements and segments
+
+If a variable holds an array in each row, square brackets select a part of it, with the positions of C#:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/TypedSearchDocumentationSpecs.cs#select-elements{csharp}
+
+`x[3]` is one element and `x[^1]` the last one. `x[1..4]` is a segment with the elements 1, 2 and 3. The first position is 0. For an array with several dimensions, the position counts along the first one, so `image[3]` is a row of a matrix and `image[3][0]` one number.
+
+A position outside the array and a segment without elements are errors when the expression is compiled. NumPy would shorten the segment instead. Numeric fitting never changes a position. During a search, mutation moves a segment or changes one of its ends.
+
 ### Compose a function
 
 `Symbols.Define` builds a function from other symbols, and the function stays one node of an expression. The bell curve exp(−x²) takes one line:
@@ -88,7 +98,9 @@ Use it like a composed function, in a formula as well as in a search space:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#call-custom-function{csharp}
 
-Fitting needs nothing else, because the library knows the derivative of every instruction that has one. The functions in `Symbols` use the same members. Prefer `Symbols.Define` if a formula is enough.
+Fitting needs nothing else, because the library knows the derivative of every instruction that has one. A [search over arrays](/guide/domains/symbolic-regression#search-over-arrays-and-boolean-values) finds the types that the function takes and returns from its instructions. The functions in `Symbols` use the same members. Prefer `Symbols.Define` if a formula is enough.
+
+Derive from `Symbol<TNodeValue>` instead if every occurrence stores a value of its own, such as the position of an element. Override `TryCreateValue` and `TryPerturbValue` with the types of the inputs if these types decide which values are possible.
 
 ### Use a C# method
 
@@ -138,7 +150,7 @@ Use points from the tree you are editing. `Replace` checks that a point belongs 
 
 ## Parsing infix expressions
 
-`InfixExpressionParser` reads arithmetic operators, variables, numbers and every [built-in function](/guide/domains/symbolic-regression#functions) by its name, as in `where(less(x, 0), floorDivide(x, 2), x)`. Upper and lower case mean the same. A function of your own with such a name needs backticks. A number is a fixed constant by default. Choose the `Evolvable` interpretation to read numbers as adjustable parameters, or mark single numbers with `fixed(value)` and `param(value)`:
+`InfixExpressionParser` reads arithmetic operators, variables, numbers and every [built-in function](/guide/domains/symbolic-regression#functions) by its name, as in `where(less(x, 0), floorDivide(x, 2), x)`. [Elements and segments](#elements-and-segments) are written as in C#, for example `mean(spectrum[10..20])`. Upper and lower case mean the same. A function of your own with such a name needs backticks. A number is a fixed constant by default. Choose the `Evolvable` interpretation to read numbers as adjustable parameters, or mark single numbers with `fixed(value)` and `param(value)`:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#numeric-literals{csharp}
 
@@ -150,7 +162,7 @@ Use `TryParse` for expected user-input failures. `Parse` throws `FormatException
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#try-parse{csharp}
 
-Supplying an `ExpressionTreeSearchSpace` binds parsed nodes to its symbols and rejects unavailable variables, operations, ambiguous matches, and expressions outside its length or depth limits:
+Supplying an `ExpressionTreeSearchSpace` binds parsed nodes to its symbols and rejects unavailable variables, operations, ambiguous matches, and expressions that do not belong to it because of their length, depth or types:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#parse-in-search-space{csharp}
 
@@ -192,7 +204,7 @@ python  (x0 + (2.0 * math.sin(x1)))
 latex   (\mathrm{x0} + (2 \cdot \sin\left(\mathrm{x1}\right)))
 ```
 
-Each formatter targets its own language rather than translating the infix text, so `sin` becomes `Math.Sin` for C# and `math.sin` for Python. The output is fully parenthesized instead of relying on precedence rules, which keeps it correct when pasted into another language.
+Each formatter targets its own language rather than translating the infix text, so `sin` becomes `Math.Sin` for C# and `math.sin` for Python. The last element `x[^1]` becomes `x[-1]` in Python. The output is fully parenthesized instead of relying on precedence rules, which keeps it correct when pasted into another language.
 
 C#, Python, and LaTeX output describes the final mathematical expression and does not preserve whether a number was adjustable. Those formats are exports, not inputs to `InfixExpressionParser`. Implement `IExpressionFormatter` or derive from `ExpressionFormatter` for another target syntax.
 

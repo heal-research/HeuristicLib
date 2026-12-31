@@ -159,6 +159,21 @@ public sealed record WeightedIndexSampler : IDistribution<int>
         return random.NextInt(Count);
     }
 
+    /// <summary>Returns the probability of each entry.</summary>
+    internal double[] GetProbabilities()
+    {
+        if (cumulativeWeights.Length > 0)
+            return [.. cumulativeWeights.Select((total, index) => (total - (index == 0 ? 0.0 : cumulativeWeights[index - 1])) / totalWeight)];
+
+        var probabilities = new double[Count];
+        if (selectableIndices.Length == 0)
+            Array.Fill(probabilities, 1.0 / Count);
+        foreach (var index in selectableIndices)
+            probabilities[index] = 1.0 / selectableIndices.Length;
+
+        return probabilities;
+    }
+
     internal bool TryGetConstantIndex(out int constantIndex)
     {
         if (Count == 1)

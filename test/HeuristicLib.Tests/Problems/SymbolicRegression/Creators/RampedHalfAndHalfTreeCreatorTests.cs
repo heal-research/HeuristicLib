@@ -15,7 +15,7 @@ public sealed class RampedHalfAndHalfTreeCreatorTests
     public void Create_PairsFullAndGrowAtEachDepthInTheRamp(
         int lengthLimit, int depthLimit, int? minimumDepth, int? maximumDepth, int count, int[] pairDepths)
     {
-        var space = new ExpressionTreeSearchSpace(lengthLimit, depthLimit, [Symbols.Addition], ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(lengthLimit, depthLimit, [Symbols.Addition, Symbols.Variable(["x0"])]);
         var creator = new RampedHalfAndHalfTreeCreator { MaximumDepth = maximumDepth };
         if (minimumDepth is int minimum)
             creator = creator with { MinimumDepth = minimum };
@@ -34,7 +34,7 @@ public sealed class RampedHalfAndHalfTreeCreatorTests
     [Fact]
     public void Create_UsesGrowForTheSecondTreeOfAPair()
     {
-        var space = new ExpressionTreeSearchSpace(3, 2, [Symbols.Addition], ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(3, 2, [Symbols.Addition, Symbols.Variable(["x0"])]);
         var creator = new RampedHalfAndHalfTreeCreator { MinimumDepth = 2, MaximumDepth = 2 };
         var random = new SequenceRandomNumberGenerator(0.99, 0.99, 0.99, 0.99, 0.99, 0.99);
 
@@ -46,7 +46,7 @@ public sealed class RampedHalfAndHalfTreeCreatorTests
     [Fact]
     public void Create_RejectsANegativeCandidateCount()
     {
-        var space = new ExpressionTreeSearchSpace(3, 2, [Symbols.Addition], ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(3, 2, [Symbols.Addition, Symbols.Variable(["x0"])]);
         var creator = new RampedHalfAndHalfTreeCreator();
 
         var error = Should.Throw<ArgumentOutOfRangeException>(() =>
@@ -59,11 +59,8 @@ public sealed class RampedHalfAndHalfTreeCreatorTests
     public void Create_HandlesTerminalOnlySearchSpaces()
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 15,
-            maximumDepth: 4,
-            operations: Array.Empty<FunctionSymbol>(),
-            variables: ["x0"],
-            constants: []);
+            maximumLength: 15, maximumDepth: 4,
+            symbols: [Symbols.Variable(["x0"])]);
 
         var expressions = new RampedHalfAndHalfTreeCreator().Create(
             4,

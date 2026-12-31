@@ -22,14 +22,8 @@ public sealed class RepeatableSymbolicRegressionScenario
     private static List<EvaluatedCandidate<ExpressionTree>> Run(int maxDegreeOfParallelism)
     {
         var space = new ExpressionTreeSearchSpace(
-            maximumLength: 25,
-            maximumDepth: 8,
-            operations:
-            [
-                Symbols.Addition, Symbols.Multiplication, Symbols.Sine, Symbols.Cosine, Symbols.Tangent, Symbols.Exponential,
-                Symbols.HyperbolicTangent, Symbols.Logarithm, Symbols.Power
-            ],
-            variables: ["x0", "x1"]);
+            maximumLength: 25, maximumDepth: 8,
+            symbols: [Symbols.Addition, Symbols.Multiplication, Symbols.Sine, Symbols.Cosine, Symbols.Tangent, Symbols.Exponential, Symbols.HyperbolicTangent, Symbols.Logarithm, Symbols.Power, Symbols.Variable(["x0", "x1"]), Symbols.Parameter()]);
         var problem = new SymbolicRegressionProblem(CreateData(), Metrics.RMSE, space, useLinearScaling: true)
         {
             MaxDegreeOfParallelism = maxDegreeOfParallelism

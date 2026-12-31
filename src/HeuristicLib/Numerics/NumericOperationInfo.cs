@@ -52,7 +52,10 @@ internal enum OperationKind
     Selection,
 
     /// <summary>Calls a method of the user, which decides about types and shapes.</summary>
-    ExternalCall
+    ExternalCall,
+
+    /// <summary>Copies neighboring elements of an array of any type.</summary>
+    Indexing
 }
 
 /// <summary>How an instruction's payload index is read.</summary>
@@ -66,7 +69,10 @@ internal enum PayloadKind
     Parameter,
 
     /// <summary>Indexes the methods of the user that belong to a compiled expression.</summary>
-    ExternalFunction
+    ExternalFunction,
+
+    /// <summary>The first taken position along the first dimension of the operand.</summary>
+    Position
 }
 
 /// <summary>How an operation is written when an expression is rendered.</summary>

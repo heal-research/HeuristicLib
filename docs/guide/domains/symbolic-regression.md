@@ -5,7 +5,7 @@ Search for an expression that predicts a target from input features. Start with 
 | Part                             | Responsibility                                                                            |
 | -------------------------------- | ----------------------------------------------------------------------------------------- |
 | `ExpressionTree`                 | The immutable candidate. See [symbolic expressions](/guide/domains/symbolic-expressions). |
-| `ExpressionTreeSearchSpace`      | Which expressions are valid: symbols, length, depth.                                      |
+| `ExpressionTreeSearchSpace`      | Which expressions are valid: symbols, length, depth, types.                               |
 | Creators, crossover, mutators    | How new candidates are produced within that search space.                                 |
 | `SymbolicRegressionProblem`      | Binds training data and metrics, and evaluates candidates.                                |
 | `NumericParameterFittingRefiner` | Fits numeric parameters before evaluation.                                                |
@@ -15,17 +15,23 @@ The genotype holds structure. Variation and refinement produce new candidates. E
 
 ## Search space
 
-An `ExpressionTreeSearchSpace` combines hard limits with the symbols a search may use:
+An `ExpressionTreeSearchSpace` combines hard limits with the symbols a search may use. The columns of the data are enough to start:
+
+```csharp
+var searchSpace = new ExpressionTreeSearchSpace(inputs: data.Inputs.Schema, maximumLength: 25, maximumDepth: 8);
+```
+
+The space then uses `Symbols.Defaults(inputs)`: `DefaultOperations`, one group of all columns and one adjustable number. Columns with [arrays or Boolean values](#search-over-arrays-and-boolean-values) add some functions.
+
+List the symbols to choose them yourself. Without `inputs`, every variable is one `double` per row:
 
 ```csharp
 var searchSpace = new ExpressionTreeSearchSpace(
-    maximumLength: 15,
-    maximumDepth: 4,
-    operations: Symbols.MinimalOperations,
-    variables: ["x0", "x1"]);
+    maximumLength: 15, maximumDepth: 4,
+    symbols: [.. Symbols.MinimalOperations, Symbols.Variable(["x0", "x1"]), Symbols.Parameter()]);
 ```
 
-Choose individual `Symbols`, `MinimalOperations` (arithmetic), `DefaultOperations`, `ExtendedOperations` or `NumericOperations`, which has every [function of numbers](#functions), compose a function with [`Symbols.Define`](/guide/domains/symbolic-expressions#compose-a-function) or [write one yourself](/guide/domains/symbolic-expressions#write-a-function-yourself). You can also supply the numbers as `constants`, or a symbol list with selection weights. Without `constants`, expressions use adjustable numbers that start between -1 and 1. An empty list allows none.
+Choose individual `Symbols`, `MinimalOperations` (arithmetic), `DefaultOperations`, `ExtendedOperations` or `NumericOperations`, which has every [function of numbers](#functions), compose a function with [`Symbols.Define`](/guide/domains/symbolic-expressions#compose-a-function) or [write one yourself](/guide/domains/symbolic-expressions#write-a-function-yourself). Expressions have adjustable numbers only if the list contains a [parameter](#symbols-and-numeric-terminals). A list of pairs such as `(Symbols.Addition, 2.0)` gives each symbol a weight, and a symbol with twice the weight is chosen twice as often. If you pass `inputs` as well, every variable must be one of the columns.
 
 ### Symbols and numeric terminals
 
@@ -54,7 +60,31 @@ Variable symbols can weight names at creation. Local changes draw a name with th
 
 `LocalPerturbationMutator` selects `One`, `All` or `Each(probability)` from one snapshot of eligible points, touching each at most once. A shared parameter is one eligible point. An occurrence of a composed function is another, and all numbers inside it change together.
 
-`searchSpace.Contains(expression)` checks length, depth and collective coverage of operations, variable names, constants and parameters. Symbols from compatible configurations work across spaces. The weights of variables and the start and perturbation of an unnamed parameter do not affect validity. A named parameter needs the same declaration.
+`searchSpace.Contains(expression)` checks length, depth, types and collective coverage of operations, variable names, constants and parameters. It also rejects an expression that needs more than 1,048,576 instructions, which only [nested functions](/guide/domains/symbolic-expressions#compose-a-function) reach, or more memory for one row than an array can have. Symbols from compatible configurations work across spaces. The weights of variables and the start and perturbation of an unnamed parameter do not affect validity. A named parameter needs the same declaration.
+
+### Search over arrays and Boolean values
+
+A search can read columns that hold an [array in each row](/guide/domains/data-and-machine-learning#store-a-vector-or-matrix-per-row), integers or Boolean values. Pass the columns as `inputs`:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/TypedSearchDocumentationSpecs.cs#typed-search{csharp}
+
+Creators, crossover and mutators then only produce expressions that calculate, by the [rules for types](#vectors-integers-and-boolean-values) that also apply to formulas you write. The search combines arrays of different lengths only where the calculation can. The problem asks for one number per row by itself.
+
+`Symbols.Defaults` adds the functions that such columns need:
+
+| Columns           | Added symbols               |
+| ----------------- | --------------------------- |
+| Arrays of numbers | `Mean`, `Std`, `Min`, `Max` |
+| Boolean values    | `If`, `And`, `Or`, `Not`    |
+| Boolean arrays    | also `Any`, `All`           |
+
+Add `Symbols.Element` and `Symbols.Segment` to let the search [select parts of an array](/guide/domains/symbolic-expressions#elements-and-segments), and `ComparisonOperations` for conditions such as `temperature > 0.5`. They are left out because they make the search much larger: 64 elements already have 2,080 segments.
+
+For a problem of your own, `ForResult` requires another type of result:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/TypedSearchDocumentationSpecs.cs#result-type{csharp}
+
+A search space in which no expression is possible, for example without a function that reduces an array, is reported before the run starts. The message names the type or the limit that prevents it. The library cannot prove this with `Symbols.Element`, `Symbols.Segment` or a symbol of your own that stores data. It also cannot prove it if a function has thousands of possible combinations of input types. Nine array columns with different shapes can be enough for that, together with `Symbols.Where` and a comparison. The creator then reports during the run that it found no expression.
 
 ## Operators
 
@@ -78,18 +108,22 @@ Depth settings are nullable and inherit the search-space limits when left unset.
 explicit setting must stay feasible within those limits. A larger candidate domain
 needs a larger search space, not a larger operator setting.
 
+A creator tries again if [types](#search-over-arrays-and-boolean-values) prevent an expression. After 100
+attempts it throws a `RetryableOperationException`, which a
+`RetryOperator` can handle.
+
 ### Crossover and mutation
 
 `SubtreeCrossover` selects one destination point and one valid donor without retry
 loops. Its `InternalNodeProbability` defaults to uniform selection over all nodes.
 Setting `0.9` gives the conventional bias toward internal nodes (Koza, 1992).
 
-| Mutator                    | Behavior                                                                                                                                                                             |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `NodeReplacementMutator`   | Replaces a symbol while keeping the children, when arity allows.                                                                                                                     |
-| `SubtreeMutator`           | Replaces one occurrence with a freshly created subtree that fits the exact remaining budget.                                                                                         |
-| `ShrinkSubtreeMutator`     | Replaces an operation occurrence with a terminal, so length strictly decreases.                                                                                                      |
-| `LocalPerturbationMutator` | Perturbs adjustable numbers and variable names. `One`, `All`, and `Each(probability)` select how many points are touched. The perturbation itself belongs to the originating symbol. |
+| Mutator                    | Behavior                                                                                                                                                                                              |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NodeReplacementMutator`   | Replaces a symbol while keeping the children, when arity allows.                                                                                                                                      |
+| `SubtreeMutator`           | Replaces one occurrence with a new subtree that fits the exact remaining budget. `Creator` creates it, by default a `GrowTreeCreator`.                                                                |
+| `ShrinkSubtreeMutator`     | Replaces an operation occurrence with a terminal, so length strictly decreases.                                                                                                                       |
+| `LocalPerturbationMutator` | Changes adjustable numbers, variable names and the positions of elements and segments. `One`, `All`, and `Each(probability)` select how many points are touched. The symbol decides about the change. |
 
 Node replacement and shrinking are the point and shrink mutations of Poli et al. (2008).
 
@@ -103,6 +137,28 @@ Mutator = new ChoosePerItemOperator<Mutation, ExpressionTree>(
     Weights = [1.0, 1.0, 1.0]
 }
 ```
+
+If types leave no fitting change, crossover and mutation return the parent.
+
+### Write your own creator or mutator
+
+An operator that changes an expression by hand has to respect the length, the depth, the symbols and the types. An `ExpressionPlacement` does this for one place in an expression. `searchSpace.GetPlacement(point)` returns it. This mutator inserts a formula that you already know:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/TypedSearchDocumentationSpecs.cs#own-mutator{csharp}
+
+`TryReplace` returns the changed expression only if it belongs to the search space.
+
+A creator of new parts implements `ISubtreeCreator`. The builder of the placement offers only symbols with which the part can still be completed:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/TypedSearchDocumentationSpecs.cs#own-creator{csharp}
+
+`Pending` lists the open positions from left to right. You may expand them in any order. `TryExpand` draws a symbol, or takes the one you choose. `GetAllowedSymbols` lists the possible ones, and `TryUndo` takes the last step back.
+
+Both work like the operators of the library:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/TypedSearchDocumentationSpecs.cs#use-own-operators{csharp}
+
+To create a whole expression, for example inside a creator of your own, use `searchSpace.GetRootPlacement().TryCreate(random, creator, out var expression)`.
 
 ## Problem and objectives
 
@@ -254,8 +310,9 @@ does not select it. `If` differentiates only the branch that applies to a row.
 ### Fit through vectors
 
 Fitting reads the types of the columns from the data, so a parameter can influence a whole
-array. The result must be one number per row. A search treats every variable as one number, so
-write such a formula yourself and pass it to the refiner:
+array, in a [search over arrays](#search-over-arrays-and-boolean-values) as well as in a formula
+that you write yourself. The result must be one number per row. An expression with an integer
+result changes only in steps, so the refiner leaves it as it is:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicRegressionDocumentationSpecs.cs#fit-vector{csharp}
 
@@ -279,7 +336,7 @@ A `CompiledExpression` is for evaluation only. Edit the `ExpressionTree` and com
 
 ### Vectors, integers and Boolean values
 
-`Compile()` treats every variable as one `double` per row, and a search does the same. Pass a table or a [`DataSchema`](/guide/domains/data-and-machine-learning#check-that-a-table-fits) to read columns with other types and shapes. `expression.Evaluate(table)` takes the types from the table:
+`Compile()` treats every variable as one `double` per row. Pass a table or a [`DataSchema`](/guide/domains/data-and-machine-learning#check-that-a-table-fits) to read columns with other types and shapes. `expression.Evaluate(table)` takes the types from the table:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionEvaluationDocumentationSpecs.cs#typed-formula{csharp}
 
@@ -302,6 +359,7 @@ Float64[2]
 | `ToBoolean`                                                | False only for zero, and fails for `NaN` and infinity                                      |
 | Two arrays                                                 | Combined as in NumPy: the last dimensions are aligned, and a dimension of length 1 expands |
 | Reductions such as `Mean`                                  | Reduce the array of a row to one value. The array needs at least one element               |
+| `x[3]` and `x[1..4]`                                       | Select along the first dimension. The positions must lie inside the array                  |
 | `Dot`                                                      | Takes two vectors of the same length and expands neither                                   |
 
 Types or shapes that do not fit fail when the expression is compiled. The message names the function and both types. An `Int32` result that overflows, or an `Int32` division by zero, makes `Evaluate` throw an `OverflowException`. In a search, such an expression scores like one that predicts `NaN` for every row.
@@ -332,6 +390,8 @@ To add a function, [compose it or use a C# method](/guide/domains/symbolic-expre
 The built-in functions follow NumPy. `FloorDivide` rounds down, `Remainder` has the sign of the divisor and `FMod` the sign of the dividend. `Round` rounds a tie to the even integer. `Std` and `Var` divide by the number of elements. `ArgMin` and `ArgMax` return the first position as an `Int32`, counted from 0. `NaN` propagates, and every comparison with it is false except `NotEqual`.
 
 `NumericOperations` has the first seven groups, `ComparisonOperations` the comparisons and `LogicalOperations` the logic.
+
+[Elements and segments](/guide/domains/symbolic-expressions#elements-and-segments) of an array use the syntax of C#, as in `x[3]` and `x[1..4]`.
 
 `Where` selects one of two values for each row or element. In a formula, `<`, `<=`, `>` and `>=` compare, and `&`, `|`, `^` and `!` combine conditions:
 
@@ -378,7 +438,10 @@ Series<double> predictions = regressor.Predict(testInputs);
 ```
 
 `ToRegressor` compiles the expression once and the returned `SymbolicRegressor` retains
-the compiled form. `ToBounded(lower, upper)` constrains outputs.
+the compiled form. It reads one `double` per row for each variable. For an expression over
+arrays or other types, use `expression.Compile(table)` and `Evaluate<double>(table)` as in
+[Evaluation](#evaluation). A search over integers can also return an expression with an
+integer result. Use `Evaluate(table)` without a type for it. `ToBounded(lower, upper)` constrains outputs.
 `FitLinearScaling(data)` fits and retains affine scaling for later prediction. This
 carries search-time linear scaling into the final model.
 

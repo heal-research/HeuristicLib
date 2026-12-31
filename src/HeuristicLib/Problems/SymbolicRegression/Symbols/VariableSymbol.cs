@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
 /// <summary>Declares a terminal that reads one of several input columns and stores its name.</summary>
@@ -38,6 +40,20 @@ public sealed record VariableSymbol : Symbol<string>
     }
 
     public override bool SupportsLocalPerturbation => true;
+
+    /// <summary>Draws one of the names that are allowed, by their weights. Equal names have a weight each.</summary>
+    internal bool TryDraw(IRandomNumberGenerator random, Predicate<string> isAllowed, [NotNullWhen(true)] out string? name)
+    {
+        name = null;
+        int[] positions = [.. Enumerable.Range(0, Variables.Count).Where(position => isAllowed(Variables[position]))];
+        if (positions.Length == 0)
+            return false;
+
+        var weights = SelectionWeights;
+        var positionSampler = new WeightedIndexSampler(positions.Length, weights.IsEmpty ? null : [.. positions.Select(position => weights[position])]);
+        name = Variables[positions[positionSampler.Sample(random)]];
+        return true;
+    }
 
     protected override bool AllowsValue(string value) => Variables.AsSpan().Contains(value);
 

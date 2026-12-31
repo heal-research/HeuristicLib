@@ -551,6 +551,17 @@ Related terms:
 
 See [Data and machine learning](/guide/domains/data-and-machine-learning#check-that-a-table-fits).
 
+### Expression placement
+
+An expression placement is a place in an expression, or that of a whole new expression, together with everything that restricts what may stand there: the remaining length and depth, the types and the symbols of the search space. `ExpressionPlacement` checks and performs a replacement at this place. Operators use one during a single call.
+
+Related terms:
+
+- `Expression tree builder`: builds a new part for a placement step by step. `ExpressionTreeBuilder` offers only symbols with which the part can still be completed.
+- `Subtree creator`: decides how to build such a part. `ISubtreeCreator` is not an operator role of its own. An operator such as `SubtreeMutator` uses it, and most [creators](#creator) of expression trees are subtree creators too.
+
+See [Write your own creator or mutator](/guide/domains/symbolic-regression#write-your-own-creator-or-mutator).
+
 ### External function
 
 An external function is a function of symbolic expressions whose values a C# method calculates. `Symbols.Function` creates it. The library knows neither its formula nor its derivative, so the author states the derivative if a fit needs it. A function that `Symbols.Define` composes from other symbols is not external.

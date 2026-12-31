@@ -48,8 +48,6 @@ public class BuiltInFunctionSpecs
         (spectrum / Sum(spectrum)).Build().Evaluate<double>(table).Data[1..].AsSpan().ToArray().ShouldBe([0.5, 0.0, 0.5]);
     }
 
-    // A search treats every variable as one number. The refiner reads the types from the data, so it can also fit a
-    // formula that reads arrays.
     [Fact]
     public void ParametersAreFittedThroughAnArray()
     {
@@ -57,7 +55,7 @@ public class BuiltInFunctionSpecs
         var inputs = new DataFrame([Series.FromRows("spectrum", [[0.0, 2.0], [2.0, 4.0], [4.0, 8.0]])]);
         var data = new RegressionData(inputs, new Series<double>("y", [3.0, 7.0, 13.0]));
 
-        var searchSpace = new ExpressionTreeSearchSpace(maximumLength: 10, maximumDepth: 5, Symbols.MinimalOperations, variables: []);
+        var searchSpace = new ExpressionTreeSearchSpace(inputs: inputs.Schema);
         var problem = new SymbolicRegressionProblem(data, searchSpace);
 
         var fitted = new NumericParameterFittingRefiner { MaximumIterations = 20 }
@@ -72,7 +70,7 @@ public class BuiltInFunctionSpecs
     {
         double[] x = [.. Enumerable.Range(0, 40).Select(i => (i - 20) * 0.25)];
         var data = new RegressionData(new DataFrame([new Series<double>("x", x)]), new Series<double>("y", x.Select(value => Math.Max(value, 1.0))));
-        var searchSpace = new ExpressionTreeSearchSpace(maximumLength: 15, maximumDepth: 5, Symbols.NumericOperations, variables: ["x"]);
+        var searchSpace = new ExpressionTreeSearchSpace(maximumLength: 15, maximumDepth: 5, symbols: [.. Symbols.NumericOperations, Symbols.Variable(["x"]), Symbols.Parameter()]);
         var problem = new SymbolicRegressionProblem(data, Metrics.MSE, searchSpace);
         var algorithm = GeneticAlgorithm.Create(
             new RampedHalfAndHalfTreeCreator(),

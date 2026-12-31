@@ -60,20 +60,41 @@ public sealed record ArrayShapeRule
     /// <summary>Returns the rule as text, such as <c>([n], [n]) to []</c>.</summary>
     public override string ToString() => $"({string.Join(", ", Inputs)}) to {Output}";
 
+    /// <summary>Returns the lengths of the inputs that are numbers.</summary>
+    internal IEnumerable<int> GetFixedInputLengths()
+    {
+        return Inputs.SelectMany(input => input).Select(dimension => dimension.FixedLength).OfType<int>();
+    }
+
     /// <summary>Returns whether the inputs of a call fit, and the shape of its result.</summary>
-    internal bool TryGetOutput(ReadOnlySpan<ArrayShape> inputs, out ArrayShape output)
+    internal bool TryGetOutput(ReadOnlySpan<ExpressionType> inputs, out ArrayShape output)
     {
         output = default;
-        var lengths = new Dictionary<string, int>(StringComparer.Ordinal);
+        var known = new ExpressionType?[inputs.Length];
+        for (var i = 0; i < known.Length; i++)
+            known[i] = inputs[i];
+
+        return TryMatch(known, out var lengths)
+            && ArrayShape.TryCreate([.. Output.Select(dimension => dimension.GetLength(lengths))], out output);
+    }
+
+    /// <summary>Returns whether the inputs fit to each other, without those that are <see langword="null"/>.</summary>
+    /// <param name="inputs">The types of the inputs in one row.</param>
+    /// <param name="lengths">The lengths that the inputs give to the names.</param>
+    internal bool TryMatch(ReadOnlySpan<ExpressionType?> inputs, out Dictionary<string, int> lengths)
+    {
+        lengths = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < inputs.Length; i++)
         {
-            if (inputs[i].Rank != Inputs[i].Count)
+            if (inputs[i] is not ExpressionType input)
+                continue;
+            if (input.Shape.Rank != Inputs[i].Count)
                 return false;
 
-            for (var axis = 0; axis < inputs[i].Rank; axis++)
+            for (var axis = 0; axis < input.Shape.Rank; axis++)
             {
                 var dimension = Inputs[i][axis];
-                var length = inputs[i][axis];
+                var length = input.Shape[axis];
                 if (dimension.Name is not null)
                     lengths.TryAdd(dimension.Name, length);
                 if (length != dimension.GetLength(lengths))
@@ -81,7 +102,7 @@ public sealed record ArrayShapeRule
             }
         }
 
-        return ArrayShape.TryCreate([.. Output.Select(dimension => dimension.GetLength(lengths))], out output);
+        return true;
     }
 
     /// <summary>One dimension of an array: a name from <see cref="Variable"/> or a fixed length, written as a number.</summary>
@@ -97,6 +118,8 @@ public sealed record ArrayShapeRule
 
         internal string? Name { get; }
 
+        internal int? FixedLength => Name is null ? fixedLength : null;
+
         /// <exception cref="ArgumentOutOfRangeException">The length is negative.</exception>
         public static implicit operator Dimension(int length)
         {
@@ -106,7 +129,7 @@ public sealed record ArrayShapeRule
 
         public override string ToString() => Name ?? fixedLength.ToString(CultureInfo.InvariantCulture);
 
-        internal int GetLength(Dictionary<string, int> lengths) => Name is null ? fixedLength : lengths[Name];
+        internal int GetLength(Dictionary<string, int> lengths) => FixedLength ?? lengths[Name!];
     }
 
     /// <summary>The first half of a rule, which <see cref="To"/> completes.</summary>

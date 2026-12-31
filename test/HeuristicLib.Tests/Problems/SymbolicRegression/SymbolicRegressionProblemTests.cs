@@ -346,9 +346,9 @@ public sealed class SymbolicRegressionProblemTests
         new(
             maximumLength: 31,
             maximumDepth: 6,
-            operations: Symbols.MinimalOperations,
-            variables: variables?.ToArray() ?? ["x0", "x1"],
-            constants: [Symbols.Constant(2.0)]);
+            symbols: [.. Symbols.MinimalOperations, .. CreateVariables(variables?.ToArray() ?? ["x0", "x1"]), Symbols.Constant(2.0)]);
+
+    private static Symbol[] CreateVariables(string[] names) => names.Length == 0 ? [] : [Symbols.Variable(names)];
 
     private static RegressionData CreateLinearRegressionData() =>
         new(

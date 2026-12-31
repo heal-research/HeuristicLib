@@ -90,10 +90,11 @@ internal sealed class TypedProgram
             var type = types[index];
             var usedBefore = used;
             var operands = PlanOperands(index);
-            if (OperationCatalog.GetInfo(operation).Kind != OperationKind.Reduction)
+            var kind = OperationCatalog.GetInfo(operation).Kind;
+            if (kind is not (OperationKind.Reduction or OperationKind.Indexing))
                 ExpandOperands(operands, type);
 
-            // Without a given place, the result replaces an operand if it can. That operand has the same size, or a reduction shortens it.
+            // Without a given place, the result replaces an operand if it can. That operand has the same size or is longer.
             // The lowest one leaves the most memory for what follows.
             var lowest = operands.Where(operand => operand.Source == ValueSource.Buffer && operand.Type.DType == type.DType)
                 .Min(operand => (int?)operand.Position);
@@ -105,7 +106,11 @@ internal sealed class TypedProgram
             RequireLength(usedAfter.With(DType.Float64, scratchPosition + scratchLength));
 
             var result = new TypedValue(ValueSource.Buffer, (int)position, type);
-            steps.Add(new TypedStep(operation, [.. operands], result) { ScratchPosition = (int)scratchPosition });
+            steps.Add(new TypedStep(operation, [.. operands], result)
+            {
+                ScratchPosition = (int)scratchPosition,
+                FirstElement = kind == OperationKind.Indexing ? instructions[index].GetFirstElement(types[index - 1].Shape) : 0
+            });
             used = usedAfter;
             return result;
         }
@@ -227,6 +232,9 @@ internal sealed record TypedStep(Operation? Operation, ValueArray<TypedValue> Op
 
     /// <summary>The place in the buffer for numbers from which the kernel may use elements.</summary>
     internal int ScratchPosition { get; init; }
+
+    /// <summary>The first copied element of each row for <see cref="Operation.Element"/> and <see cref="Operation.Segment"/>.</summary>
+    internal int FirstElement { get; init; }
 
     /// <summary>The method that <see cref="Operation.CallExternal"/> calls.</summary>
     internal ExternalFunctionVersion? Function { get; init; }

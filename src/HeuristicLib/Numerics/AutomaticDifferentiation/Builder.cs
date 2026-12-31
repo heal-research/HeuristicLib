@@ -109,6 +109,16 @@ internal sealed class Builder(int capacity = 0)
             elementCount: target.ElementCount, isPerRow: isPerRow);
     }
 
+    /// <summary>Takes some neighboring elements of each row.</summary>
+    /// <param name="value">A value that depends on an input.</param>
+    /// <param name="firstElement">The first taken element of each row.</param>
+    /// <param name="elementCount">The number of taken elements.</param>
+    internal Value Take(Value value, int firstElement, int elementCount)
+    {
+        EnsureMutable();
+        return Append(Operation.Segment, GetInstructionIndex(value, nameof(value)), payloadIndex: firstElement, elementCount: elementCount);
+    }
+
     /// <summary>Calls a method of the user. The result has one value for each row, even if no input depends on the row.</summary>
     /// <param name="compute">Calculates the result, as in <see cref="ExternalCall.Compute"/>.</param>
     /// <param name="backward">Calculates the derivatives, as in <see cref="ExternalCall.Backward"/>.</param>

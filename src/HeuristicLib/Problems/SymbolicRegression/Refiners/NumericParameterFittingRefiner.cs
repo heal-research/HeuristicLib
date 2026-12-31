@@ -1,5 +1,6 @@
 using HEAL.HeuristicLib.Execution;
 using HEAL.HeuristicLib.MachineLearning;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
@@ -24,8 +25,9 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// An expression the solver cannot fit is returned unchanged, as is one with no parameter to fit. That includes an
 /// expression in which a fitted parameter influences an operation without a derivative, such as
 /// <see cref="Symbols.Floor"/>. The solver does not know the bounds of the parameters, so the expression also stays
-/// unchanged if a fitted value violates them. The refiner throws if the expression does not give one number per row or if
-/// the data does not supply a variable.
+/// unchanged if a fitted value violates them. The same applies to an expression with an <see cref="int"/> result, which
+/// changes only in steps. The refiner throws if the expression does not give one number per row or if the data does not
+/// supply a variable.
 /// </para>
 /// <para>
 /// Linear scaling stays an evaluation concern. The fit runs against raw targets even where the problem applies scaling
@@ -104,7 +106,7 @@ public sealed record NumericParameterFittingRefiner
         // Fitting reads a variable only in an expression that also holds a number to fit.
         if (MaximumIterations > 0 && context.SearchSpace is ExpressionTreeSearchSpace searchSpace && CombinesVariableAndFittableNumber(searchSpace))
         {
-            var mismatches = searchSpace.VariableSchema.FindMismatches(FittingData.Inputs);
+            var mismatches = (searchSpace.Inputs ?? searchSpace.VariableSchema).FindMismatches(FittingData.Inputs);
             context.Require(
                 mismatches.IsEmpty,
                 FittingDataParameter,
@@ -135,10 +137,12 @@ public sealed record NumericParameterFittingRefiner
             return fittedExpression;
         }
 
-        // A solve that does not converge and an operation without a derivative concern this candidate alone, so it is left
-        // as it was. A missing variable or an unsuitable type follows from the search space and the data, so every affected
+        // A solve that does not converge, an operation without a derivative and an integer result concern this candidate
+        // alone, so it is left as it was. A missing variable or another unsuitable type follows from the search space and the data, so every affected
         // candidate fails the same way and reporting it keeps a misconfigured run from looking like an unlucky one.
         if (failure is NumericParameterFittingFailure.NumericalOptimization or NumericParameterFittingFailure.Compilation)
+            return candidate;
+        if (failure is NumericParameterFittingFailure.UnsuitableResult(var type) && type == new ExpressionType(DType.Int32))
             return candidate;
 
         throw NumericParameterFitter.CreateException(failure, FittingData is null ? nameof(problem) : nameof(FittingData));

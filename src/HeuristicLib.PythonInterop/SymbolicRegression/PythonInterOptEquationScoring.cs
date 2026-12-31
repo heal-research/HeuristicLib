@@ -65,11 +65,8 @@ public class PythonInterOptEquationScoring(
                 (new MultiplicativeNumericPerturbation(new NormalDoubleDistribution(0.0, 0.03)), 0.5)
             ]));
         var searchSpace = new ExpressionTreeSearchSpace(
-            40,
-            20,
-            operations,
-            data.Inputs.Columns.Select(column => column.Name).ToArray(),
-            [constant]);
+            40, 20,
+            [.. operations, Symbols.Variable(data.Inputs.Columns.Select(column => column.Name).ToArray()), constant]);
         var innerProblem = new SymbolicRegressionProblem(
             data,
             Metrics.PearsonR2.ToFinite(),

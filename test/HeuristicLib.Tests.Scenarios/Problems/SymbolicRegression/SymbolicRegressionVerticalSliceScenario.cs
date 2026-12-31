@@ -10,11 +10,8 @@ public sealed class SymbolicRegressionVerticalSliceScenario(ITestOutputHelper ou
     {
         var data = CreateData();
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 15,
-            maximumDepth: 5,
-            operations: [Symbols.Addition, Symbols.Subtraction, Symbols.Multiplication],
-            variables: ["x0", "x1"],
-            constants: [Symbols.Parameter(), Symbols.Constant(2.0)]);
+            maximumLength: 15, maximumDepth: 5,
+            symbols: [Symbols.Addition, Symbols.Subtraction, Symbols.Multiplication, Symbols.Variable(["x0", "x1"]), Symbols.Parameter(), Symbols.Constant(2.0)]);
         var problem = new SymbolicRegressionProblem(data, Metrics.RMSE, searchSpace);
         var mutator = new ChoosePerItemOperator<Mutation, ExpressionTree>(
             [new NodeReplacementMutator(), new SubtreeMutator(), new LocalPerturbationMutator()])

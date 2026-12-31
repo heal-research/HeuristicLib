@@ -18,6 +18,15 @@ public sealed class ExpressionAdapterVerificationTests
         new Series<int>("n", [2, -1, 3, 1])
     ]);
 
+    // The positions overlap and leave some elements unread, so each element gets the sum of its uses.
+    [Theory]
+    [InlineData("(param(a, 0.3) * v)[1]")]
+    [InlineData("sum((param(a, 0.3) * v)[0..2]) + square(param(a, 0.3) * v)[^1]")]
+    [InlineData("sum(exp(param(a, 0.3) * m)[1][1..] * v[..2])")]
+    [InlineData("sum((param(a, 0.3) * v + param(b, 0.4))[1..] * sin(param(a, 0.3) * v)[..^1])")]
+    [InlineData("sum((param(a, 0.3) + w)[..])")]
+    public void ElementsAndSegments_HaveTheirDerivatives(string formula) => VerifyDerivatives(formula);
+
     // With the offset, the operand of the function stays in its domain and away from the points without a derivative.
     [Theory]
     [InlineData("negate", 0.8)]

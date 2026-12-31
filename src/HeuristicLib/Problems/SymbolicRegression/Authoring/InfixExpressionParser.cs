@@ -33,6 +33,7 @@ public enum NumericLiteralInterpretation
 /// search space that is not built in, also if it equals the name of a built-in one.
 /// Powers follow Python's precedence: <c>-x^2</c> means <c>-(x^2)</c>, <c>x^y^z</c> means <c>x^(y^z)</c>, and an exponent
 /// may carry a sign, so <c>2^-x^2</c> means <c>2^(-(x^2))</c>.
+/// Elements and segments of arrays look as in C#: <c>x[3]</c>, <c>x[^1]</c>, <c>x[10..20]</c> and <c>x[10..]</c>.
 /// Parsing with a search space binds variables, constants, and operations to the
 /// matching symbols from that search space.
 /// </remarks>
@@ -111,9 +112,22 @@ public static class InfixExpressionParser
         var variable = name.Then<SyntaxNode>(static value => new IdentifierSyntax(value.Value, value.WasQuoted));
         var primary = function.Or(number).Or(group).Or(variable);
 
+        var position = Optional(Terms.Char('^')).And(Terms.Number<int>(NumberOptions.None))
+            .Then(static value => new Index(value.Item2, value.Item1.HasValue));
+        var segment = Optional(position).AndSkip(Terms.Text("..")).And(Optional(position))
+            .Then<Func<SyntaxNode, SyntaxNode>>(static value =>
+            {
+                var range = new Range(value.Item1.HasValue ? value.Item1.Value : Index.Start, value.Item2.HasValue ? value.Item2.Value : Index.End);
+                return array => new SegmentSyntax(array, range);
+            });
+        var element = position.Then<Func<SyntaxNode, SyntaxNode>>(static value => array => new ElementSyntax(array, value));
+        var selection = primary
+            .And(ZeroOrMany(Between(Terms.Char('['), segment.Or(element), Terms.Char(']'))))
+            .Then(static value => value.Item2.Aggregate(value.Item1, static (array, select) => select(array)));
+
         // The exponent is a signed power, which makes the operator right associative and lets a sign follow it.
         var unary = Deferred<SyntaxNode>();
-        var power = primary
+        var power = selection
             .And(Optional(Terms.Char('^').SkipAnd(unary)))
             .Then<SyntaxNode>(static value => value.Item2.HasValue ? new BinarySyntax(BinaryOperator.Power, value.Item1, value.Item2.Value) : value.Item1);
         unary.Parser = power.Unary(
@@ -200,6 +214,10 @@ public static class InfixExpressionParser
             UnarySyntax unary => Negate(Bind(unary.Operand, symbols, numericLiterals)),
             BinarySyntax binary => BindBinary(binary, symbols, numericLiterals),
             FunctionSyntax function => BindFunction(function, symbols, numericLiterals),
+            ElementSyntax element when Symbols.Element.IsValidValue(element.Position) => Bind(element.Array, symbols, numericLiterals)[element.Position],
+            ElementSyntax => throw new InvalidOperationException("The position ^0 lies behind the last element. The last one is ^1."),
+            SegmentSyntax segment when Symbols.Segment.IsValidValue(segment.Positions) => Bind(segment.Array, symbols, numericLiterals)[segment.Positions],
+            SegmentSyntax segment => throw new InvalidOperationException($"The segment [{segment.Positions}] has no element."),
             _ => throw new InvalidOperationException($"Unsupported infix syntax node '{syntax.GetType().Name}'.")
         };
     }
@@ -449,6 +467,9 @@ public static class InfixExpressionParser
     private sealed record UnarySyntax(SyntaxNode Operand) : SyntaxNode;
     private sealed record BinarySyntax(BinaryOperator Operator, SyntaxNode Left, SyntaxNode Right) : SyntaxNode;
     private sealed record FunctionSyntax(string Name, bool WasQuoted, ValueArray<SyntaxNode> Arguments) : SyntaxNode;
+
+    private sealed record ElementSyntax(SyntaxNode Array, Index Position) : SyntaxNode;
+    private sealed record SegmentSyntax(SyntaxNode Array, Range Positions) : SyntaxNode;
 
     private enum BinaryOperator
     {

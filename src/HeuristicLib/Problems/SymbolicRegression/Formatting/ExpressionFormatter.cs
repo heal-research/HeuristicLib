@@ -43,6 +43,31 @@ public abstract class ExpressionFormatter : IExpressionFormatter
     /// <summary>Formats an occurrence of a custom symbol as a call with the stored value and the children.</summary>
     protected virtual string FormatCustomSymbol(string name, IReadOnlyList<string> arguments) => FormatFunction(arguments, name);
 
+    /// <summary>Formats an element of an array. The default is the C# syntax, which the infix text uses as well.</summary>
+    /// <param name="array">The node of the array.</param>
+    /// <param name="formattedArray">The formatted array.</param>
+    /// <param name="index">The position.</param>
+    protected virtual string FormatSelection(ExpressionNode array, string formattedArray, Index index) => $"{formattedArray}[{index}]";
+
+    /// <summary>Formats a segment of an array. The default is the C# syntax, which the infix text uses as well.</summary>
+    /// <param name="array">The node of the array.</param>
+    /// <param name="formattedArray">The formatted array.</param>
+    /// <param name="range">The positions.</param>
+    protected virtual string FormatSelection(ExpressionNode array, string formattedArray, Range range)
+    {
+        var start = range.Start.Equals(Index.Start) ? "" : range.Start.ToString();
+        var end = range.End.Equals(Index.End) ? "" : range.End.ToString();
+        return $"{formattedArray}[{start}..{end}]";
+    }
+
+    /// <summary>Writes a position with a negative number if it counts from the end, as in Python.</summary>
+    private protected static string FormatSignedPosition(Index index) =>
+        string.Create(CultureInfo.InvariantCulture, $"{(index.IsFromEnd ? "-" : "")}{index.Value}");
+
+    /// <summary>Writes a segment as <c>10:20</c>, as in Python.</summary>
+    private protected static string FormatSignedPosition(Range range) =>
+        $"{FormatSignedPosition(range.Start)}:{(range.End.Equals(Index.End) ? "" : FormatSignedPosition(range.End))}";
+
     protected static string FormatFunction(IReadOnlyList<string> children, string functionName) =>
         $"{functionName}({string.Join(", ", children)})";
 
@@ -91,6 +116,10 @@ public abstract class ExpressionFormatter : IExpressionFormatter
         }
 
         var children = Enumerable.Range(0, node.Arity).Select(index => Format(node.GetChild(index), expression, variableFormats));
+        if (node is ExpressionNode<Index> { Symbol: ElementSymbol } element)
+            return FormatSelection(node.GetChild(0), children.Single(), element.Value);
+        if (node is ExpressionNode<Range> { Symbol: SegmentSymbol } segment)
+            return FormatSelection(node.GetChild(0), children.Single(), segment.Value);
         if (node.Symbol is not FunctionSymbol function)
             return FormatCustomSymbol(node.Name, [node.ValueText, .. children]);
 

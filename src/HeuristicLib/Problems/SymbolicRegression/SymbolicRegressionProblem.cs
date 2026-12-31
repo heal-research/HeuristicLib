@@ -15,11 +15,18 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// Computers by Means of Natural Selection, MIT Press. Linear scaling fits the predictions to the target by least squares
 /// before scoring them, as introduced by Keijzer (2003), Improving Symbolic Regression with Interval Arithmetic and
 /// Linear Scaling, Genetic Programming: 6th European Conference, EuroGP 2003, Springer.
+/// <para>
+/// The search space of the problem only has formulas that give one number per row, as <see cref="ExpressionTreeSearchSpace.ForResult"/>
+/// describes. The training data must have all its <see cref="ExpressionTreeSearchSpace.Inputs"/> with the same types.
+/// </para>
 /// </remarks>
 public sealed class SymbolicRegressionProblem
     : SingleSolutionProblem<SymbolicRegressionProblem, ExpressionTree, ExpressionTreeSearchSpace>
 {
     private readonly Dictionary<string, ReadOnlyMemory<double>> inputColumns;
+
+    // Is null if every variable is one double per row, because compiling is faster without a schema.
+    private readonly DataSchema? inputTypes;
     private readonly double targetMean;
 
     public SymbolicRegressionProblem(RegressionData trainingData, ExpressionTreeSearchSpace searchSpace, bool useLinearScaling = false)
@@ -48,9 +55,11 @@ public sealed class SymbolicRegressionProblem
     }
 
     private SymbolicRegressionProblem(RegressionData trainingData, ImmutableArray<IRegressionMetric> predictionMetrics, ImmutableArray<IExpressionMetric> expressionMetrics, ExpressionTreeSearchSpace searchSpace, bool useLinearScaling, IComparer<ObjectiveVector>? totalOrderComparer)
-        : base(CreateObjective(predictionMetrics, expressionMetrics, totalOrderComparer), searchSpace)
+        : base(CreateObjective(predictionMetrics, expressionMetrics, totalOrderComparer), searchSpace.ForResult(new ExpressionType(DType.Float64)))
     {
-        inputColumns = ValidateAndCacheVariables(trainingData.Inputs, searchSpace);
+        // All inputs must be there, also those that nothing reads. So nobody has to find out who could read them.
+        inputColumns = ValidateAndCacheVariables(trainingData.Inputs, searchSpace.Inputs ?? searchSpace.VariableSchema);
+        inputTypes = NeedsTypes(searchSpace) ? searchSpace.Inputs : null;
         TrainingData = trainingData;
         PredictionMetrics = predictionMetrics;
         ExpressionMetrics = expressionMetrics;
@@ -126,7 +135,7 @@ public sealed class SymbolicRegressionProblem
 
     private void EvaluateExpression(ExpressionTree expression, int rowCount, Span<double> destination)
     {
-        var compiled = ExpressionCompiler.CompileForRegression(expression);
+        var compiled = ExpressionCompiler.CompileForRegression(expression, inputTypes);
         if (compiled.TypedProgram is not null)
         {
             // An expression with a result that does not fit into its type is a bad one, but the search goes on.
@@ -157,16 +166,35 @@ public sealed class SymbolicRegressionProblem
         }
     }
 
-    private static Dictionary<string, ReadOnlyMemory<double>> ValidateAndCacheVariables(
-        DataFrame trainingData, ExpressionTreeSearchSpace searchSpace)
+    /// <summary>Whether a variable has another type than one <see cref="double"/> per row, or a symbol of the user could read such a column.</summary>
+    private static bool NeedsTypes(ExpressionTreeSearchSpace searchSpace)
     {
-        var variables = searchSpace.VariableSchema;
+        return searchSpace.VariableSchema.Columns.Any(column => !IsNumber(column)) || searchSpace.Symbols.Any(CanReadColumns);
+
+        static bool CanReadColumns(Symbol symbol)
+        {
+            return symbol switch
+            {
+                DefinedFunctionSymbol function => function.Body.TraversePreOrder().Any(node => CanReadColumns(node.Symbol)),
+                FunctionSymbol function => ExpressionCompiler.CanEmitAnything(function),
+                _ => TypeTable.HasOccurrenceData(symbol) && symbol is not ArgumentSymbol
+            };
+        }
+    }
+
+    private static bool IsNumber(ColumnSchema column) => column.DType == DType.Float64 && column.Shape.Rank == 0;
+
+    /// <summary>Reads the columns with one <see cref="double"/> per row.</summary>
+    private static Dictionary<string, ReadOnlyMemory<double>> ValidateAndCacheVariables(DataFrame trainingData, DataSchema variables)
+    {
         variables.ThrowIfMismatched(trainingData);
 
-        return variables.Columns.ToDictionary(
-            column => column.Name,
-            column => trainingData.Get<double>(column.Name).GetValues(),
-            StringComparer.Ordinal);
+        return variables.Columns
+            .Where(IsNumber)
+            .ToDictionary(
+                column => column.Name,
+                column => trainingData.Get<double>(column.Name).GetValues(),
+                StringComparer.Ordinal);
     }
 
     private static ObjectiveDirections CreateObjective(ImmutableArray<IRegressionMetric> predictionMetrics, ImmutableArray<IExpressionMetric> expressionMetrics, IComparer<ObjectiveVector>? totalOrderComparer)

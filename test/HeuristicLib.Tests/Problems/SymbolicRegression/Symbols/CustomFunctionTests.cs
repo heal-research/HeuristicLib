@@ -111,7 +111,7 @@ public sealed class CustomFunctionTests
                 new DataFrame([Series<double>.FromOwnedArray("x", x)]),
                 Series<double>.FromOwnedArray("y", [.. x.Select(value => 3.0 * Math.Tanh(value) + value)]));
             var problem = new SymbolicRegressionProblem(data, Metrics.MSE, ExpressionMetrics.Complexity,
-                new ExpressionTreeSearchSpace(15, 6, [Symbols.Addition, Symbols.Multiplication, function], (IReadOnlyList<string>)["x"]));
+                new ExpressionTreeSearchSpace(15, 6, [Symbols.Addition, Symbols.Multiplication, function, Symbols.Variable(["x"]), Symbols.Parameter()]));
             var algorithm = new GeneticAlgorithm<ExpressionTree>
             {
                 PopulationSize = 40,

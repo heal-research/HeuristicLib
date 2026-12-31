@@ -107,11 +107,8 @@ public class ExpressionParameterSpecs
         var shifted = Symbols.Define("shifted", x => x + Parameter("shift", 0.0));
 
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 15,
-            maximumDepth: 5,
-            operations: [.. Symbols.MinimalOperations, shifted],
-            variables: ["x"],
-            constants: [Symbols.Parameter("rate", new UniformDoubleDistribution(0.0, 1.0), minimum: 0.0), Symbols.Constant(Math.PI, "pi")]);
+            maximumLength: 15, maximumDepth: 5,
+            symbols: [.. Symbols.MinimalOperations, shifted, Symbols.Variable(["x"]), Symbols.Parameter("rate", new UniformDoubleDistribution(0.0, 1.0), minimum: 0.0), Symbols.Constant(Math.PI, "pi")]);
 
         var expression = new BalancedTreeCreator().CreateCandidate(RandomNumberGenerator.Create(42), searchSpace);
 
@@ -122,11 +119,8 @@ public class ExpressionParameterSpecs
     public void WritingACreatorAndAMutatorOfOnesOwn()
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 3,
-            maximumDepth: 2,
-            operations: Symbols.MinimalOperations,
-            variables: ["x"],
-            constants: [Symbols.Parameter("k", 1.0)]);
+            maximumLength: 3, maximumDepth: 2,
+            symbols: [.. Symbols.MinimalOperations, Symbols.Variable(["x"]), Symbols.Parameter("k", 1.0)]);
         var random = RandomNumberGenerator.Create(42);
 
         var expression = new PairCreator().CreateCandidate(random, searchSpace);

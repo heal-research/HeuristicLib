@@ -1,18 +1,19 @@
 namespace HEAL.HeuristicLib.Tests.SymbolicRegression.Creators;
 
-public sealed class ExpressionTreeBuilderTests
+public sealed class ExpressionSlotsTests
 {
     [Fact]
     public void Build_MaterializesACompletedConstruction()
     {
         var random = RandomNumberGenerator.Create(123);
         var variable = Symbols.Variable(["x0"]);
-        var builder = new ExpressionTreeBuilder();
-        var children = builder.Expand(builder.Root, Symbols.Addition);
-        builder.CompleteWithTerminal(children[0], variable.CreateNode(random));
-        builder.CompleteWithTerminal(children[1], variable.CreateNode(random));
+        using var builder = new ExpressionSlots(initialCapacity: 2);
+        var firstChild = builder.ExpandRange(builder.Root, Symbols.Addition, out var childCount);
+        childCount.ShouldBe(2);
+        builder.CompleteWithTerminal(firstChild, variable.CreateNode(random));
+        builder.CompleteWithTerminal(firstChild + 1, variable.CreateNode(random));
 
-        var expression = builder.Build(random);
+        var expression = builder.Build(random, source: null);
 
         expression.ToInfixString().ShouldBe("(x0 + x0)");
         expression.Length.ShouldBe(3);
@@ -21,11 +22,11 @@ public sealed class ExpressionTreeBuilderTests
     [Fact]
     public void Build_RejectsAnUnfilledPosition()
     {
-        var builder = new ExpressionTreeBuilder();
-        builder.Expand(builder.Root, Symbols.Addition);
+        using var builder = new ExpressionSlots(initialCapacity: 2);
+        builder.ExpandRange(builder.Root, Symbols.Addition, out _);
 
         Should.Throw<InvalidOperationException>(() =>
-            builder.Build(RandomNumberGenerator.Create(123)));
+            builder.Build(RandomNumberGenerator.Create(123), source: null));
     }
 
     [Fact]
@@ -33,23 +34,23 @@ public sealed class ExpressionTreeBuilderTests
     {
         var random = RandomNumberGenerator.Create(123);
         var variable = Symbols.Variable(["x0"]);
-        var builder = new ExpressionTreeBuilder();
+        using var builder = new ExpressionSlots(initialCapacity: 2);
         builder.CompleteWithTerminal(builder.Root, variable.CreateNode(random));
 
         Should.Throw<InvalidOperationException>(() =>
             builder.CompleteWithTerminal(builder.Root, variable.CreateNode(random)));
         Should.Throw<InvalidOperationException>(() =>
-            builder.Expand(builder.Root, Symbols.Negation));
+            builder.ExpandRange(builder.Root, Symbols.Negation, out _));
     }
 
     [Fact]
     public void PositionsCannotBeUsedWithAnotherBuilder()
     {
-        var first = new ExpressionTreeBuilder();
-        var second = new ExpressionTreeBuilder();
+        using var first = new ExpressionSlots(initialCapacity: 2);
+        using var second = new ExpressionSlots(initialCapacity: 2);
 
         Should.Throw<ArgumentException>(() =>
-            second.Expand(first.Root, Symbols.Negation));
+            second.ExpandRange(first.Root, Symbols.Negation, out _));
     }
 
     [Fact]
@@ -58,7 +59,7 @@ public sealed class ExpressionTreeBuilderTests
         var random = RandomNumberGenerator.Create(99);
         var variable = Symbols.Variable(["x0"]);
         ExpressionTree expression;
-        using (var builder = new ExpressionTreeBuilder(initialCapacity: 2, usePool: true))
+        using (var builder = new ExpressionSlots(initialCapacity: 2))
         {
             var current = builder.Root;
             for (var i = 0; i < 40; i++)
@@ -66,11 +67,11 @@ public sealed class ExpressionTreeBuilderTests
                 var firstChild = builder.ExpandRange(current, Symbols.Addition, out var childCount);
                 childCount.ShouldBe(2);
                 builder.CompleteWithTerminal(firstChild, variable.CreateNode(random));
-                current = new ExpressionTreeBuilder.Position(builder, firstChild + 1);
+                current = new ExpressionSlots.Position(builder, firstChild + 1);
             }
 
             builder.CompleteWithTerminal(current, variable.CreateNode(random));
-            expression = builder.Build(random);
+            expression = builder.Build(random, source: null);
         }
 
         expression.Length.ShouldBe(81);

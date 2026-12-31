@@ -29,10 +29,8 @@ public sealed class SymbolicRegressionDocumentationSpecs
             DataFrame.FromMatrix(["x"], inputs),
             Series<double>.FromOwnedArray("y", target));
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 15,
-            maximumDepth: 4,
-            operations: [Symbols.Addition, Symbols.Subtraction, Symbols.Multiplication],
-            variables: ["x"]);
+            maximumLength: 15, maximumDepth: 4,
+            symbols: [Symbols.Addition, Symbols.Subtraction, Symbols.Multiplication, Symbols.Variable(["x"]), Symbols.Parameter()]);
         var problem = new SymbolicRegressionProblem(data, Metrics.RMSE, searchSpace);
         var algorithm = GeneticAlgorithm.Create(
             new RampedHalfAndHalfTreeCreator(),
@@ -74,7 +72,7 @@ public sealed class SymbolicRegressionDocumentationSpecs
     [Fact]
     public void ParametersAreFittedThroughAVector()
     {
-        var searchSpace = new ExpressionTreeSearchSpace(maximumLength: 10, maximumDepth: 5, Symbols.MinimalOperations, variables: []);
+        var searchSpace = new ExpressionTreeSearchSpace(maximumLength: 10, maximumDepth: 5, symbols: [.. Symbols.MinimalOperations, Symbols.Parameter()]);
         var cancellationToken = TestContext.Current.CancellationToken;
 
         #region fit-vector

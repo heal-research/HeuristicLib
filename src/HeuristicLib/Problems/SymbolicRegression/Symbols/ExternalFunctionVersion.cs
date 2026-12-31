@@ -39,12 +39,19 @@ internal sealed record ExternalFunctionVersion
     internal RowCalculation? Backward { get; }
 
     /// <summary>
-    /// Returns whether the inputs have the types of the version after turning <see cref="DType.Int32"/> into
-    /// <see cref="DType.Float64"/>.
+    /// Returns whether the operands have the element types of the version, if necessary after turning
+    /// <see cref="DType.Int32"/> into <see cref="DType.Float64"/>.
     /// </summary>
-    internal bool CanConvert(ValueArray<DType> types)
+    internal bool Accepts(ReadOnlySpan<ExpressionType> operands, bool convertsIntegers)
     {
-        return types.Zip(Inputs).All(pair => pair.First == pair.Second || pair is (DType.Int32, DType.Float64));
+        for (var i = 0; i < operands.Length; i++)
+        {
+            var (operand, input) = (operands[i].DType, Inputs[i]);
+            if (operand != input && !(convertsIntegers && operand == DType.Int32 && input == DType.Float64))
+                return false;
+        }
+
+        return true;
     }
 
     // The adapters follow from the methods and are created anew for every version.

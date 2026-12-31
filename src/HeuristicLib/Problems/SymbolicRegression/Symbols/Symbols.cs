@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.MachineLearning;
 using HEAL.HeuristicLib.Numerics;
 using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
@@ -44,6 +45,21 @@ public static class Symbols
 
     /// <summary>Gets the mean of all elements of the array in one row, which is a <see cref="double"/>.</summary>
     public static FunctionSymbol Mean { get; } = new BuiltInFunctionSymbol(Operation.Mean);
+
+    /// <summary>Gets one element along the first dimension of the array in one row. Every occurrence stores its position.</summary>
+    /// <remarks>A formula with a position outside the array does not compile. A search draws only positions inside.</remarks>
+    public static Symbol<Index> Element { get; } = new ElementSymbol();
+
+    /// <summary>
+    /// Gets some neighboring elements along the first dimension of the array in one row. Every occurrence stores the
+    /// positions, of which the end does not belong to the segment.
+    /// </summary>
+    /// <remarks>
+    /// A formula with a segment that is empty or reaches beyond the array does not compile. A search draws all other segments
+    /// with the same probability if the place in the formula accepts each of them or only one length. Otherwise it can prefer
+    /// some lengths.
+    /// </remarks>
+    public static Symbol<Range> Segment { get; } = new SegmentSymbol();
 
     /// <summary>Gets the reciprocal 1 / x.</summary>
     public static FunctionSymbol Reciprocal { get; } = Define("reciprocal", x => ExpressionDraft.Constant(1.0) / x);
@@ -265,6 +281,38 @@ public static class Symbols
 
     /// <summary>Gets the functions that combine Boolean values.</summary>
     public static IReadOnlyList<FunctionSymbol> LogicalOperations { get; } = [And, Or, Xor, Not];
+
+    /// <summary>
+    /// Returns the symbols for a table: <see cref="DefaultOperations"/>, a group of all columns and an adjustable number,
+    /// together with some functions that the other columns need.
+    /// </summary>
+    /// <param name="inputs">The columns.</param>
+    /// <returns>
+    /// Arrays of numbers add <see cref="Mean"/>, <see cref="Std"/>, <see cref="Min"/> and <see cref="Max"/>. Boolean columns
+    /// add <see cref="If"/>, <see cref="And"/>, <see cref="Or"/> and <see cref="Not"/>, and Boolean arrays also
+    /// <see cref="Any"/> and <see cref="All"/>. <see cref="Element"/>, <see cref="Segment"/> and the comparisons are left out,
+    /// because they make the search much larger.
+    /// </returns>
+    /// <exception cref="ArgumentException">A column contains neither numbers nor Boolean values.</exception>
+    public static IReadOnlyList<Symbol> Defaults(DataSchema inputs)
+    {
+        var problems = inputs.Columns.Select(column => TypeRules.FindColumnProblem(inputs, column.Name)).OfType<string>().ToArray();
+        if (problems.Length > 0)
+            throw new ArgumentException($"{string.Join(" ", problems)} Leave such columns out.", nameof(inputs));
+
+        var isBoolean = inputs.Columns.ToLookup(column => column.DType == DType.Boolean);
+        var symbols = new List<Symbol>(DefaultOperations);
+        if (isBoolean[false].Any(column => column.Shape.Rank > 0))
+            symbols.AddRange([Mean, Std, Min, Max]);
+        if (isBoolean[true].Any())
+            symbols.AddRange([If, And, Or, Not]);
+        if (isBoolean[true].Any(column => column.Shape.Rank > 0))
+            symbols.AddRange([Any, All]);
+        if (!inputs.Columns.IsEmpty)
+            symbols.Add(Variable([.. inputs.Columns.Select(column => column.Name)]));
+        symbols.Add(Parameter());
+        return symbols;
+    }
 
     // Every function that text can name without a search space.
     private static readonly Dictionary<string, FunctionSymbol> BuiltInFunctionByName = ((FunctionSymbol[])

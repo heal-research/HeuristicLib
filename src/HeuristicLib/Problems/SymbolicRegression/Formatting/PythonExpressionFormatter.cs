@@ -97,6 +97,10 @@ public sealed class PythonExpressionFormatter : ExpressionFormatter
 
     protected override string FormatCustomSymbol(string name, IReadOnlyList<string> arguments) => FormatFunction(arguments, SanitizeIdentifier(name, ReservedWords));
 
+    protected override string FormatSelection(ExpressionNode array, string formattedArray, Index index) => $"{formattedArray}[{FormatSignedPosition(index)}]";
+
+    protected override string FormatSelection(ExpressionNode array, string formattedArray, Range range) => $"{formattedArray}[{FormatSignedPosition(range)}]";
+
     protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children)
     {
         // The power operator binds tighter than a minus sign, so a negative base needs its own parentheses.

@@ -22,11 +22,13 @@ internal static class ExpressionCompiler
         return compilation.Run();
     }
 
-    /// <summary>Compiles an expression as <see cref="Compile(ExpressionTree, bool)"/> does, but turns an integer result into a <see cref="double"/>.</summary>
+    /// <summary>Compiles an expression, but turns an integer result into a <see cref="double"/>.</summary>
+    /// <param name="expression">The expression.</param>
+    /// <param name="schema">The types of the variables, or <see langword="null"/> if each is one <see cref="double"/> per row.</param>
     /// <exception cref="InvalidOperationException">The result is Boolean.</exception>
-    public static CompiledExpression CompileForRegression(ExpressionTree expression)
+    public static CompiledExpression CompileForRegression(ExpressionTree expression, DataSchema? schema = null)
     {
-        using var compilation = new Compilation(expression, optimize: true, schemaTypes: null);
+        using var compilation = new Compilation(expression, optimize: true, schema is null ? null : new SchemaTypes(schema, nameof(schema)));
         return compilation.Run(needsFloat64: true);
     }
 
@@ -55,17 +57,49 @@ internal static class ExpressionCompiler
         internal List<int> Variables { get; } = [];
 
         internal string ParameterName { get; } = parameterName;
+    }
 
-        /// <summary>Returns why expressions cannot read a column, or <see langword="null"/> if they can.</summary>
-        internal string? FindProblem(string columnName)
-        {
-            if (!Schema.TryGet(columnName, out var column))
-                return $"Column '{columnName}' is missing.";
-            if (column.DType is not (DType.Float64 or DType.Int32 or DType.Boolean))
-                return $"Column '{columnName}' has elements of type {column.DType}, but a formula reads only Float64, Int32 and Boolean.";
+    // Applies only to expressions with functions that can use an input several times.
+    internal const int MaximumInstructionCount = 1 << 20;
 
-            return null;
-        }
+    /// <summary>Whether an expression needs more instructions than the compiler allows. Without a function that can repeat an input, it never does.</summary>
+    internal static bool IsTooLong(ExpressionNode root, long instructionCount)
+    {
+        return instructionCount > MaximumInstructionCount && root.TraversePreOrder().Any(node => CanRepeatInputs(node.Symbol));
+    }
+
+    private static bool CanRepeatInputs(Symbol symbol)
+    {
+        return symbol.Arity > 0 && (symbol is not FunctionSymbol function || CanEmitAnything(function));
+    }
+
+    /// <summary>Whether nobody knows what a function emits. The others need few instructions, use every input once and read no column.</summary>
+    internal static bool CanEmitAnything(FunctionSymbol function) => function is not ExternalFunctionSymbol && !Symbols.IsBuiltIn(function);
+
+    // TypeInference receives the same calls and reports the same mistakes.
+    internal static ArgumentOutOfRangeException CreateChildIndexException(Symbol symbol, int childIndex)
+    {
+        return new ArgumentOutOfRangeException(nameof(childIndex), childIndex, $"Symbol '{symbol.Name}' has {symbol.Arity} children.");
+    }
+
+    internal static NotSupportedException CreateUnsupportedOperationException(Operation operation)
+    {
+        return new NotSupportedException($"{operation} is no operation that a symbol emits by itself. The emitter has a method of its own for it.");
+    }
+
+    internal static InvalidOperationException CreateMissingOperandException(Symbol symbol, Operation operation, int arity, int availableValues)
+    {
+        return new InvalidOperationException($"Symbol '{symbol.Name}' emitted {operation}, which requires {arity} operands, but only {availableValues} are available.");
+    }
+
+    internal static InvalidOperationException CreateMissingArrayException(Symbol symbol)
+    {
+        return new InvalidOperationException($"Symbol '{symbol.Name}' has emitted no array from which to take elements.");
+    }
+
+    internal static InvalidOperationException CreateValueCountException(Symbol symbol, int count)
+    {
+        return new InvalidOperationException($"Symbol '{symbol.Name}' must emit exactly one value but emitted {count}.");
     }
 
     /// <summary>The numbers that a program for fitting adjusts, and what prevents one.</summary>
@@ -106,9 +140,6 @@ internal static class ExpressionCompiler
     private sealed class Compilation : IExpressionEmitter, IDisposable
     {
         private const int LinearVariableThreshold = 16;
-
-        // Applies only to expressions with functions that can use an input several times.
-        private const int MaximumInstructionCount = 1 << 20;
 
         // The compiler refers to a type by a number, because the nodes of its stack are pooled and must not hold references.
         private const int Float64 = 0;
@@ -210,7 +241,7 @@ internal static class ExpressionCompiler
             ThrowIfNotEmitting();
 
             if (childIndex < 0 || childIndex >= current!.Arity)
-                throw new ArgumentOutOfRangeException(nameof(childIndex), childIndex, $"Symbol '{current!.Symbol.Name}' has {current.Arity} children.");
+                throw CreateChildIndexException(current!.Symbol, childIndex);
 
             var position = fittedParameters is null ? 0 : GetChildPosition(current, currentPosition, childIndex);
             CompileExpressionNode(current.GetChild(childIndex), position);
@@ -322,12 +353,12 @@ internal static class ExpressionCompiler
 
             ref readonly var info = ref OperationCatalog.GetInfo(operation);
             var arity = info.Arity;
-            if (arity <= 0)
-                throw new NotSupportedException($"Operation {operation} has unsupported arity {arity}.");
+            if (arity <= 0 || info.PayloadKind != PayloadKind.None)
+                throw CreateUnsupportedOperationException(operation);
 
             var availableValues = stackCount - currentStackStart;
             if (availableValues < arity)
-                throw new InvalidOperationException($"Symbol '{current!.Symbol.Name}' emitted {operation}, which requires {arity} operands, but only {availableValues} are available.");
+                throw CreateMissingOperandException(current!.Symbol, operation, arity, availableValues);
 
             if (fittedParameters?.HasFailed == true)
             {
@@ -359,6 +390,38 @@ internal static class ExpressionCompiler
             AddOperation(operation, arity, isFitted, resultType);
         }
 
+        public void EmitElement(Index index)
+        {
+            if (!TryGetArray(out var array))
+                return;
+            if (!TypeRules.TryGetElement(array, index, out var result, out var position))
+                throw CreateTypeException(TypeRules.DescribePositionProblem(array, $"no element at position {index}"));
+
+            AddOperation(Operation.Element, arity: 1, IsAnyFitted(arity: 1), AddType(result), position);
+        }
+
+        public void EmitSegment(Range range)
+        {
+            if (!TryGetArray(out var array))
+                return;
+            if (!TypeRules.TryGetSegment(array, range, out var result, out var position))
+                throw CreateTypeException(TypeRules.DescribePositionProblem(array, $"no elements in the segment {range}"));
+
+            AddOperation(Operation.Segment, arity: 1, IsAnyFitted(arity: 1), AddType(result), position);
+        }
+
+        /// <summary>Finds the type of the last value, unless there will be no program because fitting has failed.</summary>
+        private bool TryGetArray(out ExpressionType array)
+        {
+            ThrowIfNotEmitting();
+
+            if (stackCount == currentStackStart)
+                throw CreateMissingArrayException(current!.Symbol);
+
+            array = GetType(Peek());
+            return fittedParameters?.HasFailed != true;
+        }
+
         public void EmitCall(ValueArray<ExternalFunctionVersion> versions)
         {
             ThrowIfNotEmitting();
@@ -371,14 +434,16 @@ internal static class ExpressionCompiler
             }
 
             var operands = GetOperandTypes(arity);
-            var version = SelectVersion(versions, operands);
+            if (!TypeRules.TryResolveCall(versions, operands, out var version, out var result))
+                throw CreateTypeException(TypeRules.DescribeCallProblem(versions, operands));
+
             for (var i = 0; i < arity; i++)
             {
                 if (version.Inputs[i] == DType.Float64)
                     ConvertToFloat64(stackCount - arity + i);
             }
 
-            var resultType = AddType(version.Output, GetResultShape(version, operands));
+            var resultType = AddType(result);
             var isFitted = fittedParameters is not null && IsAnyFitted(arity);
             if (isFitted && version.Backward is null)
             {
@@ -402,37 +467,6 @@ internal static class ExpressionCompiler
 
             AddInstruction(new Instruction(operation, arity, length, payloadIndex), resultType);
             Push(new CompileNode(isFitted ? CompileNodeKind.Fitted : CompileNodeKind.Unfitted, instructionCount - 1, length, resultType));
-        }
-
-        private ExternalFunctionVersion SelectVersion(ValueArray<ExternalFunctionVersion> versions, ExpressionType[] operands)
-        {
-            ValueArray<DType> types = [.. operands.Select(operand => operand.DType)];
-            var candidates = versions.Where(version => version.Inputs == types).ToArray();
-            if (candidates.Length == 0)
-                candidates = [.. versions.Where(version => version.CanConvert(types))];
-            if (candidates.Length == 1)
-                return candidates[0];
-
-            throw CreateTypeException(
-                candidates.Length == 0
-                    ? $"has no version for {Describe(operands)}. It has {Join(versions)}. Only an Int32 becomes a Float64 by itself."
-                    : $"has several versions that {Describe(operands)} fits after a conversion: {Join(candidates)}. "
-                        + "Convert the inputs with ToFloat64.");
-
-            static string Join(IEnumerable<ExternalFunctionVersion> versions)
-            {
-                return string.Join(" and ", versions.Select(version => version.Inputs));
-            }
-        }
-
-        private ArrayShape GetResultShape(ExternalFunctionVersion version, ExpressionType[] operands)
-        {
-            if (version.Shape is null)
-                return Broadcast(operands);
-            if (version.Shape.TryGetOutput([.. operands.Select(operand => operand.Shape)], out var shape))
-                return shape;
-
-            throw CreateTypeException($"cannot calculate with {Describe(operands)}, because its shape rule is {version.Shape}.");
         }
 
         private bool IsAnyFitted(int arity)
@@ -489,29 +523,14 @@ internal static class ExpressionCompiler
         private int ResolveTypes(in NumericOperationInfo info)
         {
             var operands = GetOperandTypes(info.Arity);
-            switch (info.Kind)
-            {
-                case OperationKind.Conversion:
-                    return AddType(GetTargetType(info.Operation), operands[0].Shape);
-                case OperationKind.Reduction:
-                    return ResolveReduction(info.Operation, operands);
-                case OperationKind.Selection:
-                    return ResolveSelection(info.Operation, operands);
-                case OperationKind.Logic:
-                    if (operands.Any(operand => operand.DType != DType.Boolean))
-                        throw CreateTypeException($"needs Boolean values, not {Describe(operands)}. Compare a number, or convert it with ToBoolean.");
-                    return AddType(DType.Boolean, Broadcast(operands));
-                case OperationKind.Comparison when info.Operation is Operation.Equal or Operation.NotEqual && operands.All(operand => operand.DType == DType.Boolean):
-                    return AddType(DType.Boolean, Broadcast(operands));
-            }
+            var problem = TypeRules.Resolve(info, operands, out var result, out var firstConverted);
+            if (problem != TypeProblem.None)
+                throw CreateTypeException(TypeRules.Describe(problem, operands));
 
-            ThrowIfAnyBoolean(operands);
-            var shape = Broadcast(operands);
-            if (info.Kind == OperationKind.Calculation && TypedKernels.HasInt32Form(info.Operation) && AreIntegers(operands))
-                return AddType(DType.Int32, shape);
+            for (var operand = firstConverted; operand < operands.Length; operand++)
+                ConvertToFloat64(stackCount - operands.Length + operand);
 
-            ConvertToFloat64(stackCount - info.Arity, info.Arity);
-            return AddType(info.Kind == OperationKind.Calculation ? DType.Float64 : DType.Boolean, shape);
+            return AddType(result);
         }
 
         private ExpressionType[] GetOperandTypes(int arity)
@@ -523,109 +542,6 @@ internal static class ExpressionCompiler
             return operands;
         }
 
-        private int ResolveReduction(Operation operation, ExpressionType[] operands)
-        {
-            var isLogic = operation is Operation.Any or Operation.All;
-            if (isLogic && operands[0].DType != DType.Boolean)
-                throw CreateTypeException($"needs Boolean values, not {Describe(operands)}. Compare a number, or convert it with ToBoolean.");
-            if (!isLogic)
-                ThrowIfAnyBoolean(operands);
-
-            if (operation == Operation.Dot && (operands[0].Shape.Rank != 1 || operands[0].Shape != operands[1].Shape))
-                throw CreateTypeException($"needs two vectors of the same length in each row, not {Describe(operands)}.");
-            if (operands.Any(operand => operand.Shape.Rank == 0 || operand.Shape.ElementCount == 0))
-                throw CreateTypeException($"needs an array with at least one element in each row, not {operands[0]}.");
-
-            if (isLogic)
-                return Boolean;
-            if (TypedKernels.HasInt32Form(operation) && AreIntegers(operands))
-                return Int32;
-
-            ConvertToFloat64(stackCount - operands.Length, operands.Length);
-            return operation is Operation.ArgMin or Operation.ArgMax ? Int32 : Float64;
-        }
-
-        private int ResolveSelection(Operation operation, ExpressionType[] operands)
-        {
-            var (condition, whenTrue, whenFalse) = (operands[0].DType, operands[1].DType, operands[2].DType);
-            if (condition != DType.Boolean)
-                throw CreateTypeException($"needs a Boolean condition, not {operands[0]}. Compare a number, or convert it with ToBoolean.");
-            if (whenTrue != whenFalse && (whenTrue == DType.Boolean || whenFalse == DType.Boolean))
-                throw CreateTypeException($"cannot select from {operands[1]} and {operands[2]}. Convert the Boolean value with ToFloat64 or ToInt32 first.");
-
-            // The whole row takes one branch, so the condition has no part in the shape.
-            var selectsRows = operation == Operation.If;
-            if (selectsRows && operands[0].Shape.Rank != 0)
-            {
-                throw CreateTypeException(
-                    $"needs one Boolean value for each row, not {operands[0]}. Reduce it with Any or All, or select elements with Where.");
-            }
-
-            var shape = Broadcast(selectsRows ? operands[1..] : operands);
-            if (whenTrue == whenFalse)
-                return AddType(whenTrue, shape);
-
-            ConvertToFloat64(stackCount - 2, operandCount: 2);
-            return AddType(DType.Float64, shape);
-        }
-
-        private static DType GetTargetType(Operation conversion)
-        {
-            return conversion switch
-            {
-                Operation.ToInt32 => DType.Int32,
-                Operation.ToBoolean => DType.Boolean,
-                _ => DType.Float64
-            };
-        }
-
-        private static bool AreIntegers(ExpressionType[] operands) => operands.All(operand => operand.DType == DType.Int32);
-
-        private static string Describe(ExpressionType[] operands) => string.Join(" and ", operands);
-
-        private void ThrowIfAnyBoolean(ExpressionType[] operands)
-        {
-            if (operands.Any(operand => operand.DType == DType.Boolean))
-                throw CreateTypeException($"cannot calculate with {Describe(operands)}. Convert a Boolean value with ToFloat64 or ToInt32 first.");
-        }
-
-        private ArrayShape Broadcast(ExpressionType[] operands)
-        {
-            var shape = operands[0].Shape;
-            foreach (var operand in operands.Skip(1))
-            {
-                if (!TryBroadcast(shape, operand.Shape, out shape))
-                {
-                    throw CreateTypeException(
-                        $"cannot combine {Describe(operands)}. Aligned at the last one, two dimensions must be equal or one of them 1, "
-                        + $"and the result cannot have more than {int.MaxValue} elements.");
-                }
-            }
-
-            return shape;
-        }
-
-        /// <summary>Combines two shapes as NumPy does: the last dimensions are aligned, and a dimension of length 1 expands.</summary>
-        private static bool TryBroadcast(ArrayShape left, ArrayShape right, out ArrayShape shape)
-        {
-            shape = left;
-            if (left == right)
-                return true;
-
-            var dimensions = new int[Math.Max(left.Rank, right.Rank)];
-            for (var fromEnd = 1; fromEnd <= dimensions.Length; fromEnd++)
-            {
-                var leftDimension = fromEnd <= left.Rank ? left[left.Rank - fromEnd] : 1;
-                var rightDimension = fromEnd <= right.Rank ? right[right.Rank - fromEnd] : 1;
-                if (leftDimension != rightDimension && leftDimension != 1 && rightDimension != 1)
-                    return false;
-
-                dimensions[^fromEnd] = leftDimension == 1 ? rightDimension : leftDimension;
-            }
-
-            return ArrayShape.TryCreate(dimensions, out shape);
-        }
-
         private void ConvertResultToFloat64()
         {
             var type = GetType(Peek());
@@ -635,12 +551,6 @@ internal static class ExpressionCompiler
                 throw new InvalidOperationException($"The expression gives a {type} for each row, but a regression needs one number.");
 
             ConvertToFloat64(stackCount - 1);
-        }
-
-        private void ConvertToFloat64(int firstPosition, int operandCount)
-        {
-            for (var position = firstPosition; position < firstPosition + operandCount; position++)
-                ConvertToFloat64(position);
         }
 
         /// <summary>Converts an integer value on the stack, also one that is not the last.</summary>
@@ -659,7 +569,7 @@ internal static class ExpressionCompiler
                 return;
             }
 
-            var convertedType = AddType(DType.Float64, type.Shape);
+            var convertedType = AddType(type with { DType = DType.Float64 });
             var index = node.RootIndex + 1;
             var movedCount = instructionCount - index;
             AddInstruction(default, Float64);
@@ -683,7 +593,7 @@ internal static class ExpressionCompiler
 
         private int ReadColumnType(string name, SchemaTypes types)
         {
-            if (types.FindProblem(name) is string problem)
+            if (TypeRules.FindColumnProblem(types.Schema, name) is string problem)
             {
                 if (fittedParameters is null)
                     throw CreateColumnException(name, types);
@@ -693,24 +603,24 @@ internal static class ExpressionCompiler
             }
 
             var column = types.Schema[name];
-            return AddType(column.DType, column.Shape);
+            return AddType(new ExpressionType(column.DType, column.Shape));
         }
 
         // One exception names all unsuitable columns, so nobody has to correct the table one column at a time.
         private ArgumentException CreateColumnException(string firstName, SchemaTypes types)
         {
             var names = expression.TraversePreOrder().OfType<ExpressionNode<string>>().Where(node => node.Symbol is VariableSymbol).Select(node => node.Value);
-            var problems = names.Prepend(firstName).Distinct(StringComparer.Ordinal).Select(types.FindProblem).OfType<string>();
+            var problems = names.Prepend(firstName).Distinct(StringComparer.Ordinal).Select(name => TypeRules.FindColumnProblem(types.Schema, name)).OfType<string>();
             return new ArgumentException(string.Join(" ", problems), types.ParameterName);
         }
 
-        private int AddType(DType dType, ArrayShape shape)
+        private int AddType(ExpressionType type)
         {
-            if (shape.Rank == 0)
-                return GetScalarType(dType);
+            if (type.Shape.Rank == 0)
+                return GetScalarType(type.DType);
 
             arrayTypes ??= [];
-            arrayTypes.Add(new ExpressionType(dType, shape));
+            arrayTypes.Add(type);
             return FirstArrayType + arrayTypes.Count - 1;
         }
 
@@ -768,7 +678,7 @@ internal static class ExpressionCompiler
             }
 
             if (stackCount != stackStart + 1)
-                throw new InvalidOperationException($"Symbol '{node.Symbol.Name}' must emit exactly one value but emitted {stackCount - stackStart}.");
+                throw CreateValueCountException(node.Symbol, stackCount - stackStart);
         }
 
         private void CompileInCall(ExpressionNode node, int position, FunctionCall? nodeCall)
@@ -1101,18 +1011,12 @@ internal static class ExpressionCompiler
 
         private void ThrowIfTooManyInstructions(int count)
         {
-            if (count < MaximumInstructionCount || !expression.TraversePreOrder().Any(node => CanRepeatInputs(node.Symbol)))
+            if (!IsTooLong(expression.Root, count + 1L))
                 return;
 
             throw new InvalidOperationException(
                 $"The expression of length {expression.Length} needs more than {MaximumInstructionCount} instructions. "
                 + "A function that uses an input several times computes it several times, so nested calls multiply the instructions.");
-        }
-
-        // The built-in functions use every input once.
-        private static bool CanRepeatInputs(Symbol symbol)
-        {
-            return symbol.Arity > 0 && !(symbol is FunctionSymbol function && Symbols.IsBuiltIn(function));
         }
 
         private int AddConstant(double value)

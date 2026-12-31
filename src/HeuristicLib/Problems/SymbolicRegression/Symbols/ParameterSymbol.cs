@@ -73,6 +73,9 @@ public abstract record ParameterSymbol : Symbol
     /// <summary>Returns a valid number as the type of the parameter holds it. An <see cref="int"/> has no negative zero.</summary>
     internal double ToStoredNumber(double value) => IsInteger && value == 0.0 ? 0.0 : value;
 
+    /// <summary>Whether every occurrence starts at the same value.</summary>
+    internal abstract bool HasFixedStart { get; }
+
     /// <summary>Returns a start. Only a declaration with a fixed start works without a random number generator.</summary>
     internal abstract double CreateInitialNumber(IRandomNumberGenerator? random);
 
@@ -203,6 +206,8 @@ public sealed record ParameterSymbol<T> : ParameterSymbol
     public NumericPerturbation? Perturbation { get; }
 
     internal override bool IsInteger => typeof(T) == typeof(int);
+
+    internal override bool HasFixedStart => InitialDistribution is FixedStart<T>;
 
     internal override double? LowerBound => Minimum is T minimum ? double.CreateChecked(minimum) : null;
 

@@ -104,10 +104,10 @@ Candidate `ExpressionTree`, search space `ExpressionTreeSearchSpace`. [Symbolic 
 | `BalancedTreeCreator`            | Creator   | Builds trees of a requested length breadth-first             |                        |
 | `ProbabilisticTreeCreator`       | Creator   | Probabilistic tree creation (PTC2) for a requested length    | Luke (2000)            |
 | `SubtreeCrossover`               | Crossover | Replaces a subtree of one parent with a subtree of the other | Koza (1992)            |
-| `SubtreeMutator`                 | Mutator   | Replaces a random subtree with a newly grown one             | Koza (1992)            |
+| `SubtreeMutator`                 | Mutator   | Replaces a random subtree with a new one from its `Creator`  | Koza (1992)            |
 | `ShrinkSubtreeMutator`           | Mutator   | Replaces an operation with a terminal                        | Poli et al. (2008)     |
 | `NodeReplacementMutator`         | Mutator   | Replaces one symbol with another of the same arity           | Poli et al. (2008)     |
-| `LocalPerturbationMutator`       | Mutator   | Perturbs constants and variable weights                      |                        |
+| `LocalPerturbationMutator`       | Mutator   | Changes numbers, variables and positions in arrays           |                        |
 | `NumericParameterFittingRefiner` | Refiner   | Fits the numeric parameters of a symbolic regression model   | Kommenda et al. (2013) |
 
 ## Any candidate

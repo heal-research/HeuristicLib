@@ -47,6 +47,18 @@ public interface IExpressionEmitter
     /// </exception>
     void EmitOperation(Operation operation);
 
+    /// <summary>Replaces the last value, an array, with one element along its first dimension.</summary>
+    /// <param name="index">The position, such as <c>3</c> or <c>^1</c> for the last element.</param>
+    /// <exception cref="InvalidOperationException">The last value is no array, or it has no such element.</exception>
+    void EmitElement(Index index);
+
+    /// <summary>Replaces the last value, an array, with some neighboring elements along its first dimension.</summary>
+    /// <param name="range">The positions, such as <c>10..20</c>. The end does not belong to them.</param>
+    /// <exception cref="InvalidOperationException">
+    /// The last value is no array, a position lies outside of it, or the segment contains no element.
+    /// </exception>
+    void EmitSegment(Range range);
+
     /// <summary>Emits the value of an unnamed parameter, which its node holds.</summary>
     internal void EmitParameter(double value, DType dType);
 

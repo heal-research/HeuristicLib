@@ -1,6 +1,7 @@
 using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.MachineLearning;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.SymbolicRegression;
 using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
@@ -124,7 +125,7 @@ public class SymbolicRegressionRedesignSpecs
 
         problem.PredictionMetrics.ShouldBe([Metrics.RMSE]);
         problem.ExpressionMetrics.ShouldBeEmpty();
-        problem.SearchSpace.ShouldBeSameAs(searchSpace);
+        problem.SearchSpace.ShouldBe(searchSpace.ForResult(new ExpressionType(DType.Float64)));
         problem.Objective.Directions.ShouldBe([ObjectiveDirection.Minimize]);
     }
 
@@ -142,10 +143,8 @@ public class SymbolicRegressionRedesignSpecs
                 }),
             new Series<double>("y", [5.0, 8.0, 11.0]));
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 15,
-            maximumDepth: 4,
-            operations: Symbols.MinimalOperations,
-            variables: ["x0"]);
+            maximumLength: 15, maximumDepth: 4,
+            symbols: [.. Symbols.MinimalOperations, Symbols.Variable(["x0"]), Symbols.Parameter()]);
         var expression = Variable("x0").Build();
         var problem = new SymbolicRegressionProblem(
             data,
@@ -225,8 +224,6 @@ public class SymbolicRegressionRedesignSpecs
 
     private static ExpressionTreeSearchSpace CreateSearchSpace() =>
       new(
-        maximumLength: 31,
-        maximumDepth: 6,
-        operations: [Symbols.Addition, Symbols.Subtraction, Symbols.Multiplication],
-        variables: ["x0", "x1"]);
+        maximumLength: 31, maximumDepth: 6,
+        symbols: [Symbols.Addition, Symbols.Subtraction, Symbols.Multiplication, Symbols.Variable(["x0", "x1"]), Symbols.Parameter()]);
 }

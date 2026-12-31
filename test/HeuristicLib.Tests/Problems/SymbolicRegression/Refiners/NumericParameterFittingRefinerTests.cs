@@ -250,11 +250,8 @@ public sealed class NumericParameterFittingRefinerTests
                 Series<double>.FromOwnedArray("y", [.. Targets])),
             Metrics.MSE,
             new ExpressionTreeSearchSpace(
-                maximumLength: 15,
-                maximumDepth: 4,
-                operations: Symbols.MinimalOperations,
-                variables: ["x"],
-                constants: [Symbols.Parameter()]));
+                maximumLength: 15, maximumDepth: 4,
+                symbols: [.. Symbols.MinimalOperations, Symbols.Variable(["x"]), Symbols.Parameter()]));
         // The refiner fits against data that has no "x" column, so every candidate using the variable would fail alike.
         var fittingData = new RegressionData(
             new DataFrame([Series<double>.FromOwnedArray("other", [.. Inputs])]),
@@ -321,11 +318,8 @@ public sealed class NumericParameterFittingRefinerTests
                 Series<double>.FromOwnedArray("y", [.. Targets])),
             Metrics.MSE,
             new ExpressionTreeSearchSpace(
-                maximumLength: 31,
-                maximumDepth: 6,
-                operations: Symbols.MinimalOperations,
-                variables: ["x"],
-                constants: [Symbols.Constant(2.0)]),
+                maximumLength: 31, maximumDepth: 6,
+                symbols: [.. Symbols.MinimalOperations, Symbols.Variable(["x"]), Symbols.Constant(2.0)]),
             useLinearScaling);
 
     // Only an expression that holds a number to fit beside the variable reads the fitting data.
@@ -342,14 +336,14 @@ public sealed class NumericParameterFittingRefinerTests
             "equal bounds" => Parameter(1.0, minimum: 1.0, maximum: 1.0),
             _ => Parameter(1.0)
         });
-        ValidateWithoutTheVariable(new ExpressionTreeSearchSpace(maximumLength, 3, [scaled], ["x"], constants: []), isRejected);
+        ValidateWithoutTheVariable(new ExpressionTreeSearchSpace(maximumLength, 3, [scaled, Symbols.Variable(["x"])]), isRejected);
     }
 
     [Fact]
     public void AVariableTheFittingDataDoesNotSupply_DoesNotMatterForAnIntegerTerminal()
     {
-        ValidateWithoutTheVariable(new ExpressionTreeSearchSpace(5, 3, Symbols.MinimalOperations, ["x"], constants: [Symbols.Parameter(1)]), isRejected: false);
-        ValidateWithoutTheVariable(new ExpressionTreeSearchSpace(5, 3, Symbols.MinimalOperations, ["x"], constants: [Symbols.Parameter(1.0)]), isRejected: true);
+        ValidateWithoutTheVariable(new ExpressionTreeSearchSpace(5, 3, [.. Symbols.MinimalOperations, Symbols.Variable(["x"]), Symbols.Parameter(1)]), isRejected: false);
+        ValidateWithoutTheVariable(new ExpressionTreeSearchSpace(5, 3, [.. Symbols.MinimalOperations, Symbols.Variable(["x"]), Symbols.Parameter(1.0)]), isRejected: true);
     }
 
     private static void ValidateWithoutTheVariable(ExpressionTreeSearchSpace searchSpace, bool isRejected)

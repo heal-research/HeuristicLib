@@ -79,6 +79,16 @@ public sealed class LatexExpressionFormatter : ExpressionFormatter
 
     protected override string FormatCustomSymbol(string name, IReadOnlyList<string> arguments) => $"\\operatorname{{{Escape(name)}}}\\left({string.Join(", ", arguments)}\\right)";
 
+    protected override string FormatSelection(ExpressionNode array, string formattedArray, Index index) => FormatSubscript(array, formattedArray, FormatSignedPosition(index));
+
+    protected override string FormatSelection(ExpressionNode array, string formattedArray, Range range) => FormatSubscript(array, formattedArray, FormatSignedPosition(range));
+
+    // Two subscripts in a row are an error in LaTeX, and that of a fraction would belong to its denominator.
+    private static string FormatSubscript(ExpressionNode array, string formattedArray, string position)
+    {
+        return array.Symbol is VariableSymbol ? $"{formattedArray}_{{{position}}}" : $"\\left({formattedArray}\\right)_{{{position}}}";
+    }
+
     protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children)
     {
         return Notations.TryGetValue(symbol, out var notation) ? FormatNotation(children, notation) : FormatCustomSymbol(symbol.Name, children);

@@ -176,5 +176,11 @@ public enum Operation : ushort
     If = 151,
 
     /// <summary>Calls a C# method of the user, which can have any number of operands.</summary>
-    CallExternal = 160
+    CallExternal = 160,
+
+    /// <summary>Takes one element along the first dimension of the array in one row.</summary>
+    Element = 170,
+
+    /// <summary>Takes some neighboring elements along the first dimension of the array in one row.</summary>
+    Segment = 171
 }

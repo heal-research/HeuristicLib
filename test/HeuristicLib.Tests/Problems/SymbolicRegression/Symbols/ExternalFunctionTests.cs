@@ -437,7 +437,7 @@ public sealed class ExternalFunctionTests
         Should.Throw<TimeoutException>(() => expression.Compile().Evaluate(x, new double[101], observationCount: 101));
 
         var data = new RegressionData(CreateNumbers(x), new Series<double>("target", x));
-        var searchSpace = new ExpressionTreeSearchSpace(3, 3, [failing], (IReadOnlyList<string>)["x"]);
+        var searchSpace = new ExpressionTreeSearchSpace(3, 3, [failing, Symbols.Variable(["x"]), Symbols.Parameter()]);
         var problem = new SymbolicRegressionProblem(data, Metrics.MSE, searchSpace);
         Should.Throw<TimeoutException>(() => problem.Evaluate(expression));
     }

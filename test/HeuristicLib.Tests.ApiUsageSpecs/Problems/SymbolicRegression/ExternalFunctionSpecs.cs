@@ -94,7 +94,8 @@ public class ExternalFunctionSpecs
         {
             var data = new RegressionData(new DataFrame([new Series<double>("x", x)]), new Series<double>("y", x.Select(target)));
             var searchSpace = new ExpressionTreeSearchSpace(
-                maximumLength: 10, maximumDepth: 5, [.. Symbols.MinimalOperations, sine, sineWithDerivative, exp], variables: ["x"]);
+                maximumLength: 10, maximumDepth: 5,
+                symbols: [.. Symbols.MinimalOperations, sine, sineWithDerivative, exp, Symbols.Variable(["x"]), Symbols.Parameter()]);
             return new NumericParameterFittingRefiner { MaximumIterations = 50 }
                 .RefineCandidate(
                     formula.Build(), RandomNumberGenerator.Create(42), searchSpace, new SymbolicRegressionProblem(data, searchSpace),
@@ -111,7 +112,8 @@ public class ExternalFunctionSpecs
         var target = new Series<double>("y", x.Select(value => Math.Max(value, 0.0) + value));
         var data = new RegressionData(new DataFrame([new Series<double>("x", x)]), target);
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 10, maximumDepth: 4, [Symbols.Addition, Symbols.Multiplication, hinge], variables: ["x"]);
+            maximumLength: 10, maximumDepth: 4,
+            symbols: [Symbols.Addition, Symbols.Multiplication, hinge, Symbols.Variable(["x"]), Symbols.Parameter()]);
         var problem = new SymbolicRegressionProblem(data, Metrics.MSE, searchSpace);
         var algorithm = GeneticAlgorithm.Create(
             new RampedHalfAndHalfTreeCreator(),

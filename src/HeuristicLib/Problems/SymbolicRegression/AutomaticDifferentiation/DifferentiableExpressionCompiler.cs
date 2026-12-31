@@ -175,7 +175,7 @@ internal static class DifferentiableExpressionCompiler
                 if (positions is null || instruction.Arity > operands.Length)
                     continue;
 
-                var calculation = new Calculation(instruction.Operation, instruction.PayloadIndex, program.Types[i].DType, operands[0], operands[1], operands[2]);
+                var calculation = new Calculation(instruction.Operation, instruction.PayloadIndex, program.Types[i], operands[0], operands[1], operands[2]);
                 if (!positions.TryAdd(calculation, i))
                     firstEqual[i] = positions[calculation];
             }
@@ -207,6 +207,12 @@ internal static class DifferentiableExpressionCompiler
 
             // The last operand stands before the operation, and the others before it.
             var lastIndex = index - 1;
+            if (instruction.Operation is Operation.Element or Operation.Segment)
+            {
+                var firstElement = instruction.GetFirstElement(program.Types[lastIndex].Shape);
+                return builder.Take(Lower(lastIndex), firstElement, program.Types[index].Shape.ElementCount);
+            }
+
             var last = LowerOperand(index, lastIndex);
             if (instruction.Arity == 1)
                 return builder.Unary(instruction.Operation, last);
@@ -257,7 +263,7 @@ internal static class DifferentiableExpressionCompiler
             return isConstant || isReduced || operandShape.ElementCount == shape.ElementCount ? value : builder.Expand(value, operandShape, shape);
         }
 
-        private readonly record struct Calculation(Operation Operation, int PayloadIndex, DType DType, int Last, int SecondLast, int ThirdLast);
+        private readonly record struct Calculation(Operation Operation, int PayloadIndex, ExpressionType Type, int Last, int SecondLast, int ThirdLast);
     }
 }
 

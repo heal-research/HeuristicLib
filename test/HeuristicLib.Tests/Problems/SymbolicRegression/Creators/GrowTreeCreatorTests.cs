@@ -12,7 +12,7 @@ public sealed class GrowTreeCreatorTests
     [InlineData(null, 4)]
     public void CreateCandidate_StopsGrowthAtTheEffectiveMaximumDepth(int? maximumDepth, int expectedDepth)
     {
-        var space = new ExpressionTreeSearchSpace(10, 4, [Symbols.Negation], ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(10, 4, [Symbols.Negation, Symbols.Variable(["x0"])]);
         var random = new SequenceRandomNumberGenerator(0.0, 0.99, 0.0, 0.99, 0.0, 0.99, 0.0);
         var creator = new GrowTreeCreator { MaximumDepth = maximumDepth };
 
@@ -27,11 +27,8 @@ public sealed class GrowTreeCreatorTests
     public void Create_UsesSampledSymbolsAndRespectsStructuralBudgets()
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 5,
-            maximumDepth: 3,
-            operations: [Symbols.Addition],
-            variables: ["x0"],
-            constants: []);
+            maximumLength: 5, maximumDepth: 3,
+            symbols: [Symbols.Addition, Symbols.Variable(["x0"])]);
         var random = new SequenceRandomNumberGenerator(
             0.0,  // Addition at the root.
             0.99, // Allocate three nodes to the first child.
@@ -51,7 +48,7 @@ public sealed class GrowTreeCreatorTests
     [Fact]
     public void CreateSubtree_LaterSiblingCanUseNodesTheFirstChildDidNotNeed()
     {
-        var space = new ExpressionTreeSearchSpace(7, 3, [Symbols.Addition], ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(7, 3, [Symbols.Addition, Symbols.Variable(["x0"])]);
         const double nextDraw = 0.625;
         var random = new SequenceRandomNumberGenerator(
             0.0,        // Select Addition at the root.
@@ -75,7 +72,7 @@ public sealed class GrowTreeCreatorTests
     [InlineData(3, 3)]
     public void CreateSubtree_UsesOnlySymbolsThatFitTheLengthBudget(int lengthBudget, int expectedLength)
     {
-        var space = new ExpressionTreeSearchSpace(7, 3, [Symbols.Addition], ["x0"], constants: []);
+        var space = new ExpressionTreeSearchSpace(7, 3, [Symbols.Addition, Symbols.Variable(["x0"])]);
         var random = new SequenceRandomNumberGenerator(0.0, 0.0, 0.0);
 
         var root = GrowTreeCreator.CreateSubtree(random, space, lengthBudget, maximumDepth: 3);
@@ -89,7 +86,7 @@ public sealed class GrowTreeCreatorTests
     [InlineData(0)]
     public void Create_RejectsNonPositiveMaximumDepth(int maximumDepth)
     {
-        var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"], constants: []);
+        var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition, Symbols.Variable(["x0"])]);
 
         Should.Throw<ArgumentOutOfRangeException>(() =>
             new GrowTreeCreator { MaximumDepth = maximumDepth }.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace));
@@ -99,11 +96,8 @@ public sealed class GrowTreeCreatorTests
     public void CreatorExecution_RejectsMaximumDepthBeyondTheSearchSpaceLimit()
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 4,
-            maximumDepth: 2,
-            operations: [Symbols.Negation],
-            variables: ["x0"],
-            constants: []);
+            maximumLength: 4, maximumDepth: 2,
+            symbols: [Symbols.Negation, Symbols.Variable(["x0"])]);
 
         Should.Throw<ArgumentOutOfRangeException>(() =>
             new GrowTreeCreator { MaximumDepth = 4 }.CreateCandidate(RandomNumberGenerator.Create(123), searchSpace));
@@ -119,7 +113,7 @@ public sealed class GrowTreeCreatorTests
     [InlineData(15, 5, "maximumDepth")]
     public void CreateSubtree_IdentifiesTheInvalidBudget(int maximumLength, int maximumDepth, string expectedParameter)
     {
-        var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition], ["x0"]);
+        var searchSpace = new ExpressionTreeSearchSpace(15, 4, [Symbols.Addition, Symbols.Variable(["x0"]), Symbols.Parameter()]);
 
         var error = Should.Throw<ArgumentOutOfRangeException>(() =>
             GrowTreeCreator.CreateSubtree(

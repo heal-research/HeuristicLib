@@ -66,7 +66,5 @@ public sealed class ShrinkSubtreeMutatorTests
         new(
             maximumLength: 5,
             maximumDepth: 3,
-            operations: [Symbols.Addition, Symbols.Multiplication],
-            variables: ["x0", "x1", "x2"],
-            constants: []);
+            symbols: [Symbols.Addition, Symbols.Multiplication, Symbols.Variable(["x0", "x1", "x2"])]);
 }

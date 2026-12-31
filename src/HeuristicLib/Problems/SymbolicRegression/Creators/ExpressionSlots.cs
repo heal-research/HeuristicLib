@@ -3,45 +3,20 @@ using System.Runtime.InteropServices;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
-internal sealed class ExpressionTreeBuilder : IDisposable
+/// <summary>The positions of a formula that a creator fills in any order. It checks nothing and is fast.</summary>
+internal sealed class ExpressionSlots : IDisposable
 {
     private Slot[] slots;
     private int count;
-    private bool rented;
 
-    public ExpressionTreeBuilder()
-        : this(initialCapacity: 16, usePool: false)
+    internal ExpressionSlots(int initialCapacity)
     {
-    }
-
-    internal ExpressionTreeBuilder(int initialCapacity, bool usePool)
-    {
-        var capacity = Math.Max(initialCapacity, 1);
-        if (usePool)
-        {
-            slots = ArrayPool<Slot>.Shared.Rent(capacity);
-            rented = true;
-        }
-        else
-        {
-            slots = new Slot[capacity];
-        }
-
+        slots = ArrayPool<Slot>.Shared.Rent(Math.Max(initialCapacity, 1));
         slots[0] = default;
         count = 1;
     }
 
     public Position Root => new(this, 0);
-
-    public Position[] Expand(Position position, Symbol symbol)
-    {
-        var firstChild = ExpandRange(position, symbol, out var childCount);
-        var children = new Position[childCount];
-        for (var i = 0; i < childCount; i++)
-            children[i] = new Position(this, firstChild + i);
-
-        return children;
-    }
 
     internal int ExpandRange(Position position, Symbol symbol, out int childCount)
     {
@@ -83,18 +58,19 @@ internal sealed class ExpressionTreeBuilder : IDisposable
         CompleteWithTerminal(new Position(this, index), terminal);
     }
 
-    public ExpressionTree Build(IRandomNumberGenerator random) => ExpressionTree.FromNode(Build(0, random), random);
+    /// <param name="random">Draws the data of the functions.</param>
+    /// <param name="source">The expression whose values named parameters reuse, or <see langword="null"/> to start them as declared.</param>
+    public ExpressionTree Build(IRandomNumberGenerator random, ExpressionTree? source) => ExpressionTree.FromNode(Build(0, random), random, source);
 
     public void Dispose()
     {
-        if (!rented)
+        if (count == 0)
             return;
 
         var buffer = slots;
         var used = count;
         slots = [];
         count = 0;
-        rented = false;
         Array.Clear(buffer, 0, used);
         ArrayPool<Slot>.Shared.Return(buffer);
     }
@@ -121,19 +97,11 @@ internal sealed class ExpressionTreeBuilder : IDisposable
         if (required <= slots.Length)
             return;
 
-        var newCapacity = Math.Max(required, checked(slots.Length * 2));
-        if (rented)
-        {
-            var next = ArrayPool<Slot>.Shared.Rent(newCapacity);
-            slots.AsSpan(0, count).CopyTo(next);
-            Array.Clear(slots, 0, count);
-            ArrayPool<Slot>.Shared.Return(slots);
-            slots = next;
-        }
-        else
-        {
-            Array.Resize(ref slots, newCapacity);
-        }
+        var next = ArrayPool<Slot>.Shared.Rent(Math.Max(required, checked(slots.Length * 2)));
+        slots.AsSpan(0, count).CopyTo(next);
+        Array.Clear(slots, 0, count);
+        ArrayPool<Slot>.Shared.Return(slots);
+        slots = next;
     }
 
     private void ValidateOwner(Position position)
@@ -154,13 +122,13 @@ internal sealed class ExpressionTreeBuilder : IDisposable
 
     internal readonly struct Position
     {
-        internal Position(ExpressionTreeBuilder owner, int index)
+        internal Position(ExpressionSlots owner, int index)
         {
             Owner = owner;
             Index = index;
         }
 
-        internal ExpressionTreeBuilder Owner { get; }
+        internal ExpressionSlots Owner { get; }
         internal int Index { get; }
     }
 }

@@ -45,10 +45,8 @@ public class CustomFunctionSpecs
             new DataFrame([Series<double>.FromOwnedArray("x", x)]),
             Series<double>.FromOwnedArray("y", [.. x.Select(value => 1.0 / (1.0 + Math.Exp(-1.5 * value)))]));
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 10,
-            maximumDepth: 4,
-            operations: [.. Symbols.MinimalOperations, Logistic, Symbols.Sigmoid],
-            variables: ["x"]);
+            maximumLength: 10, maximumDepth: 4,
+            symbols: [.. Symbols.MinimalOperations, Logistic, Symbols.Sigmoid, Symbols.Variable(["x"]), Symbols.Parameter()]);
         var problem = new SymbolicRegressionProblem(data, Metrics.MSE, searchSpace);
         var parsed = InfixExpressionParser.Parse("logistic(x * param(1))", searchSpace);
         var original = InfixExpressionParser.Parse("sigmoid(x * param(1))", searchSpace);

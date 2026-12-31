@@ -13,8 +13,9 @@ public sealed class SubtreeMutatorTests
     public void MutateCandidate_UsesTheLengthAndDepthAvailableAtTheSelectedPoint(
         int maximumLength, int maximumDepth, double[] draws, string expectedTree, int expectedLength)
     {
-        var space = new ExpressionTreeSearchSpace(maximumLength, maximumDepth, [Symbols.Addition, Symbols.Multiplication],
-            ["x0", "x1"], constants: []);
+        var space = new ExpressionTreeSearchSpace(
+            maximumLength, maximumDepth,
+            [Symbols.Addition, Symbols.Multiplication, Symbols.Variable(["x0", "x1"])]);
         var parent = (Variable("x0") + Variable("x1") * Variable("x0")).Build(space);
 
         var offspring = new SubtreeMutator().MutateCandidate(parent, new SequenceRandomNumberGenerator(draws), space);
@@ -50,11 +51,8 @@ public sealed class SubtreeMutatorTests
     public void Mutate_ReplacesTheSelectedSubtreeWithinItsRemainingBudgets()
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 7,
-            maximumDepth: 4,
-            operations: [Symbols.Addition, Symbols.Multiplication],
-            variables: ["x0", "x1"],
-            constants: []);
+            maximumLength: 7, maximumDepth: 4,
+            symbols: [Symbols.Addition, Symbols.Multiplication, Symbols.Variable(["x0", "x1"])]);
         var parent = (Variable("x0") + Variable("x1") * Variable("x0")).Build(searchSpace);
         var parentRoot = parent.Root;
         var random = new SequenceRandomNumberGenerator(

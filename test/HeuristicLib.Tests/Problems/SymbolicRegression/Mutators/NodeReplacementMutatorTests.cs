@@ -59,8 +59,9 @@ public sealed class NodeReplacementMutatorTests
     [Fact]
     public void MutateCandidate_ReplacesOnlyTheSelectedNestedOperation()
     {
-        var space = new ExpressionTreeSearchSpace(5, 3, [Symbols.Subtraction, Symbols.Addition, Symbols.Multiplication],
-            ["x0", "x1", "x2"], constants: []);
+        var space = new ExpressionTreeSearchSpace(
+            5, 3,
+            [Symbols.Subtraction, Symbols.Addition, Symbols.Multiplication, Symbols.Variable(["x0", "x1", "x2"])]);
         var parent = (Variable("x0") + Variable("x1") * Variable("x2")).Build(space);
         var originalRight = parent.Root.GetChild(1);
         var random = new SequenceRandomNumberGenerator(0.5, 0.0); // Select the multiplication, then subtraction.
@@ -143,7 +144,7 @@ public sealed class NodeReplacementMutatorTests
 
     private static ExpressionTreeSearchSpace CreateSearchSpace(IReadOnlyList<string> variables)
     {
-        return new(20, 10, Symbols.MinimalOperations, variables);
+        return new(20, 10, [.. Symbols.MinimalOperations, Symbols.Variable(variables), Symbols.Parameter()]);
     }
 
     // The new occurrence of k uses the number the expression already has. Only a new name draws a start.

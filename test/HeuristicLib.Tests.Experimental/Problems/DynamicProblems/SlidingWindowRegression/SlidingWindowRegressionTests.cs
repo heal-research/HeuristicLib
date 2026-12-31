@@ -29,11 +29,8 @@ public class SlidingWindowRegressionTests
     private static ExpressionTreeSearchSpace CreateSearchSpace()
     {
         return new ExpressionTreeSearchSpace(
-            maximumLength: 40,
-            maximumDepth: 40,
-            operations: [],
-            variables: ["x1", "x2"],
-            constants: []);
+            maximumLength: 40, maximumDepth: 40,
+            symbols: [Symbols.Variable(["x1", "x2"])]);
     }
 
     private static ExpressionTree MakeVariableTree(
@@ -88,7 +85,7 @@ public class SlidingWindowRegressionTests
     public void WindowRows_WithoutColumns_KeepTheirTargets()
     {
         var spy = new SpyMetric();
-        var searchSpace = new ExpressionTreeSearchSpace(1, 1, operations: [], variables: [], constants: [Symbols.Constant(5.0)]);
+        var searchSpace = new ExpressionTreeSearchSpace(1, 1, [Symbols.Constant(5.0)]);
         var inner = new SymbolicRegressionProblem(new RegressionData(new DataFrame(rowCount: 10), CreateData().Target), spy, searchSpace);
         var problem = new SlidingWindowSymbolicRegressionProblem(inner, 2, 3, 1);
 

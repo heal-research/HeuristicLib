@@ -20,7 +20,7 @@ internal static class Fixtures
     }
 
     public static ExpressionTreeSearchSpace TreeSpace { get; } = new(maximumLength: 40, maximumDepth: 8,
-        operations: Symbols.MinimalOperations, variables: ["x", "z"]);
+        symbols: [.. Symbols.MinimalOperations, Symbols.Variable(["x", "z"]), Symbols.Parameter()]);
 
     public static SymbolicRegressionProblem RegressionProblem(int rows)
     {

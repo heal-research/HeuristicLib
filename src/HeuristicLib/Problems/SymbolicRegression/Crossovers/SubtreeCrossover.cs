@@ -34,11 +34,35 @@ public sealed record SubtreeCrossover
     public static ExpressionTree Cross(ExpressionTree parent1, ExpressionTree parent2, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, double? internalNodeProbability = null)
     {
         var destination = SelectDestination(parent1, random, internalNodeProbability);
+        if (searchSpace.HasPlacementRestrictions)
+            return CrossRestricted(parent1, parent2, destination, random, searchSpace, internalNodeProbability);
+
         var selectedDonor = SelectDonor(parent1, parent2, destination, random, searchSpace, internalNodeProbability);
 
-        return selectedDonor is null
-            ? parent1
-            : parent1.Replace(destination, selectedDonor, parent2);
+        if (selectedDonor is null)
+            return parent1;
+
+        var child = parent1.Replace(destination, selectedDonor, parent2);
+        return searchSpace.CanCalculate(child.Root) ? child : parent1;
+    }
+
+    private static ExpressionTree CrossRestricted(
+        ExpressionTree parent1, ExpressionTree parent2, ExpressionPoint destination, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, double? internalNodeProbability)
+    {
+        var placement = searchSpace.GetPlacement(destination);
+        bool? prefersInternalNode = internalNodeProbability is null ? null : random.NextDouble() < internalNodeProbability.Value;
+        var donors = placement.FindFittingParts(parent2)
+            .OrderBy(donor => prefersInternalNode is not null && donor.Node.Arity > 0 != prefersInternalNode)
+            .ThenBy(_ => random.NextDouble());
+
+        // The first one almost always fits.
+        foreach (var donor in donors)
+        {
+            if (placement.TryReplace(donor, out var child))
+                return child;
+        }
+
+        return parent1;
     }
 
     private static ExpressionPoint SelectDestination(ExpressionTree parent, IRandomNumberGenerator random, double? internalNodeProbability)

@@ -137,8 +137,9 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
     public string ToInfixString()
     {
         var stack = new Stack<string>();
-        foreach (var instruction in instructions)
+        for (var index = 0; index < instructions.Length; index++)
         {
+            var instruction = instructions[index];
             ref readonly var info = ref OperationCatalog.GetInfo(instruction.Operation);
             switch (info)
             {
@@ -147,6 +148,12 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
                     break;
                 case { PayloadKind: PayloadKind.Constant }:
                     stack.Push(constants[instruction.PayloadIndex].ToString("G", CultureInfo.InvariantCulture));
+                    break;
+                case { PayloadKind: PayloadKind.Position }:
+                    var first = instruction.PayloadIndex;
+                    stack.Push(instruction.Operation == Operation.Element
+                        ? $"{stack.Pop()}[{first}]"
+                        : $"{stack.Pop()}[{first}..{first + TypedProgram!.Types[index].Shape[0]}]");
                     break;
                 case { IsTerminal: false }:
                     // The operands come off the stack in reverse.

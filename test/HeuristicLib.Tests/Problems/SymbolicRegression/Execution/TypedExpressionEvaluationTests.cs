@@ -150,7 +150,7 @@ public sealed class TypedExpressionEvaluationTests
         var vectors = new DataFrame(
             variables.Zip(columns, (name, values) => new Series<double>(name, new NDArray<double>([rowCount, elementCount], values))));
 
-        var space = new ExpressionTreeSearchSpace(30, 9, Symbols.NumericOperations, variables);
+        var space = new ExpressionTreeSearchSpace(30, 9, [.. Symbols.NumericOperations, Symbols.Variable(variables), Symbols.Parameter()]);
         var singleFunctions = Symbols.NumericOperations
             .Select(function => function.Call([.. variables.Take(function.Arity).Select(name => Variable(name))]).Build());
         var randomFormulas = Enumerable.Range(1, 200).Select(tree => ProbabilisticTreeCreator.Create(random, space, requestedLength: 1 + (tree % 30)));
@@ -277,7 +277,7 @@ public sealed class TypedExpressionEvaluationTests
     public void ASearch_ScoresAResultThatDoesNotFitLikeAMissingOne()
     {
         var data = new RegressionData(new DataFrame([new Series<double>("x", [1.0, 1e300])]), new Series<double>("y", [1.0, 2.0]));
-        var space = new ExpressionTreeSearchSpace(5, 3, [Symbols.ToInt32, Symbols.Logarithm], ["x"]);
+        var space = new ExpressionTreeSearchSpace(5, 3, [Symbols.ToInt32, Symbols.Logarithm, Symbols.Variable(["x"]), Symbols.Parameter()]);
         var problem = new SymbolicRegressionProblem(data, space);
 
         double.IsNaN(problem.Evaluate(ToInt32(Variable("x")).Build())[0]).ShouldBeTrue();

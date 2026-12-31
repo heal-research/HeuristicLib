@@ -124,6 +124,14 @@ internal static class OperationCatalog
         new(CreateInfo(Operation.CallExternal, "callExternal", OperationKind.ExternalCall, NumericOperationInfo.VariableArity) with
         {
             PayloadKind = PayloadKind.ExternalFunction
+        }),
+        new(CreateInfo(Operation.Element, "element", OperationKind.Indexing, arity: 1, isDifferentiable: true) with
+        {
+            PayloadKind = PayloadKind.Position
+        }),
+        new(CreateInfo(Operation.Segment, "segment", OperationKind.Indexing, arity: 1, isDifferentiable: true) with
+        {
+            PayloadKind = PayloadKind.Position
         })
     ];
 

@@ -74,6 +74,18 @@ public abstract record ExpressionDraft
 
     internal abstract ExpressionNode BuildNode(DraftBuilder builder);
 
+    /// <summary>Takes one element along the first dimension of an array, such as <c>spectrum[3]</c> or <c>spectrum[^1]</c>.</summary>
+    /// <remarks>An array with several dimensions gives a part of it: <c>image[3]</c> has the shape <c>[8]</c> if <c>image</c> has <c>[12, 8]</c>.</remarks>
+    /// <param name="index">The position, which starts at 0. It must lie within the array, or compiling the formula fails.</param>
+    public ExpressionDraft this[Index index] => Apply(Symbols.Element, index, this);
+
+    /// <summary>Takes neighboring elements along the first dimension of an array, such as <c>spectrum[10..20]</c>.</summary>
+    /// <param name="range">
+    /// The first position and the one after the last. The segment must lie within the array and have at least one element, or
+    /// compiling the formula fails.
+    /// </param>
+    public ExpressionDraft this[Range range] => Apply(Symbols.Segment, range, this);
+
     /// <summary>Reads an input column.</summary>
     /// <param name="name">The name of the column.</param>
     /// <param name="variableSymbol">The declaration to use, or <see langword="null"/> for the only one that has the variable.</param>

@@ -159,7 +159,8 @@ public sealed class SymbolicExpressionDocumentationSpecs
     public void ASearchSpaceRestrictsWhatIsParsed()
     {
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 15, maximumDepth: 4, operations: Symbols.MinimalOperations, variables: ["x0", "x1"]);
+            maximumLength: 15, maximumDepth: 4,
+            symbols: [.. Symbols.MinimalOperations, Symbols.Variable(["x0", "x1"]), Symbols.Parameter()]);
         const string text = "x0 * x1";
 
         #region parse-in-search-space

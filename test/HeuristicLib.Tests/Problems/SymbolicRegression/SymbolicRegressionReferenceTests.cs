@@ -113,7 +113,7 @@ public sealed class SymbolicRegressionReferenceTests
             new DataFrame([new Series<double>("x", [0.0, 1.0, 2.0])]),
             new Series<double>("y", [1.0, -5.0, -11.0]));
         var heldOutInputs = new DataFrame([new Series<double>("x", [3.0])]);
-        var searchSpace = new ExpressionTreeSearchSpace(maximumLength: 3, maximumDepth: 2, operations: [Symbols.Multiplication], variables: ["x"], constants: [Symbols.Parameter()]);
+        var searchSpace = new ExpressionTreeSearchSpace(maximumLength: 3, maximumDepth: 2, symbols: [Symbols.Multiplication, Symbols.Variable(["x"]), Symbols.Parameter()]);
         var expression = (Parameter(2.0) * Variable("x")).Build(searchSpace);
         var unscaled = new SymbolicRegressionProblem(trainingData, Metrics.MSE, searchSpace, useLinearScaling: false);
         var scaled = new SymbolicRegressionProblem(trainingData, Metrics.MSE, searchSpace, useLinearScaling: true);

@@ -1,3 +1,5 @@
+using System.Numerics.Tensors;
+
 namespace HEAL.HeuristicLib.Numerics.AutomaticDifferentiation;
 
 internal sealed partial class Execution
@@ -71,6 +73,8 @@ internal sealed partial class Execution
                 AccumulateSelectionAdjoints(instruction, batch, upstream);
             else if (info.Kind == OperationKind.ExternalCall)
                 AccumulateCallAdjoints(instruction, batch);
+            else if (info.Kind == OperationKind.Indexing)
+                AccumulateTakenAdjoints(instruction, batch, upstream);
             else if (info.Arity == 1)
                 AccumulateUnaryAdjoints(operation, instructionIndex, instruction, batch, upstream);
             else
@@ -92,6 +96,21 @@ internal sealed partial class Execution
             ArrayExpansion.AddTo(
                 operandAdjoints.Slice(row * sourceCount, sourceCount), expansion.Source.AsSpan(),
                 upstream.Slice(row * targetCount, targetCount), expansion.Target.AsSpan());
+        }
+    }
+
+    /// <summary>Gives the taken elements their adjoints. The others have no part in the result.</summary>
+    private void AccumulateTakenAdjoints(in Instruction instruction, BatchRange batch, ReadOnlySpan<double> upstream)
+    {
+        if (!TryGetAdjoints(instruction.LeftOperand, batch.Count, out var operandAdjoints))
+            return;
+
+        var operandCount = operandAdjoints.Length / batch.Count;
+        var count = instruction.ElementCount;
+        for (var row = 0; row < batch.Count; row++)
+        {
+            var target = operandAdjoints.Slice((row * operandCount) + instruction.PayloadIndex, count);
+            TensorPrimitives.Add(target, upstream.Slice(row * count, count), target);
         }
     }
 

@@ -75,6 +75,8 @@ internal sealed partial class Execution
                 Select(instruction, batch, destination);
             else if (info.Kind == OperationKind.ExternalCall)
                 Call(instruction, batch);
+            else if (info.Kind == OperationKind.Indexing)
+                Take(instruction, batch, destination);
             else if (info.Arity == 1)
                 EvaluateUnary(operation, instruction, batch, destination);
             else
@@ -101,6 +103,15 @@ internal sealed partial class Execution
                 source.Slice(row * sourceCount, sourceCount), expansion.Source.AsSpan(),
                 destination.Slice(row * targetCount, targetCount), expansion.Target.AsSpan());
         }
+    }
+
+    private void Take(in Instruction instruction, BatchRange batch, Span<double> destination)
+    {
+        var source = GetVectorPrimal(instruction.LeftOperand, batch);
+        var sourceCount = source.Length / batch.Count;
+        var count = instruction.ElementCount;
+        for (var row = 0; row < batch.Count; row++)
+            source.Slice((row * sourceCount) + instruction.PayloadIndex, count).CopyTo(destination[(row * count)..]);
     }
 
     private void Reduce(Operation operation, in Instruction instruction, BatchRange batch, Span<double> destination)

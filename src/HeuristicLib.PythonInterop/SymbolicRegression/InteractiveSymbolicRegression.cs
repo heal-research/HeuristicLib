@@ -90,7 +90,7 @@ public static class InteractiveSymbolicRegression
             }
         }
 
-        return new ExpressionTreeSearchSpace(treeLength, treeDepth, operations, variableNames, constants);
+        return new ExpressionTreeSearchSpace(treeLength, treeDepth, [.. operations, Symbols.Variable(variableNames), .. constants]);
     }
 
     public static string FormatTree(ExpressionTree tree)

@@ -36,7 +36,7 @@ for (var i = 0; i < target.Length; i++)
 
 string[] variables = ["pressure", "speed", "temperature"];
 var data = new RegressionData(DataFrame.FromMatrix(variables, rows), new Series<double>("friction", target));
-var space = new ExpressionTreeSearchSpace(25, 8, Symbols.DefaultOperations, variables);
+var space = new ExpressionTreeSearchSpace(25, 8, [.. Symbols.DefaultOperations, Symbols.Variable(variables), Symbols.Parameter()]);
 var problem = new SymbolicRegressionProblem(data, Metrics.MSE, space, useLinearScaling: true);
 
 if (mode == "export")

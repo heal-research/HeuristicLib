@@ -15,9 +15,9 @@ public class BuiltInConfigurationChecksTests
     private static readonly IntegerVectorSearchSpace IntegerSpace = new(2, -1, 1);
 
     // Addition is the only operation, so a full tree of depth 3 has 7 nodes.
-    private static readonly ExpressionTreeSearchSpace TreeSpace = new(maximumLength: 6, maximumDepth: 4, operations: [Symbols.Addition], variables: ["x"], constants: [Symbols.Parameter()]);
-    private static readonly ExpressionTreeSearchSpace FixedConstantSpace = new(maximumLength: 6, maximumDepth: 4, operations: [Symbols.Addition], variables: ["x"], constants: []);
-    private static readonly ExpressionTreeSearchSpace SingleNodeSpace = new(maximumLength: 1, maximumDepth: 1, operations: [Symbols.Addition], variables: ["x"], constants: []);
+    private static readonly ExpressionTreeSearchSpace TreeSpace = new(maximumLength: 6, maximumDepth: 4, symbols: [Symbols.Addition, Symbols.Variable(["x"]), Symbols.Parameter()]);
+    private static readonly ExpressionTreeSearchSpace FixedConstantSpace = new(maximumLength: 6, maximumDepth: 4, symbols: [Symbols.Addition, Symbols.Variable(["x"])]);
+    private static readonly ExpressionTreeSearchSpace SingleNodeSpace = new(maximumLength: 1, maximumDepth: 1, symbols: [Symbols.Addition, Symbols.Variable(["x"])]);
 
     private static readonly IOperator<Evaluation, RealVector> Evaluator = new ProblemEvaluator<RealVector>();
     private static readonly IOperator<Mutation, RealVector> Mutator = new NoChangeMutator<RealVector>();
@@ -262,10 +262,24 @@ public class BuiltInConfigurationChecksTests
         diagnostic.Message.ShouldContain("'x'");
     }
 
+    // Only a symbol from outside could read the other column.
+    [Fact]
+    public void FittingData_NeedsAllInputs()
+    {
+        var inputs = new DataSchema([new("x"), new("z")]);
+        var searchSpace = new ExpressionTreeSearchSpace(5, 3, [Symbols.Addition, Symbols.Variable(["x"]), Symbols.Parameter()], inputs);
+        var refiner = new NumericParameterFittingRefiner { FittingData = Data("x", [1.0]) };
+
+        var diagnostic = SearchConfigurationValidation.Validate(refiner, searchSpace).Diagnostics.ShouldHaveSingleItem();
+
+        diagnostic.Path.ShouldBe("FittingData");
+        diagnostic.Message.ShouldContain("Column 'z' is missing.");
+    }
+
     [Fact]
     public void FittingData_NamesEveryMissingVariableAtOnce()
     {
-        var searchSpace = new ExpressionTreeSearchSpace(5, 3, Symbols.MinimalOperations, ["x", "y", "z"]);
+        var searchSpace = new ExpressionTreeSearchSpace(5, 3, [.. Symbols.MinimalOperations, Symbols.Variable(["x", "y", "z"]), Symbols.Parameter()]);
         var refiner = new NumericParameterFittingRefiner { FittingData = Data("y", [1.0]) };
 
         var diagnostic = SearchConfigurationValidation.Validate(refiner, searchSpace).Diagnostics.ShouldHaveSingleItem();

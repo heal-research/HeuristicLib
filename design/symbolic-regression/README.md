@@ -54,7 +54,7 @@ Both routes bind the same problem. The explicit algorithm controls its own budge
 
 ## Scope and status
 
-Working specification for [#10](https://github.com/heal-research/HeuristicLib/issues/10) and [#24](https://github.com/heal-research/HeuristicLib/issues/24). Deliver one integration PR in eight milestones. The C# sketches illustrate intended usage. The [baseline workload](performance.md#replay-the-baseline) uses the existing API.
+Working specification for [#10](https://github.com/heal-research/HeuristicLib/issues/10) and [#24](https://github.com/heal-research/HeuristicLib/issues/24). Deliver one integration PR in eight milestones. The C# sketches illustrate intended usage. The [baseline workload](performance.md#replay-the-baseline) uses the API of the base revision.
 
 The [scope limits](applications.md#deliberate-limits) exclude generalized variable projection and the solver-to-algorithm adapter. Resolve the [two remaining estimator examples](regression.md#estimator-integration) during milestone 8, once their underlying APIs exist.
 

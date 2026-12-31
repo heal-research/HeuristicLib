@@ -30,11 +30,8 @@ public sealed class SymbolicRegressionExampleDocumentationSpecs
 
         #region symbolic-regression-language
         var searchSpace = new ExpressionTreeSearchSpace(
-            maximumLength: 15,
-            maximumDepth: 5,
-            operations: [Symbols.Addition, Symbols.Subtraction, Symbols.Multiplication],
-            variables: ["x"],
-            constants: [Symbols.Parameter()]);
+            maximumLength: 15, maximumDepth: 5,
+            symbols: [Symbols.Addition, Symbols.Subtraction, Symbols.Multiplication, Symbols.Variable(["x"]), Symbols.Parameter()]);
 
         var problem = new SymbolicRegressionProblem(
             trainingData,
