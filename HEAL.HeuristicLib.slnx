@@ -10,6 +10,9 @@
     <Project Path="analyzers/HeuristicLib.Analyzers.Generators/HeuristicLib.Analyzers.Generators.csproj" />
     <Project Path="analyzers/HeuristicLib.Analyzers/HeuristicLib.Analyzers.csproj" />
   </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/HeuristicLib.Benchmarks/HeuristicLib.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/TravelingSalesman/TravelingSalesman.csproj" />
   </Folder>
@@ -21,6 +24,7 @@
   <Folder Name="/test/">
     <Project Path="test/Fixtures/ConfigurationConsumer/ConfigurationConsumer.csproj" />
     <Project Path="test/HeuristicLib.Tests.ApiUsageSpecs/HeuristicLib.Tests.ApiUsageSpecs.csproj" />
+    <Project Path="test/HeuristicLib.Tests.Benchmarks/HeuristicLib.Tests.Benchmarks.csproj" />
     <Project Path="test/HeuristicLib.Tests.Docs/HeuristicLib.Tests.Docs.csproj" />
     <Project Path="test/HeuristicLib.Tests.Experimental/HeuristicLib.Tests.Experimental.csproj" />
     <Project Path="test/HeuristicLib.Tests.Packaging/HeuristicLib.Tests.Packaging.csproj" />

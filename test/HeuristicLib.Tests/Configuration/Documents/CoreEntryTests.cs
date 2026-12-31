@@ -30,6 +30,7 @@ public sealed class CoreEntryTests
             ("GeneticAlgorithm", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
             ("EvolutionStrategy", $""" "Creator":{Creator},"Mutator":{Mutator} """),
             ("NSGA2", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
+            ("GSEMO", $""" "Creator":{Creator},"Mutator":{Mutator} """),
             ("OffspringSelectionGeneticAlgorithm", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
             ("AlpsGeneticAlgorithm", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),
             ("IslandGeneticAlgorithm", $""" "Creator":{Creator},"Crossover":{Crossover},"Mutator":{Mutator} """),

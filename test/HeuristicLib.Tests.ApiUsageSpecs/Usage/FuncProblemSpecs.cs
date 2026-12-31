@@ -3,8 +3,9 @@ using HEAL.HeuristicLib.RealVectors;
 namespace HEAL.HeuristicLib.Tests.ApiUsageSpecs.Usage;
 
 /// <summary>
-/// Defining a problem from one evaluation function. The same <c>Create</c> call takes a function that returns one
-/// objective value and one that returns several, and infers the candidate and search space types from its arguments.
+/// Defining a problem from one evaluation function. The same <c>Create</c> call takes a function of one candidate, which
+/// returns one objective value or several, and a function of a whole batch. Each can also take the random source and the
+/// token of the run. The candidate and search space types are inferred from the arguments.
 /// </summary>
 public class FuncProblemSpecs
 {
@@ -51,6 +52,83 @@ public class FuncProblemSpecs
         Evaluate(FuncProblem.Create<RealVector, BoundedRealVectorSearchSpace>(x => x[1], Space, SingleObjective.Minimize)).ShouldBe([2.0]);
         Evaluate(FuncProblem.Create<RealVector, BoundedRealVectorSearchSpace>(Sum, Space, SingleObjective.Minimize)).ShouldBe([3.0]);
         Should.Throw<NotSupportedException>(() => Evaluate(FuncProblem.Create((RealVector _) => throw new NotSupportedException(), Space, SingleObjective.Minimize)));
+    }
+
+    /// <summary>
+    /// A function of one candidate takes the random source and the token when it needs them, whatever it returns.
+    /// </summary>
+    [Fact]
+    public void AFunctionOfOneCandidate_CanTakeTheRandomSourceAndTheToken()
+    {
+        FuncProblem<RealVector, BoundedRealVectorSearchSpace>[] problems =
+        [
+            FuncProblem.Create((RealVector x) => x.Sum(), Space, SingleObjective.Minimize),
+            FuncProblem.Create((RealVector x, IRandomNumberGenerator _) => x.Sum(), Space, SingleObjective.Minimize),
+            FuncProblem.Create(
+                (RealVector x, IRandomNumberGenerator _, CancellationToken _) => x.Sum(), Space, SingleObjective.Minimize),
+            FuncProblem.Create((RealVector x) => new ObjectiveVector(x.Sum()), Space, SingleObjective.Minimize),
+            FuncProblem.Create((RealVector x, IRandomNumberGenerator _) => new ObjectiveVector(x.Sum()), Space, SingleObjective.Minimize),
+            FuncProblem.Create(
+                (RealVector x, IRandomNumberGenerator _, CancellationToken _) => new ObjectiveVector(x.Sum()),
+                Space, SingleObjective.Minimize, maxDegreeOfParallelism: 4)
+        ];
+
+        foreach (var problem in problems)
+            EvaluateBatch(problem).ShouldBe([3.0, 7.0]);
+    }
+
+    /// <summary>
+    /// With type arguments, a lambda needs no parameter types. If it could be a function of one candidate or of a batch, it is
+    /// a function of one candidate. A lambda that returns objective vectors for its candidates is one of a batch.
+    /// </summary>
+    [Fact]
+    public void ALambdaWithoutParameterTypes_IsAFunctionOfOneCandidateWheneverItCanBe()
+    {
+        var two = MultiObjective.Minimize(2);
+
+        EvaluateBatch(FuncProblem.Create<RealVector, BoundedRealVectorSearchSpace>(x => [x.Count], Space, SingleObjective.Minimize))
+            .ShouldBe([2.0, 2.0]);
+        EvaluateBatch(FuncProblem.Create<RealVector, BoundedRealVectorSearchSpace>(x => [x.Count, 1.0], Space, two))
+            .ShouldBe([[2.0, 1.0], [2.0, 1.0]]);
+        EvaluateBatch(FuncProblem.Create<RealVector, BoundedRealVectorSearchSpace>((x, _) => [x.Count, 1.0], Space, two))
+            .ShouldBe([[2.0, 1.0], [2.0, 1.0]]);
+        EvaluateBatch(FuncProblem.Create<RealVector, BoundedRealVectorSearchSpace>((x, _, _) => [x.Count, 1.0], Space, two))
+            .ShouldBe([[2.0, 1.0], [2.0, 1.0]]);
+        EvaluateBatch(FuncProblem.Create<RealVector, BoundedRealVectorSearchSpace>(_ => default, Space, SingleObjective.Minimize))
+            .ShouldBe([0.0, 0.0]);
+        EvaluateBatch(FuncProblem.Create<RealVector, BoundedRealVectorSearchSpace>(xs => SumAll(xs), Space, SingleObjective.Minimize))
+            .ShouldBe([3.0, 7.0]);
+    }
+
+    /// <summary>
+    /// A function of a list of candidates evaluates the whole batch in one call and gives the same type of problem.
+    /// </summary>
+    [Fact]
+    public void AFunctionOfABatch_TakesTheSameArguments()
+    {
+        FuncProblem<RealVector, BoundedRealVectorSearchSpace>[] problems =
+        [
+            FuncProblem.Create((IReadOnlyList<RealVector> xs) => SumAll(xs), Space, SingleObjective.Minimize),
+            FuncProblem.Create((IReadOnlyList<RealVector> xs, IRandomNumberGenerator _) => SumAll(xs), Space, SingleObjective.Minimize),
+            FuncProblem.Create(
+                (IReadOnlyList<RealVector> xs, IRandomNumberGenerator _, CancellationToken _) => SumAll(xs),
+                Space, SingleObjective.Minimize),
+            FuncProblem.Create<RealVector, BoundedRealVectorSearchSpace>(SumAll, Space, SingleObjective.Minimize)
+        ];
+
+        foreach (var problem in problems)
+            EvaluateBatch(problem).ShouldBe([3.0, 7.0]);
+    }
+
+    private static IReadOnlyList<ObjectiveVector> SumAll(IReadOnlyList<RealVector> candidates)
+    {
+        return [.. candidates.Select(candidate => (ObjectiveVector)candidate.Sum())];
+    }
+
+    private static IReadOnlyList<ObjectiveVector> EvaluateBatch(FuncProblem<RealVector, BoundedRealVectorSearchSpace> problem)
+    {
+        return problem.Evaluate(
+            [new RealVector(1.0, 2.0), new RealVector(3.0, 4.0)], RandomNumberGenerator.Create(0), TestContext.Current.CancellationToken);
     }
 
     private static double Sum(RealVector candidate) => candidate.Sum();

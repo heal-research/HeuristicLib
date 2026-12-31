@@ -29,6 +29,7 @@ public class ExecutionSupportTests
     public void AnUnsetOptionalSlot_IsSupported()
     {
         Run.Supports(null).ShouldBeTrue();
+        Run.Supports(new Several([null!])).ShouldBeTrue();
     }
 
     [Fact]
@@ -86,6 +87,39 @@ public class ExecutionSupportTests
     public void Validation_DoesNotReportAForwardedChildThatSupportsItsExecution()
     {
         SearchConfigurationValidation.Validate(new Adapting(ForInner), RunProblem, Run).IsValid.ShouldBeTrue();
+    }
+
+    // Every level holds the level below twice, so 64 levels have 2^64 paths. The probe throws on the second question.
+    [Fact]
+    public void AChildSharedOverManyLevels_IsAskedOnce()
+    {
+        IConfigurationNode shared = new Passing(ForRun);
+        for (var level = 0; level < 64; level++)
+            shared = new AskedOnce([shared, shared], new Questions());
+
+        Run.Supports(shared).ShouldBeTrue();
+    }
+
+    // The same child runs under the owner's execution and under another one, and supports only one of them.
+    [Fact]
+    public void ASharedChild_IsAskedForEachExecution()
+    {
+        var forRun = new Passing(ForRun);
+        var forInner = new Passing(ForInner);
+
+        Run.Supports(new Several([forRun, new Adapting(forRun)])).ShouldBeFalse();
+        Run.Supports(new Several([new Adapting(forInner), forInner])).ShouldBeFalse();
+        Run.Supports(new Several([forRun, new Adapting(forInner), forRun])).ShouldBeTrue();
+    }
+
+    // Equal configurations are different places, and what one of them answers says nothing about the other.
+    [Fact]
+    public void AnEqualChild_IsAskedItself()
+    {
+        var supported = new EqualToAll(new Passing(ForRun));
+        var unsupported = new EqualToAll(new Passing(ForInner));
+
+        Run.Supports(new Several([supported, unsupported])).ShouldBeFalse();
     }
 
     [Fact]
@@ -294,6 +328,48 @@ public class ExecutionSupportTests
             };
 
         public IReadOnlyList<IParameter> GetParameters() => [ChildParameter];
+    }
+
+    private sealed record Several(ValueArray<IConfigurationNode> Children) : IConfigurationNode
+    {
+        public static ListParameter<Several, IConfigurationNode> ChildrenParameter { get; } =
+            new(nameof(Children), static several => several.Children,
+                static (several, value) => several with { Children = value.ToValueArray() });
+
+        public IReadOnlyList<IParameter> GetParameters() => [ChildrenParameter];
+    }
+
+    private sealed class Questions
+    {
+        public int Count { get; set; }
+    }
+
+    private sealed record AskedOnce(ValueArray<IConfigurationNode> Children, Questions Questions) : IConfigurationNode
+    {
+        public static ListParameter<AskedOnce, IConfigurationNode> ChildrenParameter { get; } =
+            new(nameof(Children), static node => node.Children, static (node, value) => node with { Children = value.ToValueArray() });
+
+        public IReadOnlyList<IParameter> GetParameters() => [ChildrenParameter];
+
+        public bool Supports(ExecutionSignature execution)
+        {
+            Questions.Count++;
+            if (Questions.Count > 1)
+                throw new InvalidOperationException("This configuration was asked twice about one execution.");
+            return true;
+        }
+    }
+
+    private sealed record EqualToAll(IConfigurationNode Child) : IConfigurationNode
+    {
+        public static Parameter<EqualToAll, IConfigurationNode> ChildParameter { get; } =
+            new(nameof(Child), static node => node.Child, static (node, value) => node with { Child = value });
+
+        public IReadOnlyList<IParameter> GetParameters() => [ChildParameter];
+
+        public bool Equals(EqualToAll? other) => other is not null;
+
+        public override int GetHashCode() => 0;
     }
 
     private sealed record Naming(ValueArray<IConfigurationNode> Targets) : IConfigurationNode

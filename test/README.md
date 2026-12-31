@@ -10,6 +10,7 @@
 - `HeuristicLib.Tests.Scenarios`: composed workflows, execution composition, data-backed checks and integration across the main, experimental and integration libraries.
 - `HeuristicLib.Tests.ApiUsageSpecs`: executable specs of intended public API usage.
 - `HeuristicLib.Tests.Docs`: executable examples imported into the published documentation.
+- `HeuristicLib.Tests.Benchmarks`: tests of the program that compares benchmarks. Most use invented times.
 
 A unit test covers one local behavior with small in-memory setup, focused assertions and quick deterministic execution. A scenario exercises several subsystems, realistic data or external integration and may be slow. When both views matter, keep the invariant in a unit test and add one representative end-to-end check to `HeuristicLib.Tests.Scenarios`.
 
@@ -32,6 +33,16 @@ dotnet test --project test/HeuristicLib.Tests.Packaging/HeuristicLib.Tests.Packa
 ```
 
 Mark every test of this suite with `Explicit = true`, and pack through `LocalPackages`, which packs when the first test asks for it. xUnit creates class fixtures even when it skips all explicit tests, so packing in a fixture constructor or `InitializeAsync` would slow down every solution run. The [package consumer README](Fixtures/PackageConsumer/README.md) describes the consumers and the generated files.
+
+## Benchmark runner tests
+
+The `SessionTests` of `HeuristicLib.Tests.Benchmarks` build and compare small programs in a temporary Git repository. They are explicit, because they take about a minute. Run them after a change to the runner:
+
+```console
+dotnet test --project test/HeuristicLib.Tests.Benchmarks/HeuristicLib.Tests.Benchmarks.csproj --configuration Release --explicit only
+```
+
+The workloads have no tests. The dry run in CI runs each of them.
 
 ## Examples published in the guides
 
@@ -90,4 +101,5 @@ Use the narrowest scope that gives confidence:
 6. `HeuristicLib.Tests.Experimental` for experimental changes or affected consumers.
 7. `HeuristicLib.Tests.Scenarios` for broad workflow validation or near completion; these runs are slow.
 8. `HeuristicLib.Tests.Packaging` with `--explicit only` for changes to package contents, packaging settings, the analyzers package or the package consumers.
-9. The complete solution test suite for final validation of substantial cross-project changes. It skips the package tests.
+9. `HeuristicLib.Tests.Benchmarks`, also with `--explicit only`, for changes to the benchmark runner.
+10. The complete solution test suite for final validation of substantial cross-project changes. It skips the explicit tests.

@@ -6,17 +6,17 @@ The problems of the core package, the candidate each one evaluates and the test 
 
 ## Problems
 
-| Problem                                 | Candidate        | Objective                                                                                   | Source                       |
-| --------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------- | ---------------------------- |
-| `FuncProblem<TCandidate, TSearchSpace>` | Any              | Optimize the values of a function you supply                                                |                              |
-| `TestFunctionProblem`                   | `RealVector`     | Optimize a [test function](#test-functions)                                                 |                              |
-| `MultiObjectiveTestFunctionProblem`     | `RealVector`     | Optimize a [test function with several objectives](#test-functions-with-several-objectives) |                              |
-| `Zdt5`                                  | `BoolVector`     | Minimize two values computed from the number of ones in groups of bits                      | Zitzler et al. (2000)        |
-| `TravelingSalesmanProblem`              | `Permutation`    | Minimize the length of a round trip                                                         |                              |
-| `KnapsackProblem`                       | `BoolVector`     | Maximize the value of the packed items within a weight limit                                | Kellerer et al. (2004)       |
-| `QuadraticAssignmentProblem`            | `Permutation`    | Minimize flow times distance when placing facilities at locations                           | Koopmans and Beckmann (1957) |
-| `SymbolicRegressionProblem`             | `ExpressionTree` | Fit a formula to data, see [symbolic regression](/guide/domains/symbolic-regression)        |                              |
-| `DecodedProblem`                        | Any              | Evaluate the candidates that a [decoder](/reference/glossary#decoder) maps genotypes to     |                              |
+| Problem                                 | Candidate        | Objective                                                                                                                                        | Source                       |
+| --------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| `FuncProblem<TCandidate, TSearchSpace>` | Any              | Optimize the values of a function you supply, for one candidate or a [whole batch](/guide/interop/external-evaluation#score-a-batch-in-one-call) |                              |
+| `TestFunctionProblem`                   | `RealVector`     | Optimize a [test function](#test-functions)                                                                                                      |                              |
+| `MultiObjectiveTestFunctionProblem`     | `RealVector`     | Optimize a [test function with several objectives](#test-functions-with-several-objectives)                                                      |                              |
+| `Zdt5`                                  | `BoolVector`     | Minimize two values computed from the number of ones in groups of bits                                                                           | Zitzler et al. (2000)        |
+| `TravelingSalesmanProblem`              | `Permutation`    | Minimize the length of a round trip                                                                                                              |                              |
+| `KnapsackProblem`                       | `BoolVector`     | Maximize the value of the packed items within a weight limit                                                                                     | Kellerer et al. (2004)       |
+| `QuadraticAssignmentProblem`            | `Permutation`    | Minimize flow times distance when placing facilities at locations                                                                                | Koopmans and Beckmann (1957) |
+| `SymbolicRegressionProblem`             | `ExpressionTree` | Fit a formula to data, see [symbolic regression](/guide/domains/symbolic-regression)                                                             |                              |
+| `DecodedProblem`                        | Any              | Evaluate the candidates that a [decoder](/reference/glossary#decoder) maps genotypes to                                                          |                              |
 
 `Zdt5` takes its number of bits, which is 30 plus a positive multiple of 5. The original publication uses 80.
 

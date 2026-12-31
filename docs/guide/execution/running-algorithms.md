@@ -47,7 +47,7 @@ Do not call the blocking `RunToCompletion` or `Complete` on a user interface thr
 
 ## Stopping budgets
 
-Population algorithms stop after `MaximumGenerations` at the latest, 1000 by default. `CMAEvolutionStrategy` can stop earlier and gives its reason in `StopReason`. `OffspringSelectionGeneticAlgorithm` also stops when a generation reaches `MaximumSelectionPressure`. `ParticleSwarmOptimization` stops after `MaximumIterations`, also 1000 by default. `HillClimber` has no generation limit and ends when a step finds no improvement. `RandomSearch` stops after `MaximumCandidates` candidates, 100,000 by default.
+Population algorithms stop after `MaximumGenerations` at the latest, 1000 by default. `CMAEvolutionStrategy` can stop earlier and gives its reason in `StopReason`. `OffspringSelectionGeneticAlgorithm` also stops when a generation reaches `MaximumSelectionPressure`. `ParticleSwarmOptimization` stops after `MaximumIterations`, also 1000 by default. `GSEMO` has the same setting with a default of 100,000, because by default each of its iterations creates only one candidate. `HillClimber` has no generation limit and ends when a step finds no improvement. `RandomSearch` stops after `MaximumCandidates` candidates, 100,000 by default.
 
 To stop on something else, wrap the algorithm. `GeneticAlgorithm` and `OffspringSelectionGeneticAlgorithm` also accept a `Terminator` of their own. Set `MaximumGenerations` to `null` to remove the generation limit. The other criteria of the algorithm still apply:
 
@@ -148,12 +148,14 @@ The algorithm forks that source deterministically for its work. [Randomness](/gu
 
 ## Run batches in parallel
 
-`SingleSolutionProblem` and operators processing individual batch items expose `MaxDegreeOfParallelism`. The default `1` runs sequentially on the calling thread. Larger values cap concurrent items. `-1` allows one per core. Random forks depend on batch position, so scheduling preserves the assigned streams.
+`SingleSolutionProblem` and operators processing individual batch items expose `MaxDegreeOfParallelism`, and `FuncProblem.Create` takes it as an argument. The default `1` runs sequentially on the calling thread. Larger values cap concurrent items. `-1` allows one per core. Random forks depend on batch position, so scheduling preserves the assigned streams.
 
 Run in parallel where the run time goes, which is usually evaluation and refinement:
 
 - When evaluating a candidate takes long, as for a simulation or a symbolic regression problem with many training rows, set `MaxDegreeOfParallelism` on the problem. The ordinary evaluator passes the whole batch to it.
 - When refinement dominates, as [numeric parameter fitting](/guide/domains/symbolic-regression#numeric-parameter-fitting) often does, set it on the refiner.
+
+An evaluation that waits for a service instead of computing needs no thread per candidate. [External evaluation](/guide/interop/external-evaluation#send-requests-to-a-service) shows how to send its requests at once.
 
 Leave cheap operators at 1. Most creators, crossovers and mutators take so little time per item that handing items to other threads gains little and, for small batches, costs time.
 

@@ -116,6 +116,7 @@ public class BuiltInConfigurationChecksTests
         ["GA with an empty share of elites"] = (Genetic with { Elites = 0.0 }, null),
         ["GA with an undefined share of elites"] = (Genetic with { Elites = double.NaN }, null),
         ["NSGA-II"] = (Nsga, null),
+        ["G-SEMO"] = (new GSEMO<RealVector> { Creator = new UniformRealCreator(), Mutator = Mutator }, null),
         ["Comma strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Comma }, ""),
         ["Plus strategy"] = (Strategy with { Strategy = EvolutionStrategyType.Plus }, ""),
         ["CMA-ES"] = (Cma, ""),

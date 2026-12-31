@@ -133,6 +133,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                         { text: "CMA-ES", link: "/guide/algorithms/cma-es" },
                         { text: "Particle swarm", link: "/guide/algorithms/particle-swarm" },
                         { text: "NSGA-II", link: "/guide/algorithms/nsga-ii" },
+                        { text: "G-SEMO", link: "/guide/algorithms/g-semo" },
                     ],
                 },
                 {
@@ -147,6 +148,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     text: "Interop",
                     items: [
                         { text: "Integrating external applications", link: "/guide/interop/configuration" },
+                        { text: "External evaluation", link: "/guide/interop/external-evaluation" },
                         { text: "Python", link: "/guide/interop/python" },
                     ],
                 },
@@ -268,6 +270,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     items: [
                         { text: "Start contributing", link: "/contributing/" },
                         { text: "Writing documentation", link: "/contributing/writing-documentation" },
+                        { text: "Compare performance", link: "/contributing/performance-comparison" },
                     ],
                 },
                 {

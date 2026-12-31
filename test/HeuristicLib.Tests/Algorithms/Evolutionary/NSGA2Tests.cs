@@ -1,69 +1,138 @@
+using HEAL.HeuristicLib.Permutations;
 using HEAL.HeuristicLib.RealVectors;
 using HEAL.HeuristicLib.TestFunctions;
 using HEAL.HeuristicLib.Tests.Algorithms;
 using HEAL.HeuristicLib.Tests.TestSupport;
+using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
+using HEAL.HeuristicLib.TravelingSalesman;
 
 namespace HEAL.HeuristicLib.Tests.Evolutionary;
 
 public class NSGA2Tests
 {
-    [Fact]
-    public void ReevaluationSuppliesTheSameRefreshedParentsToSelectionAndReplacement()
+    // The population is a, b and c with the same objective vector (1, 1) and d with (0, 3), both minimized. The children are
+    // x with (0, 4), which only d dominates, and three bad ones, which all of them dominate.
+    // Survival, equal vectors do not dominate: the first front is a, b, c and d, which fills the population.
+    // Survival, equal vectors dominate: the fronts are a and d, then b and x, then c, so x takes the place of c.
+    // Parents: with 100 participants a and d take part in every tournament in practice. The copies b and c can win only if
+    // a does not dominate them.
+    [Theory]
+    [InlineData(true, true, new[] { "a", "b", "d", "x" })]
+    [InlineData(false, false, new[] { "a", "b", "c", "d" })]
+    [InlineData(false, true, new[] { "a", "b", "d", "x" })]
+    [InlineData(true, false, new[] { "a", "b", "c", "d" })]
+    public void DominateOnEqualities_DecidesSurvivalAndASuppliedSelectorKeepsItsOwnOption(
+        bool selectorOption, bool dominateOnEqualities, string[] expectedSurvivors)
     {
-        var problem = new MultiObjectiveTestFunctionProblem(new Zdt1(dimension: 3));
-        var algorithm = AlgorithmTrial.Nsga2(problem.SearchSpace) with { MaximumGenerations = 2, Reevaluation = Trigger.EveryIteration() };
-        var calls = new Counter();
-        var selectedFrom = new List<EvaluatedCandidate<RealVector>>();
-        var replacedFrom = new List<EvaluatedCandidate<RealVector>>();
-        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42),
-            [algorithm.Evaluator.Invocations.Counting(calls),
-             algorithm.Selector.Invocations.Observing(call => selectedFrom.AddRange(call.Population)),
-             algorithm.Replacer.Invocations.Observing(call => replacedFrom.AddRange(call.PreviousPopulation))], cancellationToken: TestContext.Current.CancellationToken);
+        var problem = FuncProblem.Create(
+            (string name) => name == "x" ? new ObjectiveVector(0, 4) : new ObjectiveVector(9, 9),
+            DummySearchSpace<string>.Instance, MultiObjective.Minimize(2));
+        var population = Population.From(
+            ["a", "b", "c", "d"],
+            [new ObjectiveVector(1, 1), new ObjectiveVector(1, 1), new ObjectiveVector(1, 1), new ObjectiveVector(0, 3)])
+            .ToPopulationState();
+        var algorithm = NSGA2.Create(
+            new UnusedCreator(), SelectFirstParentCrossover<string>.Instance, new OneGoodChildMutator(),
+            selector: new ParetoCrowdingTournamentSelector<string>(selectorOption) { TournamentSize = 100 },
+            populationSize: 4, maximumGenerations: 1, mutationRate: 1, dominateOnEqualities: dominateOnEqualities);
+        var parents = new List<string>();
 
-        var states = run.Stream().ToList();
+        var state = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1),
+            [algorithm.Selector.Invocations.Observing(call => parents.AddRange(call.Selected.Select(parent => parent.Candidate)))],
+            cancellationToken: TestContext.Current.CancellationToken).Complete(population);
 
-        run.Result(calls).CurrentCount.ShouldBe(3);
-        selectedFrom.Count.ShouldBe(algorithm.PopulationSize);
-        replacedFrom.Count.ShouldBe(selectedFrom.Count);
-        for (var i = 0; i < selectedFrom.Count; i++)
+        state.Population.Candidates.Order().ShouldBe(expectedSurvivors);
+        parents.Any(parent => parent is "b" or "c").ShouldBe(!selectorOption);
+    }
+
+    [Fact]
+    public void ByDefault_EqualObjectiveVectorsDominateInSelectionAndSurvival()
+    {
+        var algorithm = AlgorithmTrial.Nsga2(ExecutorConstruction.RealVectorSpace);
+
+        algorithm.DominateOnEqualities.ShouldBeTrue();
+        algorithm.Selector.ShouldBeOfType<ParetoCrowdingTournamentSelector<RealVector>>().DominateOnEqualities.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheFactories_GiveTheDefaultSelectorTheOptionOfTheAlgorithm(bool dominateOnEqualities)
+    {
+        var problem = new TravelingSalesmanProblem();
+        NSGA2<Permutation>[] algorithms =
+        [
+            NSGA2.For(problem, dominateOnEqualities: dominateOnEqualities),
+            NSGA2.For(problem.SearchSpace, dominateOnEqualities: dominateOnEqualities),
+            NSGA2.Create(new RandomPermutationCreator(), new OrderCrossover(), new InversionMutator(),
+                dominateOnEqualities: dominateOnEqualities)
+        ];
+
+        foreach (var algorithm in algorithms)
         {
-            selectedFrom[i].ShouldNotBeSameAs(states[0].Population.EvaluatedCandidates[i]);
-            replacedFrom[i].ShouldBeSameAs(selectedFrom[i]);
+            algorithm.DominateOnEqualities.ShouldBe(dominateOnEqualities);
+            algorithm.Selector.ShouldBeOfType<ParetoCrowdingTournamentSelector<Permutation>>()
+                .DominateOnEqualities.ShouldBe(dominateOnEqualities);
         }
     }
 
-    // A lone candidate is the whole first front, so selection must pick it and replacement must keep a nondominated survivor.
     [Fact]
-    public void SingletonPopulation_EvolvesThroughDefaultParetoSelectionAndReplacement()
+    public void Reevaluation_SuppliesTheSameRefreshedParentsToSelectionAndSurvival()
+    {
+        var problem = new MultiObjectiveTestFunctionProblem(new Zdt1(dimension: 3));
+        var algorithm = AlgorithmTrial.Nsga2(problem.SearchSpace) with { MaximumGenerations = 2, Reevaluation = Trigger.EveryIteration() };
+        var evaluations = new List<EvaluationObservation<RealVector>>();
+        var selectedFrom = new List<EvaluatedCandidate<RealVector>>();
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42),
+            [algorithm.Evaluator.Invocations.Observing(evaluations.Add),
+             algorithm.Selector.Invocations.Observing(call => selectedFrom.AddRange(call.Population))],
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        var states = run.Stream().ToList();
+
+        // The initial population, its reevaluation and the offspring.
+        evaluations.Count.ShouldBe(3);
+        selectedFrom.Count.ShouldBe(algorithm.PopulationSize);
+        for (var i = 0; i < selectedFrom.Count; i++)
+            selectedFrom[i].ShouldNotBeSameAs(states[0].Population.EvaluatedCandidates[i]);
+
+        var survivors = states[1].Population.EvaluatedCandidates;
+        var survivingParents = survivors.Where(survivor => selectedFrom.Any(parent => ReferenceEquals(parent, survivor))).ToArray();
+        survivingParents.ShouldNotBeEmpty();
+        survivors.Except(survivingParents).ShouldAllBe(survivor => evaluations[2].Candidates.Contains(survivor.Candidate));
+    }
+
+    // A lone candidate is the whole first front, so selection must pick it and a nondominated candidate must survive.
+    [Fact]
+    public void SingletonPopulation_EvolvesThroughDefaultParetoSelectionAndSurvival()
     {
         var problem = new MultiObjectiveTestFunctionProblem(new Zdt1(dimension: 3));
         var algorithm = AlgorithmTrial.Nsga2(problem.SearchSpace) with { PopulationSize = 1, MaximumGenerations = 4 };
         algorithm.Selector.ShouldBeOfType<ParetoCrowdingTournamentSelector<RealVector>>();
-        algorithm.Replacer.ShouldBeOfType<ParetoCrowdingReplacer<RealVector>>();
         var selections = new List<SelectionObservation<RealVector>>();
-        var replacements = new List<ReplacementObservation<RealVector>>();
+        var evaluations = new List<EvaluationObservation<RealVector>>();
         var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(42),
             [algorithm.Selector.Invocations.Observing(selections.Add),
-             algorithm.Replacer.Invocations.Observing(replacements.Add)], cancellationToken: TestContext.Current.CancellationToken);
+             algorithm.Evaluator.Invocations.Observing(evaluations.Add)], cancellationToken: TestContext.Current.CancellationToken);
 
         var states = run.Stream().ToList();
 
         states.Count.ShouldBe(4);
         selections.Count.ShouldBe(3);
-        replacements.Count.ShouldBe(3);
-        for (var i = 0; i < replacements.Count; i++)
+        evaluations.Count.ShouldBe(4);
+        for (var i = 0; i < selections.Count; i++)
         {
             var parent = states[i].Population.EvaluatedCandidates.ShouldHaveSingleItem();
             selections[i].Population.ShouldHaveSingleItem().ShouldBeSameAs(parent);
             selections[i].Selected.Count.ShouldBe(2);
             selections[i].Selected.ShouldAllBe(selected => ReferenceEquals(selected, parent));
 
-            var child = replacements[i].OffspringPopulation.ShouldHaveSingleItem();
+            var child = evaluations[i + 1].Candidates.ShouldHaveSingleItem();
+            var childObjectives = evaluations[i + 1].ObjectiveVectors.ShouldHaveSingleItem();
             var survivor = states[i + 1].Population.EvaluatedCandidates.ShouldHaveSingleItem();
-            replacements[i].Replaced.ShouldHaveSingleItem().ShouldBeSameAs(survivor);
-            (ReferenceEquals(survivor, parent) || ReferenceEquals(survivor, child)).ShouldBeTrue();
-            var other = ReferenceEquals(survivor, parent) ? child : parent;
-            survivor.ObjectiveVector.IsDominatedBy(other.ObjectiveVector, problem.Objective).ShouldBeFalse();
+            (ReferenceEquals(survivor, parent) || ReferenceEquals(survivor.Candidate, child)).ShouldBeTrue();
+            var other = ReferenceEquals(survivor, parent) ? childObjectives : parent.ObjectiveVector;
+            survivor.ObjectiveVector.IsDominatedBy(other, problem.Objective).ShouldBeFalse();
         }
     }
 
@@ -101,5 +170,18 @@ public class NSGA2Tests
         ExecutorConstruction.ShouldBuildOnlyWhen(builds,
             () => ExecutorConstruction.BuildAlgorithm<PopulationState<RealVector>>(algorithm, MultiObjective.Minimize(2)),
             nameof(NSGA2<>.PopulationSize));
+    }
+
+    private sealed record UnusedCreator : StatelessCreator<string>
+    {
+        public override IReadOnlyList<string> Create(int count, IRandomNumberGenerator random) => throw new NotSupportedException();
+    }
+
+    private sealed record OneGoodChildMutator : StatelessMutator<string>
+    {
+        public override IReadOnlyList<string> Mutate(IReadOnlyList<string> parents, IRandomNumberGenerator random)
+        {
+            return ["x", .. Enumerable.Repeat("bad", parents.Count - 1)];
+        }
     }
 }
