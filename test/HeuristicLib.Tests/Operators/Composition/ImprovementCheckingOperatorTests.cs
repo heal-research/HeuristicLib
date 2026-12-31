@@ -34,7 +34,7 @@ public class ImprovementCheckingOperatorTests
     [Fact]
     public void Refine_KeepsTheOriginalCandidateWhenTheRefinerChangesNothing()
     {
-        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(NoChangeRefiner<int>.Instance.CheckedForImprovement(), CreateProblem());
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(NoChangeOperator<Refinement, int>.Instance.CheckedForImprovement(), CreateProblem());
 
         Refine(executor, 10, 20).ShouldBe([10, 20]);
     }

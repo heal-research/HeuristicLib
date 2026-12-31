@@ -6,13 +6,13 @@ namespace HEAL.HeuristicLib.Tests.Operators;
 /// <summary>An operator that makes several child calls gives each of them its own random stream.</summary>
 public sealed class OperatorRandomStreamTests
 {
-    private static readonly IOperator<Mutation, int> Mutator = new NoChangeMutator<int>();
+    private static readonly IOperator<Mutation, int> Mutator = new NoChangeOperator<Mutation, int>();
     private static readonly IOperator<Crossover, int> Crossover = SelectFirstParentCrossover<int>.Instance;
-    private static readonly IOperator<Refinement, int> Refiner = NoChangeRefiner<int>.Instance;
+    private static readonly IOperator<Refinement, int> Refiner = NoChangeOperator<Refinement, int>.Instance;
     private static readonly IOperator<Evaluation, int> Evaluator = new ProblemEvaluator<int>();
     private static readonly IOperator<Selection, int> Selector = new RandomSelector<int>();
     private static readonly IOperator<Termination, int> Terminator = new NeverTerminator<int>();
-    private static readonly IOperator<Interception<PopulationState<int>>, int> Interceptor = new IdentityInterceptor<int, PopulationState<int>>();
+    private static readonly IOperator<Interception<PopulationState<int>>, int> Interceptor = new NoChangeOperator<Interception<PopulationState<int>>, int>();
 
     private static readonly int[] Candidates = [1, 2, 3, 4, 5, 6, 7, 8];
     private static readonly Parents<int>[] ParentPairs = [.. Candidates.Select(candidate => Parents.From(candidate, candidate))];

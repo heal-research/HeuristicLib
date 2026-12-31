@@ -26,7 +26,7 @@ public sealed class ValueStrategyTests
     [Fact]
     public void ACustomCriterionSurvivesSavingAndLoading()
     {
-        var refiner = new ImprovementCheckingOperator<Refinement, RealVector>(new NoChangeRefiner<RealVector>()) { Criterion = new Tolerance(0.25) };
+        var refiner = new ImprovementCheckingOperator<Refinement, RealVector>(new NoChangeOperator<Refinement, RealVector>()) { Criterion = new Tolerance(0.25) };
 
         var loaded = Catalog.Build<IOperator<Refinement, RealVector>>(ConfigurationJson.Read(ConfigurationJson.Write(Catalog.Export(refiner))));
 
@@ -36,7 +36,7 @@ public sealed class ValueStrategyTests
     [Fact]
     public void AStrategySettingIsReachedByPath()
     {
-        var refiner = new ImprovementCheckingOperator<Refinement, RealVector>(new NoChangeRefiner<RealVector>()) { Criterion = new Tolerance(0.25) };
+        var refiner = new ImprovementCheckingOperator<Refinement, RealVector>(new NoChangeOperator<Refinement, RealVector>()) { Criterion = new Tolerance(0.25) };
 
         refiner.WithParameterValue("Criterion.Allowed", 0.5).Criterion.ShouldBe(new Tolerance(0.5));
         refiner.Criterion.ShouldBe(new Tolerance(0.25));

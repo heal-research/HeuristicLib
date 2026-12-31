@@ -92,6 +92,6 @@ public static class ChoosePerInvocationOperatorExtensions
     {
         /// <summary>Transforms the state with the given probability and otherwise keeps it.</summary>
         public ChoosePerInvocationOperator<Interception<TSearchState>, TCandidate> AppliedAtRate(double interceptionRate) =>
-            ChoosePerInvocationOperator.Create([interceptor, new IdentityInterceptor<TCandidate, TSearchState>()], WeightedRouter.RateWeights(interceptionRate));
+            ChoosePerInvocationOperator.Create([interceptor, new NoChangeOperator<Interception<TSearchState>, TCandidate>()], WeightedRouter.RateWeights(interceptionRate));
     }
 }

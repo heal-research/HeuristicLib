@@ -110,7 +110,7 @@ public class ExperimentMaterializationTests
     public void InheritedParameterPreservesTheConcreteAlgorithmType(bool byName)
     {
         var algorithm = ExperimentTestSupport.CreateGeneticAlgorithm() with { PopulationSize = 20 };
-        var interceptor = new IdentityInterceptor<RealVector, PopulationState<RealVector>>();
+        var interceptor = new NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector>();
         var parameter = GeneticAlgorithm<RealVector>.InterceptorParameter;
         var grid = byName ? algorithm.AsParameterGrid().VaryBy(parameter.Name, [interceptor]) : algorithm.AsParameterGrid().VaryBy(parameter, [interceptor]);
         var run = Experiment.Create(grid).CreateRun(new TestFunctionProblem(new RastriginFunction(2)), RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);

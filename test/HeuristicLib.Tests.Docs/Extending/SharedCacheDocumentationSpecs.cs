@@ -25,9 +25,9 @@ public sealed class SharedCacheDocumentationSpecs
         {
             Creator = PredefinedCandidatesCreator.Create(candidates, new UniformDistributedCreator()),
             Crossover = SelectFirstParentCrossover<RealVector>.Instance,
-            Mutator = new NoChangeMutator<RealVector>(),
+            Mutator = new NoChangeOperator<Mutation, RealVector>(),
             Evaluator = cache,
-            Refiner = new NoChangeRefiner<RealVector>().CheckedForImprovement(cache),
+            Refiner = new NoChangeOperator<Refinement, RealVector>().CheckedForImprovement(cache),
             PopulationSize = 4,
             MaximumGenerations = 1
         };
@@ -60,9 +60,9 @@ public sealed class SharedCacheDocumentationSpecs
         {
             Creator = PredefinedCandidatesCreator.Create(candidates, new UniformDistributedCreator()),
             Crossover = SelectFirstParentCrossover<RealVector>.Instance,
-            Mutator = new NoChangeMutator<RealVector>(),
+            Mutator = new NoChangeOperator<Mutation, RealVector>(),
             Evaluator = cache,
-            Refiner = new NoChangeRefiner<RealVector>().CheckedForImprovement(cacheOfTheCheck),
+            Refiner = new NoChangeOperator<Refinement, RealVector>().CheckedForImprovement(cacheOfTheCheck),
             PopulationSize = 4,
             MaximumGenerations = 1
         };

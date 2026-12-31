@@ -131,10 +131,10 @@ var evaluator = ChoosePerInvocationOperator.Create(
 
 | Operator                                 | One decision per | When skipped                                          |
 | ---------------------------------------- | ---------------- | ----------------------------------------------------- |
-| `mutator.AppliedAtRate(mutationRate)`    | Candidate        | `NoChangeMutator` keeps the candidate                 |
+| `mutator.AppliedAtRate(rate)`            | Candidate        | `NoChangeOperator` keeps the candidate                |
 | `crossover.AppliedAtRate(crossoverRate)` | Parent group     | `SelectFirstParentCrossover` returns the first parent |
-| `refiner.AppliedAtRate(refinementRate)`  | Candidate        | `NoChangeRefiner` keeps the candidate                 |
-| `interceptor.AppliedAtRate(rate)`        | Call             | `IdentityInterceptor` keeps the state                 |
+| `refiner.AppliedAtRate(rate)`            | Candidate        | `NoChangeOperator` keeps the candidate                |
+| `interceptor.AppliedAtRate(rate)`        | Call             | `NoChangeOperator` keeps the state                    |
 
 A [transformed operator](#transformed-operators) always applies its transformation.
 

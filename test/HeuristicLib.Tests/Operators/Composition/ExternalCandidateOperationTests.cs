@@ -16,6 +16,10 @@ public sealed class ExternalCandidateOperationTests
         Run(addTen.TransformWith(new Halve()), 0, 2).ShouldBe([5, 6]);
         Run(subtractOne.AppliedIf(outside, otherwise: addTen), 8, 0).ShouldBe([7, 10]);
         Run(subtractOne.AppliedIf(outside, otherwise: addTen.TransformWith(new Add(1))), 8, 0).ShouldBe([7, 11]);
+        Run(subtractOne.AppliedIf(outside), 8, 0).ShouldBe([7, 0]);
+        Run(subtractOne.AppliedWhen(Trigger.EveryNthIteration(2)), 3).ShouldBe([3]);
+        Run(subtractOne.AppliedAtRate(0), 3).ShouldBe([3]);
+        Run(subtractOne.Then(addTen), 3).ShouldBe([12]);
         Run(subtractOne.CheckedForImprovement(), 3, 0).ShouldBe([2, 0]);
         Run(subtractOne.CycleWith(new Shift(-3)).BestOf(2), 3).ShouldBe([0]);
     }
@@ -42,7 +46,7 @@ public sealed class ExternalCandidateOperationTests
         }
     }
 
-    private sealed class Shifting : ICandidateOperation<Shifting>, ICandidateInputOperation<Shifting>
+    private sealed class Shifting : ICandidateOperation<Shifting>, ICandidateInputOperation<Shifting>, IChainableOperation<Shifting>
     {
         static bool IOperation<Shifting>.IsExecutor<TCandidate, TSearchState>(IExecutor executor) => executor is IShiftingExecutor<TCandidate>;
 
@@ -52,6 +56,9 @@ public sealed class ExternalCandidateOperationTests
 
         static IExecutor ICandidateInputOperation<Shifting>.WrapCandidates<TCandidate, TSearchState, TWrapper>(IExecutor executor, TWrapper wrapper) =>
             new CandidateWrapped<TCandidate, TWrapper>(executor, wrapper);
+
+        static IExecutor IChainableOperation<Shifting>.Chain<TCandidate, TSearchState>(IReadOnlyList<IExecutor> steps, CancellationToken cancellationToken) =>
+            new Chained<TCandidate>(steps, cancellationToken);
 
         private readonly struct Invocation<TCandidate>(IShiftingExecutor<TCandidate> executor, IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
             : IInvocation<IReadOnlyList<TCandidate>>, ICandidateInvocation<TCandidate, TCandidate>
@@ -82,6 +89,13 @@ public sealed class ExternalCandidateOperationTests
         {
             public IReadOnlyList<TCandidate> Shift(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
                 Children.Route(candidates, random, static (child, batch, batchRandom) => child.Shift(batch, batchRandom));
+        }
+
+        private sealed class Chained<TCandidate>(IReadOnlyList<IExecutor> steps, CancellationToken cancellationToken)
+            : ChainingExecutor<IShiftingExecutor<TCandidate>>(steps, cancellationToken), IShiftingExecutor<TCandidate>
+        {
+            public IReadOnlyList<TCandidate> Shift(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
+                Run(candidates, random, static (step, batch, stepRandom) => step.Shift(batch, stepRandom));
         }
 
         private sealed class CandidateWrapped<TCandidate, TWrapper>(IExecutor executor, TWrapper wrapper)

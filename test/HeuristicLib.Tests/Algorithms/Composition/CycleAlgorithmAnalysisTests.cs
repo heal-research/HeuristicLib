@@ -9,7 +9,7 @@ public class CycleAlgorithmAnalysisTests
     public void SeveralAnalyzers_ObserveTheSameOperatorIndependently()
     {
         var evaluator = new IncrementingEvaluator();
-        var interceptor = new IdentityInterceptor<int, PopulationState<int>>();
+        var interceptor = new NoChangeOperator<Interception<PopulationState<int>>, int>();
         var algorithm = new SingleStepAlgorithm(1, evaluator, interceptor);
         var analysis1 = new EvaluationTraceAnalysis(evaluator);
         var analysis2 = new EvaluationTraceAnalysis(evaluator);

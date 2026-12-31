@@ -114,12 +114,6 @@ public class RefinerCompositionTests
     }
 
     [Fact]
-    public void NoChangeRefiner_ReturnsTheSuppliedCandidates()
-    {
-        NoChangeRefiner<int>.Instance.Refine([3, 4, 5], RandomNumberGenerator.Create(1)).ShouldBe([3, 4, 5]);
-    }
-
-    [Fact]
     public void CountRefinedCandidates_CountsEveryReturnedCandidate()
     {
         var counter = new Counter();

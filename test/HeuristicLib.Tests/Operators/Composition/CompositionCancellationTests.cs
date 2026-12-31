@@ -47,6 +47,6 @@ public sealed class CompositionCancellationTests
     private sealed record FailsOnChangedCandidates : SingleCandidateEvaluator<RealVector>
     {
         public override ObjectiveVector EvaluateCandidate(RealVector candidate, IRandomNumberGenerator random) =>
-            candidate[0] == 0.5 ? throw new InvalidOperationException("The run was canceled before this step.") : 0;
+            candidate[0] < 1 ? throw new InvalidOperationException("The run was canceled before this step.") : 0;
     }
 }

@@ -31,10 +31,10 @@ The core assembly exposes these entries:
 - **Permutation mutators:** `Permutation.InsertionMutator`, `Permutation.InversionMutator`, `Permutation.ScrambleMutator`, `Permutation.Swap3Mutator`, `Permutation.SwapMutator`, `Permutation.TranslocationInversionMutator`, `Permutation.TranslocationMutator`.
 - **Selectors:** `BestSelector`, `WorstSelector`, `RandomSelector`, `TournamentSelector`, `ProportionalSelector`, `LinearRankSelector`, `GeneralizedRankSelector`, `ParetoCrowdingTournamentSelector`, `EliteSelector`, `GenderSpecificSelector`, `ObjectiveProjectingSelector`, `OrderedParentPairsSelector`, `DistinctParentPairsSelector`, `MixedSelector`, `PreselectingSelector`.
 - **Replacers:** `CommaSelectionReplacer`, `PlusSelectionReplacer`, `ElitismReplacer`, `ParetoCrowdingReplacer`.
-- **Crossovers and mutators for any candidate:** `RandomCrossover`, `SelectFirstParentCrossover`, `SelectSecondParentCrossover`, `NoChangeMutator`.
-- **Evaluators and refiners:** `ProblemEvaluator`, `RefinementEvaluator`, `LimitEvaluator`, `RelativeQualityEvaluator`, `RepeatingEvaluator`, `CachingEvaluator`, `KeyedCachingEvaluator`, `NoChangeRefiner`.
+- **Crossovers for any candidate:** `RandomCrossover`, `SelectFirstParentCrossover`, `SelectSecondParentCrossover`.
+- **Evaluators:** `ProblemEvaluator`, `RefinementEvaluator`, `LimitEvaluator`, `RelativeQualityEvaluator`, `RepeatingEvaluator`, `CachingEvaluator`, `KeyedCachingEvaluator`.
 - **Terminators:** `AfterIterationsTerminator`, `AfterOperatorCountTerminator`, `AfterElapsedTimeTerminator`, `AfterOperatorDurationTerminator`, `TargetTerminator`, `StagnationTerminator`, `NeverTerminator`, `AllTerminator`, `AnyTerminator`.
-- **Interceptors:** `IdentityInterceptor`.
+- **Mutators, refiners and interceptors that change nothing:** `NoChangeOperator`.
 - **Wrappers for any operator:** `CountedOperator`, `TimedOperator`, `NamedOperator`, `RetryOperator`, `ObservedOperator`.
 - **Choices between operators:** `ChoosePerItemOperator`, `ChoosePerInvocationOperator`.
 - **Sequences, turns and trials:** `PipelineOperator`, `IteratedOperator`, `CycleOperator`, `TriggeredOperator`, `BestOfOperator`.

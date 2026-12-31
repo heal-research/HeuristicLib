@@ -17,7 +17,7 @@ public sealed class CoreEntryTests
     private const string Selector = """ {"type":"RandomSelector"} """;
     private const string Counter = """ {"type":"Counter"} """;
     private const string Duration = """ {"type":"Duration"} """;
-    private const string Refiner = """ {"type":"NoChangeRefiner"} """;
+    private const string Refiner = """ {"type":"NoChangeOperator"} """;
     private const string Evaluator = """ {"type":"ProblemEvaluator"} """;
     private const string Condition = """ {"type":"OutsideSearchSpaceCondition"} """;
     private const string Terminator = """ {"type":"NeverTerminator"} """;
@@ -74,7 +74,7 @@ public sealed class CoreEntryTests
             ("RealVector.GaussianMutator", """ "Positions":1,"MutationStrength":0.1 """),
             ("RealVector.NonUniformMutator", """ "MaximumIterations":100 """),
             ("PipelineOperator", $""" "ChildOperators":[{Mutator}] """),
-            ("NoChangeMutator", ""),
+            ("NoChangeOperator", ""),
             ("CountedOperator", $""" "ChildOperator":{Mutator},"Counter":{Counter} """),
             ("TimedOperator", $""" "ChildOperator":{Mutator},"Duration":{Duration} """),
             ("NamedOperator", $""" "ChildOperator":{Mutator},"Name":"mutation" """),
@@ -82,14 +82,14 @@ public sealed class CoreEntryTests
             ("ChoosePerInvocationOperator", $""" "ChildOperators":[{Mutator}] """),
             ("RetryOperator", $""" "ChildOperator":{Mutator},"MaximumAttempts":3 """),
             ("CycleOperator", $""" "ChildOperators":[{Mutator}] """),
-            ("TriggeredOperator", $$""" "ChildOperator":{{Mutator}},"Trigger":{"type":"EveryNthIterationTrigger","parameters":{"Interval":5} },"Otherwise":{"type":"NoChangeMutator"} """),
+            ("TriggeredOperator", $$""" "ChildOperator":{{Mutator}},"Trigger":{"type":"EveryNthIterationTrigger","parameters":{"Interval":5} },"Otherwise":{"type":"NoChangeOperator"} """),
             ("BestOfOperator", $""" "ChildOperator":{Mutator},"Trials":3 """),
             ("ImprovementCheckingOperator", $""" "ChildOperator":{Mutator} """),
             ("RefinedOperator", $""" "ChildOperator":{Mutator},"Refiner":{Refiner} """),
             ("RefinementMutator", $""" "Refiner":{Refiner} """),
             ("CreationMutator", $""" "Creator":{Creator} """),
             ("CrossoverMutator", $""" "Crossover":{Crossover},"PartnerCreator":{Creator} """),
-            ("ConditionalOperator", $$""" "ChildOperator":{{Mutator}},"Condition":{{Condition}},"Otherwise":{"type":"NoChangeMutator"} """)
+            ("ConditionalOperator", $$""" "ChildOperator":{{Mutator}},"Condition":{{Condition}},"Otherwise":{"type":"NoChangeOperator"} """)
         ]),
         (typeof(IOperator<Creation, IntegerVector>),
         [
@@ -157,15 +157,15 @@ public sealed class CoreEntryTests
         ]),
         (typeof(IOperator<Refinement, RealVector>),
         [
-            ("NoChangeRefiner", ""),
+            ("NoChangeOperator", ""),
             ("ImprovementCheckingOperator", $""" "ChildOperator":{Refiner} """),
             ("IteratedOperator", $""" "ChildOperator":{Refiner},"Iterations":2 """),
             ("MutationRefiner", $""" "Mutator":{Mutator} """),
-            ("ConditionalOperator", $$""" "ChildOperator":{{Refiner}},"Condition":{{Condition}},"Otherwise":{"type":"NoChangeRefiner"} """)
+            ("ConditionalOperator", $$""" "ChildOperator":{{Refiner}},"Condition":{{Condition}},"Otherwise":{"type":"NoChangeOperator"} """)
         ]),
         (typeof(IOperator<Interception<PopulationState<RealVector>>, RealVector>),
         [
-            ("IdentityInterceptor", "")
+            ("NoChangeOperator", "")
         ]),
         (typeof(IOperator<Termination, RealVector>),
         [

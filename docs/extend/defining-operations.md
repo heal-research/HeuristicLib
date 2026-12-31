@@ -30,9 +30,9 @@ The invocation is what every wrapper receives: its `Random` and `Proceed`. An op
 
 Three further interfaces let an operation take part in more compositions:
 
-- `IChainableOperation<TSelf>` is for an operation whose result is a valid input for its next call, such as mutation. Its `Chain` member returns an executor derived from `ChainingExecutor<TExecutor>`. `Then` and `AsIterated` then work for the operation.
+- `IChainableOperation<TSelf>` is for an operation whose result is a valid input for its next call, such as mutation. Its `Chain` member returns an executor derived from `ChainingExecutor<TExecutor>`. `Then`, `AsIterated` and `NoChangeOperator` then work for the operation, and `AppliedWhen` needs no fallback. An item operation also gets `AppliedAtRate`.
 - `ICandidateOperation<TSelf>` is for an item operation that returns one candidate per item. Its `Invocation` must implement `IInvocation<IReadOnlyList<TCandidate>>` and not a more specific list type, because a composition may return another list. It adds no member and enables `BestOf` and `TransformWith`.
-- `ICandidateInputOperation<TSelf>` is for an item operation whose items are candidates. Its `Invocation` also implements `ICandidateInvocation<TCandidate, TResult>`, whose `Proceed` can run on other candidates. Its `WrapCandidates` member returns an executor that passes this invocation to an `ICandidateInvocationWrapper<TCandidate>`. This enables `AppliedIf`. An operation that also implements `ICandidateOperation<TSelf>` gets `CheckedForImprovement`.
+- `ICandidateInputOperation<TSelf>` is for an item operation whose items are candidates. Its `Invocation` also implements `ICandidateInvocation<TCandidate, TResult>`, whose `Proceed` can run on other candidates. Its `WrapCandidates` member returns an executor that passes this invocation to an `ICandidateInvocationWrapper<TCandidate>`. This enables `AppliedIf`, without a fallback if the operation is also chainable. An operation that also implements `ICandidateOperation<TSelf>` gets `CheckedForImprovement`.
 
 `CycleWith` and `AppliedWhen` with a fallback work for every operation.
 

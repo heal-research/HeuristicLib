@@ -68,7 +68,7 @@ public class RefinerBatchSemanticsTests
 
     private static IEnumerable<(string Name, IOperator<Refinement, Individual> Topology)> PassThroughTopologies()
     {
-        var noChange = NoChangeRefiner<Individual>.Instance;
+        var noChange = NoChangeOperator<Refinement, Individual>.Instance;
 
         yield return ("no change", noChange);
         yield return ("pipeline", PipelineOperator.Create(noChange, noChange));

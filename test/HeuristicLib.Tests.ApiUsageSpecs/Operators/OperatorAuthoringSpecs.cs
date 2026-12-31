@@ -112,7 +112,7 @@ public class OperatorAuthoringSpecs
         // Topology bases forward the run's types to their problem-specific children.
         var pipeline = PipelineOperator.Create(
             new PullTowardZeroMutator(),
-            NoChangeMutator<RealVector>.Instance);
+            NoChangeOperator<Mutation, RealVector>.Instance);
 
         var offspring = ResolveMutator(pipeline).Mutate(
             [RealVector.Repeat(1.0, 3)], RandomNumberGenerator.Create(34));
@@ -209,7 +209,7 @@ public class OperatorAuthoringSpecs
         // ordered pipeline such as repair, simplification and constant optimization is an ordinary configuration.
         var pipeline = PipelineOperator.Create(
             new HalveRefiner(),
-            NoChangeRefiner<RealVector>.Instance);
+            NoChangeOperator<Refinement, RealVector>.Instance);
 
         var refined = ResolveRefiner(pipeline).Refine(
             [RealVector.Repeat(1.0, 3)], RandomNumberGenerator.Create(34));

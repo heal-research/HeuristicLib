@@ -16,7 +16,7 @@ const panels = [
         root: "AppliedAtRate(0.2)",
         children: [
             ["mutator", "0.2"],
-            ["NoChangeMutator", "0.8"],
+            ["noChange", "0.8"],
         ],
         detail: ["the mutator or no", "change, per candidate"],
     },

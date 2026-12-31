@@ -99,15 +99,10 @@ public static class ConditionalOperatorExtensions
             ConditionalOperator.Create(source, condition, otherwise);
     }
 
-    extension<TCandidate>(IOperator<Mutation, TCandidate> mutator)
+    extension<TOperation, TCandidate>(IOperator<TOperation, TCandidate> source)
+        where TOperation : ICandidateInputOperation<TOperation>, IChainableOperation<TOperation>
     {
-        /// <summary>Mutates only the parents for which the condition holds and keeps the others.</summary>
-        public ConditionalOperator<Mutation, TCandidate> AppliedIf(ICandidateCondition<TCandidate> condition) => new(mutator, condition, NoChangeMutator<TCandidate>.Instance);
-    }
-
-    extension<TCandidate>(IOperator<Refinement, TCandidate> refiner)
-    {
-        /// <summary>Refines only the candidates for which the condition holds and keeps the others.</summary>
-        public ConditionalOperator<Refinement, TCandidate> AppliedIf(ICandidateCondition<TCandidate> condition) => new(refiner, condition, NoChangeRefiner<TCandidate>.Instance);
+        /// <summary>Runs this operator only on the candidates for which the condition holds and keeps the others.</summary>
+        public ConditionalOperator<TOperation, TCandidate> AppliedIf(ICandidateCondition<TCandidate> condition) => new(source, condition, new NoChangeOperator<TOperation, TCandidate>());
     }
 }

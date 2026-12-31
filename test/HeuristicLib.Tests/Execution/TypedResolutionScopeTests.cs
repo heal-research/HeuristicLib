@@ -40,7 +40,7 @@ public sealed class TypedResolutionScopeTests
         var crossover = new SelectFirstParentCrossover<RealVector>();
         var evaluator = new ProblemEvaluator<RealVector>();
         var mutator = new SingleSolutionMutator();
-        var refiner = new NoChangeRefiner<RealVector>();
+        var refiner = new NoChangeOperator<Refinement, RealVector>();
         var replacer = new PlusSelectionReplacer<RealVector>();
         var selector = new BestSelector<RealVector>();
 

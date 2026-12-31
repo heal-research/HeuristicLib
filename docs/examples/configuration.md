@@ -54,7 +54,7 @@ Mutators:
   IteratedOperator: Conditional
   MutatedOperator: Conditional
   NamedOperator: Conditional
-  NoChangeMutator: Compatible
+  NoChangeOperator: Compatible
   ObservedOperator: Conditional
   PipelineOperator: Conditional
   RealVector.BreederGeneticAlgorithmMutator: Compatible

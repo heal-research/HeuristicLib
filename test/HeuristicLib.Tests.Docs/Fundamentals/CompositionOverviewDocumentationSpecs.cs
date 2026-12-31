@@ -21,7 +21,7 @@ public sealed class CompositionOverviewDocumentationSpecs
     private static readonly IOperator<Evaluation, RealVector> Evaluator = new ProblemEvaluator<RealVector>();
     private static readonly IOperator<Selection, RealVector> Selector = new RandomSelector<RealVector>();
     private static readonly IOperator<Replacement, RealVector> Replacer = Selector.AsReplacer(previousPopulationCompetes: true);
-    private static readonly IOperator<Interception<PopulationState<RealVector>>, RealVector> Interceptor = new IdentityInterceptor<RealVector, PopulationState<RealVector>>();
+    private static readonly IOperator<Interception<PopulationState<RealVector>>, RealVector> Interceptor = new NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector>();
     private static readonly IOperator<Termination, RealVector> Terminator = new NeverTerminator<RealVector>();
 
     private static readonly ITrigger EveryTenth = Trigger.EveryNthIteration(10);

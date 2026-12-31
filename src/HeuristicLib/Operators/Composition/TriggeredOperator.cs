@@ -73,23 +73,11 @@ public static class TriggeredOperatorExtensions
         public TriggeredOperator<Crossover, TCandidate> AppliedWhen(ITrigger trigger) => new(crossover, trigger, SelectFirstParentCrossover<TCandidate>.Instance);
     }
 
-    extension<TCandidate>(IOperator<Mutation, TCandidate> mutator)
+    extension<TOperation, TCandidate>(IOperator<TOperation, TCandidate> source)
+        where TOperation : IChainableOperation<TOperation>
     {
-        /// <summary>Mutates when the trigger fires and otherwise keeps the parents.</summary>
-        public TriggeredOperator<Mutation, TCandidate> AppliedWhen(ITrigger trigger) => new(mutator, trigger, NoChangeMutator<TCandidate>.Instance);
-    }
-
-    extension<TCandidate>(IOperator<Refinement, TCandidate> refiner)
-    {
-        /// <summary>Refines when the trigger fires and otherwise keeps the candidates.</summary>
-        public TriggeredOperator<Refinement, TCandidate> AppliedWhen(ITrigger trigger) => new(refiner, trigger, NoChangeRefiner<TCandidate>.Instance);
-    }
-
-    extension<TCandidate, TSearchState>(IOperator<Interception<TSearchState>, TCandidate> interceptor)
-        where TSearchState : class, ISearchState
-    {
-        /// <summary>Transforms the state when the trigger fires and otherwise keeps it.</summary>
-        public TriggeredOperator<Interception<TSearchState>, TCandidate> AppliedWhen(ITrigger trigger) => new(interceptor, trigger, new IdentityInterceptor<TCandidate, TSearchState>());
+        /// <summary>Runs a call on this operator when the trigger fires and otherwise returns the input of the call unchanged.</summary>
+        public TriggeredOperator<TOperation, TCandidate> AppliedWhen(ITrigger trigger) => new(source, trigger, new NoChangeOperator<TOperation, TCandidate>());
     }
 
     extension<TCandidate>(IOperator<Termination, TCandidate> terminator)

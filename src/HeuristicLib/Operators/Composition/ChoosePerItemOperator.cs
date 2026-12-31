@@ -75,21 +75,14 @@ public static class ChoosePerItemOperatorExtensions
         }
     }
 
-    extension<TCandidate>(IOperator<Mutation, TCandidate> mutator)
+    extension<TOperation, TCandidate>(IOperator<TOperation, TCandidate> source)
+        where TOperation : IItemOperation<TOperation>, IChainableOperation<TOperation>
     {
-        /// <summary>Mutates each parent with the given probability and otherwise keeps it unchanged.</summary>
-        public ChoosePerItemOperator<Mutation, TCandidate> AppliedAtRate(double mutationRate)
+        /// <summary>Runs this operator on each candidate with the given probability and otherwise keeps the candidate unchanged.</summary>
+        public ChoosePerItemOperator<TOperation, TCandidate> AppliedAtRate(double rate)
         {
-            return ChoosePerItemOperator.Create([mutator, new NoChangeMutator<TCandidate>()], WeightedRouter.RateWeights(mutationRate));
-        }
-    }
-
-    extension<TCandidate>(IOperator<Refinement, TCandidate> refiner)
-    {
-        /// <summary>Refines each candidate with the given probability and otherwise keeps it unchanged.</summary>
-        public ChoosePerItemOperator<Refinement, TCandidate> AppliedAtRate(double refinementRate)
-        {
-            return ChoosePerItemOperator.Create([refiner, NoChangeRefiner<TCandidate>.Instance], WeightedRouter.RateWeights(refinementRate));
+            // A new operator and not the shared instance, which the caller may observe elsewhere.
+            return ChoosePerItemOperator.Create([source, new NoChangeOperator<TOperation, TCandidate>()], WeightedRouter.RateWeights(rate));
         }
     }
 }

@@ -17,7 +17,7 @@ public sealed class CompositionInAlgorithmTests
     private static readonly ITrigger Trigger = HeuristicLib.Trigger.EveryNthIteration(2);
     private static readonly OutsideSearchSpaceCondition<RealVector> Outside = new();
     private static readonly RemoveDuplicatesInterceptor<RealVector, PopulationState<RealVector>> Interceptor = new(EqualityComparer<RealVector>.Default);
-    private static readonly IdentityInterceptor<RealVector, PopulationState<RealVector>> Identity = new();
+    private static readonly NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector> Identity = new();
 
     private static readonly GeneticAlgorithm<RealVector> Base = GeneticAlgorithm.Create(Creator, Crossover, Mutator, populationSize: 10, maximumGenerations: 5, mutationRate: 0.5);
 

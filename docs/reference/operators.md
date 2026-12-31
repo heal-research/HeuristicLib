@@ -112,7 +112,7 @@ Candidate `ExpressionTree`, search space `ExpressionTreeSearchSpace`. [Symbolic 
 
 ## Any candidate
 
-These operators work for every candidate type.
+These operators work for every candidate type. `NoChangeOperator<TOperation, TCandidate>` is a mutator, refiner or interceptor that returns its input unchanged. [Operator composition](/guide/fundamentals/operator-composition) lists the operators that combine others.
 
 ### Selectors
 
@@ -155,7 +155,6 @@ These operators work for every candidate type.
 | `RelativeQualityEvaluator` | Evaluator | Normalizes against a best-known objective vector        |
 | `RefinementEvaluator`      | Evaluator | Evaluates refined copies and discards them              |
 | `DecodingEvaluator`        | Evaluator | Decodes genotypes and evaluates the decoded candidates  |
-| `NoChangeRefiner`          | Refiner   | Returns the candidates unchanged                        |
 | `MutationRefiner`          | Refiner   | Uses a mutator as a refiner                             |
 
 ### Terminators
@@ -183,9 +182,7 @@ With several objectives, one candidate must be at least as good as the target in
 
 | Operator                      | Role        | Does                                                                            |
 | ----------------------------- | ----------- | ------------------------------------------------------------------------------- |
-| `IdentityInterceptor`         | Interceptor | Returns the state unchanged                                                     |
 | `RemoveDuplicatesInterceptor` | Interceptor | Removes duplicate candidates from the state                                     |
-| `NoChangeMutator`             | Mutator     | Returns the candidates unchanged                                                |
 | `RefinementMutator`           | Mutator     | Uses a refiner as a mutator                                                     |
 | `CreationMutator`             | Mutator     | Replaces each parent with a newly created candidate                             |
 | `CrossoverMutator`            | Mutator     | Crosses each parent with a newly created candidate                              |

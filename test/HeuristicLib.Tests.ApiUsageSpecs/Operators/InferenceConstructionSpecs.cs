@@ -58,8 +58,8 @@ public class InferenceConstructionSpecs
         crossover.BestOf(3, evaluator).ShouldBe(BestOfOperator.Create(crossover, trials: 3, evaluator));
         mutator.CheckedForImprovement(evaluator).ShouldBe(ImprovementCheckingOperator.Create(mutator, evaluator));
 
-        mutator.AppliedIf(outside).ShouldBe(ConditionalOperator.Create(mutator, outside, NoChangeMutator<RealVector>.Instance));
-        refiner.AppliedIf(outside).ShouldBe(ConditionalOperator.Create(refiner, outside, NoChangeRefiner<RealVector>.Instance));
+        mutator.AppliedIf(outside).ShouldBe(ConditionalOperator.Create(mutator, outside, NoChangeOperator<Mutation, RealVector>.Instance));
+        refiner.AppliedIf(outside).ShouldBe(ConditionalOperator.Create(refiner, outside, NoChangeOperator<Refinement, RealVector>.Instance));
         evaluator.AppliedIf(outside, evaluator).ShouldBe(ConditionalOperator.Create(evaluator, outside, evaluator));
 
         selector.Among(selector, poolSize: 0.5).ShouldBe(PreselectingSelector.Create(selector, selector, poolSize: 0.5));
@@ -88,7 +88,7 @@ public class InferenceConstructionSpecs
         var elitismReplacer = ElitismReplacer.For(problem, elites: 2);
         var paretoReplacer = ParetoCrowdingReplacer.For(problem, dominateOnEqualities: true);
         var randomCrossover = RandomCrossover.For(problem, bias: 0.75);
-        IOperator<Interception<PopulationState<RealVector>>, RealVector> identityInterceptor = new IdentityInterceptor<RealVector, PopulationState<RealVector>>();
+        IOperator<Interception<PopulationState<RealVector>>, RealVector> identityInterceptor = new NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector>();
         var reconfiguredAlgorithm = algorithm with
         {
             Evaluator = directEvaluator,
@@ -116,7 +116,6 @@ public class InferenceConstructionSpecs
         var fluentDistinctParentPairsSelector = algorithm.Selector.DistinctParentPairs(maximumAttempts: 3);
         var predefinedCreator = PredefinedCandidatesCreator.Create([RealVector.Create(0.0)], algorithm.Creator);
         var fluentPredefinedCreator = algorithm.Creator.SeededWith([RealVector.Create(0.0)]);
-        var unchangedMutator = NoChangeMutator.For(problem);
         var firstParentCrossover = SelectFirstParentCrossover.For(problem);
         var secondParentCrossover = SelectSecondParentCrossover.For(problem);
         var iterationTerminator = AfterIterationsTerminator.For(problem, maximumIterations: 3);
@@ -162,7 +161,7 @@ public class InferenceConstructionSpecs
         randomCrossover.Bias.ShouldBe(0.75);
         fluentCycleAlgorithm.MaximumCycles.ShouldBe(2);
         fluentMultiCycleAlgorithm.MaximumCycles.ShouldBe(2);
-        identityInterceptor.ShouldBeOfType<IdentityInterceptor<RealVector, PopulationState<RealVector>>>();
+        identityInterceptor.ShouldBeOfType<NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector>>();
         reconfiguredAlgorithm.Evaluator.ShouldBeSameAs(directEvaluator);
         reconfiguredAlgorithm.Selector.ShouldBeSameAs(tournamentSelector);
         reconfiguredAlgorithm.Interceptor.ShouldBeSameAs(identityInterceptor);
@@ -186,7 +185,6 @@ public class InferenceConstructionSpecs
         fluentDistinctParentPairsSelector.MaximumAttempts.ShouldBe(3);
         predefinedCreator.PredefinedCandidates.Count.ShouldBe(1);
         fluentPredefinedCreator.PredefinedCandidates.Count.ShouldBe(1);
-        unchangedMutator.ShouldBeSameAs(NoChangeMutator<RealVector>.Instance);
         firstParentCrossover.ShouldBeSameAs(SelectFirstParentCrossover<RealVector>.Instance);
         secondParentCrossover.ShouldBeSameAs(SelectSecondParentCrossover<RealVector>.Instance);
         iterationTerminator.MaximumIterations.ShouldBe(3);

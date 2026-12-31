@@ -135,13 +135,13 @@ public sealed class RepairValidationTests
     {
         IOperatorContract<BoolVector>[] unchanged =
         [
-            NoChangeMutator<BoolVector>.Instance, NoChangeRefiner<BoolVector>.Instance, SelectFirstParentCrossover<BoolVector>.Instance,
+            NoChangeOperator<Mutation, BoolVector>.Instance, NoChangeOperator<Refinement, BoolVector>.Instance, SelectFirstParentCrossover<BoolVector>.Instance,
             SelectSecondParentCrossover<BoolVector>.Instance, new RandomCrossover<BoolVector>()
         ];
         var cardinality = new BoolVectorCardinality(3);
 
         unchanged.ShouldAllBe(contract => contract.Ensures(cardinality) == true && !contract.Restores(cardinality));
-        new BitFlipMutator().Then(new RestoreCardinality().AsMutator(), new NoChangeMutator<BoolVector>()).Restores(cardinality).ShouldBeTrue();
+        new BitFlipMutator().Then(new RestoreCardinality().AsMutator(), new NoChangeOperator<Mutation, BoolVector>()).Restores(cardinality).ShouldBeTrue();
     }
 
     [Fact]

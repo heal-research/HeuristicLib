@@ -118,7 +118,7 @@ public sealed class DynamicRacingResolutionTests
             MaximumGenerations = 1
         };
         var sources = new List<GeneticAlgorithm<int>?>();
-        var interceptor = new IdentityInterceptor<int, PopulationState<int>>();
+        var interceptor = new NoChangeOperator<Interception<PopulationState<int>>, int>();
         var racing = new DynamicRacingAlgorithm<int, UnrestrictedSearchSpace<int>, EpochProblem, PopulationState<int>, GeneticAlgorithm<int>>(
             new MetaSpace(new BoundedRealVectorSearchSpace(1, 0, 1), new IntegerVectorSearchSpace(1, [0], [1])),
             metaCreator, metaMutator, new BestPopulationStateMerger<int>(),
