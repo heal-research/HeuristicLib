@@ -14,7 +14,7 @@ public sealed class TopologyResolutionTests
         var preparations = 0;
         var reports = new List<double>();
         var leaf = new CountingLeaf(() => preparations++);
-        IOperator<Mutation, RealVector> source = chooseOne ? new ChoosePerItemOperator<Mutation, RealVector>([leaf]) : new PipelineMutator<RealVector>([leaf]);
+        IOperator<Mutation, RealVector> source = chooseOne ? new ChoosePerItemOperator<Mutation, RealVector>([leaf]) : new PipelineOperator<Mutation, RealVector>([leaf]);
         var parent = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var outer = Resolve(parent, source);
         Next(outer).ShouldBe(1);
@@ -37,7 +37,7 @@ public sealed class TopologyResolutionTests
     {
         var preparations = 0;
         var leaf = new CountingLeaf(() => preparations++);
-        IOperator<Mutation, RealVector> source = chooseOne ? new ChoosePerItemOperator<Mutation, RealVector>([leaf]) : new PipelineMutator<RealVector>([leaf]);
+        IOperator<Mutation, RealVector> source = chooseOne ? new ChoosePerItemOperator<Mutation, RealVector>([leaf]) : new PipelineOperator<Mutation, RealVector>([leaf]);
         var calls = new Counter();
         var counted = source.Counted(calls);
         var root = ResolutionScope.Create(TestContext.Current.CancellationToken);

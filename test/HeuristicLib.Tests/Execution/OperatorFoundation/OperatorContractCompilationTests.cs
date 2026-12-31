@@ -17,8 +17,8 @@ public sealed class OperatorContractCompilationTests
     [InlineData("_ = Substitution.Of<IOperator<Mutation, RealVector>>(mutator => evaluation);", "CS1662")]
     [InlineData("_ = ChoosePerItemOperator.Create(mutation);", null)]
     [InlineData("_ = ChoosePerItemOperator.Create<Selection, RealVector>();", "CS0311")]
-    [InlineData("IOperator<Interception<PopulationState<RealVector>>, RealVector> slot = new IdentityInterceptor<RealVector, PopulationState<RealVector>>();", null)]
-    [InlineData("IOperator<Interception<PopulationState<RealVector>>, RealVector> slot = new IdentityInterceptor<RealVector, SingleSolutionState<RealVector>>();", "CS0029")]
+    [InlineData("IOperator<Interception<PopulationState<RealVector>>, RealVector> slot = new NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector>();", null)]
+    [InlineData("IOperator<Interception<PopulationState<RealVector>>, RealVector> slot = new NoChangeOperator<Interception<SingleSolutionState<RealVector>>, RealVector>();", "CS0029")]
     public void CandidateOperationAlgorithmAndSubstitutionBoundariesAreCheckedByTheCompiler(string statement, string? expectedDiagnostic)
     {
         var errors = Errors($$"""

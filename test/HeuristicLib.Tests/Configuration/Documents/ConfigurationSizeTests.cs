@@ -78,7 +78,7 @@ public sealed class ConfigurationSizeTests
     {
         IOperator<Mutation, RealVector> mutator = new GaussianMutator(1, 0.1);
         for (var level = 0; level < 14; level++)
-            mutator = PipelineMutator.Create(mutator, mutator);
+            mutator = PipelineOperator.Create(mutator, mutator);
 
         Catalog.CheckExport(mutator).Diagnostics.ShouldHaveSingleItem().ShouldReport(ConfigurationCodes.ExcessiveSize, "", TooLarge);
         Should.Throw<InvalidOperationException>(() => Catalog.Export(mutator)).Message.ShouldBe($"root: {TooLarge}");
@@ -109,5 +109,5 @@ public sealed class ConfigurationSizeTests
 
     private static ValidationReport Check(ConfigurationDocument document) => Catalog.CheckBuild<IOperator<Mutation, RealVector>>(document);
 
-    private static ConfigurationDefinition Pipeline(IEnumerable<Value> children) => new("PipelineMutator", [("ChildOperators", new Value.Sequence([.. children]))]);
+    private static ConfigurationDefinition Pipeline(IEnumerable<Value> children) => new("PipelineOperator", [("ChildOperators", new Value.Sequence([.. children]))]);
 }

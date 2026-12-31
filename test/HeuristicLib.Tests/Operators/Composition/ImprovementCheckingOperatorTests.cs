@@ -1,8 +1,9 @@
+using HEAL.HeuristicLib.Tests.Operators.Composition;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Composition.Operators;
 
-public class ImprovementCheckingRefinerTests
+public class ImprovementCheckingOperatorTests
 {
     [Fact]
     public void Refine_KeepsTheRefinedCandidateWhenItImproves()
@@ -21,11 +22,19 @@ public class ImprovementCheckingRefinerTests
         Refine(executor, 10, 20).ShouldBe([10, 20]);
     }
 
+    [Fact]
+    public void Mutate_KeepsAMutationOnlyIfItImprovesItsParent()
+    {
+        CompositionFixture.Mutate(new Add(1).CheckedForImprovement(), -3, 0, 3).ShouldBe([-2, 0, 3]);
+        CompositionFixture.Mutate(new Add(1).CheckedForImprovement(ImprovementChecking.MinimumImprovement(-100)), -3, 0, 3).ShouldBe([-2, 1, 4]);
+        CompositionFixture.Mutate(new Add(1).CheckedForImprovement()).ShouldBeEmpty();
+    }
+
     // A refiner that cannot improve a candidate returns it unchanged, so failure never produces a worse candidate.
     [Fact]
     public void Refine_KeepsTheOriginalCandidateWhenTheRefinerChangesNothing()
     {
-        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(NoChangeRefiner<int>.Instance.CheckedForImprovement(), CreateProblem());
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(NoChangeOperator<Refinement, int>.Instance.CheckedForImprovement(), CreateProblem());
 
         Refine(executor, 10, 20).ShouldBe([10, 20]);
     }
@@ -144,13 +153,23 @@ public class ImprovementCheckingRefinerTests
         Should.Throw<InvalidOperationException>(() => Refine(executor, 10, 20));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void Refine_WhenTheEvaluatorReturnsAnotherCount_Throws(int count)
+    {
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(new AddOffsetRefiner(-5).CheckedForImprovement(new FixedCountEvaluator(count)), CreateProblem());
+
+        Should.Throw<InvalidOperationException>(() => Refine(executor, 10, 20)).Message.ShouldContain("evaluator");
+    }
+
     [Fact]
-    public void ImprovementCheckingRefiner_DefaultsToAProblemEvaluatorAndTheDefaultCriterion()
+    public void CheckedForImprovement_DefaultsToAProblemEvaluatorAndAStrictlyBetterResult()
     {
         var refiner = new AddOffsetRefiner(-5).CheckedForImprovement();
 
         refiner.Evaluator.ShouldBe(new ProblemEvaluator<int>());
-        refiner.Criterion.ShouldBe(ImprovementChecking.Default);
+        refiner.Criterion.ShouldBe(ImprovementChecking.StrictlyBetter);
     }
 
     // Every combination of the two optional settings is reachable in one call, so no with expression is needed after it.
@@ -163,13 +182,13 @@ public class ImprovementCheckingRefinerTests
         var expected = new ProblemEvaluator<int>();
 
         child.CheckedForImprovement().Evaluator.ShouldBe(expected);
-        child.CheckedForImprovement().Criterion.ShouldBe(ImprovementChecking.Default);
+        child.CheckedForImprovement().Criterion.ShouldBe(ImprovementChecking.StrictlyBetter);
 
         child.CheckedForImprovement(criterion).Evaluator.ShouldBe(expected);
         child.CheckedForImprovement(criterion).Criterion.ShouldBe(criterion);
 
         child.CheckedForImprovement(evaluator).Evaluator.ShouldBeSameAs(evaluator);
-        child.CheckedForImprovement(evaluator).Criterion.ShouldBe(ImprovementChecking.Default);
+        child.CheckedForImprovement(evaluator).Criterion.ShouldBe(ImprovementChecking.StrictlyBetter);
 
         child.CheckedForImprovement(evaluator, criterion).Evaluator.ShouldBeSameAs(evaluator);
         child.CheckedForImprovement(evaluator, criterion).Criterion.ShouldBe(criterion);
@@ -182,22 +201,22 @@ public class ImprovementCheckingRefinerTests
         var evaluator = CreateEvaluator();
         var criterion = ImprovementChecking.NotWorse;
 
-        ImprovementCheckingRefiner.Create(child).ShouldBe(child.CheckedForImprovement());
-        ImprovementCheckingRefiner.Create(child, criterion).ShouldBe(child.CheckedForImprovement(criterion));
-        ImprovementCheckingRefiner.Create(child, evaluator).ShouldBe(child.CheckedForImprovement(evaluator));
-        ImprovementCheckingRefiner.Create(child, evaluator, criterion).ShouldBe(child.CheckedForImprovement(evaluator, criterion));
+        ImprovementCheckingOperator.Create(child).ShouldBe(child.CheckedForImprovement());
+        ImprovementCheckingOperator.Create(child, criterion).ShouldBe(child.CheckedForImprovement(criterion));
+        ImprovementCheckingOperator.Create(child, evaluator).ShouldBe(child.CheckedForImprovement(evaluator));
+        ImprovementCheckingOperator.Create(child, evaluator, criterion).ShouldBe(child.CheckedForImprovement(evaluator, criterion));
     }
 
     [Fact]
-    public void ImprovementCheckingRefiner_RetainsItsRefiner()
+    public void CheckedForImprovement_RetainsItsChild()
     {
         var child = new AddOffsetRefiner(-5);
 
-        child.CheckedForImprovement().Refiner.ShouldBeSameAs(child);
+        child.CheckedForImprovement().ChildOperator.ShouldBeSameAs(child);
     }
 
     [Fact]
-    public void ImprovementCheckingRefiner_WithEqualSettings_IsEqual()
+    public void CheckedForImprovement_WithEqualSettings_IsEqual()
     {
         var left = new AddOffsetRefiner(-5).CheckedForImprovement();
         var right = new AddOffsetRefiner(-5).CheckedForImprovement();
@@ -211,7 +230,7 @@ public class ImprovementCheckingRefinerTests
     // The refiner reaches a better candidate only through a worse one: 10 becomes 20, and 20 becomes 5. Accepting each
     // round never gets there, while accepting once at the end keeps 5.
     [Fact]
-    public void Refine_ComposedWithIteratedRefinerInBothOrders_SearchesDifferently()
+    public void Refine_ComposedWithAsIteratedInBothOrders_SearchesDifferently()
     {
         var acceptEachRound = new UphillRefiner().CheckedForImprovement().AsIterated(3);
         var acceptOnceAtTheEnd = new UphillRefiner().AsIterated(3).CheckedForImprovement();
@@ -233,6 +252,11 @@ public class ImprovementCheckingRefinerTests
     {
         public override ObjectiveVector EvaluateCandidate(int candidate, IRandomNumberGenerator random, DummySearchSpace<int> searchSpace, FuncProblem<int, DummySearchSpace<int>> problem) =>
             problem.Evaluate(candidate, random);
+    }
+
+    private sealed record FixedCountEvaluator(int Count) : StatelessEvaluator<int>
+    {
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random) => [.. Enumerable.Repeat(new ObjectiveVector(0), Count)];
     }
 
     private sealed record AddOffsetRefiner(int Offset) : SingleCandidateRefiner<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>

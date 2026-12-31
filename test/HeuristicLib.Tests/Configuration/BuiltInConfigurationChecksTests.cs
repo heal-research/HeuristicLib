@@ -20,7 +20,7 @@ public class BuiltInConfigurationChecksTests
     private static readonly ExpressionTreeSearchSpace SingleNodeSpace = new(maximumLength: 1, maximumDepth: 1, symbols: [Symbols.Addition, Symbols.Variable(["x"])]);
 
     private static readonly IOperator<Evaluation, RealVector> Evaluator = new ProblemEvaluator<RealVector>();
-    private static readonly IOperator<Mutation, RealVector> Mutator = new NoChangeMutator<RealVector>();
+    private static readonly IOperator<Mutation, RealVector> Mutator = new NoChangeOperator<Mutation, RealVector>();
     private static readonly IOperator<Selection, RealVector> Selector = new RandomSelector<RealVector>();
 
     private static readonly GeneticAlgorithm<RealVector> Genetic = new()

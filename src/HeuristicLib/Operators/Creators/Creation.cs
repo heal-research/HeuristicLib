@@ -4,7 +4,7 @@ using HEAL.HeuristicLib.Operators;
 namespace HEAL.HeuristicLib;
 
 /// <summary>Identifies creating candidates when declaring an operator slot.</summary>
-public sealed class Creation : IItemOperation<Creation>
+public sealed class Creation : ICandidateOperation<Creation>
 {
     static bool IOperation<Creation>.IsExecutor<TCandidate, TSearchState>(IExecutor executor) =>
         executor is ICreationExecutor<TCandidate>;

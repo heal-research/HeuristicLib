@@ -16,13 +16,13 @@ public sealed class ConfigurationDescriptionSpecs
         var open = catalog.Describe("GeneticAlgorithm");
         var ga = open.Bind<IAlgorithm<RealVector>>();
         var slot = ga.Parameters["Mutator"];
-        var pipeline = catalog.Describe("PipelineMutator").Bind(slot.ValueType);
+        var pipeline = catalog.Describe("PipelineOperator").Bind(slot.ValueType);
         var children = pipeline.Parameters["ChildOperators"];
 
         children.IsRequired.ShouldBeTrue();
         children.IsList.ShouldBeTrue();
         children.ValueType.ShouldBe(slot.ValueType);
-        pipeline.ConfigurationType.ShouldBe(typeof(PipelineMutator<RealVector>));
+        pipeline.ConfigurationType.ShouldBe(typeof(PipelineOperator<Mutation, RealVector>));
     }
 
     // The description marks the child slot. The catalog decides which candidates can fill it.
@@ -59,7 +59,7 @@ public sealed class ConfigurationDescriptionSpecs
             .Select(match => (match.Description.Id, match.Compatibility, match.Reason)).ToArray();
 
         choices.ShouldContain(("RealVector.GaussianMutator", ConfigurationCompatibility.Compatible, null));
-        var pipeline = choices.Single(choice => choice.Id == "PipelineMutator");
+        var pipeline = choices.Single(choice => choice.Id == "PipelineOperator");
         pipeline.Compatibility.ShouldBe(ConfigurationCompatibility.Conditional);
         pipeline.Reason.ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.ChildrenRequired);
     }

@@ -90,6 +90,10 @@ public sealed record ValidationReport(ValueArray<ValidationDiagnostic> Diagnosti
 /// the problem run when the child is built.
 /// </para>
 /// <para>
+/// The operators of an <see cref="ISequentialOperator"/> are checked at their place in the sequence. One of them may break
+/// an invariant that a later one restores, according to <see cref="IOperatorContract{TCandidate}.Restores"/>.
+/// </para>
+/// <para>
 /// A configuration several owners share is checked once against each search space it is reached under, and a failed check
 /// of its settings that reads the same for several of them is reported once. Invariants are not checked for an operator
 /// over another candidate type than the search space.
@@ -237,6 +241,8 @@ public static class SearchConfigurationValidation
     private sealed class GraphWalk(List<ValidationDiagnostic> diagnostics)
     {
         private readonly Dictionary<IConfigurationNode, Visits> visited = new(ReferenceEqualityComparer.Instance);
+        // A repeated operator is checked at one location for each of its places in the sequence.
+        private readonly HashSet<ValidationDiagnostic> incompatible = [];
         private readonly Queue<(IConfigurationNode Node, ValidationLocation Location, TypedSearchSpace SearchSpace)> onDerivedSearchSpaces = new();
         private readonly Queue<(IConfigurationNode Node, ValidationLocation Location)> onUnknownSearchSpaces = new();
 
@@ -261,14 +267,26 @@ public static class SearchConfigurationValidation
             var reported = new HashSet<string>(StringComparer.Ordinal);
             var isFirstVisit = visited.TryAdd(node, new Visits());
             var visits = visited[node];
-            if (searchSpace is null ? !isFirstVisit : !visits.SearchSpaces.Add(searchSpace.SearchSpace))
+            if (searchSpace is null ? !isFirstVisit : !visits.SearchSpaces.Add(searchSpace.Key))
                 return reported;
 
             CheckSettings(node, location, searchSpace, problem, visits);
-            foreach (var (child, childLocation, parameter) in Children(node, location))
+            var stages = (node as ISequentialOperator)?.Stages ?? [];
+            var nextStage = 0;
+            var children = Children(node, location).ToList();
+            foreach (var (index, (child, childLocation, parameter)) in children.Index())
             {
                 if (!parameter.HasOtherProblem)
-                    reported.UnionWith(Visit(child, childLocation, searchSpace, problem));
+                {
+                    // An operator that repeats a child has more stages than children, and the child is checked at each of them.
+                    var places = stages.Skip(nextStage).TakeWhile(stage => ReferenceEquals(stage, child)).Count();
+                    if (places > 1)
+                        places = Math.Max(1, places - children.Skip(index + 1).TakeWhile(next => ReferenceEquals(next.Child, child)).Count());
+                    if (places == 0)
+                        reported.UnionWith(Visit(child, childLocation, searchSpace, problem));
+                    for (var place = 0; place < places; place++)
+                        reported.UnionWith(Visit(child, childLocation, searchSpace?.AtStage(stages, nextStage++), problem));
+                }
                 else if (searchSpace is not null && parameter.ChildSearchSpace(node, searchSpace) is TypedSearchSpace childSearchSpace)
                     onDerivedSearchSpaces.Enqueue((child, childLocation, childSearchSpace));
                 else
@@ -281,7 +299,8 @@ public static class SearchConfigurationValidation
             var incompatibilities = searchSpace.Check(candidateOperator);
             diagnostics.AddRange(incompatibilities
                 .Where(incompatibility => !reported.Contains(incompatibility.InvariantName))
-                .Select(incompatibility => new ValidationDiagnostic(ValidationCodes.IncompatibleInvariant, location, incompatibility.Explanation)));
+                .Select(incompatibility => new ValidationDiagnostic(ValidationCodes.IncompatibleInvariant, location, incompatibility.Explanation))
+                .Where(incompatible.Add));
             reported.UnionWith(incompatibilities.Select(incompatibility => incompatibility.InvariantName));
             return reported;
         }
@@ -296,10 +315,11 @@ public static class SearchConfigurationValidation
         }
 
         // The search spaces one node was checked against, and what its settings reported. A search space counts by value,
-        // because a derivation creates a new but equal one for every owner it is asked for.
+        // because a derivation creates a new but equal one for every owner it is asked for. It counts again for a node that
+        // is a stage of a sequence, where other invariants may be broken before it or restored after it.
         private sealed class Visits
         {
-            public HashSet<ISearchSpace> SearchSpaces { get; } = [];
+            public HashSet<object> SearchSpaces { get; } = [];
 
             public HashSet<ValidationDiagnostic> Findings { get; } = [];
         }

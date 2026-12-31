@@ -5,30 +5,30 @@ namespace HEAL.HeuristicLib.Tests.Operators.Refiners;
 public class RefinerCompositionTests
 {
     [Fact]
-    public void PipelineRefiner_AppliesChildRefinersInConfiguredOrder()
+    public void PipelineOfRefiners_AppliesChildRefinersInConfiguredOrder()
     {
-        var addThenDouble = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(PipelineRefiner.Create(AddOffset(1), Multiply(2)), CreateProblem());
-        var doubleThenAdd = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(PipelineRefiner.Create(Multiply(2), AddOffset(1)), CreateProblem());
+        var addThenDouble = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(PipelineOperator.Create(AddOffset(1), Multiply(2)), CreateProblem());
+        var doubleThenAdd = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(PipelineOperator.Create(Multiply(2), AddOffset(1)), CreateProblem());
 
         Refine(addThenDouble, 3).ShouldBe([8]);
         Refine(doubleThenAdd, 3).ShouldBe([7]);
     }
 
     [Fact]
-    public void PipelineRefiner_AppliesARepeatedStageEveryTimeItAppears()
+    public void PipelineOfRefiners_AppliesARepeatedStageEveryTimeItAppears()
     {
         var simplify = AddOffset(1);
-        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(PipelineRefiner.Create(simplify, Multiply(2), simplify), CreateProblem());
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(PipelineOperator.Create(simplify, Multiply(2), simplify), CreateProblem());
 
         Refine(executor, 3).ShouldBe([9]);
     }
 
     // Each stage forks its items from its own stream. With one shared stream, the two stages would draw the same number.
     [Fact]
-    public void PipelineRefiner_GivesEachStageItsOwnRandomStream()
+    public void PipelineOfRefiners_GivesEachStageItsOwnRandomStream()
     {
         var draws = new List<ulong>();
-        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(PipelineRefiner.Create(new DrawRecordingRefiner(draws), new DrawRecordingRefiner(draws)), CreateProblem());
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(PipelineOperator.Create(new DrawRecordingRefiner(draws), new DrawRecordingRefiner(draws)), CreateProblem());
 
         Refine(executor, 3);
 
@@ -37,15 +37,15 @@ public class RefinerCompositionTests
     }
 
     [Fact]
-    public void PipelineRefiner_WithoutChildRefiners_ReturnsCandidatesUnchanged()
+    public void PipelineOfRefiners_WithoutChildRefiners_ReturnsCandidatesUnchanged()
     {
-        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(PipelineRefiner.Create<int>(), CreateProblem());
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(PipelineOperator.Create<Refinement, int>(), CreateProblem());
 
         Refine(executor, 3, 4).ShouldBe([3, 4]);
     }
 
     [Fact]
-    public void IteratedRefiner_AppliesTheChildRefinerOncePerIteration()
+    public void IteratedOperator_AppliesTheChildRefinerOncePerIteration()
     {
         var observed = AddOffset(1);
         var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
@@ -61,7 +61,7 @@ public class RefinerCompositionTests
     [InlineData(-1, 3, 0)]
     [InlineData(0, 3, 0)]
     [InlineData(1, 4, 1)]
-    public void IteratedRefiner_WithoutPositiveIterationsReturnsTheCandidatesUnchanged(int iterations, int expected, int childCalls)
+    public void IteratedOperator_WithoutPositiveIterationsReturnsTheCandidatesUnchanged(int iterations, int expected, int childCalls)
     {
         var observed = AddOffset(1);
         var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
@@ -72,7 +72,7 @@ public class RefinerCompositionTests
     }
 
     [Fact]
-    public void IteratedRefiner_RetainsItsChildRefinerAndIterations()
+    public void IteratedOperator_RetainsItsChildRefinerAndIterations()
     {
         var child = AddOffset(1);
         var refiner = child.AsIterated(3);
@@ -111,12 +111,6 @@ public class RefinerCompositionTests
         var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(AddOffset(1).AppliedAtRate(0.0), CreateProblem());
 
         Refine(executor, 3, 4, 5).ShouldBe([3, 4, 5]);
-    }
-
-    [Fact]
-    public void NoChangeRefiner_ReturnsTheSuppliedCandidates()
-    {
-        NoChangeRefiner<int>.Instance.Refine([3, 4, 5], RandomNumberGenerator.Create(1)).ShouldBe([3, 4, 5]);
     }
 
     [Fact]
@@ -160,7 +154,7 @@ public class RefinerCompositionTests
     }
 
     [Fact]
-    public void IteratedRefiner_WithOneIteration_MatchesTheBareRefiner()
+    public void IteratedOperator_WithOneIteration_MatchesTheBareRefiner()
     {
         var iterated = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(AddOffset(1).AsIterated(1), CreateProblem());
 
@@ -191,7 +185,7 @@ public class RefinerCompositionTests
     public void NestedComposition_AppliesEveryStageAndItsInspection()
     {
         var observed = AddOffset(1);
-        var refiner = PipelineRefiner.Create(observed, Multiply(2).AsIterated(2));
+        var refiner = PipelineOperator.Create(observed, Multiply(2).AsIterated(2));
         var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var executor = scope.Resolve<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>>(refiner.Counting(observed, out var counter, OperatorCountMetric.Candidates), CreateProblem());
 

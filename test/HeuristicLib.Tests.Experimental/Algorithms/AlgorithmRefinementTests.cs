@@ -24,7 +24,7 @@ public class AlgorithmRefinementTests
 
         var withoutRefiner = CreateAlgorithm(problem)
             .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
-        var withIdentityRefiner = (CreateAlgorithm(problem) with { Refiner = NoChangeRefiner<RealVector>.Instance })
+        var withIdentityRefiner = (CreateAlgorithm(problem) with { Refiner = NoChangeOperator<Refinement, RealVector>.Instance })
             .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
         withIdentityRefiner.Population.EvaluatedCandidates.Select(candidate => candidate.ObjectiveVector)
@@ -193,7 +193,7 @@ public class AlgorithmRefinementTests
             Elites = 0,
             MaxEffort = PopulationSize,
             MaximumGenerations = Generations,
-            Refiner = PipelineRefiner.Create(new FarFromOriginRefiner(), refiner)
+            Refiner = PipelineOperator.Create(new FarFromOriginRefiner(), refiner)
         };
 
         var populationSizes = new List<int>();
@@ -220,7 +220,7 @@ public class AlgorithmRefinementTests
 
         foreach (var (name, run) in AllAlgorithms(problem))
         {
-            run(null).ShouldBe(run(NoChangeRefiner<RealVector>.Instance), name);
+            run(null).ShouldBe(run(NoChangeOperator<Refinement, RealVector>.Instance), name);
         }
     }
 

@@ -4,7 +4,7 @@ using HEAL.HeuristicLib.Operators;
 namespace HEAL.HeuristicLib;
 
 /// <summary>Identifies combining parent groups into offspring when declaring an operator slot.</summary>
-public sealed class Crossover : IItemOperation<Crossover>
+public sealed class Crossover : ICandidateOperation<Crossover>
 {
     static bool IOperation<Crossover>.IsExecutor<TCandidate, TSearchState>(IExecutor executor) =>
         executor is ICrossoverExecutor<TCandidate>;

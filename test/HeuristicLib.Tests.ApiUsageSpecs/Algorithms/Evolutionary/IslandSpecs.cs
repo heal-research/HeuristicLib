@@ -36,9 +36,9 @@ public class IslandSpecs
         var mutator = new SwapMutator();
         var selector = new TournamentSelector<Permutation>(tournamentSize: 4);
         var evaluator = new ProblemEvaluator<Permutation>().Cached();
-        var refiner = NoChangeRefiner<Permutation>.Instance;
+        var refiner = NoChangeOperator<Refinement, Permutation>.Instance;
         var terminator = StagnationTerminator.For(problem, stagnationThreshold: 50);
-        var interceptor = new IdentityInterceptor<Permutation, IslandState<Permutation>>();
+        var interceptor = new NoChangeOperator<Interception<IslandState<Permutation>>, Permutation>();
         var emigrantSelector = new RandomSelector<Permutation>();
         var immigrantReplacer = new ElitismReplacer<Permutation>(elites: 4);
         var reevaluation = Trigger.EveryNthIteration(5);

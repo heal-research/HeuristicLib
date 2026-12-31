@@ -34,7 +34,7 @@ public sealed class ExportReportTests
         var restricted = Catalog.Where((_, type) => type != typeof(GaussianMutator));
         var repeated = new GaussianMutator(1, 0.1);
         // The equal but separate third mutator is a definition of its own.
-        var pipeline = new PipelineMutator<RealVector>([repeated, repeated, new GaussianMutator(1, 0.1)]);
+        var pipeline = new PipelineOperator<Mutation, RealVector>([repeated, repeated, new GaussianMutator(1, 0.1)]);
 
         var report = restricted.CheckExport(pipeline);
 

@@ -118,12 +118,22 @@ public static class CycleAlgorithmExtensions
     extension<TCandidate, TSearchState>(IAlgorithm<TCandidate, TSearchState> algorithm)
         where TSearchState : class, ISearchState
     {
-        public CycleAlgorithm<TCandidate, TSearchState> CycleWith(
-            IAlgorithm<TCandidate, TSearchState> followingAlgorithm, int? maximumCycles = null) =>
-            new([algorithm, followingAlgorithm]) { MaximumCycles = maximumCycles };
+        /// <summary>Takes turns with other algorithms. On a cycle without a limit they are added to its list.</summary>
+        /// <remarks>
+        /// A cycle without a limit never hands over, so algorithms after it would not run. A cycle with a limit runs all its
+        /// cycles as one turn of the new cycle.
+        /// </remarks>
+        public CycleAlgorithm<TCandidate, TSearchState> CycleWith(params IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> followingAlgorithms) =>
+            algorithm.CycleWith(followingAlgorithms, maximumCycles: null);
 
-        public CycleAlgorithm<TCandidate, TSearchState> CycleWith(
-            IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> followingAlgorithms, int? maximumCycles = null) =>
-            new([algorithm, .. followingAlgorithms]) { MaximumCycles = maximumCycles };
+        /// <summary>Takes turns with another algorithm for the given number of cycles. It joins a cycle without a limit.</summary>
+        public CycleAlgorithm<TCandidate, TSearchState> CycleWith(IAlgorithm<TCandidate, TSearchState> followingAlgorithm, int? maximumCycles) =>
+            algorithm.CycleWith([followingAlgorithm], maximumCycles);
+
+        /// <summary>Takes turns with other algorithms for the given number of cycles. They join a cycle without a limit.</summary>
+        public CycleAlgorithm<TCandidate, TSearchState> CycleWith(IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> followingAlgorithms, int? maximumCycles) =>
+            algorithm is CycleAlgorithm<TCandidate, TSearchState> { MaximumCycles: null } cycle
+                ? cycle with { Algorithms = [.. cycle.Algorithms, .. followingAlgorithms], MaximumCycles = maximumCycles }
+                : CycleAlgorithm.Create([algorithm, .. followingAlgorithms], maximumCycles);
     }
 }

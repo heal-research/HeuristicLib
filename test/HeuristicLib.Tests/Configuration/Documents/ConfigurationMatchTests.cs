@@ -37,16 +37,16 @@ public sealed class ConfigurationMatchTests
     [Fact]
     public void OpenDescriptionsDistinguishChildListsFromSingleChildren()
     {
-        Catalog.Describe("PipelineMutator").Parameters["ChildOperators"].IsList.ShouldBeTrue();
+        Catalog.Describe("PipelineOperator").Parameters["ChildOperators"].IsList.ShouldBeTrue();
         Catalog.Describe("GeneticAlgorithm").Parameters["Mutator"].IsList.ShouldBeFalse();
     }
 
     // One entry of each kind that matters for a real-vector mutation slot, where only the last three fit.
     private static readonly ConfigurationCatalog Small = Catalog.Where((id, _) => id is "GeneticAlgorithm" or "TournamentSelector"
-        or "Permutation.SwapMutator" or "RealVector.GaussianMutator" or "PipelineMutator" or "CountedOperator");
+        or "Permutation.SwapMutator" or "RealVector.GaussianMutator" or "PipelineOperator" or "CountedOperator");
 
     private static readonly Candidate[] BoundedMutators =
-        [("RealVector.GaussianMutator", Compatible), ("PipelineMutator", Conditional), ("CountedOperator", Conditional)];
+        [("RealVector.GaussianMutator", Compatible), ("PipelineOperator", Conditional), ("CountedOperator", Conditional)];
 
     private static ExecutionSignature? Context(string? name)
     {
@@ -110,10 +110,10 @@ public sealed class ConfigurationMatchTests
     {
         var matches = Catalog.FindCompatible(MutatorSlot, Context(context));
 
-        CompatibilityOf(matches, "PipelineMutator").ShouldBe(Conditional);
+        CompatibilityOf(matches, "PipelineOperator").ShouldBe(Conditional);
         CompatibilityOf(matches, "CountedOperator").ShouldBe(Conditional);
         CompatibilityOf(matches, "TournamentSelector").ShouldBe(Incompatible);
-        ReasonOf(matches, "PipelineMutator").ShouldBe(new CompatibilityReason(ConfigurationCodes.ChildrenRequired, "Execution support depends on the selected children."));
+        ReasonOf(matches, "PipelineOperator").ShouldBe(new CompatibilityReason(ConfigurationCodes.ChildrenRequired, "Execution support depends on the selected children."));
         ReasonOf(matches, "CountedOperator").ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.ChildrenRequired);
         ReasonOf(matches, "TournamentSelector").ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.IncompatibleType);
     }
@@ -126,7 +126,7 @@ public sealed class ConfigurationMatchTests
         var restricted = Small.Where((_, type) => type != typeof(GaussianMutator));
         var matches = restricted.FindCompatible(MutatorSlot, Bounded);
         matches.Select(match => match.Description.Id).ShouldBe<string>(restricted.Types.Keys, ignoreOrder: true);
-        Candidates(matches).ShouldBe<Candidate>([("PipelineMutator", Conditional), ("CountedOperator", Conditional)], ignoreOrder: true);
+        Candidates(matches).ShouldBe<Candidate>([("PipelineOperator", Conditional), ("CountedOperator", Conditional)], ignoreOrder: true);
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public sealed class ConfigurationMatchTests
     {
         var draft = new ConfigurationDocument(new ConfigurationDefinition("GeneticAlgorithm"));
         var nested = draft.WithParameterValue("Mutator", new Value.Reference("mutation"))
-            .WithDefinition("mutation", new ConfigurationDefinition("PipelineMutator",
+            .WithDefinition("mutation", new ConfigurationDefinition("PipelineOperator",
                 [("ChildOperators", new Value.Sequence([new ConfigurationDefinition("RealVector.GaussianMutator")]))]));
 
         Candidates(Small.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Bounded))

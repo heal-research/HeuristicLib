@@ -18,10 +18,10 @@ public sealed class AlgorithmRandomStreamTests
             Selector = recorder.Record(new RandomSelector<RealVector>()),
             Crossover = recorder.Record(new SinglePointCrossover()),
             Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
-            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Refiner = recorder.Record(NoChangeOperator<Refinement, RealVector>.Instance),
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
             Terminator = recorder.Record(new NeverTerminator<RealVector>()),
-            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, PopulationState<RealVector>>()),
+            Interceptor = recorder.Record(new NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector>()),
             PopulationSize = 4,
             MutationRate = 1,
             MaximumGenerations = 3
@@ -46,10 +46,10 @@ public sealed class AlgorithmRandomStreamTests
             Selector = recorder.Record(new RandomSelector<RealVector>()),
             Crossover = recorder.Record(new SinglePointCrossover()),
             Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
-            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Refiner = recorder.Record(NoChangeOperator<Refinement, RealVector>.Instance),
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
             Terminator = recorder.Record(new NeverTerminator<RealVector>()),
-            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, OffspringSelectionState<RealVector>>()),
+            Interceptor = recorder.Record(new NoChangeOperator<Interception<OffspringSelectionState<RealVector>>, RealVector>()),
             PopulationSize = 4,
             OffspringBatchSize = 2,
             SuccessRatio = 0,
@@ -74,9 +74,9 @@ public sealed class AlgorithmRandomStreamTests
             Selector = recorder.Record(new RandomSelector<AgedCandidate<RealVector>>()),
             Crossover = recorder.Record(new SinglePointCrossover()),
             Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
-            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Refiner = recorder.Record(NoChangeOperator<Refinement, RealVector>.Instance),
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
-            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, AlpsState<RealVector>>()),
+            Interceptor = recorder.Record(new NoChangeOperator<Interception<AlpsState<RealVector>>, RealVector>()),
             LayerSize = 4,
             AgeGap = 1,
             MutationRate = 1,
@@ -99,13 +99,13 @@ public sealed class AlgorithmRandomStreamTests
             Selector = recorder.Record(new RandomSelector<RealVector>()),
             Crossover = recorder.Record(new SinglePointCrossover()),
             Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
-            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Refiner = recorder.Record(NoChangeOperator<Refinement, RealVector>.Instance),
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
             Reevaluation = Trigger.EveryIteration(),
             EmigrantSelector = recorder.Record(new RandomSelector<RealVector>()),
             ImmigrantReplacer = recorder.Record(new PlusSelectionReplacer<RealVector>()),
             Terminator = recorder.Record(new NeverTerminator<RealVector>()),
-            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, IslandState<RealVector>>()),
+            Interceptor = recorder.Record(new NoChangeOperator<Interception<IslandState<RealVector>>, RealVector>()),
             NumberOfIslands = 3,
             IslandSize = 4,
             MigrationInterval = 1,
@@ -129,9 +129,9 @@ public sealed class AlgorithmRandomStreamTests
             Selector = recorder.Record(new RandomSelector<RealVector>()),
             Crossover = recorder.Record(new SinglePointCrossover()),
             Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
-            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Refiner = recorder.Record(NoChangeOperator<Refinement, RealVector>.Instance),
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
-            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, PopulationState<RealVector>>()),
+            Interceptor = recorder.Record(new NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector>()),
             PopulationSize = 4,
             MutationRate = 1,
             MaximumGenerations = 3
@@ -151,10 +151,10 @@ public sealed class AlgorithmRandomStreamTests
         {
             Creator = recorder.Record(new UniformDistributedCreator()),
             Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
-            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Refiner = recorder.Record(NoChangeOperator<Refinement, RealVector>.Instance),
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
             Reevaluation = Trigger.EveryIteration(),
-            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, PopulationState<RealVector>>()),
+            Interceptor = recorder.Record(new NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector>()),
             MaximumIterations = 3
         };
 
@@ -174,9 +174,9 @@ public sealed class AlgorithmRandomStreamTests
             Selector = recorder.Record(new RandomSelector<RealVector>()),
             Crossover = recorder.Record(new SinglePointCrossover()),
             Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
-            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Refiner = recorder.Record(NoChangeOperator<Refinement, RealVector>.Instance),
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
-            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, PopulationState<RealVector>>()),
+            Interceptor = recorder.Record(new NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector>()),
             PopulationSize = 4,
             NumberOfOffspring = 4,
             MaximumGenerations = 3
@@ -196,7 +196,7 @@ public sealed class AlgorithmRandomStreamTests
         {
             Creator = recorder.Record(new UniformDistributedCreator()),
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
-            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, CMAEvolutionStrategyState>()),
+            Interceptor = recorder.Record(new NoChangeOperator<Interception<CMAEvolutionStrategyState>, RealVector>()),
             MaximumGenerations = 3
         };
 
@@ -214,7 +214,7 @@ public sealed class AlgorithmRandomStreamTests
             Creator = recorder.Record(new UniformDistributedCreator()),
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
             Reevaluation = Trigger.EveryIteration(),
-            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, ParticleSwarmState>()),
+            Interceptor = recorder.Record(new NoChangeOperator<Interception<ParticleSwarmState>, RealVector>()),
             MaximumIterations = 3
         };
 
@@ -230,8 +230,8 @@ public sealed class AlgorithmRandomStreamTests
         var algorithm = new HillClimber<RealVector>
         {
             Creator = recorder.Record(new UniformDistributedCreator()),
-            Mutator = recorder.Record(new NoChangeMutator<RealVector>()),
-            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Mutator = recorder.Record(new NoChangeOperator<Mutation, RealVector>()),
+            Refiner = recorder.Record(NoChangeOperator<Refinement, RealVector>.Instance),
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
             MaxNeighbors = 6,
             BatchSize = 2
@@ -250,9 +250,9 @@ public sealed class AlgorithmRandomStreamTests
         var algorithm = new RandomSearch<RealVector>
         {
             Creator = recorder.Record(new UniformDistributedCreator()),
-            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Refiner = recorder.Record(NoChangeOperator<Refinement, RealVector>.Instance),
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
-            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, SingleSolutionState<RealVector>>()),
+            Interceptor = recorder.Record(new NoChangeOperator<Interception<SingleSolutionState<RealVector>>, RealVector>()),
             MaximumCandidates = 6,
             BatchSize = 2
         };

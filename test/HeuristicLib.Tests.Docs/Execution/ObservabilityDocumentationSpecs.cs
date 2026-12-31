@@ -314,7 +314,7 @@ public sealed class ObservabilityDocumentationSpecs
     [Fact]
     public void NamedConfigurationsAreSelectedByName()
     {
-        IOperator<Mutation, RealVector> mutator = new NoChangeMutator<RealVector>();
+        IOperator<Mutation, RealVector> mutator = new NoChangeOperator<Mutation, RealVector>();
 
         #region observability-named-selection
         var exploration = mutator.Named("exploration");
@@ -566,7 +566,7 @@ public sealed class ObservabilityDocumentationSpecs
         {
             Creator = new UniformDistributedCreator(),
             Crossover = SelectFirstParentCrossover<RealVector>.Instance,
-            Mutator = new NoChangeMutator<RealVector>(),
+            Mutator = new NoChangeOperator<Mutation, RealVector>(),
             PopulationSize = 4,
             MutationRate = 1.0,
             MaximumGenerations = maximumGenerations

@@ -54,8 +54,8 @@ public sealed class StatefulCompositionDocumentationSpecs
     {
 #pragma warning disable xUnit1051 // a reader of the published example has no test context
         #region stateful-composition-usage
-        var first = new NoChangeMutator<RealVector>();
-        var second = new NoChangeMutator<RealVector>();
+        var first = new NoChangeOperator<Mutation, RealVector>();
+        var second = new NoChangeOperator<Mutation, RealVector>();
         var composition = new RoundRobinMutator<RealVector>([first, second]);
         var searchSpace = new BoundedRealVectorSearchSpace(1, -10.0, 10.0);
         var problem = FuncProblem.Create(

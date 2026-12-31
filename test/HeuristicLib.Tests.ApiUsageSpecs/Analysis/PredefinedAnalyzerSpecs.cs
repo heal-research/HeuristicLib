@@ -13,10 +13,10 @@ public sealed class PredefinedAnalyzerSpecs
         var crossover = SelectFirstParentCrossover<RealVector>.Instance;
         var evaluator = new ProblemEvaluator<RealVector>();
         var mutator = new GaussianMutator(0.5, 1.0);
-        var refiner = NoChangeRefiner<RealVector>.Instance;
+        var refiner = NoChangeOperator<Refinement, RealVector>.Instance;
         var selector = new RandomSelector<RealVector>();
         var replacer = new CommaSelectionReplacer<RealVector>();
-        var interceptor = new IdentityInterceptor<RealVector, PopulationState<RealVector>>();
+        var interceptor = new NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector>();
         var terminator = new NeverTerminator<RealVector>();
         var algorithm = GeneticAlgorithm.Create(creator, crossover, mutator);
         var results = ResolutionScope.Create(TestContext.Current.CancellationToken).Results;

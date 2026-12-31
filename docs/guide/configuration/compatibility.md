@@ -37,7 +37,7 @@ The identifier, decision and reason are what an editor displays. For a client in
 | Entry                        | Sphere problem | No problem  | Unbounded real vectors |
 | ---------------------------- | -------------- | ----------- | ---------------------- |
 | `RealVector.GaussianMutator` | Compatible     | Conditional | Incompatible           |
-| `PipelineMutator`            | Conditional    | Conditional | Conditional            |
+| `PipelineOperator`           | Conditional    | Conditional | Conditional            |
 | `CountedOperator`            | Conditional    | Conditional | Conditional            |
 
 Gaussian mutation clamps to the bounds of the search space. With the Sphere problem it is compatible. Without a problem its code is `execution-unknown`. Over `ISearchSpace<RealVector>`, which has no bounds, the code is `unsupported-execution`.

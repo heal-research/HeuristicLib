@@ -7,7 +7,7 @@ namespace HEAL.HeuristicLib;
 /// Returns one of the two parents unchanged, chosen at random for each parent group.
 /// </summary>
 [Configuration("RandomCrossover")]
-public record RandomCrossover<TCandidate> : SingleCandidateCrossover<TCandidate>
+public record RandomCrossover<TCandidate> : SingleCandidateCrossover<TCandidate>, IOperatorContract<TCandidate>
 {
     /// <summary>
     /// Probability of choosing the first parent, normally in <c>[0,1]</c>. The default of <c>0.5</c> picks either
@@ -25,6 +25,9 @@ public record RandomCrossover<TCandidate> : SingleCandidateCrossover<TCandidate>
     public new static IReadOnlyList<IParameter> Parameters { get; } = [BiasParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
+
+    /// <summary>Keeps every invariant, because it returns one of the parents.</summary>
+    public bool? Ensures(ICandidateInvariant<TCandidate> invariant) => true;
 
     public override TCandidate CrossParents(Parents<TCandidate> parents, IRandomNumberGenerator random) => random.NextDouble() < Bias ? parents.Parent1 : parents.Parent2;
 }

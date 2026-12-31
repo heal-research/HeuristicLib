@@ -125,9 +125,9 @@ public sealed class MutatorSelectionTests
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
-    public async Task ZeroRate_DoesNotObserveTheConfiguredSource_EvenWhenItIsTheSharedNoChangeMutator(bool nsga, bool noChange)
+    public async Task ZeroRate_DoesNotObserveTheConfiguredSource_EvenWhenItIsTheSharedNoChangeOperator(bool nsga, bool noChange)
     {
-        IOperator<Mutation, int> source = noChange ? NoChangeMutator<int>.Instance : new StepMutator(1);
+        IOperator<Mutation, int> source = noChange ? NoChangeOperator<Mutation, int>.Instance : new StepMutator(1);
         var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
         var algorithm = Algorithm(source) with { MutationRate = 0 };
         IAlgorithm<int, PopulationState<int>> root = nsga ? AsNsga2(algorithm) : algorithm;

@@ -39,7 +39,11 @@ public static class SearchSpaceCompatibility
     /// Checking is per invariant, and declaring is opt in: an operator that declares no contract, or answers
     /// <see langword="null"/> for an invariant, is not checked for it.
     /// </remarks>
-    public static IReadOnlyList<Incompatibility> Check<TCandidate>(IOperator candidateOperator, ISearchSpace<TCandidate> searchSpace)
+    public static IReadOnlyList<Incompatibility> Check<TCandidate>(IOperator candidateOperator, ISearchSpace<TCandidate> searchSpace) =>
+        Check(candidateOperator, searchSpace, restoredLater: [], missing: []);
+
+    internal static IReadOnlyList<Incompatibility> Check<TCandidate>(IOperator candidateOperator, ISearchSpace<TCandidate> searchSpace,
+        ImmutableHashSet<ICandidateInvariant<TCandidate>> restoredLater, ImmutableHashSet<ICandidateInvariant<TCandidate>> missing)
     {
         if (candidateOperator is not IOperatorContract<TCandidate> contract)
         {
@@ -53,14 +57,14 @@ public static class SearchSpaceCompatibility
         var incompatibilities = new List<Incompatibility>();
 
         incompatibilities.AddRange(spaceInvariants
-            .Where(invariant => contract.Ensures(invariant) == false)
+            .Where(invariant => contract.Ensures(invariant) == false && !restoredLater.Contains(invariant))
             .Select(invariant => new Incompatibility(
                 IncompatibilityReason.OutputMayLeaveTheSearchSpace,
                 invariant.Name,
                 $"{operatorName} does not ensure {invariant.Name}, which {searchSpaceName} requires of its members, so its output may leave the search space.")));
 
         incompatibilities.AddRange(required
-            .Where(invariant => !IsEntailedByAny(spaceInvariants, invariant))
+            .Where(invariant => !IsEntailedByAny([.. spaceInvariants.Except(missing)], invariant))
             .Select(invariant => new Incompatibility(
                 IncompatibilityReason.InputMayNotBeAccepted,
                 invariant.Name,

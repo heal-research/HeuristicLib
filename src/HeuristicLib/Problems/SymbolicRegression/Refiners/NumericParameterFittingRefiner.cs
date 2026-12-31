@@ -18,7 +18,7 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// <para>
 /// The fit minimizes the mean squared error against the raw training targets, which need not be the problem's
 /// configured objective. The fitted expression is therefore returned without being compared to the original. Wrap this
-/// refiner in an <see cref="HEAL.HeuristicLib.Composition.ImprovementCheckingRefiner{TCandidate}"/> to keep the result only
+/// refiner in an <see cref="HEAL.HeuristicLib.Composition.ImprovementCheckingOperator{TOperation, TCandidate}"/> to keep the result only
 /// where it improves the problem objective.
 /// </para>
 /// <para>
@@ -60,7 +60,7 @@ public sealed record NumericParameterFittingRefiner
     /// <para>
     /// The problem still evaluates on its own training data, so fitting to a subset makes the refiner's objective
     /// differ from the problem's more sharply than it already does. Compose an
-    /// <see cref="HEAL.HeuristicLib.Composition.ImprovementCheckingRefiner{TCandidate}"/> around it to reject a fit that
+    /// <see cref="HEAL.HeuristicLib.Composition.ImprovementCheckingOperator{TOperation, TCandidate}"/> around it to reject a fit that
     /// does not carry over.
     /// </para>
     /// <para>

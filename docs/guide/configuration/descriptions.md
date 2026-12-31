@@ -67,7 +67,7 @@ Bind a candidate child to the `ValueType` of the slot it would fill. A pipeline 
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Configuration/CatalogGuideSpecs.cs#describe-list{csharp}
 
-The result describes `PipelineMutator<RealVector>`. `ChildOperators` has `IsList` set, and its `ValueType` describes one element, the same `IOperator<Mutation, RealVector>` as the slot. Use the key `ChildOperators` in documents.
+The result describes `PipelineOperator<Mutation, RealVector>`. `ChildOperators` has `IsList` set, and its `ValueType` describes one element, the same `IOperator<Mutation, RealVector>` as the slot. Use the key `ChildOperators` in documents.
 
 `Bind` throws when the configuration does not fit the slot, fits it in more than one way or violates a constraint. A binding keeps what earlier bindings inferred. An argument that one slot leaves open can be refined by a later, more specific slot.
 

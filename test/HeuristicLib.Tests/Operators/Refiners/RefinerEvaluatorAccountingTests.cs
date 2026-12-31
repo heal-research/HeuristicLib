@@ -83,7 +83,7 @@ public class RefinerEvaluatorAccountingTests
     public void InAPipeline_OnlyTheStageWithAnEvaluatorEvaluates()
     {
         var observed = CreateEvaluator();
-        var refiner = PipelineRefiner.Create(
+        var refiner = PipelineOperator.Create(
             new AddOffsetRefiner(-1),
             new AddOffsetRefiner(-5).CheckedForImprovement(observed));
         var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);

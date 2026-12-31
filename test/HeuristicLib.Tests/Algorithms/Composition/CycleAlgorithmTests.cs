@@ -129,6 +129,30 @@ public class CycleAlgorithmTests
         states.Select(MetaAlgorithmTestHelpers.StateObjective).ShouldBe([1.0, 11.0, 12.0, 22.0]);
     }
 
+    // A cycle without a limit never hands over, so an algorithm after it could not run.
+    [Fact]
+    public void CycleWith_OnACycleWithoutALimit_AddsToItsList()
+    {
+        var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
+        var cycle = new AdditiveStepAlgorithm(1).CycleWith(new AdditiveStepAlgorithm(10)).CycleWith(new AdditiveStepAlgorithm(100), maximumCycles: 2);
+
+        var states = cycle.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList();
+
+        cycle.Algorithms.Count.ShouldBe(3);
+        states.Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([1, 11, 111, 112, 122, 222]);
+    }
+
+    [Fact]
+    public void CycleWith_OnACycleWithALimit_KeepsItAsOneTurn()
+    {
+        var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();
+        var cycle = new AdditiveStepAlgorithm(1).CycleWith(new AdditiveStepAlgorithm(10), maximumCycles: 2).CycleWith(new AdditiveStepAlgorithm(100), maximumCycles: 1);
+
+        var states = cycle.RunStreaming(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken).ToList();
+
+        states.Select(MetaAlgorithmTestHelpers.StateCandidate).ShouldBe([1, 11, 12, 22, 122]);
+    }
+
     [Fact]
     public void CycleAlgorithm_WithInnerGeneticAlgorithmBudgetAndExternalEarlyStopping_YieldsPartialThirdCycle()
     {

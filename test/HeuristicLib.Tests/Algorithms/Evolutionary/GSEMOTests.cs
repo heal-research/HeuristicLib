@@ -277,8 +277,8 @@ public class GSEMOTests
         var creator = new RandomPermutationCreator();
         var mutator = new InversionMutator();
         var evaluator = new ProblemEvaluator<Permutation>();
-        var refiner = NoChangeRefiner<Permutation>.Instance;
-        var interceptor = new IdentityInterceptor<Permutation, PopulationState<Permutation>>();
+        var refiner = NoChangeOperator<Refinement, Permutation>.Instance;
+        var interceptor = new NoChangeOperator<Interception<PopulationState<Permutation>>, Permutation>();
         var reevaluation = Trigger.EveryIteration();
         GSEMO<Permutation>[] algorithms =
         [

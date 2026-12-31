@@ -52,11 +52,11 @@ public sealed class AlpsMutationCompositionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ZeroRate_DoesNotObserveTheConfiguredSource_EvenWhenItIsTheSharedNoChangeMutator(bool noChange)
+    public async Task ZeroRate_DoesNotObserveTheConfiguredSource_EvenWhenItIsTheSharedNoChangeOperator(bool noChange)
     {
         var algorithm = CreateAlgorithm(0);
         if (noChange)
-            algorithm = algorithm with { Mutator = NoChangeMutator<int>.Instance };
+            algorithm = algorithm with { Mutator = NoChangeOperator<Mutation, int>.Instance };
         var candidates = new Counter();
         var scope = ResolutionScope.Create(TestContext.Current.CancellationToken);
 

@@ -31,7 +31,7 @@ public sealed class ConfigurationSchemaTests
         get
         {
             var shared = Algorithm;
-            var pipeline = new PipelineMutator<RealVector>([shared.Mutator, new GaussianMutator(0.5, 2.0)]);
+            var pipeline = new PipelineOperator<Mutation, RealVector>([shared.Mutator, new GaussianMutator(0.5, 2.0)]);
             return
             [
                 shared with { Elites = 0.05 },

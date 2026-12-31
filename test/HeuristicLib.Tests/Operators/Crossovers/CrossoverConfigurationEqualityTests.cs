@@ -32,7 +32,7 @@ public class CrossoverConfigurationEqualityTests
     /// topology base, so their equality comes from the named properties.
     /// </summary>
     [Fact]
-    public void TransformedCrossover_WithEqualParts_IsEqual()
+    public void MutatedCrossover_WithEqualParts_IsEqual()
     {
         var left = new OffsetCrossover(1).TransformWith(new AddOneMutator());
         var right = new OffsetCrossover(1).TransformWith(new AddOneMutator());
@@ -42,15 +42,15 @@ public class CrossoverConfigurationEqualityTests
     }
 
     [Fact]
-    public void TransformedCrossover_ExposesItsSourceAndTransformation()
+    public void TransformWith_ExposesItsChildAndTransformation()
     {
         var source = new OffsetCrossover(1);
         var transformation = new AddOneMutator();
 
         var crossover = source.TransformWith(transformation);
 
-        crossover.SourceCrossover.ShouldBeSameAs(source);
-        crossover.TransformationMutator.ShouldBeSameAs(transformation);
+        crossover.ChildOperator.ShouldBeSameAs(source);
+        crossover.Mutator.ShouldBeSameAs(transformation);
     }
 
 

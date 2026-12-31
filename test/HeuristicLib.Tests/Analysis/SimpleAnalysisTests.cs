@@ -252,7 +252,7 @@ public sealed class SimpleAnalysisTests
     [Fact]
     public void DefaultSelection_IncludesEvaluatorsInsideRefiners()
     {
-        var refiner = new ImprovementCheckingRefiner<int>(new DecrementingRefiner()) { Evaluator = new ProblemEvaluator<int>() };
+        var refiner = new ImprovementCheckingOperator<Refinement, int>(new DecrementingRefiner()) { Evaluator = new ProblemEvaluator<int>() };
         var algorithm = new AdditiveStepAlgorithm(5)
         {
             Evaluator = new RefinementEvaluator<int>(refiner) { Evaluator = new ProblemEvaluator<int>() }

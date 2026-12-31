@@ -42,7 +42,7 @@ public class AdaptableMutationStrengthTests
         {
             "timed" => gaussian.Timed(duration),
             "counted" => gaussian.Counted(calls),
-            "pipeline" => PipelineMutator.Create(gaussian),
+            "pipeline" => PipelineOperator.Create(gaussian),
             "named-retry" => gaussian.Retry(3).Named("inner").Named("outer"),
             _ => gaussian
         };

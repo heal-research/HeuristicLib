@@ -141,7 +141,6 @@ public class PractitionerUsageSpecs
         RealVector parent = [1.0, 2.0, 3.0];
         RealVector otherParent = [9.0, 9.0, 9.0];
 
-        NoChangeMutator.Mutate(parent, RandomNumberGenerator.Create(2030)).ShouldBe(parent);
         var gaussianChild = GaussianMutator.Mutate(parent, RandomNumberGenerator.Create(2031), realSearchSpace, positions: 1.0, mutationStrength: 100.0);
         realSearchSpace.Contains(gaussianChild).ShouldBeTrue();
 
@@ -176,9 +175,6 @@ public class PractitionerUsageSpecs
         paretoReplacement.Select(solution => solution.ObjectiveVector[0]).Order().ToArray().ShouldBe([0.5, 1.0]);
 
         NeverTerminator.IsTerminalState().ShouldBeFalse();
-
-        var state = SingleSolutionState.From(parent, evaluations[0]);
-        IdentityInterceptor.Transform(state, previousState: null).ShouldBe(state);
     }
 
     [Fact]
@@ -494,7 +490,7 @@ public class PractitionerUsageSpecs
         var algorithm = new HillClimber<RealVector>
         {
             Creator = new UniformDistributedCreator(problem.SearchSpace),
-            Mutator = NoChangeMutator.For(problem),
+            Mutator = new NoChangeOperator<Mutation, RealVector>(),
             Direction = LocalSearchDirection.FirstImprovement,
             BatchSize = 4,
             MaxNeighbors = 12

@@ -99,7 +99,7 @@ public sealed class AgnosticWrapperDocumentationSpecs
         {
             Creator = new UniformDistributedCreator(),
             Crossover = SelectFirstParentCrossover<RealVector>.Instance,
-            Mutator = new NoChangeMutator<RealVector>(),
+            Mutator = new NoChangeOperator<Mutation, RealVector>(),
             Evaluator = new OptimumGapEvaluator<RealVector>(new ProblemEvaluator<RealVector>()),
             PopulationSize = 4,
             MaximumGenerations = 2
@@ -121,7 +121,7 @@ public sealed class AgnosticWrapperDocumentationSpecs
         {
             Creator = new UniformDistributedCreator(),
             Crossover = SelectFirstParentCrossover<RealVector>.Instance,
-            Mutator = new NoChangeMutator<RealVector>(),
+            Mutator = new NoChangeOperator<Mutation, RealVector>(),
             Evaluator = new OptimumGapEvaluator<RealVector>(new ProblemEvaluator<RealVector>())
         };
         IProblem<RealVector, BoundedRealVectorSearchSpace> viaInterface = new ShiftedSphereProblem();
@@ -150,7 +150,7 @@ public sealed class AgnosticWrapperDocumentationSpecs
         {
             Creator = new UniformDistributedCreator(),
             Crossover = SelectFirstParentCrossover<RealVector>.Instance,
-            Mutator = new NoChangeMutator<RealVector>(),
+            Mutator = new NoChangeOperator<Mutation, RealVector>(),
             Evaluator = new OptimumGapEvaluator<RealVector>(new ProblemEvaluator<RealVector>()),
             PopulationSize = 4,
             MaximumGenerations = 2

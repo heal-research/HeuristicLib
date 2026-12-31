@@ -23,7 +23,7 @@ public class CompositeBindingTests
     {
         var searchSpace = new BoundedRealVectorSearchSpace(3, -1.0, 1.0);
         var problem = FuncProblem.Create(static (RealVector _) => 0.0, searchSpace, SingleObjective.Minimize);
-        var composite = new LeafLadderTransformedCreator(new UniformDistributedCreator(searchSpace));
+        var composite = new LeafLadderMutatedCreator(new UniformDistributedCreator(searchSpace));
 
         var failure = Should.Throw<InvalidOperationException>(() =>
             ResolutionScope.Create()
@@ -41,7 +41,7 @@ public class CompositeBindingTests
     {
         var searchSpace = new BoundedRealVectorSearchSpace(3, -1.0, 1.0);
         var problem = FuncProblem.Create(static (RealVector _) => 0.0, searchSpace, SingleObjective.Minimize);
-        var composite = new AgnosticTransformedCreator(new UniformDistributedCreator(searchSpace));
+        var composite = new AgnosticMutatedCreator(new UniformDistributedCreator(searchSpace));
 
         var executor = ResolutionScope.Create(TestContext.Current.CancellationToken)
             .Resolve<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>>(composite, problem);
@@ -50,7 +50,7 @@ public class CompositeBindingTests
     }
 
     /// <summary>How not to write it: the base fixes the triple, so the child is resolved at the wrong one.</summary>
-    private sealed record LeafLadderTransformedCreator(IOperator<Creation, RealVector> Source) : Creator<RealVector>
+    private sealed record LeafLadderMutatedCreator(IOperator<Creation, RealVector> Source) : Creator<RealVector>
     {
         protected override ICreationExecutor<RealVector> CreateExecutor<TRunSearchState>(ResolutionScope<RealVector, ISearchSpace<RealVector>, IProblem<RealVector, ISearchSpace<RealVector>>, TRunSearchState> scope) =>
             new Executor(scope.Resolve<RealVector, ISearchSpace<RealVector>, IProblem<RealVector, ISearchSpace<RealVector>>>(Source, scope.Problem));
@@ -64,7 +64,7 @@ public class CompositeBindingTests
     }
 
     /// <summary>How to write it: the run's types are method type arguments, so they reach the child.</summary>
-    private sealed record AgnosticTransformedCreator(IOperator<Creation, RealVector> Source) : Operator<Creation, RealVector>
+    private sealed record AgnosticMutatedCreator(IOperator<Creation, RealVector> Source) : Operator<Creation, RealVector>
     {
         protected override IExecutor CreateExecutor<TRunSearchSpace, TRunProblem, TRunSearchState>(
             ResolutionScope<RealVector, TRunSearchSpace, TRunProblem, TRunSearchState> scope) =>

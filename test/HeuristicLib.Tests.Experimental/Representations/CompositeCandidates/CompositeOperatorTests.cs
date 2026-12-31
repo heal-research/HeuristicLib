@@ -135,9 +135,9 @@ public class CompositeOperatorTests
     }
 
     [Fact]
-    public void CompositeMutator_LeavesAComponentWithANoChangeMutatorOnItUnchanged()
+    public void CompositeMutator_LeavesAComponentWithANoChangeOperatorOnItUnchanged()
     {
-        var mutator = CompositeMutator.Create(NoChangeMutator<Permutation>.Instance.On(Tour), new Replacing<BoolVector>([false, false]).On(Packing));
+        var mutator = CompositeMutator.Create(NoChangeOperator<Mutation, Permutation>.Instance.On(Tour), new Replacing<BoolVector>([false, false]).On(Packing));
 
         MutateFirst(mutator).ShouldBe(First with { Part2 = Second.Part2 });
     }

@@ -65,7 +65,7 @@ public sealed class MetaAlgorithmDocumentationSpecs
         {
             Creator = creator,
             Crossover = SelectFirstParentCrossover<RealVector>.Instance,
-            Mutator = new NoChangeMutator<RealVector>(),
+            Mutator = new NoChangeOperator<Mutation, RealVector>(),
             PopulationSize = 1,
             MaximumGenerations = 1
         };
@@ -91,7 +91,7 @@ public sealed class MetaAlgorithmDocumentationSpecs
         {
             Creator = new UniformDistributedCreator(),
             Crossover = SelectFirstParentCrossover<RealVector>.Instance,
-            Mutator = new NoChangeMutator<RealVector>(),
+            Mutator = new NoChangeOperator<Mutation, RealVector>(),
             PopulationSize = 4,
             MaximumGenerations = 2
         };
@@ -117,7 +117,7 @@ public sealed class MetaAlgorithmDocumentationSpecs
         {
             Creator = new UniformDistributedCreator(),
             Crossover = SelectFirstParentCrossover<RealVector>.Instance,
-            Mutator = new NoChangeMutator<RealVector>(),
+            Mutator = new NoChangeOperator<Mutation, RealVector>(),
             PopulationSize = 4,
             MaximumGenerations = 2
         };

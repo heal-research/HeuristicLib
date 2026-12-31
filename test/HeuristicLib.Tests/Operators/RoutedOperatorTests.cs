@@ -44,7 +44,7 @@ public class RoutedOperatorTests
     }
 
     [Fact]
-    public void TransformedCreator_ShouldApplyMutatorToCreatedCandidates()
+    public void MutatedCreator_ShouldApplyMutatorToCreatedCandidates()
     {
         var creator = new ConstantCreator(5).TransformWith(new AddOffsetMutator(10));
         var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveCreator(creator);
@@ -55,7 +55,7 @@ public class RoutedOperatorTests
     }
 
     [Fact]
-    public void TransformedCrossover_ShouldAlwaysApplyMutatorToCrossedCandidates()
+    public void MutatedCrossover_ShouldAlwaysApplyMutatorToCrossedCandidates()
     {
         var crossover = new FirstParentCrossover(100).TransformWith(new AddOffsetMutator(10));
         var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveCrossover(crossover);
@@ -351,7 +351,7 @@ public class RoutedOperatorTests
     }
 
     [Fact]
-    public void PipelineMutator_ShouldApplyMutatorsInSequence()
+    public void PipelineOfMutators_ShouldApplyMutatorsInSequence()
     {
         var mutator = new AddOffsetMutator(10).Then(new AddOffsetMutator(100));
 
@@ -363,7 +363,7 @@ public class RoutedOperatorTests
     }
 
     [Fact]
-    public void PipelineMutator_ShouldForwardSameInvocationDataAndAStreamPerStageToContractOnlyStages()
+    public void PipelineOfMutators_ShouldForwardSameInvocationDataAndAStreamPerStageToContractOnlyStages()
     {
         IReadOnlyList<int> parents = [1, 2, 3];
         var random = RandomNumberGenerator.Create(0);
@@ -388,7 +388,7 @@ public class RoutedOperatorTests
             stageOrder.Add(2);
             return actualParents;
         });
-        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(PipelineMutator.Create(first, second), problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(PipelineOperator.Create(first, second), problem);
 
         var result = executor.Mutate(parents, random);
 
@@ -399,7 +399,7 @@ public class RoutedOperatorTests
     }
 
     [Fact]
-    public void PipelineMutator_ShouldStopAfterAStageThrows()
+    public void PipelineOfMutators_ShouldStopAfterAStageThrows()
     {
         var finalStageCalled = false;
         var first = new CallbackExecutionMutator((parents, _, _, _) => parents);
@@ -409,7 +409,7 @@ public class RoutedOperatorTests
             finalStageCalled = true;
             return parents;
         });
-        var executor = PipelineMutator.Create(first, throwing, final).CreateMutatorExecutor();
+        var executor = PipelineOperator.Create(first, throwing, final).CreateMutatorExecutor();
 
         Should.Throw<InvalidOperationException>(() =>
             executor.Mutate([1], RandomNumberGenerator.Create(0)));
@@ -418,10 +418,10 @@ public class RoutedOperatorTests
     }
 
     [Fact]
-    public void PipelineMutator_ShouldResolveChildMutatorsOncePerExecution()
+    public void PipelineOfMutators_ShouldResolveChildMutatorsOncePerExecution()
     {
         var countingMutator = new CountingExecutionMutator();
-        var mutator = PipelineMutator.Create(countingMutator);
+        var mutator = PipelineOperator.Create(countingMutator);
 
         var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveMutator(mutator);
 
@@ -463,9 +463,9 @@ public class RoutedOperatorTests
     }
 
     [Fact]
-    public void PipelineMutator_EmptyPipeline_IsIdentity()
+    public void PipelineOfMutators_EmptyPipeline_IsIdentity()
     {
-        var pipeline = new PipelineMutator<int>([]);
+        var pipeline = new PipelineOperator<Mutation, int>([]);
         var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).ResolveMutator(pipeline);
         var parents = new[] { 1, 2, 3 };
 
@@ -475,17 +475,17 @@ public class RoutedOperatorTests
     }
 
     [Fact]
-    public void PipelineMutator_DefaultImmutableArray_IsNormalizedToEmpty()
+    public void PipelineOfMutators_DefaultImmutableArray_IsNormalizedToEmpty()
     {
         ImmutableArray<IOperator<Mutation, int>> childMutators = default;
 
-        var pipeline = new PipelineMutator<int>(childMutators);
+        var pipeline = new PipelineOperator<Mutation, int>(childMutators);
 
         pipeline.ChildOperators.ShouldBeEmpty();
     }
 
     [Fact]
-    public void PipelineInterceptor_ShouldApplyInterceptorsInSequence()
+    public void PipelineOfInterceptors_ShouldApplyInterceptorsInSequence()
     {
         var interceptor = new AddToStateInterceptor(10).Then(new AddToStateInterceptor(100));
 
@@ -501,9 +501,9 @@ public class RoutedOperatorTests
     }
 
     [Fact]
-    public void PipelineInterceptor_EmptyPipeline_ShouldBeIdentity()
+    public void PipelineOfInterceptors_EmptyPipeline_ShouldBeIdentity()
     {
-        var interceptor = new PipelineInterceptor<int, TestAlgorithmState>([]);
+        var interceptor = new PipelineOperator<Interception<TestAlgorithmState>, int>([]);
         var problem = FuncProblem.Create((int x) => x, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
         var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>, TestAlgorithmState>(interceptor, problem);
         var state = new TestAlgorithmState { Value = 1 };
@@ -512,7 +512,7 @@ public class RoutedOperatorTests
     }
 
     [Fact]
-    public void PipelineInterceptor_PassesTheOriginalPreviousStateAndAStreamPerStageToEveryStage()
+    public void PipelineOfInterceptors_PassesTheOriginalPreviousStateAndAStreamPerStageToEveryStage()
     {
         var observations = new List<(TestAlgorithmState? PreviousState, IRandomNumberGenerator Random)>();
         var interceptor = new RecordingStateInterceptor(observations.Add).Then(new RecordingStateInterceptor(observations.Add));

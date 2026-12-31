@@ -15,7 +15,7 @@ public sealed class AlpsGeneticAlgorithmTests
         LayerSize = 2,
         Creator = new NumberCreator(),
         Crossover = SelectFirstParentCrossover<int>.Instance,
-        Mutator = NoChangeMutator<int>.Instance,
+        Mutator = NoChangeOperator<Mutation, int>.Instance,
         Selector = new InOrderSelector(),
         Elites = 0
     };
@@ -282,7 +282,7 @@ public sealed class AlpsGeneticAlgorithmTests
     {
         var (batches, candidates, selections) = (new Counter(), new Counter(), new Counter());
         var (refinedBatches, refinedCandidates) = (new Counter(), new Counter());
-        var refiner = NoChangeRefiner<int>.Instance;
+        var refiner = NoChangeOperator<Refinement, int>.Instance;
         var algorithm = Copying with { LayerSize = 5, Elites = 2, AgeGap = 3, MaximumGenerations = 4, Refiner = refiner };
         var run = algorithm.Substitute(algorithm.Evaluator.Invocations.Counting(batches), algorithm.Evaluator.Invocations.CountingCandidates(candidates),
                 algorithm.Selector.Invocations.Counting(selections), refiner.Invocations.Counting(refinedBatches), refiner.Invocations.CountingCandidates(refinedCandidates))
@@ -306,7 +306,7 @@ public sealed class AlpsGeneticAlgorithmTests
         var states = RunWith(algorithm);
 
         algorithm.Refiner.ShouldBeNull();
-        RunWith(algorithm with { Refiner = NoChangeRefiner<RealVector>.Instance }).ShouldBe(states);
+        RunWith(algorithm with { Refiner = NoChangeOperator<Refinement, RealVector>.Instance }).ShouldBe(states);
 
         List<AlpsState<RealVector>> RunWith(AlpsGeneticAlgorithm<RealVector> searching) =>
             searching.RunStreaming(problem, RandomNumberGenerator.Create(5), cancellationToken: TestContext.Current.CancellationToken).ToList();

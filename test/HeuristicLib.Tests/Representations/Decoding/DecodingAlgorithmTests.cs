@@ -42,7 +42,7 @@ public class DecodingAlgorithmTests
         var candidateCache = new ProblemEvaluator<Permutation>().Cached();
         ValueArray<RealVector> genotypes = [[0.1, 0.2, 0.3, 0.4], [0.2, 0.1, 0.3, 0.4], [0.3, 0.2, 0.1, 0.4], [0.4, 0.3, 0.2, 0.1], [0.1, 0.4, 0.2, 0.3]];
         var algorithm = EvolutionStrategy.Create(
-            new PredefinedCandidatesCreator<RealVector>(genotypes, new UniformDistributedCreator()), new NoChangeMutator<RealVector>(),
+            new PredefinedCandidatesCreator<RealVector>(genotypes, new UniformDistributedCreator()), new NoChangeOperator<Mutation, RealVector>(),
             evaluator: genotypeCache, populationSize: 5, numberOfOffspring: 5, maximumGenerations: 2);
         var cachingCandidates = algorithm with { Evaluator = DecodingEvaluator.For(RandomKeys.Instance, candidateCache) };
 

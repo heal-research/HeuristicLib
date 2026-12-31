@@ -47,6 +47,17 @@ public class PipelineAlgorithmTests
     }
 
     [Fact]
+    public void Then_OnAPipeline_AddsToItsList()
+    {
+        var first = new AdditiveStepAlgorithm(1);
+        var second = new AdditiveStepAlgorithm(10);
+        var third = new AdditiveStepAlgorithm(100);
+
+        first.Then(second).Then(third).Algorithms.ShouldBe([first, second, third]);
+        PipelineAlgorithm.Create(first.Then(second), third).Algorithms.Count.ShouldBe(2);
+    }
+
+    [Fact]
     public void PipelineAlgorithm_RunScopedAnalyzer_ObservesInnerStages()
     {
         var problem = MetaAlgorithmTestHelpers.CreateIntegerProblem();

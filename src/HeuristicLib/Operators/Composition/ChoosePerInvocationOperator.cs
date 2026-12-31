@@ -84,3 +84,14 @@ public static class ChoosePerInvocationOperator
     public static ChoosePerInvocationOperator<TOperation, TCandidate> Create<TOperation, TCandidate>(IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators, IReadOnlyList<double> weights)
         where TOperation : IOperation<TOperation> => new(childOperators) { Weights = weights.ToValueArray() };
 }
+
+public static class ChoosePerInvocationOperatorExtensions
+{
+    extension<TCandidate, TSearchState>(IOperator<Interception<TSearchState>, TCandidate> interceptor)
+        where TSearchState : class, ISearchState
+    {
+        /// <summary>Transforms the state with the given probability and otherwise keeps it.</summary>
+        public ChoosePerInvocationOperator<Interception<TSearchState>, TCandidate> AppliedAtRate(double interceptionRate) =>
+            ChoosePerInvocationOperator.Create([interceptor, new NoChangeOperator<Interception<TSearchState>, TCandidate>()], WeightedRouter.RateWeights(interceptionRate));
+    }
+}

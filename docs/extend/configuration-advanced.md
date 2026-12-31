@@ -4,7 +4,7 @@ Make a generic configuration discoverable, let a document choose one of its type
 
 ## Generic configurations
 
-A generic configuration needs no extra declaration when a slot or its children determine its type arguments. `PipelineMutator<TCandidate>` has the single identifier `PipelineMutator`, and the catalog closes `TCandidate` from the slot that the pipeline fills. A wrapper that accepts an `IAlgorithm<TCandidate, TSearchState>` child can take its search state from that child when the slot names only the candidate. A shared definition takes its type arguments from its typed uses elsewhere in the graph.
+A generic configuration needs no extra declaration when a slot or its children determine its type arguments. `PipelineOperator<TOperation, TCandidate>` has the single identifier `PipelineOperator`, and the catalog closes both arguments from the slot that the pipeline fills. A wrapper that accepts an `IAlgorithm<TCandidate, TSearchState>` child can take its search state from that child when the slot names only the candidate. A shared definition takes its type arguments from its typed uses elsewhere in the graph.
 
 Inference follows a few rules that shape how you declare type parameters:
 
@@ -12,7 +12,7 @@ Inference follows a few rules that shape how you declare type parameters:
 - **Open types match type arguments exactly.** Inference does not search for a common base type through variance. It does not infer an argument from an array element type either, so declare a slot as `IReadOnlyList<TCandidate>` rather than `TCandidate[]`.
 - **A document does not store inferred arguments.** In C#, a slot of a covariant contract such as `IVariant<object>` also accepts a `GenericVariant<string>`. A document would rebuild it as `GenericVariant<object>`, so `CheckExport` reports that instance and `Export` throws.
 - **Some constraints remain open until construction.** A candidate query can leave constraints such as `class`, `struct`, `new()` or a constraint involving another type parameter unresolved. Check a completed document with `CheckBuild`.
-- **Name each parameter descriptor `<Name>Parameter`.** A catalog cannot run the static initializers of an open generic type. It finds the parameters of `PipelineMutator<TCandidate>` through the descriptors' names and types, including inherited ones such as `ChildOperatorsParameter`. Generated declarations follow this convention. [Write the declarations by hand](/extend/declaring-parameters#write-the-declarations-by-hand) lists the other conventions.
+- **Name each parameter descriptor `<Name>Parameter`.** A catalog cannot run the static initializers of an open generic type. It finds the parameters of `PipelineOperator<TOperation, TCandidate>` through the descriptors' names and types, including inherited ones such as `ChildOperatorsParameter`. Generated declarations follow this convention. [Write the declarations by hand](/extend/declaring-parameters#write-the-declarations-by-hand) lists the other conventions.
 
 ## Let a document choose a type argument
 

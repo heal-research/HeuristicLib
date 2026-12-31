@@ -117,7 +117,7 @@ public sealed class BuildReportTests
     [Fact]
     public void AChildListNeedsConfigurationsInAList()
     {
-        var pipeline = new ConfigurationDefinition("PipelineMutator", [("ChildOperators", Draft.Root)]);
+        var pipeline = new ConfigurationDefinition("PipelineOperator", [("ChildOperators", Draft.Root)]);
 
         Check(Draft.WithParameterValue("Mutator", pipeline)).Diagnostics.ShouldHaveSingleItem()
             .ShouldReport(ConfigurationCodes.InvalidValue, "root.Mutator.ChildOperators", "expected a configuration list.");

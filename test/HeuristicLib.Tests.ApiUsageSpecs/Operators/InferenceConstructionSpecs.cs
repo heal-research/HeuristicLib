@@ -30,6 +30,43 @@ public class InferenceConstructionSpecs
     }
 
     [Fact]
+    public void EveryCompositionHasAStaticFactoryEqualToItsFluentForm()
+    {
+        var problem = new TestFunctionProblem(new RastriginFunction(dimension: 3));
+        var (creator, crossover, mutator) = (CreateAlgorithm(problem).Creator, CreateAlgorithm(problem).Crossover, CreateAlgorithm(problem).Mutator);
+        var selector = CreateAlgorithm(problem).Selector;
+        var evaluator = CreateAlgorithm(problem).Evaluator;
+        var refiner = MutationRefiner.Create(mutator);
+        var trigger = Trigger.EveryNthIteration(5);
+        var outside = new OutsideSearchSpaceCondition<RealVector>();
+
+        mutator.AsRefiner().ShouldBe(refiner);
+        refiner.AsMutator().ShouldBe(RefinementMutator.Create(refiner));
+        creator.AsMutator().ShouldBe(CreationMutator.Create(creator));
+        crossover.AsMutator(creator).ShouldBe(CrossoverMutator.Create(crossover, creator));
+        selector.AsReplacer(previousPopulationCompetes: true).ShouldBe(SelectionReplacer.Create(selector, previousPopulationCompetes: true));
+
+        creator.TransformWith(refiner).ShouldBe(RefinedOperator.Create(creator, refiner));
+        crossover.TransformWith(refiner).ShouldBe(RefinedOperator.Create(crossover, refiner));
+        mutator.TransformWith(refiner).ShouldBe(RefinedOperator.Create(mutator, refiner));
+
+        mutator.Then(mutator, mutator).ShouldBe(PipelineOperator.Create(mutator, mutator, mutator));
+        mutator.AsIterated(3).ShouldBe(IteratedOperator.Create(mutator, iterations: 3));
+        selector.CycleWith(selector).ShouldBe(CycleOperator.Create(selector, selector));
+        selector.CycleWith(selector, trigger).ShouldBe(CycleOperator.Create([selector, selector], trigger));
+        evaluator.AppliedWhen(trigger, otherwise: evaluator).ShouldBe(TriggeredOperator.Create(evaluator, trigger, otherwise: evaluator));
+        crossover.BestOf(3, evaluator).ShouldBe(BestOfOperator.Create(crossover, trials: 3, evaluator));
+        mutator.CheckedForImprovement(evaluator).ShouldBe(ImprovementCheckingOperator.Create(mutator, evaluator));
+
+        mutator.AppliedIf(outside).ShouldBe(ConditionalOperator.Create(mutator, outside, NoChangeOperator<Mutation, RealVector>.Instance));
+        refiner.AppliedIf(outside).ShouldBe(ConditionalOperator.Create(refiner, outside, NoChangeOperator<Refinement, RealVector>.Instance));
+        evaluator.AppliedIf(outside, evaluator).ShouldBe(ConditionalOperator.Create(evaluator, outside, evaluator));
+
+        selector.Among(selector, poolSize: 0.5).ShouldBe(PreselectingSelector.Create(selector, selector, poolSize: 0.5));
+        selector.MixedWith(selector, share: 0.25).ShouldBe(MixedSelector.Create([selector, selector], [0.75, 0.25]));
+    }
+
+    [Fact]
     public void StaticAndFluentCompositionHelpers_InferTheirGenericArguments()
     {
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 3));
@@ -51,7 +88,7 @@ public class InferenceConstructionSpecs
         var elitismReplacer = ElitismReplacer.For(problem, elites: 2);
         var paretoReplacer = ParetoCrowdingReplacer.For(problem, dominateOnEqualities: true);
         var randomCrossover = RandomCrossover.For(problem, bias: 0.75);
-        IOperator<Interception<PopulationState<RealVector>>, RealVector> identityInterceptor = new IdentityInterceptor<RealVector, PopulationState<RealVector>>();
+        IOperator<Interception<PopulationState<RealVector>>, RealVector> identityInterceptor = new NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector>();
         var reconfiguredAlgorithm = algorithm with
         {
             Evaluator = directEvaluator,
@@ -59,13 +96,13 @@ public class InferenceConstructionSpecs
             Interceptor = identityInterceptor
         };
 
-        var pipelineMutator = PipelineMutator.Create(algorithm.Mutator, algorithm.Mutator);
+        var pipelineMutator = PipelineOperator.Create(algorithm.Mutator, algorithm.Mutator);
         var fluentPipelineMutator = algorithm.Mutator.Then(algorithm.Mutator);
-        var transformedCreator = TransformedCreator.Create(algorithm.Creator, algorithm.Mutator);
-        var fluentTransformedCreator = algorithm.Creator.TransformWith(algorithm.Mutator);
-        var transformedCrossover = TransformedCrossover.Create(algorithm.Crossover, algorithm.Mutator);
-        var fluentTransformedCrossover = algorithm.Crossover.TransformWith(algorithm.Mutator);
-        var pipelineInterceptor = PipelineInterceptor.Create(identityInterceptor, identityInterceptor);
+        var mutatedCreator = MutatedOperator.Create(algorithm.Creator, algorithm.Mutator);
+        var fluentMutatedCreator = algorithm.Creator.TransformWith(algorithm.Mutator);
+        var mutatedCrossover = MutatedOperator.Create(algorithm.Crossover, algorithm.Mutator);
+        var fluentMutatedCrossover = algorithm.Crossover.TransformWith(algorithm.Mutator);
+        var pipelineInterceptor = PipelineOperator.Create(identityInterceptor, identityInterceptor);
         var fluentPipelineInterceptor = identityInterceptor.Then(identityInterceptor);
         var countingInterceptor = new Counter();
         var measuredInterceptor = new Duration();
@@ -79,7 +116,6 @@ public class InferenceConstructionSpecs
         var fluentDistinctParentPairsSelector = algorithm.Selector.DistinctParentPairs(maximumAttempts: 3);
         var predefinedCreator = PredefinedCandidatesCreator.Create([RealVector.Create(0.0)], algorithm.Creator);
         var fluentPredefinedCreator = algorithm.Creator.SeededWith([RealVector.Create(0.0)]);
-        var unchangedMutator = NoChangeMutator.For(problem);
         var firstParentCrossover = SelectFirstParentCrossover.For(problem);
         var secondParentCrossover = SelectSecondParentCrossover.For(problem);
         var iterationTerminator = AfterIterationsTerminator.For(problem, maximumIterations: 3);
@@ -125,16 +161,16 @@ public class InferenceConstructionSpecs
         randomCrossover.Bias.ShouldBe(0.75);
         fluentCycleAlgorithm.MaximumCycles.ShouldBe(2);
         fluentMultiCycleAlgorithm.MaximumCycles.ShouldBe(2);
-        identityInterceptor.ShouldBeOfType<IdentityInterceptor<RealVector, PopulationState<RealVector>>>();
+        identityInterceptor.ShouldBeOfType<NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector>>();
         reconfiguredAlgorithm.Evaluator.ShouldBeSameAs(directEvaluator);
         reconfiguredAlgorithm.Selector.ShouldBeSameAs(tournamentSelector);
         reconfiguredAlgorithm.Interceptor.ShouldBeSameAs(identityInterceptor);
         pipelineMutator.ChildOperators.Count.ShouldBe(2);
         fluentPipelineMutator.ChildOperators.Count.ShouldBe(2);
-        transformedCreator.SourceCreator.ShouldBeSameAs(algorithm.Creator);
-        fluentTransformedCreator.SourceCreator.ShouldBeSameAs(algorithm.Creator);
-        transformedCrossover.SourceCrossover.ShouldBeSameAs(algorithm.Crossover);
-        fluentTransformedCrossover.SourceCrossover.ShouldBeSameAs(algorithm.Crossover);
+        mutatedCreator.ChildOperator.ShouldBeSameAs(algorithm.Creator);
+        fluentMutatedCreator.ChildOperator.ShouldBeSameAs(algorithm.Creator);
+        mutatedCrossover.ChildOperator.ShouldBeSameAs(algorithm.Crossover);
+        fluentMutatedCrossover.ChildOperator.ShouldBeSameAs(algorithm.Crossover);
         pipelineInterceptor.ChildOperators.Count.ShouldBe(2);
         fluentPipelineInterceptor.ChildOperators.Count.ShouldBe(2);
         identityInterceptor.Substitute(identityInterceptor.Invocations.Counting(countingInterceptor)).ShouldNotBeSameAs(identityInterceptor);
@@ -149,7 +185,6 @@ public class InferenceConstructionSpecs
         fluentDistinctParentPairsSelector.MaximumAttempts.ShouldBe(3);
         predefinedCreator.PredefinedCandidates.Count.ShouldBe(1);
         fluentPredefinedCreator.PredefinedCandidates.Count.ShouldBe(1);
-        unchangedMutator.ShouldBeSameAs(NoChangeMutator<RealVector>.Instance);
         firstParentCrossover.ShouldBeSameAs(SelectFirstParentCrossover<RealVector>.Instance);
         secondParentCrossover.ShouldBeSameAs(SelectSecondParentCrossover<RealVector>.Instance);
         iterationTerminator.MaximumIterations.ShouldBe(3);

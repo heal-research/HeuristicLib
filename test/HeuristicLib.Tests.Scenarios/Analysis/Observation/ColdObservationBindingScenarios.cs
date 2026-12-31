@@ -124,7 +124,7 @@ public sealed class ColdObservationBindingScenarios(ITestOutputHelper output)
         {
             Creator = new ConstantCreator<TCandidate>(candidate),
             Crossover = SelectFirstParentCrossover<TCandidate>.Instance,
-            Mutator = new NoChangeMutator<TCandidate>(),
+            Mutator = new NoChangeOperator<Mutation, TCandidate>(),
             Terminator = terminator,
             PopulationSize = 4,
             MutationRate = 1.0,
