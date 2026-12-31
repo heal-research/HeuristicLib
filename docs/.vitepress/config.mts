@@ -133,6 +133,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                         { text: "CMA-ES", link: "/guide/algorithms/cma-es" },
                         { text: "Particle swarm", link: "/guide/algorithms/particle-swarm" },
                         { text: "NSGA-II", link: "/guide/algorithms/nsga-ii" },
+                        { text: "G-SEMO", link: "/guide/algorithms/g-semo" },
                     ],
                 },
                 {

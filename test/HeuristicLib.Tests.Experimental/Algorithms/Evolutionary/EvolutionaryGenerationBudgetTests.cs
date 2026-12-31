@@ -143,7 +143,7 @@ public class EvolutionaryGenerationBudgetTests
             Crossover = new SinglePointCrossover(),
             Mutator = new GaussianMutator(0.1, 0.1),
             Selector = ParetoCrowdingTournamentSelector.For(problem, dominateOnEqualities: false, tournamentSize: 2),
-            Replacer = ParetoCrowdingReplacer.For(problem, dominateOnEqualities: true)
+            DominateOnEqualities = true
         };
     }
 

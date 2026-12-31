@@ -15,7 +15,8 @@ The algorithms of the core package, the operators each one requires and the valu
 | `EvolutionStrategy<T>`                  | `PopulationState<T>`         | `Creator`, `Mutator`              | `Crossover`, `Selector`, `Evaluator`, `Refiner`, `MutationStrengthAdaptation`, `Interceptor`             | Rechenberg (1973); Schwefel (1981) |
 | `CMAEvolutionStrategy`                  | `CMAEvolutionStrategyState`  | none                              | `Creator`, `Evaluator`, `Interceptor`                                                                    | Hansen and Ostermeier (2001)       |
 | `ParticleSwarmOptimization`             | `ParticleSwarmState`         | none                              | `Creator`, `Evaluator`, `Interceptor`                                                                    | Kennedy and Eberhart (1995)        |
-| `NSGA2<T>`                              | `PopulationState<T>`         | `Creator`, `Crossover`, `Mutator` | `Selector`, `Replacer`, `Evaluator`, `Refiner`, `Interceptor`                                            | Deb et al. (2002)                  |
+| `NSGA2<T>`                              | `PopulationState<T>`         | `Creator`, `Crossover`, `Mutator` | `Selector`, `Evaluator`, `Refiner`, `Interceptor`                                                        | Deb et al. (2002)                  |
+| `GSEMO<T>`                              | `PopulationState<T>`         | `Creator`, `Mutator`              | `Evaluator`, `Refiner`, `Interceptor`                                                                    | Giel (2003)                        |
 | `HillClimber<T>`                        | `SingleSolutionState<T>`     | `Creator`, `Mutator`              | `Evaluator`, `Refiner`, `Interceptor`                                                                    |                                    |
 | `RandomSearch<T>`                       | `SingleSolutionState<T>`     | `Creator`                         | `Evaluator`, `Refiner`, `Interceptor`                                                                    | Brooks (1958)                      |
 
@@ -127,14 +128,25 @@ All values except the iteration limit follow standard particle swarm optimizatio
 
 ### `NSGA2Defaults`
 
-| Setting              | Default                                                        |
-| -------------------- | -------------------------------------------------------------- |
-| `PopulationSize`     | 100                                                            |
-| `MaximumGenerations` | 1000                                                           |
-| `MutationRate`       | 0.1                                                            |
-| `Selector`           | `ParetoCrowdingTournamentSelector`, dominating on equal values |
-| `Replacer`           | `ParetoCrowdingReplacer`, dominating on equal values           |
-| `Evaluator`          | `ProblemEvaluator`                                             |
+| Setting                | Default                                                        |
+| ---------------------- | -------------------------------------------------------------- |
+| `PopulationSize`       | 100                                                            |
+| `MaximumGenerations`   | 1000                                                           |
+| `MutationRate`         | 0.1                                                            |
+| `Selector`             | `ParetoCrowdingTournamentSelector`, dominating on equal values |
+| `DominateOnEqualities` | `true`                                                         |
+| `Evaluator`            | `ProblemEvaluator`                                             |
+
+`DominateOnEqualities` decides whether a candidate can push out another one with the same objective vector. [NSGA-II](/guide/algorithms/nsga-ii#decide-about-equal-designs) explains how it relates to the option of the selector.
+
+### `GSEMODefaults`
+
+| Setting             | Default            |
+| ------------------- | ------------------ |
+| `MaximumIterations` | 100,000            |
+| `Evaluator`         | `ProblemEvaluator` |
+
+Each iteration creates one candidate, so the limit allows as many candidates as the defaults of `NSGA2`. The archive has [no size limit](/guide/algorithms/g-semo#watch-the-size-of-the-archive).
 
 ### `HillClimberDefaults`
 
@@ -163,7 +175,7 @@ For algorithms with `MaximumGenerations` or `MaximumIterations`, setting it to `
 
 [Compare evaluation costs](/guide/fundamentals/algorithms#reevaluation) for the same genetic algorithm under three different schedules.
 
-The genetic algorithm, offspring selection genetic algorithm, ALPS, island genetic algorithm, evolution strategy, particle swarm, NSGA-II and hill climber accept an optional `Reevaluation` trigger. The Experimental open-ended relevant alleles preserving GA and the self-adaptive evolution strategy also support it.
+The genetic algorithm, offspring selection genetic algorithm, ALPS, island genetic algorithm, evolution strategy, particle swarm, NSGA-II, G-SEMO and hill climber accept an optional `Reevaluation` trigger. The Experimental open-ended relevant alleles preserving GA and the self-adaptive evolution strategy also support it.
 
 | Setting                                      | When retained candidates are scored again                                                      |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -198,6 +210,8 @@ The island genetic algorithm also checks the trigger once per generation and cal
 
 `ParticleSwarmOptimization` scores the best position of every particle again before the particles move. The new scores decide which positions attract the swarm and which positions the particles go on remembering.
 
+`GSEMO` scores the whole archive again before it chooses the parent. It then removes the members that the new scores make dominated or equal to another one. The cost grows with the size of the archive.
+
 `CMAEvolutionStrategy` has no `Reevaluation` setting, because it retains no candidates. Every generation samples new ones and learns only from their fresh scores. The best score of the previous generation is used only to count generations with equal quality. When the objective changes during a run, the distribution widens again and follows the new optimum. Once the run has ended by itself, for example as `Converged`, it no longer notices a change. Start a new run in that case, because continuing from the last state would end at once.
 
 A cache can return an old score. Choose a cache that invalidates entries when the environment changes, such as `CachedPerEpoch()`. Reevaluation does not freeze the environment or retry when it changes mid-step. For changes between generations, pair `UpdatePolicy.AfterEachIteration` with `ApplyingIterationUpdates()`.
@@ -231,6 +245,7 @@ A problem's recommendation wins over its search space's.
 - Brooks, S. H. (1958). [A discussion of random methods for seeking maxima](https://doi.org/10.1287/opre.6.2.244). Operations Research 6(2), 244–251.
 - Clerc, M. (2012). [Standard particle swarm optimisation](https://hal.science/hal-00764996). HAL hal-00764996.
 - Deb, K., Pratap, A., Agarwal, S. and Meyarivan, T. (2002). [A fast and elitist multiobjective genetic algorithm: NSGA-II](https://doi.org/10.1109/4235.996017). IEEE Transactions on Evolutionary Computation 6(2), 182–197.
+- Giel, O. (2003). [Expected runtimes of a simple multi-objective evolutionary algorithm](https://doi.org/10.1109/CEC.2003.1299908). The 2003 Congress on Evolutionary Computation 3, 1918–1925.
 - Hansen, N. (2016). [The CMA evolution strategy: A tutorial](https://arxiv.org/abs/1604.00772). arXiv:1604.00772.
 - Hansen, N. and Ostermeier, A. (2001). [Completely derandomized self-adaptation in evolution strategies](https://doi.org/10.1162/106365601750190398). Evolutionary Computation 9(2), 159–195.
 - Holland, J. H. (1975). Adaptation in natural and artificial systems: An introductory analysis with applications to biology, control, and artificial intelligence. University of Michigan Press.

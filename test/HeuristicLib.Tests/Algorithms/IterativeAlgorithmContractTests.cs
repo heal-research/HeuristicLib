@@ -61,7 +61,7 @@ public abstract class IterativeAlgorithmContractTests<TCandidate, TSearchSpace, 
     {
         ExemptIfDeclared(nameof(EveryState_HasConfiguredPopulationSize), name);
         if (PopulationSize is not { } size)
-            Assert.Skip("Not applicable: the algorithm keeps one solution and has no population size setting.");
+            Assert.Skip("Not applicable: the algorithm has no population size setting.");
         else
             foreach (var state in Stream(name, 42))
                 Members(state).Count.ShouldBe(size);
@@ -133,6 +133,29 @@ public sealed class Nsga2AlgorithmContractTests
     protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(PopulationState<RealVector> state) => state.Population.EvaluatedCandidates;
     protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, PopulationState<RealVector>>>> Implementations =>
         new Dictionary<string, Func<IAlgorithm<RealVector, PopulationState<RealVector>>>> { ["NSGA2"] = () => AlgorithmTrial.Nsga2(Problem.SearchSpace) };
+}
+
+public sealed class GsemoAlgorithmContractTests
+    : IterativeAlgorithmContractTests<
+        RealVector, BoundedRealVectorSearchSpace, MultiObjectiveTestFunctionProblem, PopulationState<RealVector>>
+{
+    public static TheoryData<string> Names => new() { "GSEMO" };
+    protected override MultiObjectiveTestFunctionProblem Problem { get; } = new(new Zdt1(5));
+    protected override IReadOnlyList<EvaluatedCandidate<RealVector>> Members(PopulationState<RealVector> state)
+    {
+        return state.Population.EvaluatedCandidates;
+    }
+
+    protected override IReadOnlyDictionary<string, Func<IAlgorithm<RealVector, PopulationState<RealVector>>>> Implementations =>
+        new Dictionary<string, Func<IAlgorithm<RealVector, PopulationState<RealVector>>>>
+        {
+            ["GSEMO"] = () => new GSEMO<RealVector>
+            {
+                Creator = new UniformDistributedCreator(Problem.SearchSpace),
+                Mutator = new GaussianMutator(1.0, 0.1),
+                MaximumIterations = 20
+            }
+        };
 }
 
 public sealed class CMAEvolutionStrategyContractTests

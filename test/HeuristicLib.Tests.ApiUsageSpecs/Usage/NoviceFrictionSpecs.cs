@@ -167,7 +167,7 @@ public class NoviceFrictionSpecs
         foreach (var (slot, operation) in operations)
             algorithm.GetProperty(slot)!.PropertyType.ShouldBe(typeof(IOperator<,>).MakeGenericType(operation, typeof(RealVector)));
 
-        typeof(NSGA2<RealVector>).GetProperty(nameof(NSGA2<RealVector>.Replacer))!.PropertyType
+        typeof(IslandGeneticAlgorithm<RealVector>).GetProperty(nameof(IslandGeneticAlgorithm<RealVector>.ImmigrantReplacer))!.PropertyType
             .ShouldBe(typeof(IOperator<Replacement, RealVector>));
     }
 

@@ -48,7 +48,8 @@ public sealed class CatalogGuideSpecs
         // The list of core entries on the catalogs page.
         catalog.Types.Keys.ShouldBe<string>(
         [
-            "GeneticAlgorithm", "OffspringSelectionGeneticAlgorithm", "EvolutionStrategy", "NSGA2", "AlpsGeneticAlgorithm", "IslandGeneticAlgorithm",
+            "GeneticAlgorithm", "OffspringSelectionGeneticAlgorithm", "EvolutionStrategy", "NSGA2", "GSEMO",
+            "AlpsGeneticAlgorithm", "IslandGeneticAlgorithm",
             "CMAEvolutionStrategy", "ParticleSwarmOptimization", "RandomSearch", "CycleAlgorithm", "PipelineAlgorithm",
             "SharingAlgorithm", "StateTerminatedAlgorithm", "OperatorCountBudgetAlgorithm",
             "OperatorDurationBudgetAlgorithm", "AlgorithmDurationBudgetAlgorithm", "CountedAlgorithm", "TimedAlgorithm", "NamedAlgorithm",

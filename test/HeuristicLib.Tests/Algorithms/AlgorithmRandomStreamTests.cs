@@ -131,7 +131,6 @@ public sealed class AlgorithmRandomStreamTests
             Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
             Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
-            Replacer = recorder.Record(new ParetoCrowdingReplacer<RealVector>(dominateOnEqualities: true)),
             Interceptor = recorder.Record(new IdentityInterceptor<RealVector, PopulationState<RealVector>>()),
             PopulationSize = 4,
             MutationRate = 1,
@@ -140,9 +139,30 @@ public sealed class AlgorithmRandomStreamTests
 
         Run(algorithm, new MultiObjectiveTestFunctionProblem(new Zdt1(3)));
 
-        // Initialization: create, refine, evaluate. Each of the two generations: select, cross, mutate, refine, evaluate,
-        // replace. Each of the three iterations: intercept.
-        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (2 * 6) + 3);
+        // Initialization: create, refine, evaluate. Each of the two generations: select, cross, mutate, refine, evaluate.
+        // Each of the three iterations: intercept.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (2 * 5) + 3);
+    }
+
+    [Fact]
+    public void Gsemo_GivesEveryOperatorCallItsOwnStream()
+    {
+        var algorithm = new GSEMO<RealVector>
+        {
+            Creator = recorder.Record(new UniformDistributedCreator()),
+            Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
+            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
+            Reevaluation = Trigger.EveryIteration(),
+            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, PopulationState<RealVector>>()),
+            MaximumIterations = 3
+        };
+
+        Run(algorithm, new MultiObjectiveTestFunctionProblem(new Zdt1(3)));
+
+        // Initialization: create, refine, evaluate. Each of the two steps: reevaluate, mutate, refine, evaluate. Each of the
+        // three iterations: intercept.
+        recorder.ShouldHaveSeparateStreams(expectedCalls: 3 + (2 * 4) + 3);
     }
 
     [Fact]
