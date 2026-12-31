@@ -175,6 +175,7 @@ public class OperatorRecommendationSpecs
         EvolutionStrategy<Permutation> evolutionStrategy =
             EvolutionStrategy.For(problem);
         NSGA2<Permutation> nsga2 = NSGA2.For(problem);
+        GSEMO<Permutation> gsemo = GSEMO.For(problem);
         HillClimber<Permutation> hillClimber =
             HillClimber.For(problem);
         RandomSearch<Permutation> randomSearch = RandomSearch.For(problem);
@@ -186,6 +187,9 @@ public class OperatorRecommendationSpecs
         nsga2.Creator.ShouldBeOfType<RandomPermutationCreator>();
         nsga2.Crossover.ShouldBeOfType<OrderCrossover>();
         nsga2.Mutator.ShouldBeOfType<InversionMutator>();
+
+        gsemo.Creator.ShouldBeOfType<RandomPermutationCreator>();
+        gsemo.Mutator.ShouldBeOfType<InversionMutator>();
 
         hillClimber.Creator.ShouldBeOfType<RandomPermutationCreator>();
         hillClimber.Mutator.ShouldBeOfType<InversionMutator>();
@@ -202,6 +206,7 @@ public class OperatorRecommendationSpecs
             EvolutionStrategy.For(searchSpace);
         NSGA2<Permutation> nsga2 =
             NSGA2.For(searchSpace);
+        GSEMO<Permutation> gsemo = GSEMO.For(searchSpace);
         HillClimber<Permutation> hillClimber =
             HillClimber.For(searchSpace);
         RandomSearch<Permutation> randomSearch = RandomSearch.For(searchSpace);
@@ -213,6 +218,9 @@ public class OperatorRecommendationSpecs
         nsga2.Creator.ShouldBeOfType<RandomPermutationCreator>();
         nsga2.Crossover.ShouldBeOfType<EdgeRecombinationCrossover>();
         nsga2.Mutator.ShouldBeOfType<InversionMutator>();
+
+        gsemo.Creator.ShouldBeOfType<RandomPermutationCreator>();
+        gsemo.Mutator.ShouldBeOfType<InversionMutator>();
 
         hillClimber.Creator.ShouldBeOfType<RandomPermutationCreator>();
         hillClimber.Mutator.ShouldBeOfType<InversionMutator>();
@@ -231,12 +239,14 @@ public class OperatorRecommendationSpecs
             EvolutionStrategy.Create(new RandomPermutationCreator(), new InversionMutator());
         NSGA2<Permutation> nsga2 =
             NSGA2.Create(new RandomPermutationCreator(), new EdgeRecombinationCrossover(), new InversionMutator());
+        GSEMO<Permutation> gsemo = GSEMO.Create(new RandomPermutationCreator(), new InversionMutator());
         HillClimber<Permutation> hillClimber =
             HillClimber.Create(new RandomPermutationCreator(), new InversionMutator());
         RandomSearch<Permutation> randomSearch = RandomSearch.Create(new RandomPermutationCreator());
 
         evolutionStrategy.Creator.ShouldBeOfType<RandomPermutationCreator>();
         nsga2.Crossover.ShouldBeOfType<EdgeRecombinationCrossover>();
+        gsemo.Mutator.ShouldBeOfType<InversionMutator>();
         hillClimber.Mutator.ShouldBeOfType<InversionMutator>();
         randomSearch.Creator.ShouldBeOfType<RandomPermutationCreator>();
     }

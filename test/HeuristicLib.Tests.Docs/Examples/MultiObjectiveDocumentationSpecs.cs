@@ -17,7 +17,7 @@ public sealed class MultiObjectiveDocumentationSpecs
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
         var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem);
+        var algorithm = CreateAlgorithm();
 
 #pragma warning disable xUnit1051 // The displayed program has no cancellation token.
         #region multi-objective-front
@@ -101,7 +101,7 @@ public sealed class MultiObjectiveDocumentationSpecs
         // The page shows the output of an invariant-culture console.
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         var problem = CreateProblem();
-        var algorithm = CreateAlgorithm(problem);
+        var algorithm = CreateAlgorithm();
 
 #pragma warning disable xUnit1051 // The displayed program has no cancellation token.
         #region multi-objective-hypervolume
@@ -173,17 +173,16 @@ public sealed class MultiObjectiveDocumentationSpecs
         return problem;
     }
 
-    private static NSGA2<RealVector> CreateAlgorithm(FuncProblem<RealVector, BoundedRealVectorSearchSpace> problem)
+    private static NSGA2<RealVector> CreateAlgorithm()
     {
         #region multi-objective-algorithm
         var algorithm = NSGA2.Create(
             new UniformDistributedCreator(),
             new UniformArithmeticCrossover { Alpha = 0.7 },
             new GaussianMutator(positions: 0.2, mutationStrength: 0.1),
-            selector: ParetoCrowdingTournamentSelector.For(problem, dominateOnEqualities: false, tournamentSize: 2),
-            replacer: ParetoCrowdingReplacer.For(problem, dominateOnEqualities: false),
             populationSize: 100,
-            maximumGenerations: 200);
+            maximumGenerations: 200,
+            dominateOnEqualities: false);
         #endregion multi-objective-algorithm
 
         return algorithm;

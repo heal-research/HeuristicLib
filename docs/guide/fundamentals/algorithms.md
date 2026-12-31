@@ -18,6 +18,7 @@ Select an algorithm to follow one decision through a worked example.
 | [`CMAEvolutionStrategy`](../algorithms/cma-es)                            | You are optimizing real vectors whose variables depend on each other or differ in scale    |
 | [`ParticleSwarmOptimization`](../algorithms/particle-swarm)               | You are optimizing bounded real vectors and want to control how fast good positions spread |
 | [`NSGA2`](../algorithms/nsga-ii)                                          | The problem has competing objectives and you want a diverse Pareto front                   |
+| [`GSEMO`](../algorithms/g-semo)                                           | The problem has competing objectives and a small Pareto front that you want in full        |
 
 Start with a simple baseline. Compare repeated runs under the [same evaluation budget](/examples/compare-algorithms#give-every-algorithm-the-same-budget), especially when generations differ in cost.
 

@@ -185,7 +185,6 @@ public sealed class MutatorSelectionTests
         Selector = algorithm.Selector,
         Evaluator = algorithm.Evaluator,
         Refiner = algorithm.Refiner,
-        Replacer = new ElitismReplacer<int>(elites: 0),
         PopulationSize = algorithm.PopulationSize,
         MaximumGenerations = algorithm.MaximumGenerations,
         MutationRate = algorithm.MutationRate

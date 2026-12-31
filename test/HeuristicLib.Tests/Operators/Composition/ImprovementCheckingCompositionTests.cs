@@ -62,7 +62,6 @@ public class ImprovementCheckingCompositionTests
             Crossover = new SinglePointCrossover(),
             Mutator = new GaussianMutator(0.1, 0.1),
             Selector = RandomSelector.For(problem),
-            Replacer = ParetoCrowdingReplacer.For(problem, dominateOnEqualities: true),
             MaximumGenerations = 3,
             Refiner = new UpperBoundRefiner().CheckedForImprovement()
         };

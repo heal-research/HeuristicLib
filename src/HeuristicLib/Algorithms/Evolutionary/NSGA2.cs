@@ -10,6 +10,11 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// Evolves a population towards the Pareto front of several objectives by nondominated sorting and crowding distance
 /// (NSGA-II).
 /// </summary>
+/// <remarks>
+/// Described by Deb, Pratap, Agarwal and Meyarivan (2002), A Fast and Elitist Multiobjective Genetic Algorithm: NSGA-II,
+/// IEEE Transactions on Evolutionary Computation 6(2). The next population always comes from the previous one and the
+/// offspring together, as <see cref="ParetoCrowdingReplacer{TCandidate}"/> chooses it.
+/// </remarks>
 #pragma warning disable S101
 [Configuration("NSGA2")]
 public record NSGA2<TCandidate>
@@ -32,8 +37,15 @@ public record NSGA2<TCandidate>
     /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Selector"/>
     public IOperator<Selection, TCandidate> Selector { get; init; } = NSGA2Defaults.Selector<TCandidate>();
 
-    /// <summary>Chooses the next population from the previous one and the offspring.</summary>
-    public IOperator<Replacement, TCandidate> Replacer { get; init; } = NSGA2Defaults.Replacer<TCandidate>();
+    /// <summary>
+    /// Whether, when the survivors are chosen, a candidate dominates later ones with the same objective vector, which keeps
+    /// duplicates from filling the best front.
+    /// </summary>
+    /// <remarks>
+    /// A <see cref="ParetoCrowdingTournamentSelector{TCandidate}"/> as <see cref="Selector"/>, also the default one, has the
+    /// same option of its own, so set both when you construct the algorithm directly or change it using <c>with</c>.
+    /// </remarks>
+    public bool DominateOnEqualities { get; init; } = NSGA2Defaults.DominateOnEqualities;
 
     /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.Evaluator"/>
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = NSGA2Defaults.Evaluator<TCandidate>();
@@ -76,8 +88,9 @@ public record NSGA2<TCandidate>
     public static Parameter<NSGA2<TCandidate>, IOperator<Selection, TCandidate>> SelectorParameter { get; } =
         new(nameof(Selector), static a2 => a2.Selector, static (a2, value) => a2 with { Selector = value });
 
-    public static Parameter<NSGA2<TCandidate>, IOperator<Replacement, TCandidate>> ReplacerParameter { get; } =
-        new(nameof(Replacer), static a2 => a2.Replacer, static (a2, value) => a2 with { Replacer = value });
+    public static Parameter<NSGA2<TCandidate>, bool> DominateOnEqualitiesParameter { get; } =
+        new(nameof(DominateOnEqualities), static a2 => a2.DominateOnEqualities,
+            static (a2, value) => a2 with { DominateOnEqualities = value });
 
     public static Parameter<NSGA2<TCandidate>, ITrigger?> ReevaluationParameter { get; } =
         new(nameof(Reevaluation), static algorithm => algorithm.Reevaluation, static (algorithm, value) => algorithm with { Reevaluation = value });
@@ -94,7 +107,11 @@ public record NSGA2<TCandidate>
     public static Parameter<NSGA2<TCandidate>, int?> MaximumGenerationsParameter { get; } =
         new(nameof(MaximumGenerations), static a2 => a2.MaximumGenerations, static (a2, value) => a2 with { MaximumGenerations = value });
 
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PopulationSizeParameter, CreatorParameter, CrossoverParameter, MutatorParameter, SelectorParameter, ReplacerParameter, EvaluatorParameter, ReevaluationParameter, MutationRateParameter, RefinerParameter, MaximumGenerationsParameter];
+    public new static IReadOnlyList<IParameter> Parameters { get; } =
+    [
+        PopulationSizeParameter, CreatorParameter, CrossoverParameter, MutatorParameter, SelectorParameter, DominateOnEqualitiesParameter,
+        EvaluatorParameter, ReevaluationParameter, MutationRateParameter, RefinerParameter, MaximumGenerationsParameter
+    ];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
@@ -114,10 +131,9 @@ public record NSGA2<TCandidate>
         var crossover = scope.Resolve(Crossover);
         var mutator = scope.Resolve(Mutator);
         var selector = scope.Resolve(Selector);
-        var replacer = scope.Resolve(Replacer);
         var refiner = scope.ResolveOptional(Refiner);
-        return new Executor(interceptor, evaluator, reevaluation, creator, crossover, mutator, selector, replacer, refiner,
-            PopulationSize, MaximumGenerations, MutationRate);
+        return new Executor(interceptor, evaluator, reevaluation, creator, crossover, mutator, selector, refiner,
+            PopulationSize, MaximumGenerations, MutationRate, DominateOnEqualities, scope.Problem.Objective);
     }
 
     private sealed class Executor(
@@ -128,11 +144,12 @@ public record NSGA2<TCandidate>
         ICrossoverExecutor<TCandidate> crossover,
         IMutationExecutor<TCandidate> mutator,
         ISelectionExecutor<TCandidate> selector,
-        IReplacementExecutor<TCandidate> replacer,
         IRefinementExecutor<TCandidate>? refiner,
         int populationSize,
         int? maximumGenerations,
-        double mutationRate)
+        double mutationRate,
+        bool dominateOnEqualities,
+        ObjectiveDirections objective)
         : IterativeAlgorithmExecutor<PopulationState<TCandidate>>(interceptor)
     {
         private readonly WeightedRouter<IMutationExecutor<TCandidate>?> mutationRouter = WeightedRouter.AtRate(mutator, mutationRate);
@@ -171,7 +188,8 @@ public record NSGA2<TCandidate>
             }
 
             var newPopulation = mutants.ToEvaluated(evaluator.Evaluate(mutants, random.Fork(nameof(Evaluator))));
-            var nextPopulation = replacer.Replace(oldPopulation, newPopulation, populationSize, random.Fork(nameof(Replacer)));
+            var nextPopulation = ParetoCrowdingReplacer.Replace(
+                oldPopulation, newPopulation, objective, populationSize, dominateOnEqualities);
 
             return Population.From(nextPopulation).ToPopulationState();
         }
@@ -188,8 +206,9 @@ public static class NSGA2
     /// </summary>
     /// <remarks>
     /// The creator, crossover and mutator are selected independently. An explicit argument wins, followed by a
-    /// problem recommendation and then a search space recommendation. The selector, replacer and evaluator come from
-    /// <see cref="NSGA2Defaults"/> when omitted. Other omitted operators remain null.
+    /// problem recommendation and then a search space recommendation. The selector and evaluator come from
+    /// <see cref="NSGA2Defaults"/> when omitted, and the default selector uses <paramref name="dominateOnEqualities"/> as
+    /// well. Other omitted operators remain null.
     /// </remarks>
     /// <exception cref="InvalidOperationException">No value or recommendation is available for one or more required operators.</exception>
     public static NSGA2<TCandidate> For<TProblem, TCandidate, TSearchSpace>(
@@ -198,14 +217,14 @@ public static class NSGA2
         IOperator<Crossover, TCandidate>? crossover = null,
         IOperator<Mutation, TCandidate>? mutator = null,
         IOperator<Selection, TCandidate>? selector = null,
-        IOperator<Replacement, TCandidate>? replacer = null,
         IOperator<Evaluation, TCandidate>? evaluator = null,
         IOperator<Refinement, TCandidate>? refiner = null,
         IOperator<Interception<PopulationState<TCandidate>>, TCandidate>? interceptor = null,
         int populationSize = NSGA2Defaults.PopulationSize,
         int? maximumGenerations = NSGA2Defaults.MaximumGenerations,
         double mutationRate = NSGA2Defaults.MutationRate,
-        ITrigger? reevaluation = null)
+        ITrigger? reevaluation = null,
+        bool dominateOnEqualities = NSGA2Defaults.DominateOnEqualities)
         where TProblem : Problem<TProblem, TCandidate, TSearchSpace>
         where TSearchSpace : class, ISearchSpace<TCandidate>
     {
@@ -216,11 +235,12 @@ public static class NSGA2
         mutator = recommendations.GetOrRecommend(nameof(mutator), mutator);
         recommendations.ThrowIfIncomplete(nameof(NSGA2));
 
-        return Create(creator!, crossover!, mutator!, selector, replacer, evaluator, refiner, interceptor,
+        return Create(creator!, crossover!, mutator!, selector, evaluator, refiner, interceptor,
             populationSize: populationSize,
             maximumGenerations: maximumGenerations,
             mutationRate: mutationRate,
-            reevaluation: reevaluation);
+            reevaluation: reevaluation,
+            dominateOnEqualities: dominateOnEqualities);
     }
 
     /// <summary>
@@ -228,8 +248,8 @@ public static class NSGA2
     /// </summary>
     /// <remarks>
     /// The creator, crossover and mutator are selected independently. An explicit argument wins over the search
-    /// space recommendation. The selector, replacer and evaluator come from <see cref="NSGA2Defaults"/> when omitted.
-    /// Other omitted operators remain null.
+    /// space recommendation. The selector and evaluator come from <see cref="NSGA2Defaults"/> when omitted, and the default
+    /// selector uses <paramref name="dominateOnEqualities"/> as well. Other omitted operators remain null.
     /// </remarks>
     /// <exception cref="InvalidOperationException">No value or recommendation is available for one or more required operators.</exception>
     public static NSGA2<TCandidate> For<TCandidate>(
@@ -238,14 +258,14 @@ public static class NSGA2
         IOperator<Crossover, TCandidate>? crossover = null,
         IOperator<Mutation, TCandidate>? mutator = null,
         IOperator<Selection, TCandidate>? selector = null,
-        IOperator<Replacement, TCandidate>? replacer = null,
         IOperator<Evaluation, TCandidate>? evaluator = null,
         IOperator<Refinement, TCandidate>? refiner = null,
         IOperator<Interception<PopulationState<TCandidate>>, TCandidate>? interceptor = null,
         int populationSize = NSGA2Defaults.PopulationSize,
         int? maximumGenerations = NSGA2Defaults.MaximumGenerations,
         double mutationRate = NSGA2Defaults.MutationRate,
-        ITrigger? reevaluation = null)
+        ITrigger? reevaluation = null,
+        bool dominateOnEqualities = NSGA2Defaults.DominateOnEqualities)
     {
         var recommendations = new OperatorRecommendationResolution(problem: null, searchSpace);
         creator = recommendations.GetOrRecommend(nameof(creator), creator);
@@ -253,38 +273,40 @@ public static class NSGA2
         mutator = recommendations.GetOrRecommend(nameof(mutator), mutator);
         recommendations.ThrowIfIncomplete(nameof(NSGA2));
 
-        return Create(creator!, crossover!, mutator!, selector, replacer, evaluator, refiner, interceptor,
+        return Create(creator!, crossover!, mutator!, selector, evaluator, refiner, interceptor,
             populationSize: populationSize,
             maximumGenerations: maximumGenerations,
             mutationRate: mutationRate,
-            reevaluation: reevaluation);
+            reevaluation: reevaluation,
+            dominateOnEqualities: dominateOnEqualities);
     }
 
     /// <summary>
     /// Creates an NSGA-II from the operators it requires, inferring the candidate type from them. Every remaining
     /// member is optional and falls back to <see cref="NSGA2Defaults"/>.
     /// </summary>
+    /// <remarks>The default selector uses <paramref name="dominateOnEqualities"/> as well.</remarks>
     public static NSGA2<TCandidate> Create<TCandidate>(
         IOperator<Creation, TCandidate> creator,
         IOperator<Crossover, TCandidate> crossover,
         IOperator<Mutation, TCandidate> mutator,
         IOperator<Selection, TCandidate>? selector = null,
-        IOperator<Replacement, TCandidate>? replacer = null,
         IOperator<Evaluation, TCandidate>? evaluator = null,
         IOperator<Refinement, TCandidate>? refiner = null,
         IOperator<Interception<PopulationState<TCandidate>>, TCandidate>? interceptor = null,
         int populationSize = NSGA2Defaults.PopulationSize,
         int? maximumGenerations = NSGA2Defaults.MaximumGenerations,
         double mutationRate = NSGA2Defaults.MutationRate,
-        ITrigger? reevaluation = null)
+        ITrigger? reevaluation = null,
+        bool dominateOnEqualities = NSGA2Defaults.DominateOnEqualities)
     {
         return new()
         {
             Creator = creator,
             Crossover = crossover,
             Mutator = mutator,
-            Selector = selector ?? NSGA2Defaults.Selector<TCandidate>(),
-            Replacer = replacer ?? NSGA2Defaults.Replacer<TCandidate>(),
+            Selector = selector ?? NSGA2Defaults.Selector<TCandidate>(dominateOnEqualities),
+            DominateOnEqualities = dominateOnEqualities,
             Evaluator = evaluator ?? NSGA2Defaults.Evaluator<TCandidate>(),
             Reevaluation = reevaluation,
             Refiner = refiner,

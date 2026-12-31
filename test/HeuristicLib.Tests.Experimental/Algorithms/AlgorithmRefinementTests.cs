@@ -122,11 +122,12 @@ public class AlgorithmRefinementTests
     }
 
     [Fact]
-    public void EvolutionStrategy_AndNsga2_AcceptARefiner()
+    public void EvolutionStrategy_Nsga2AndGsemo_AcceptARefiner()
     {
         var problem = CreateProblem();
         var strategyRefiner = new CountingRefiner();
         var nsga2Refiner = new CountingRefiner();
+        var gsemoRefiner = new CountingRefiner();
 
         new EvolutionStrategy<RealVector>
         {
@@ -148,12 +149,17 @@ public class AlgorithmRefinementTests
             Crossover = new SinglePointCrossover(),
             Mutator = new GaussianMutator(0.1, 0.1),
             Selector = RandomSelector.For(problem),
-            Replacer = ParetoCrowdingReplacer.For(problem, dominateOnEqualities: true),
             MaximumGenerations = Generations,
             Refiner = nsga2Refiner
         }.RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
 
+        GSEMO.Create(
+            new UniformDistributedCreator(problem.SearchSpace), new GaussianMutator(0.1, 0.1),
+            refiner: gsemoRefiner, maximumIterations: Generations)
+            .RunToCompletion(problem, RandomNumberGenerator.Create(42), cancellationToken: TestContext.Current.CancellationToken);
+
         strategyRefiner.BatchCount.ShouldBe(Generations);
+        gsemoRefiner.BatchCount.ShouldBe(Generations);
         nsga2Refiner.BatchCount.ShouldBe(Generations);
     }
 
@@ -322,7 +328,6 @@ public class AlgorithmRefinementTests
             Crossover = new SinglePointCrossover(),
             Mutator = new GaussianMutator(0.1, 0.1),
             Selector = RandomSelector.For(problem),
-            Replacer = ParetoCrowdingReplacer.For(problem, dominateOnEqualities: true),
             MaximumGenerations = Generations
         };
 

@@ -13,6 +13,7 @@ public sealed class ConcreteAlgorithmResolutionTests
     [InlineData(nameof(OffspringSelectionGeneticAlgorithm<int>))]
     [InlineData(nameof(EvolutionStrategy<int>))]
     [InlineData(nameof(NSGA2<int>))]
+    [InlineData(nameof(GSEMO<int>))]
     [InlineData(nameof(RandomSearch<int>))]
     [InlineData(nameof(AlpsGeneticAlgorithm<int>))]
     [InlineData(nameof(IslandGeneticAlgorithm<int>))]
@@ -57,6 +58,7 @@ public sealed class ConcreteAlgorithmResolutionTests
     [InlineData(nameof(OffspringSelectionGeneticAlgorithm<int>))]
     [InlineData(nameof(EvolutionStrategy<int>))]
     [InlineData(nameof(NSGA2<int>))]
+    [InlineData(nameof(GSEMO<int>))]
     [InlineData(nameof(AlpsGeneticAlgorithm<int>))]
     [InlineData(nameof(IslandGeneticAlgorithm<int>))]
     public async Task PausedIterator_KeepsItsInterceptorAndPreviousStateAcrossRebinding(string kind)
@@ -196,10 +198,16 @@ public sealed class ConcreteAlgorithmResolutionTests
                 Mutator = new ImprovingMutator(),
                 Interceptor = interceptor,
                 Selector = new RandomSelector<int>(),
-                Replacer = new ElitismReplacer<int>(0),
                 PopulationSize = 1,
                 MaximumGenerations = 3,
                 MutationRate = mutationRate
+            },
+            nameof(GSEMO<int>) => new GSEMO<int>
+            {
+                Creator = creator,
+                Mutator = new ImprovingMutator(),
+                Interceptor = interceptor,
+                MaximumIterations = 3
             },
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };

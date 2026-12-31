@@ -46,6 +46,7 @@ public sealed class ProblemMatchTests
         [
             ("GeneticAlgorithm", typeof(PopulationState<RealVector>)),
             ("NSGA2", typeof(PopulationState<RealVector>)),
+            ("GSEMO", typeof(PopulationState<RealVector>)),
             ("OffspringSelectionGeneticAlgorithm", typeof(OffspringSelectionState<RealVector>)),
             ("CMAEvolutionStrategy", typeof(CMAEvolutionStrategyState))
         ];

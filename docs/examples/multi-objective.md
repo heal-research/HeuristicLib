@@ -38,11 +38,11 @@ A candidate is a `RealVector` of radius and height. Evaluation returns two value
 
 ## Configure NSGA-II
 
-`NSGA2` takes the same creator, crossover and mutator as a genetic algorithm. Selection and replacement rank by dominance, and the replacer keeps the best fronts, so there is no `Elites` setting.
+`NSGA2` takes the same creator, crossover and mutator as a genetic algorithm. Parents and survivors are chosen by dominance, and the best fronts survive, so there is no `Elites` setting.
 
 <<< ../../test/HeuristicLib.Tests.Docs/Examples/MultiObjectiveDocumentationSpecs.cs#multi-objective-algorithm{csharp}
 
-Both operators break ties by crowding distance and prefer candidates in sparse regions. This spreads the population along the front. The population size limits the resolution of the answer. A hundred candidates describe at most a hundred points.
+Both choices break ties by crowding distance and prefer candidates in sparse regions. This spreads the population along the front. With `dominateOnEqualities: false`, designs with equal values stay in the same front. The population size limits the resolution of the answer. A hundred candidates describe at most a hundred points.
 
 ## Run and read the front
 
