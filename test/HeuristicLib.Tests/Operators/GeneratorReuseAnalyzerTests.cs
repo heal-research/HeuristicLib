@@ -26,6 +26,7 @@ public class GeneratorReuseAnalyzerTests
     [InlineData("var fork = random.Fork(1); creator.Create(1, fork); mutator.Mutate(items, fork); /*!*/")]
     [InlineData("creator.Create(1, random); mutator.Mutate(items, flag ? random : random.Fork(1)); /*!*/")]
     [InlineData("evaluator.Evaluate(items, random); BatchExecution.Sequential(2, item => item.NextDouble(), random); /*!*/")]
+    [InlineData("evaluator.Evaluate(items, random); ConcurrentTasks.Execute(items, (item, own, _) => Task.FromResult(own.NextDouble()), random, new System.Threading.SemaphoreSlim(2)); /*!*/")]
     [InlineData("configuration.Mutate(items, random); configuration.Mutate(items, random); /*!*/")]
     [InlineData("nested.Mutate(items, random); nested.Mutate(items, random); /*!*/")]
     [InlineData("Parallel.Invoke(() => creator.Create(1, random), () => mutator.Mutate(items, random)); /*!*/")]
@@ -62,6 +63,7 @@ public class GeneratorReuseAnalyzerTests
     [InlineData("router.Route(items, random.Fork(1), (choice, batch, own) => mutator.Mutate(batch, random)); /*!*/")]
     [InlineData("Parallel.For(0, 3, i => { mutator.Mutate(items, random); /*!*/ });")]
     [InlineData("BatchExecution.Sequential(items, (item, own) => mutator.Mutate([item], field), random); /*!*/")]
+    [InlineData("ConcurrentTasks.Execute(items, (item, own, _) => Task.FromResult(mutator.Mutate([item], field)), random, new System.Threading.SemaphoreSlim(2)); /*!*/")]
     public async Task Reports_WhenARepeatedCallReceivesAGeneratorFromOutside(string body)
     {
         await ShouldReportMarkedLinesAsync(body);
@@ -210,6 +212,7 @@ public class GeneratorReuseAnalyzerTests
     [InlineData("var a = Task.Run(() => creator.Create(1, random.Fork(0))); var b = Task.Run(() => mutator.Mutate(items, random.Fork(1)));")]
     [InlineData("_ = items.Select((item, i) => mutator.Mutate([item], random.Fork(i))).ToArray();")]
     [InlineData("BatchExecution.Sequential(items, (item, own) => mutator.Mutate([item], own), random);")]
+    [InlineData("ConcurrentTasks.Execute(items, (item, own, _) => Task.FromResult(mutator.Mutate([item], own)), random, new System.Threading.SemaphoreSlim(2));")]
     public async Task DoesNotReport_AFreshGeneratorForEachCall(string body)
     {
         await ShouldReportMarkedLinesAsync(body);

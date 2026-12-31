@@ -72,7 +72,8 @@ internal sealed class ForkingCalls
         this.generator = generator;
         executed = Find(ExecutionTypes.ExecutionNode, "HEAL.HeuristicLib.IProblem", "HEAL.HeuristicLib.Execution.IInvocation`1");
         configured = Find(ExecutionTypes.ConfigurationNode);
-        helpers = Find("HEAL.HeuristicLib.Execution.BatchExecution", "HEAL.HeuristicLib.Operators.WeightedRouter`1");
+        helpers = Find("HEAL.HeuristicLib.Execution.BatchExecution", "HEAL.HeuristicLib.Execution.ConcurrentTasks",
+            "HEAL.HeuristicLib.Operators.WeightedRouter`1");
         repeating = [.. helpers, .. Find("System.Linq.Enumerable", "System.Linq.ParallelEnumerable", "System.Linq.AsyncEnumerable", "System.Linq.ImmutableArrayExtensions",
             "System.Collections.Generic.List`1", "System.Collections.Immutable.ImmutableList`1", "System.Array", "System.Threading.Tasks.Parallel")];
 

@@ -105,13 +105,13 @@ The rule has these limits:
 
 ### Reused generators
 
-`HLib0008` reports a generator that is passed to a second call that may fork it, or to one such call that repeats while the generator comes from outside the repetition. Loops repeat a call, and so do the delegates of LINQ, `Parallel`, `BatchExecution`, `WeightedRouter<TChoice>` and collection methods such as `List<T>.ForEach`. The rule does not report calls in separate branches or a variable that receives a new generator in between.
+`HLib0008` reports a generator that is passed to a second call that may fork it, or to one such call that repeats while the generator comes from outside the repetition. Loops repeat a call, and so do the delegates of LINQ, `Parallel`, `BatchExecution`, `ConcurrentTasks`, `WeightedRouter<TChoice>` and collection methods such as `List<T>.ForEach`. The rule does not report calls in separate branches or a variable that receives a new generator in between.
 
 These calls may fork the generator they receive:
 
 - Public and overridable instance methods of executors and other execution nodes, configurations and problems. The methods of the single-candidate bases that handle one candidate, such as `MutateCandidate`, only draw and do not count. A problem's `Evaluate` counts even for one candidate, because it may run nested evaluations.
 - Extension methods on an execution node, a problem or an invocation.
-- `IInvocation<TResult>.Proceed`, `BatchExecution` and `WeightedRouter<TChoice>`.
+- `IInvocation<TResult>.Proceed`, `BatchExecution`, `ConcurrentTasks` and `WeightedRouter<TChoice>`.
 
 Plain draws and static methods such as `TournamentSelector.Select` do not count. A property named `NoRandom` as an argument does not count either, because drawing from `RandomNumberGenerator.NoRandom` fails. A second `CreateRun` with the same generator is allowed and [replays the run](/guide/execution/randomness).
 

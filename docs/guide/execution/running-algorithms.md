@@ -148,12 +148,14 @@ The algorithm forks that source deterministically for its work. [Randomness](/gu
 
 ## Run batches in parallel
 
-`SingleSolutionProblem` and operators processing individual batch items expose `MaxDegreeOfParallelism`. The default `1` runs sequentially on the calling thread. Larger values cap concurrent items. `-1` allows one per core. Random forks depend on batch position, so scheduling preserves the assigned streams.
+`SingleSolutionProblem` and operators processing individual batch items expose `MaxDegreeOfParallelism`, and `FuncProblem.Create` takes it as an argument. The default `1` runs sequentially on the calling thread. Larger values cap concurrent items. `-1` allows one per core. Random forks depend on batch position, so scheduling preserves the assigned streams.
 
 Run in parallel where the run time goes, which is usually evaluation and refinement:
 
 - When evaluating a candidate takes long, as for a simulation or a symbolic regression problem with many training rows, set `MaxDegreeOfParallelism` on the problem. The ordinary evaluator passes the whole batch to it.
 - When refinement dominates, as [numeric parameter fitting](/guide/domains/symbolic-regression#numeric-parameter-fitting) often does, set it on the refiner.
+
+An evaluation that waits for a service instead of computing needs no thread per candidate. [External evaluation](/guide/interop/external-evaluation#send-requests-to-a-service) shows how to send its requests at once.
 
 Leave cheap operators at 1. Most creators, crossovers and mutators take so little time per item that handing items to other threads gains little and, for small batches, costs time.
 
