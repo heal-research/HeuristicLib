@@ -10,7 +10,7 @@ public sealed class SymbolicRegressor : IRegressor
             throw new ArgumentException("Prediction name must not be empty.", nameof(predictionName));
 
         Expression = expression;
-        CompiledExpression = expression.Compile();
+        CompiledExpression = ExpressionCompiler.CompileForRegression(expression);
         PredictionName = predictionName;
     }
 
@@ -30,7 +30,7 @@ public sealed class SymbolicRegressor : IRegressor
         if (destination.Length != inputs.RowCount)
             throw new ArgumentException($"Destination must contain exactly {inputs.RowCount} values but contains {destination.Length}.", nameof(destination));
 
-        ExpressionInterpreter.Interpret(CompiledExpression, inputs, destination, nameof(inputs));
+        ExpressionEvaluationExtensions.EvaluateElements(CompiledExpression, inputs, destination, nameof(inputs));
     }
 }
 

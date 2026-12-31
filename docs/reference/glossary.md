@@ -541,7 +541,7 @@ See [Data and machine learning](/guide/domains/data-and-machine-learning#store-a
 
 ### Data schema
 
-A data schema lists the columns of a table with their names, element types and value shapes, but without values or the number of rows. It describes what a table contains or what a model needs. A table matches a schema if it has every listed column with the same element type and value shape. More columns and another order are allowed.
+A data schema lists the columns of a table with their names, element types and value shapes, but without values or the number of rows. It describes what a table contains or what a model needs. Compiling a symbolic expression for a schema determines the element type and the shape of its result. A table matches a schema if it has every listed column with the same element type and value shape. More columns and another order are allowed.
 
 `DataSchema` holds one `ColumnSchema` for each column.
 
@@ -550,6 +550,16 @@ Related terms:
 - `Element type`: the type of a single element of a column, also when each row holds several. `DType` lists the possible element types, such as `Float64` for `double`.
 
 See [Data and machine learning](/guide/domains/data-and-machine-learning#check-that-a-table-fits).
+
+### External function
+
+An external function is a function of symbolic expressions whose values a C# method calculates. `Symbols.Function` creates it. The library knows neither its formula nor its derivative, so the author states the derivative if a fit needs it. A function that `Symbols.Define` composes from other symbols is not external.
+
+Related terms:
+
+- `Shape rule`: the array shapes that an external function takes and returns for one row. `ArrayShapeRule` states them with fixed lengths and with names for lengths that must be equal.
+
+See [Use a C# method](/guide/domains/symbolic-expressions#use-a-c-method), [Array shape](#array-shape).
 
 ## Status labels
 

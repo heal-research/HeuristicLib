@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Tests.TestSupport;
 using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 using AD = HEAL.HeuristicLib.Numerics.AutomaticDifferentiation;
 
@@ -9,14 +10,15 @@ public sealed class DifferentiableExpressionCompilerTests
     public void Compile_LowersEveryInitiallySupportedOperation()
     {
         var x = Variable("x");
+        x = Parameter("factor", 1.0) * x;
         var expression = (Negate(x) / Constant(2.0) * Exp(x) - Log(x + Constant(2.0)) + (Sin(x) + Cos(x)) + (Tan(x / Constant(10.0)) + Tanh(x))).Build();
         double[] input = [-0.5, 0.0, 0.5];
         var data = new DataFrame([Series<double>.FromOwnedArray("x", input)]);
 
-        var lowered = CompileSuccessfully(expression);
+        var lowered = expression.CompileForFitting();
         using var execution = lowered.Program.CreateExecution([input], input.Length, batchCapacity: 2);
         var actual = new double[input.Length];
-        execution.Evaluate([], actual);
+        execution.Evaluate([1.0], actual);
 
         var expected = ExpressionInterpreter.Interpret(expression.Compile(optimize: false), data);
         actual.ShouldBe(expected, tolerance: 1e-12);
@@ -25,44 +27,30 @@ public sealed class DifferentiableExpressionCompilerTests
     [Fact]
     public void Compile_InternsVariablesByOrdinalNameInFirstEmissionOrder()
     {
-        var expression = (Variable("x1") + Variable("x0") + Variable("x1")).Build();
+        var expression = (Parameter(1.0) * Variable("x1") + Variable("x0") + Variable("x1")).Build();
 
-        var lowered = CompileSuccessfully(expression);
+        var lowered = expression.CompileForFitting();
 
         lowered.Expression.ShouldBeSameAs(expression);
         lowered.VariableNames.ShouldBe(["x1", "x0"]);
         lowered.Program.InputCount.ShouldBe(2);
-        lowered.Program.InstructionCount.ShouldBe(4);
+        lowered.Program.InstructionCount.ShouldBe(6);
     }
 
     [Fact]
     public void Compile_ExpandsMacroThroughSymbolEmitter()
     {
-        var expression = Sigmoid(Variable("x")).Build();
+        var expression = Sigmoid(Parameter(1.0) * Variable("x")).Build();
 
-        var lowered = CompileSuccessfully(expression);
+        var lowered = expression.CompileForFitting();
         double[] input = [0.0, 1.0];
         using var execution = lowered.Program.CreateExecution([input], input.Length);
         var outputs = new double[input.Length];
-        execution.Evaluate([], outputs);
+        execution.Evaluate([1.0], outputs);
 
-        expression.Length.ShouldBe(2);
+        expression.Length.ShouldBe(4);
         outputs[0].ShouldBe(0.5, 1e-12);
         outputs[1].ShouldBe(1.0 / (1.0 + Math.Exp(-1.0)), 1e-12);
-    }
-
-    [Fact]
-    public void Compile_ReusesAChildEmittedMoreThanOnceByAMacro()
-    {
-        var expression = Apply(new RepeatedProductSymbol(), 2, Constant(3.0)).Build();
-
-        var lowered = CompileSuccessfully(expression);
-        using var execution = lowered.Program.CreateExecution();
-        var output = new double[1];
-        execution.Evaluate([], output);
-
-        lowered.Program.InstructionCount.ShouldBe(2);
-        output[0].ShouldBe(9.0);
     }
 
     [Fact]
@@ -72,7 +60,7 @@ public sealed class DifferentiableExpressionCompilerTests
         var expression = (Constant(1.0) + Parameter(symbol, 2.0) * Variable("x")).Build();
         double[] input = [1.0, 2.0, 3.0];
 
-        var lowered = CompileSuccessfully(expression);
+        var lowered = expression.CompileForFitting();
         using var execution = lowered.Program.CreateExecution([input], input.Length, batchCapacity: 2);
         var outputs = new double[input.Length];
         var jacobian = new double[input.Length];
@@ -93,7 +81,7 @@ public sealed class DifferentiableExpressionCompilerTests
         var shared = symbol.CreateNode(2.0);
         var expression = ExpressionTree.FromNode(Symbols.Subtraction.CreateNode(shared, shared));
 
-        var lowered = CompileSuccessfully(expression);
+        var lowered = expression.CompileForFitting();
         using var execution = lowered.Program.CreateExecution();
         var output = new double[1];
         var jacobian = new double[2];
@@ -111,7 +99,7 @@ public sealed class DifferentiableExpressionCompilerTests
         var symbol = Symbols.Parameter();
         var expression = Apply(new RepeatedProductSymbol(), 2, Parameter(symbol, 3.0)).Build();
 
-        var lowered = CompileSuccessfully(expression);
+        var lowered = expression.CompileForFitting();
         using var execution = lowered.Program.CreateExecution();
         var output = new double[1];
         var jacobian = new double[1];
@@ -132,7 +120,7 @@ public sealed class DifferentiableExpressionCompilerTests
             .Call(Parameter(firstSymbol, 1.0), Parameter(secondSymbol, 2.0))
             .Build();
 
-        var lowered = CompileSuccessfully(expression);
+        var lowered = expression.CompileForFitting();
 
         lowered.CreateInitialParameterValues().ShouldBe([2.0, 1.0]);
         expression.GetParameters<double>().GetValues().ShouldBe([1.0, 2.0]);
@@ -145,7 +133,7 @@ public sealed class DifferentiableExpressionCompilerTests
         var firstSymbol = Symbols.Parameter();
         var secondSymbol = Symbols.Parameter();
         var expression = (Parameter(firstSymbol, 1.0) + Constant(3.0) * Parameter(secondSymbol, 2.0)).Build();
-        var lowered = CompileSuccessfully(expression);
+        var lowered = expression.CompileForFitting();
 
         var rebuilt = lowered.WithParameterValues([10.0, 20.0]);
 
@@ -167,7 +155,7 @@ public sealed class DifferentiableExpressionCompilerTests
         var symbol = Symbols.Parameter();
         var shared = symbol.CreateNode(2.0);
         var expression = ExpressionTree.FromNode(Symbols.Addition.CreateNode(shared, shared));
-        var lowered = CompileSuccessfully(expression);
+        var lowered = expression.CompileForFitting();
 
         var rebuilt = lowered.WithParameterValues([10.0, 20.0]);
 
@@ -182,7 +170,7 @@ public sealed class DifferentiableExpressionCompilerTests
     {
         var symbol = Symbols.Parameter();
         var expression = Parameter(symbol, 2.0).Build();
-        var lowered = CompileSuccessfully(expression);
+        var lowered = expression.CompileForFitting();
 
         var rebuilt = lowered.WithParameterValues([5.0]);
 
@@ -196,7 +184,7 @@ public sealed class DifferentiableExpressionCompilerTests
     public void WithParameterValuesRejectsANonFiniteParameterValue()
     {
         var expression = Parameter(2.0).Build();
-        var lowered = CompileSuccessfully(expression);
+        var lowered = expression.CompileForFitting();
 
         Should.Throw<ArgumentException>(() => lowered.WithParameterValues([double.NaN]));
 
@@ -207,7 +195,7 @@ public sealed class DifferentiableExpressionCompilerTests
     public void FixedOnlyExpressionHasNoParametersAndRebuildsToTheSourceExpression()
     {
         var expression = (Constant(1.0) + Constant(2.0)).Build();
-        var lowered = CompileSuccessfully(expression);
+        var lowered = expression.CompileForFitting();
 
         lowered.Parameters.ShouldBeEmpty();
         lowered.CreateInitialParameterValues().ShouldBeEmpty();
@@ -219,7 +207,7 @@ public sealed class DifferentiableExpressionCompilerTests
     [InlineData(2)]
     public void WithParameterValuesRejectsTheWrongParameterCount(int parameterCount)
     {
-        var lowered = CompileSuccessfully(Parameter(1.0).Build());
+        var lowered = Parameter(1.0).Build().CompileForFitting();
 
         Should.Throw<ArgumentException>(() => lowered.WithParameterValues(new double[parameterCount]));
     }
@@ -229,7 +217,7 @@ public sealed class DifferentiableExpressionCompilerTests
     {
         var expression = ExpressionTree.FromNode(new EmptySymbol().CreateNode(0));
 
-        var exception = Should.Throw<InvalidOperationException>(() => DifferentiableExpressionCompiler.TryCompile(expression, out _, out _));
+        var exception = Should.Throw<InvalidOperationException>(() => expression.CompileForFitting());
 
         exception.Message.ShouldContain("must emit exactly one value");
     }
@@ -239,26 +227,7 @@ public sealed class DifferentiableExpressionCompilerTests
     {
         var expression = ExpressionTree.FromNode(new ThrowingSymbol().CreateNode(0));
 
-        Should.Throw<NotSupportedException>(() => DifferentiableExpressionCompiler.TryCompile(expression, out _, out _));
-    }
-
-    [Fact]
-    public void DifferentiableExpressionRejectsInconsistentRetainedMappings()
-    {
-        var expression = Constant(1.0).Build();
-        var inputBuilder = new AD.Builder();
-        var inputProgram = inputBuilder.Build(inputBuilder.Input());
-        var parameterBuilder = new AD.Builder();
-        var parameterProgram = parameterBuilder.Build(parameterBuilder.Parameter());
-
-        Should.Throw<ArgumentException>(() => new DifferentiableExpression(expression, inputProgram, [], [])).ParamName.ShouldBe("variableNames");
-        Should.Throw<ArgumentException>(() => new DifferentiableExpression(expression, parameterProgram, [], [])).ParamName.ShouldBe("parameters");
-    }
-
-    private static DifferentiableExpression CompileSuccessfully(ExpressionTree expression)
-    {
-        DifferentiableExpressionCompiler.TryCompile(expression, out var differentiableExpression).ShouldBeTrue();
-        return differentiableExpression;
+        Should.Throw<NotSupportedException>(() => expression.CompileForFitting());
     }
 
     private static ExpressionNode<double> GetNumericConstant(ExpressionPoint point) => point.Node.ShouldBeAssignableTo<ExpressionNode<double>>();

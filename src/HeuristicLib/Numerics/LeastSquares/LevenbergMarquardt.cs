@@ -8,7 +8,7 @@ namespace HEAL.HeuristicLib.Numerics.LeastSquares;
 internal static class LevenbergMarquardt
 {
     internal static bool TryMinimize(
-        AD.Execution model, ReadOnlySpan<double> initialParameters, ReadOnlySpan<double> targets,
+        AD.IDifferentiableFunction model, ReadOnlySpan<double> initialParameters, ReadOnlySpan<double> targets,
         int maximumIterations, [NotNullWhen(true)] out LevenbergMarquardtResult? result,
         CancellationToken cancellationToken = default)
     {
@@ -16,7 +16,7 @@ internal static class LevenbergMarquardt
     }
 
     internal static bool TryMinimize(
-        AD.Execution model, ReadOnlySpan<double> initialParameters, ReadOnlySpan<double> targets,
+        AD.IDifferentiableFunction model, ReadOnlySpan<double> initialParameters, ReadOnlySpan<double> targets,
         int maximumIterations, [NotNullWhen(true)] out LevenbergMarquardtResult? result,
         [NotNullWhen(false)] out LevenbergMarquardtFailure? failure, CancellationToken cancellationToken = default)
     {
@@ -27,21 +27,9 @@ internal static class LevenbergMarquardt
         var rentedOutputs = ArrayPool<double>.Shared.Rent(rowCount);
         try
         {
-            try
-            {
-                result = Minimize(
-                    model, initialParameters, targets, maximumIterations,
-                    rentedOutputs.AsSpan(0, rowCount),
-                    cancellationToken);
-                failure = null;
-                return true;
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                result = null;
-                failure = new LevenbergMarquardtFailure(exception.Message);
-                return false;
-            }
+            return TryMinimize(
+                model, initialParameters, targets, maximumIterations, rentedOutputs.AsSpan(0, rowCount), out result, out failure,
+                cancellationToken);
         }
         finally
         {
@@ -49,10 +37,13 @@ internal static class LevenbergMarquardt
         }
     }
 
-    private static LevenbergMarquardtResult Minimize(
-        AD.Execution model, ReadOnlySpan<double> initialParameters, ReadOnlySpan<double> targets,
-        int maximumIterations, Span<double> modelValues, CancellationToken cancellationToken)
+    private static bool TryMinimize(
+        AD.IDifferentiableFunction model, ReadOnlySpan<double> initialParameters, ReadOnlySpan<double> targets,
+        int maximumIterations, Span<double> modelValues, [NotNullWhen(true)] out LevenbergMarquardtResult? result,
+        [NotNullWhen(false)] out LevenbergMarquardtFailure? failure, CancellationToken cancellationToken)
     {
+        result = null;
+        failure = null;
         const double tolerance = 1e-15;
         var rowCount = model.RowCount;
         var parameterCount = model.ParameterCount;
@@ -64,16 +55,19 @@ internal static class LevenbergMarquardt
         if (maximumIterations == 0 || !(error > tolerance))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (double.IsInfinity(error))
-                throw new ArithmeticException("The final residual sum of squares is infinite.");
-
-            return new LevenbergMarquardtResult(
-                ValueArray.FromOwnedArray(initialParameters.ToArray()), error / rowCount);
+            return TryCreateResult(initialParameters, error, rowCount, out result, out failure);
         }
 
-        var jacobianLength = checked(rowCount * parameterCount);
-        var matrixLength = checked(parameterCount * parameterCount);
-        var workLength = checked(matrixLength + (parameterCount * 4));
+        if (Math.Max((long)rowCount, parameterCount + 4L) * parameterCount > Array.MaxLength)
+        {
+            failure = new LevenbergMarquardtFailure(
+                $"The derivatives of {rowCount} rows by {parameterCount} parameters need too much memory.");
+            return false;
+        }
+
+        var jacobianLength = rowCount * parameterCount;
+        var matrixLength = parameterCount * parameterCount;
+        var workLength = matrixLength + (parameterCount * 4);
 
         var rentedResiduals = ArrayPool<double>.Shared.Rent(rowCount);
         var rentedJacobian = ArrayPool<double>.Shared.Rent(jacobianLength);
@@ -116,7 +110,11 @@ internal static class LevenbergMarquardt
                     gradient[j] = g;
                     var absG = Math.Abs(g);
                     if (!double.IsFinite(absG))
-                        throw new ArithmeticException("The least-squares gradient is non-finite.");
+                    {
+                        failure = new LevenbergMarquardtFailure("The least-squares gradient is non-finite.");
+                        return false;
+                    }
+
                     if (absG > gradientNorm)
                         gradientNorm = absG;
                 }
@@ -194,10 +192,7 @@ internal static class LevenbergMarquardt
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (double.IsInfinity(error))
-                throw new ArithmeticException("The final residual sum of squares is infinite.");
-
-            return new LevenbergMarquardtResult(ValueArray.FromOwnedArray(parameters.ToArray()), error / rowCount);
+            return TryCreateResult(parameters, error, rowCount, out result, out failure);
         }
         finally
         {
@@ -205,6 +200,22 @@ internal static class LevenbergMarquardt
             ArrayPool<double>.Shared.Return(rentedJacobian);
             ArrayPool<double>.Shared.Return(rentedWork);
         }
+    }
+
+    private static bool TryCreateResult(
+        ReadOnlySpan<double> parameters, double error, int rowCount,
+        [NotNullWhen(true)] out LevenbergMarquardtResult? result, [NotNullWhen(false)] out LevenbergMarquardtFailure? failure)
+    {
+        if (double.IsInfinity(error))
+        {
+            result = null;
+            failure = new LevenbergMarquardtFailure("The final residual sum of squares is infinite.");
+            return false;
+        }
+
+        result = new LevenbergMarquardtResult(ValueArray.FromOwnedArray(parameters.ToArray()), error / rowCount);
+        failure = null;
+        return true;
     }
 
     private static double Dot(ReadOnlySpan<double> left, ReadOnlySpan<double> right)
@@ -290,9 +301,8 @@ internal static class LevenbergMarquardt
     }
 
     private static void ValidateArguments(
-        AD.Execution model, ReadOnlySpan<double> initialParameters, ReadOnlySpan<double> targets, int maximumIterations)
+        AD.IDifferentiableFunction model, ReadOnlySpan<double> initialParameters, ReadOnlySpan<double> targets, int maximumIterations)
     {
-        model.ThrowIfDisposed();
         if (model.ParameterCount == 0)
             throw new ArgumentException("The model must have at least one parameter.", nameof(model));
 

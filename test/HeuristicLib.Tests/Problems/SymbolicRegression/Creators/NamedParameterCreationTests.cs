@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.Operators;
+using HEAL.HeuristicLib.Tests.TestSupport;
 
 namespace HEAL.HeuristicLib.Tests.SymbolicRegression.Creators;
 
@@ -33,7 +34,7 @@ public sealed class NamedParameterCreationTests
         var expressions = Creators[creatorName](RandomNumberGenerator.Create(7));
 
         expressions.ShouldAllBe(expression => SearchSpace.Contains(expression));
-        expressions.ShouldAllBe(expression => double.IsFinite(expression.EvaluateSingleRow()));
+        expressions.ShouldAllBe(expression => double.IsFinite(expression.EvaluateRow()));
         foreach (var parameter in expressions.SelectMany(expression => expression.GetParameters<double>()))
         {
             var minimum = parameter.Name switch { "slope" => 40.0, "k" => 10.0, _ => 30.0 };

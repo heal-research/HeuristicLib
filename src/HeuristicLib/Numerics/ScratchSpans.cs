@@ -12,14 +12,14 @@ internal readonly ref struct ScratchSpans
     private readonly Span<double> buffer;
     private readonly int spanLength;
 
-    public ScratchSpans(Span<double> buffer, int spanLength)
+    /// <summary>Divides a buffer into spans of the same length. That length is zero if the result has no elements.</summary>
+    public ScratchSpans(Span<double> buffer, int count)
     {
-        if (spanLength < 0)
-            throw new ArgumentOutOfRangeException(nameof(spanLength));
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
 
         this.buffer = buffer;
-        this.spanLength = spanLength;
-        Count = spanLength == 0 ? 0 : buffer.Length / spanLength;
+        spanLength = count == 0 ? 0 : buffer.Length / count;
+        Count = count;
     }
 
     public static ScratchSpans None => default;

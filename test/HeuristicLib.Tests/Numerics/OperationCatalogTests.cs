@@ -34,10 +34,18 @@ public sealed class OperationCatalogTests
     }
 
     [Fact]
-    public void EveryOperationExposesTheKernelsItsArityRequires()
+    public void EveryOperationOnNumbersExposesTheKernelsItsArityRequires()
     {
         foreach (var info in OperationCatalog.All)
         {
+            OperationCatalog.HasKernels(info.Operation).ShouldBe(info.Kind == OperationKind.Calculation);
+            if (info.Kind is not (OperationKind.Calculation or OperationKind.Terminal))
+            {
+                Should.Throw<ArgumentException>(() => OperationCatalog.GetUnary(info.Operation));
+                Should.Throw<ArgumentException>(() => OperationCatalog.GetBinary(info.Operation));
+                continue;
+            }
+
             switch (info.Arity)
             {
                 case 0:

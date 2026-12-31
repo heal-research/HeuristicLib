@@ -11,10 +11,10 @@ Evidence for milestone 2 and the simplification that followed its inspection, re
 - A draft states which numbers are fixed, adjustable or shared. The [three-coordinate example](expressions.md#fixed-and-adjustable-quantities) has three parameters. It evaluates, and it survives text, extraction, replacement and fitting. [SharedParameterTests](../../test/HeuristicLib.Tests/Problems/SymbolicRegression/Parameters/SharedParameterTests.cs) checks each step.
 - A draft may repeat the name of a shared parameter. Every use must state the same type, bounds, start and declaration.
 - An edit returns a new expression. The parent, its values and its hash code stay unchanged.
-- `Symbols.Define` composes a function that is one node of the tree. Each occurrence has its own values for the parameters inside it. `Symbols.Gaussian` is written this way, in one line. `Symbols.Sigmoid` shows the other way: a class in its own file that emits its instructions directly. Outside the library, only a symbol that stores data at each occurrence can do this so far.
+- `Symbols.Define` composes a function that is one node of the tree. Each occurrence has its own values for the parameters inside it. `Symbols.Gaussian` is written this way, in one line. `Symbols.Sigmoid` shows the other way: a class in its own file that emits its instructions directly. Since milestone 3, a function written outside the library can do the same.
 - Bounds hold for starts, edits, mutation and fitting. If the solver leaves them, the refiner returns the original candidate.
 - Creators and mutators written outside the library supply and perturb parameter values through the same public methods as the built-in ones.
-- Integers can be written, stored, edited and compared, and evaluate as Float64. Booleans can be written, stored and compared, but evaluation rejects them.
+- Integers and Booleans can be written, stored and compared, and integers can be edited. Since milestone 3, a formula also [calculates with them](execution.md#operation-contracts).
 
 ## Text form
 
@@ -96,6 +96,23 @@ After milestone 2, `main` received a faster compiler, faster creators and faster
 
 Compile takes 26 ns and create 31 ns longer per tree than on `main`. For compile, the difference is about the same as before the merge, but a larger share of the shorter time.
 
+### After milestone 3
+
+`main` at `58a065fe4` and the finished milestone 3 alternated in one session on .NET 10. The table gives medians of three processes in µs, with the default functions and with trigonometric ones. The search has 100 candidates, 10 generations and 500 rows, and fits every new formula.
+
+| Workload              | Main, default | Milestone 3 | Change | Change, trigonometric |
+| --------------------- | ------------: | ----------: | -----: | --------------------: |
+| Compile               |         0.505 |       0.563 | +11.6% |                +10.3% |
+| Interpret             |         1.700 |       1.715 |  +0.8% |                 +0.3% |
+| Evaluate with scaling |         2.890 |       2.943 |  +1.8% |                 +0.6% |
+| Create                |         0.517 |       0.547 |  +5.8% |                 +6.1% |
+| Complexity score      |         0.134 |       0.203 | +51.4% |                +37.1% |
+| Whole search          |        14,791 |      15,126 |  +2.3% |                 +1.4% |
+
+- Compile takes 58 ns longer per formula. It checks types and shapes and protects its state from symbols of users that throw. With 500 rows, evaluating the formula takes 50 times as long as this difference, so a search hardly shows it.
+- Every function scores its own complexity now, which costs 69 ns per formula. Only a search that scores complexity pays for it.
+- A whole search allocates 4.19 instead of 3.98 MB.
+
 ## Memory
 
 Bytes that stay allocated per object, measured over 200,000 objects of each kind:
@@ -127,8 +144,7 @@ Bytes allocated per operation, before and after the merge with the faster `main`
 
 ## Limits
 
-- Nested definitions can grow exponentially, because an argument that a formula uses several times is compiled several times. Fifteen nested calls of `double(x) = x + x` compile to 65,535 instructions. Milestone 3 should bound this. It can check the expanded size before it allocates, or calculate an argument once and reuse the result.
-- A function written outside the library cannot emit its own instructions without storing data, and it cannot state a complexity score. It scores 1 plus the scores of its inputs. [Milestone 3](implementation.md#m3-bind-arrays-and-execute-batches) opens both.
+- Nested definitions can grow exponentially, because an argument that a formula uses several times is compiled several times. Fifteen nested calls of `double(x) = x + x` compile to 65,535 instructions. Since milestone 3, compiling fails with a clear message beyond 1,048,576 instructions. Calculating an argument once and reusing the result remains possible.
 - Against `main`, compile uses up the budget of 5 percent and create is slightly above it (+5.0% and +5.7%). Before the merge, compile exceeded the budget in one of three sessions. Later milestones must compare with `main`, not only with their [starting point](#starting-point-for-milestone-3).
 - A program outside the repository uses the newest installed SDK. Copy `global.json` beside it, or the measurement runs on another runtime.
 - The programs that alternated both versions and measured memory are not part of the repository. The [replay](performance.md#replay-the-baseline) runs the same workloads on one version.

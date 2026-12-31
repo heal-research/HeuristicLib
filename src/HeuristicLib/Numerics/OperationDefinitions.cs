@@ -151,13 +151,13 @@ internal readonly struct AbsDefinition : IUnaryOperationDefinition
     {
         if (operand.IsScalar)
         {
-            TensorPrimitives.MultiplyAdd(upstream, Math.Sign(operand.Scalar), operandAdjoints, operandAdjoints);
+            TensorPrimitives.MultiplyAdd(upstream, NumericFunctions.Sign(operand.Scalar), operandAdjoints, operandAdjoints);
             return;
         }
 
         for (var elementIndex = 0; elementIndex < upstream.Length; elementIndex++)
         {
-            operandAdjoints[elementIndex] += upstream[elementIndex] * Math.Sign(operand.Span[elementIndex]);
+            operandAdjoints[elementIndex] += upstream[elementIndex] * NumericFunctions.Sign(operand.Span[elementIndex]);
         }
     }
 }

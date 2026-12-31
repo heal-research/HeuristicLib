@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
@@ -32,7 +33,7 @@ public sealed class NodeReplacementMutatorTests
         offspring.Root.Arity.ShouldBe(arity);
         for (var i = 0; i < children.Length; i++)
             offspring.Root.GetChild(i).ShouldBeSameAs(children[i]);
-        offspring.EvaluateSingleRow(("x0", 2.0), ("x1", 3.0), ("x2", 5.0)).ShouldBe(expectedValue);
+        offspring.EvaluateRow(("x0", 2.0), ("x1", 3.0), ("x2", 5.0)).ShouldBe(expectedValue);
         space.Contains(offspring).ShouldBeTrue();
         parent.Root.Symbol.ShouldBe(symbols.Original);
     }
@@ -51,7 +52,7 @@ public sealed class NodeReplacementMutatorTests
             new SequenceRandomNumberGenerator(0.0, draw), space);
 
         offspring.Root.Symbol.ShouldBe(replacement);
-        offspring.EvaluateSingleRow().ShouldBe(expectedValue);
+        offspring.EvaluateRow().ShouldBe(expectedValue);
         space.Contains(offspring).ShouldBeTrue();
     }
 
@@ -72,7 +73,7 @@ public sealed class NodeReplacementMutatorTests
         replacement.Symbol.ShouldBe(Symbols.Subtraction);
         replacement.GetChild(0).ShouldBeSameAs(originalRight.GetChild(0));
         replacement.GetChild(1).ShouldBeSameAs(originalRight.GetChild(1));
-        offspring.EvaluateSingleRow(("x0", 2.0), ("x1", 3.0), ("x2", 5.0)).ShouldBe(0.0);
+        offspring.EvaluateRow(("x0", 2.0), ("x1", 3.0), ("x2", 5.0)).ShouldBe(0.0);
         space.Contains(offspring).ShouldBeTrue();
     }
 

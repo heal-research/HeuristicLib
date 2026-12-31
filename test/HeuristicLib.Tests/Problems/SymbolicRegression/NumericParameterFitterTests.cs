@@ -4,6 +4,17 @@ namespace HEAL.HeuristicLib.Tests.SymbolicRegression;
 
 public sealed class NumericParameterFitterTests
 {
+    private static readonly RegressionData TypedData = new(
+        new DataFrame(
+        [
+            new Series<double>("x", [0.5, -1.5, 1.5, 2.0]),
+            new Series<int>("count", [3, 1, 0, -2]),
+            new Series<bool>("flag", [true, false, false, true]),
+            Series.FromRows("vector", [[1.0, 3.0], [1.0, -1.0], [3.0, 5.0], [1.0, -3.0]]),
+            Series.FromRows("one", [[1.0], [2.0], [3.0], [4.0]])
+        ]),
+        new Series<double>("y", [1.0, 2.0, 3.0, 4.0]));
+
     [Fact]
     public void TryFitAdjustsEvolvableConstantsAndRebuildsTheExpression()
     {
@@ -178,40 +189,16 @@ public sealed class NumericParameterFitterTests
     }
 
     [Fact]
-    public void FitReportsAnIncompatibleExpressionVariableType()
-    {
-        var data = new RegressionData(new DataFrame([new Series<int>("x", [1])]), new Series<double>("y", [1.0]));
-        var expression = (Variable("x") + Parameter(1.0)).Build();
-
-        var exception = Should.Throw<ArgumentException>(() => NumericParameterFitter.Fit(expression, data, 100, TestContext.Current.CancellationToken));
-
-        exception.ParamName.ShouldBe("data");
-        exception.Message.ShouldContain("Column 'x' must have one Float64 per row, but has one Int32 per row.");
-    }
-
-    [Fact]
-    public void FitReportsAVariableWithAnArrayPerRow()
-    {
-        var data = new RegressionData(new DataFrame([Series.FromRows("x", [[1.0]])]), new Series<double>("y", [1.0]));
-        var expression = (Variable("x") + Parameter(1.0)).Build();
-
-        var exception = Should.Throw<ArgumentException>(() => NumericParameterFitter.Fit(expression, data, 100, TestContext.Current.CancellationToken));
-
-        exception.ParamName.ShouldBe("data");
-        exception.Message.ShouldContain("Column 'x' must have one Float64 per row, but has a Float64 array of shape [1] per row.");
-    }
-
-    [Fact]
     public void FitNamesEveryUnsuitableColumn()
     {
-        var data = new RegressionData(new DataFrame([new Series<int>("x", [1])]), new Series<double>("y", [1.0]));
+        var data = new RegressionData(new DataFrame([new Series<string>("x", ["a"])]), new Series<double>("y", [1.0]));
         var expression = (Variable("x") * Parameter(1.0) + Variable("missing")).Build();
 
         var exception = Should.Throw<ArgumentException>(() => NumericParameterFitter.Fit(expression, data, 100, TestContext.Current.CancellationToken));
 
         exception.ParamName.ShouldBe("data");
-        exception.Message.ShouldContain("'x'");
-        exception.Message.ShouldContain("'missing'");
+        exception.Message.ShouldContain("Column 'x' has elements of type String, but a formula reads only Float64, Int32 and Boolean.");
+        exception.Message.ShouldContain("Column 'missing' is missing.");
     }
 
     [Fact]
@@ -323,9 +310,6 @@ public sealed class NumericParameterFitterTests
         NumericParameterFitter.Fit(expression, data, 100, TestContext.Current.CancellationToken).ShouldBeSameAs(expression);
     }
 
-    // No expression can currently produce a compilation failure, because every opcode carrying arity metadata has a
-    // differentiation rule. The mapping is still reachable from a constructed failure, and stays covered for the first
-    // operation that arrives without one.
     [Fact]
     public void CreateExceptionReportsTheSymbolAndOperationOfACompilationFailure()
     {
@@ -337,6 +321,171 @@ public sealed class NumericParameterFitterTests
 
         exception.Message.ShouldContain(expression.RootPoint.Node.Symbol.Name);
         exception.Message.ShouldContain(nameof(Operation.Sqrt));
+    }
+
+    // A fitted number influences the operand of each named operation. Two of them are inside of others.
+    [Theory]
+    [InlineData("floor(param(1.5) * x)", "floor", "Floor")]
+    [InlineData("param(1.5) * toFloat64(toInt32(param(1.5) * x))", "toInt32", "ToInt32")]
+    [InlineData("param(1.5) * x + toFloat64(toBoolean(param(2)))", "toBoolean", "ToBoolean")]
+    [InlineData("where(greater(x, param(0.5)), param(1.5) * x, param(2))", "greater", "Greater")]
+    [InlineData("where(isNaN(param(2) * x), fixed(1), x)", "isNaN", "IsNaN")]
+    [InlineData("toFloat64(argMax(param(2) * vector))", "argMax", "ArgMax")]
+    [InlineData("sign(param(2) * x) + where(x, x, x)", "sign", "Sign")]
+    public void Fit_NamesTheOperationWithoutADerivative(string formula, string symbol, string operation)
+    {
+        var expression = InfixExpressionParser.Parse(formula);
+
+        var message = Should.Throw<NotSupportedException>(() => NumericParameterFitter.Fit(expression, TypedData, 10, TestContext.Current.CancellationToken)).Message;
+
+        message.ShouldContain($"'{symbol}'");
+        message.ShouldContain($"'{operation}'");
+    }
+
+    // Each formula has the form p * f + q, in which the known part f contains no fitted number, and y = 2 * f - 1.
+    [Theory]
+    [InlineData("mean(vector)", new[] { 2.0, 0.0, 4.0, -1.0 })]
+    [InlineData("toFloat64(flag)", new[] { 1.0, 0.0, 0.0, 1.0 })]
+    [InlineData("count", new[] { 3.0, 1.0, 0.0, -2.0 })]
+    [InlineData("floor(x)", new[] { 0.0, -2.0, 1.0, 2.0 })]
+    [InlineData("toFloat64(toInt32(x))", new[] { 0.0, -1.0, 1.0, 2.0 })]
+    [InlineData("where(less(x, fixed(1)), x, fixed(1))", new[] { 0.5, -1.5, 1.0, 1.0 })]
+    [InlineData("toFloat64(argMax(vector))", new[] { 1.0, 0.0, 1.0, 0.0 })]
+    [InlineData("(fixed(int(2)) * fixed(int(3))) * x", new[] { 3.0, -9.0, 9.0, 12.0 })]
+    [InlineData("negate(param(k, int(3))) * x", new[] { -1.5, 4.5, -4.5, -6.0 })]
+    public void Fit_AcceptsEveryOperationInAPartWithoutAFittedNumber(string part, double[] values)
+    {
+        var data = new RegressionData(TypedData.Inputs, new Series<double>("y", values.Select(value => (2.0 * value) - 1.0)));
+
+        var fitted = NumericParameterFitter.Fit(InfixExpressionParser.Parse($"param(p, 0.5) * {part} + param(q, 0.5)"), data, 50, TestContext.Current.CancellationToken);
+
+        fitted.GetParameter<double>("p").Value.ShouldBe(2.0, 1e-8);
+        fitted.GetParameter<double>("q").Value.ShouldBe(-1.0, 1e-8);
+    }
+
+    // The fitted numbers are p = 2 and q = -1.
+    [Theory]
+    [InlineData("where(greater(x, fixed(0)), param(p, 0.5) * x, param(q, 0.5))", new[] { 1.0, -1.0, 3.0, 4.0 })]
+    [InlineData("where(flag, param(q, 0.5), param(p, 0.5) * x)", new[] { -1.0, -3.0, 3.0, -1.0 })]
+    [InlineData("mean(param(p, 0.5) * vector + param(q, 0.5))", new[] { 3.0, -1.0, 7.0, -3.0 })]
+    [InlineData("dot(vector + param(q, 0.5), vector) * param(p, 0.5)", new[] { 12.0, 4.0, 52.0, 24.0 })]
+    [InlineData("sum(where(greater(vector, fixed(0)), param(p, 0.5) * vector, param(q, 0.5)))", new[] { 8.0, 1.0, 16.0, 1.0 })]
+    [InlineData("if(greater(x, fixed(0)), param(p, 0.5) * x, param(q, 0.5))", new[] { 1.0, -1.0, 3.0, 4.0 })]
+    [InlineData("if(flag, param(q, 0.5), param(p, 0.5) * x)", new[] { -1.0, -3.0, 3.0, -1.0 })]
+    public void Fit_GoesThroughSelectionsAndArrays(string formula, double[] y)
+    {
+        var data = new RegressionData(TypedData.Inputs, new Series<double>("y", y));
+
+        var fitted = NumericParameterFitter.Fit(InfixExpressionParser.Parse(formula), data, 100, TestContext.Current.CancellationToken);
+
+        fitted.GetParameter<double>("p").Value.ShouldBe(2.0, 1e-6);
+        fitted.GetParameter<double>("q").Value.ShouldBe(-1.0, 1e-6);
+    }
+
+    // Each branch gives a number or an array with one element, which a reduction or a sum then needs in every row. p = 2, q = -1
+    [Theory]
+    [InlineData("mean(if(greater(x, fixed(0)), param(p, 0.5), one))", new[] { 2.0, 2.0, 2.0, 2.0 })]
+    [InlineData("param(q, 0.5) * x + sum(if(greater(x, fixed(0)), param(p, 0.5), one))", new[] { 1.5, 3.5, 0.5, 0.0 })]
+    [InlineData("dot(if(flag, param(p, 0.5), one), one)", new[] { 2.0, 4.0, 9.0, 8.0 })]
+    [InlineData("sum(if(flag, if(greater(x, fixed(1)), param(p, 0.5), one), param(q, 0.5)) + one)", new[] { 2.0, 1.0, 2.0, 6.0 })]
+    public void Fit_RepeatsANumberInAnArrayWithOneElement(string formula, double[] y)
+    {
+        var data = new RegressionData(TypedData.Inputs, new Series<double>("y", y));
+
+        var fitted = NumericParameterFitter.Fit(InfixExpressionParser.Parse(formula), data, 100, TestContext.Current.CancellationToken);
+
+        fitted.GetParameter<double>("p").Value.ShouldBe(2.0, 1e-6);
+        if (formula.Contains("param(q"))
+            fitted.GetParameter<double>("q").Value.ShouldBe(-1.0, 1e-6);
+    }
+
+    [Theory]
+    [InlineData("param(1.5) * vector", "Float64[2]")]
+    [InlineData("param(1.5) * one", "Float64[1]")]
+    public void Fit_ReportsAResultThatIsNotOneNumberPerRow(string formula, string type)
+    {
+        var expression = InfixExpressionParser.Parse(formula);
+
+        NumericParameterFitter.TryFit(expression, TypedData, 10, out _, out var failure, TestContext.Current.CancellationToken).ShouldBeFalse();
+
+        failure.ShouldBeOfType<NumericParameterFittingFailure.UnsuitableResult>().Type.ToString().ShouldBe(type);
+        Should.Throw<NotSupportedException>(() => NumericParameterFitter.Fit(expression, TypedData, 10, TestContext.Current.CancellationToken)).Message.ShouldContain(type);
+    }
+
+    // The product leaves the range of an int, so the formula has no value, whatever the fitted number is.
+    [Fact]
+    public void TryFit_ReportsAnOverflowOfAPartWithoutAFittedNumber()
+    {
+        var expression = InfixExpressionParser.Parse("param(1.5) * (count * fixed(int(2147483647)))");
+
+        NumericParameterFitter.TryFit(expression, TypedData, 10, out _, out var failure, TestContext.Current.CancellationToken).ShouldBeFalse();
+
+        failure.ShouldBeOfType<NumericParameterFittingFailure.NumericalOptimization>().Failure.Message.ShouldContain("Multiply");
+    }
+
+    [Theory]
+    [InlineData("fixed(int(2)) * param(1.5) * x")]
+    [InlineData("param(1.5) * x * sqrt(fixed(int(4)))")]
+    [InlineData("param(1.5) * x / (fixed(int(1)) / param(k, int(2)))")]
+    public void Fit_AcceptsIntegersAmongDoubles(string formula)
+    {
+        var data = new RegressionData(new DataFrame([new Series<double>("x", [1.0, 2.0])]), new Series<double>("y", [6.0, 12.0]));
+
+        var fitted = NumericParameterFitter.Fit(InfixExpressionParser.Parse(formula), data, 50, TestContext.Current.CancellationToken);
+
+        fitted.GetParameters<double>()[0].Value.ShouldBe(3.0, 1e-8);
+    }
+
+    // The method leaves the choice of a branch open until the fit, and only one row uses q.
+    [Fact]
+    public void Fit_CalculatesMethodsAndBranchesTogether()
+    {
+        var square = Symbols.Function("square", x => x * x, derivative: x => 2.0 * x);
+        var isOdd = Symbols.Function("isOdd", (int count) => count % 2 != 0);
+        var whenOdd = square.Call(Parameter("p", 1.0) * Variable("x"));
+        var expression = If(isOdd.Call(Variable("count")), whenOdd, Parameter("q", 0.5) * Variable("x")).Build();
+        var data = new RegressionData(TypedData.Inputs, new Series<double>("y", [1.0, 9.0, -1.5, -2.0]));
+
+        var fitted = NumericParameterFitter.Fit(expression, data, 100, TestContext.Current.CancellationToken);
+
+        fitted.GetParameter<double>("p").Value.ShouldBe(2.0, 1e-6);
+        fitted.GetParameter<double>("q").Value.ShouldBe(-1.0, 1e-6);
+    }
+
+    [Fact]
+    public void Fit_NeedsADerivativeOnlyWhereAFittedNumberMatters()
+    {
+        var custom = Symbols.Function("custom", x => x * x);
+        var x = Variable("x");
+        var data = new RegressionData(TypedData.Inputs, new Series<double>("y", [0.5, 4.5, 4.5, 8.0])); // 2 * x²
+
+        var fitted = NumericParameterFitter.Fit(
+            (Parameter("a", 0.5) * custom.Call(x)).Build(), data, 50, TestContext.Current.CancellationToken);
+        fitted.GetParameter<double>("a").Value.ShouldBe(2.0, 1e-8);
+
+        var influenced = (x + custom.Call(Parameter("a", 0.5) * x)).Build();
+        NumericParameterFitter.TryFit(influenced, data, 50, out _, TestContext.Current.CancellationToken).ShouldBeFalse();
+        Should.Throw<NotSupportedException>(() => NumericParameterFitter.Fit(influenced, data, 50, TestContext.Current.CancellationToken))
+            .Message.ShouldBe(
+                "A fitted parameter influences the input of function 'custom', which has no derivative. State it with derivative or backward.");
+    }
+
+    // The first failure is in a part without a fitted number, the second in the method and the third in its derivative.
+    [Fact]
+    public void Fit_PassesOnTheExceptionOfAMethod()
+    {
+        var known = Symbols.Function("known", new Func<double, double>(_ => throw new TimeoutException()));
+        var value = Symbols.Function("value", new Func<double, double>(_ => throw new TimeoutException()), derivative: _ => 1.0);
+        var slope = Symbols.Function("slope", x => x, derivative: _ => throw new TimeoutException());
+        var product = Parameter(0.5) * Variable("x");
+
+        ShouldPassOn(Parameter(0.5) * known.Call(Variable("x")));
+        ShouldPassOn(value.Call(product));
+        ShouldPassOn(slope.Call(product));
+
+        static void ShouldPassOn(ExpressionDraft formula) =>
+            Should.Throw<TimeoutException>(
+                () => NumericParameterFitter.TryFit(formula.Build(), TypedData, 10, out _, TestContext.Current.CancellationToken));
     }
 
     // The function never uses its argument, so no value of the parameter changes the prediction.

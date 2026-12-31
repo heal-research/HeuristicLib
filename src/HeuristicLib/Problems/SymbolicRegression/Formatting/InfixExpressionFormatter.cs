@@ -66,15 +66,11 @@ public sealed class InfixExpressionFormatter : ExpressionFormatter
 
     protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children)
     {
-        return (symbol as BuiltInFunctionSymbol)?.Function switch
-        {
-            BuiltInFunction.Addition => FormatInfix(children, "+"),
-            BuiltInFunction.Subtraction => FormatInfix(children, "-"),
-            BuiltInFunction.Multiplication => FormatInfix(children, "*"),
-            BuiltInFunction.Division => FormatInfix(children, "/"),
-            _ when Symbols.ExtendedOperations.Contains(symbol) => FormatFunction(children, symbol.Name),
-            _ => FormatFunction(children, FormatOperationName(symbol.Name))
-        };
+        // Only the names of these four are operators.
+        if (Symbols.MinimalOperations.Contains(symbol))
+            return FormatInfix(children, symbol.Name);
+
+        return FormatFunction(children, Symbols.IsBuiltIn(symbol) ? symbol.Name : FormatOperationName(symbol.Name));
     }
 
     private string Mark(string marker, string? name, string value, bool isInteger)
@@ -83,9 +79,10 @@ public sealed class InfixExpressionFormatter : ExpressionFormatter
         return name is null ? $"{marker}({markedValue})" : $"{marker}({FormatVariable(name)}, {markedValue})";
     }
 
-    private static string FormatOperationName(string name)
+    /// <summary>Puts the name of a function of the user into backticks if it would otherwise mean something else.</summary>
+    internal static string FormatOperationName(string name)
     {
-        var hasOtherMeaning = Symbols.IsReservedName(name)
+        var hasOtherMeaning = Symbols.FindBuiltIn(name) is not null
             || name.Equals("fixed", StringComparison.OrdinalIgnoreCase)
             || name.Equals("param", StringComparison.OrdinalIgnoreCase);
         return IsIdentifier(name) && !hasOtherMeaning ? name : QuoteIdentifier(name);

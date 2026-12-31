@@ -199,6 +199,23 @@ public sealed class NumericParameterFittingRefinerTests
         Predictions(refined[1], problem).ShouldBe(Targets, tolerance: 1e-8);
     }
 
+    [Fact]
+    public void Refine_WhenAParameterInfluencesAFunctionWithoutDerivative_LeavesTheCandidateAloneAndStillFitsTheOthers()
+    {
+        var problem = CreateProblem();
+        var hinge = Symbols.Function("hinge", x => Math.Max(x, 0.0));
+        var rounded = (Parameter(0.25) + Floor(Parameter(0.5) * Variable("x"))).Build();
+        var external = hinge.Call(Parameter(0.25) * Variable("x")).Build();
+        var fittable = (Parameter(0.25) * Variable("x") + Parameter(-0.5)).Build();
+
+        var refined = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>(new NumericParameterFittingRefiner { MaximumIterations = 100 }, problem)
+            .Refine([rounded, external, fittable], RandomNumberGenerator.Create(42));
+
+        refined[0].ShouldBeSameAs(rounded);
+        refined[1].ShouldBeSameAs(external);
+        Predictions(refined[2], problem).ShouldBe(Targets, tolerance: 1e-8);
+    }
+
     // An unbound variable describes the configuration rather than the candidate, so every affected candidate would
     // fail the same way.
     [Fact]

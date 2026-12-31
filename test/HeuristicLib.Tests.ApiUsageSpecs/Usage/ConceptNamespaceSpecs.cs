@@ -31,7 +31,9 @@ public sealed class ConceptNamespaceSpecs
     {
         var expression = InfixExpressionParser.Parse("x + 1");
 
-        expression.EvaluateSingleRow(new Dictionary<string, double> { ["x"] = 2.0 }).ShouldBe(3.0);
+        var result = new double[1];
+        expression.Evaluate([2.0], result, observationCount: 1);
+        result[0].ShouldBe(3.0);
         expression.ToInfixString().ShouldNotBeNullOrEmpty();
         ExpressionMetrics.Length.Evaluate(expression).ShouldBeGreaterThan(0.0);
     }

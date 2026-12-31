@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
@@ -266,18 +267,18 @@ public sealed record ParameterSymbol<T> : ParameterSymbol
         return new ExpressionParameter<T>(expression, index, this, T.CreateChecked(value));
     }
 
-    internal override void EmitNode(ExpressionNode node, ISymbolEmitter emitter)
+    internal override void EmitNode(ExpressionNode node, IExpressionEmitter emitter)
     {
         switch (node)
         {
             case ExpressionNode<T> valueNode:
-                emitter.EmitParameter(double.CreateChecked(valueNode.Value));
+                emitter.EmitParameter(double.CreateChecked(valueNode.Value), DType.Of<T>());
                 break;
             case LocalParameterNode local:
-                emitter.EmitLocalParameter(local.Slot);
+                emitter.EmitLocalParameter(local.Slot, DType.Of<T>());
                 break;
             default:
-                emitter.EmitSharedParameter(ParameterName!);
+                emitter.EmitSharedParameter(ParameterName!, DType.Of<T>());
                 break;
         }
     }

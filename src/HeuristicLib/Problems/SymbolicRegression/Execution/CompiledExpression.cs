@@ -5,22 +5,30 @@ using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
+/// <summary>An expression that is ready to be evaluated, for tables with the same columns and for plain numbers.</summary>
 public sealed class CompiledExpression : IEquatable<CompiledExpression>
 {
     private readonly Instruction[] instructions;
     private readonly double[] constants;
     private readonly VariableReference[] variableReferences;
+    private readonly DataSchema? declaredInputs;
+    private PlainNumberLayout? plainNumberLayout;
     private int cachedHashCode;
     private bool hasCachedHashCode;
 
-    private CompiledExpression(Instruction[] instructions, double[] constants, VariableReference[] variableReferences, bool takeOwnership)
+    private CompiledExpression(
+        Instruction[] instructions, double[] constants, VariableReference[] variableReferences, DataSchema? declaredInputs,
+        TypedProgram? typedProgram, ValueArray<ExternalFunctionVersion> functions)
     {
-        this.instructions = takeOwnership ? instructions : instructions.ToArray();
-        this.constants = takeOwnership ? constants : constants.ToArray();
-        this.variableReferences = takeOwnership ? variableReferences : variableReferences.ToArray();
+        this.instructions = instructions;
+        this.constants = constants;
+        this.variableReferences = variableReferences;
+        this.declaredInputs = declaredInputs;
+        TypedProgram = typedProgram;
+        Functions = functions;
 
         (Depth, MaximumStackDepth, MaximumWorkspaceSlots, UnsupportedInterpreterOperation, UnsupportedInterpreterArity) =
-            ValidateAndAnalyze(this.instructions, this.constants, this.variableReferences);
+            ValidateAndAnalyze(this.instructions, this.constants, this.variableReferences, functions.Count);
     }
 
     internal int InstructionCount => instructions.Length;
@@ -31,14 +39,46 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
     internal Operation UnsupportedInterpreterOperation { get; }
     internal int UnsupportedInterpreterArity { get; }
 
+    /// <summary>
+    /// The plan for an expression that calls methods of the user or needs more than one <see cref="double"/> per row and
+    /// value, otherwise <see langword="null"/>.
+    /// </summary>
+    internal TypedProgram? TypedProgram { get; }
+
+    /// <summary>The methods of the user to which the instructions refer.</summary>
+    internal ValueArray<ExternalFunctionVersion> Functions { get; }
+
     public int Length => instructions.Length;
     public int Depth { get; }
 
-    /// <summary>
-    /// The columns that the calculation reads, in the order of their first use. Each needs one <see cref="double"/> per row.
-    /// </summary>
-    /// <remarks>Every access creates the schema anew.</remarks>
-    public DataSchema RequiredInputs => new([.. variableReferences.Select(variable => new ColumnSchema(variable.Name))]);
+    /// <summary>The type of the result in one row.</summary>
+    public ExpressionType ResultType => TypedProgram?.Result.Type ?? default;
+
+    /// <summary>The columns that the calculation reads, in the order of their first use.</summary>
+    /// <remarks>
+    /// Each is one <see cref="double"/> per row unless the expression was compiled with a schema. Every access creates the
+    /// schema anew.
+    /// </remarks>
+    public DataSchema RequiredInputs
+    {
+        get
+        {
+            return declaredInputs is null
+                ? new DataSchema([.. variableReferences.Select(variable => new ColumnSchema(variable.Name))])
+                : declaredInputs.Select([.. variableReferences.Select(variable => variable.Name)]);
+        }
+    }
+
+    /// <summary>The columns that the expression was compiled with, also those that it does not read.</summary>
+    /// <remarks>
+    /// Plain numbers follow this order. Without a schema, these are the <see cref="RequiredInputs"/>.
+    /// </remarks>
+    public DataSchema DeclaredInputs => declaredInputs ?? RequiredInputs;
+
+    /// <summary>Where the numbers of one row belong. Several threads may create it, but they create the same.</summary>
+    /// <exception cref="InvalidOperationException">A declared column has another element type than <see cref="double"/>.</exception>
+    internal PlainNumberLayout PlainNumberLayout =>
+        plainNumberLayout ??= PlainNumberLayout.Create(DeclaredInputs, variableReferences);
 
     public CompiledSubExpression Root => CreateSubExpression(instructions.Length - 1);
 
@@ -48,16 +88,24 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
 
     internal static CompiledExpression Create(IEnumerable<Instruction> instructions, IEnumerable<double> constants, IEnumerable<VariableReference> variableReferences)
     {
-        return new CompiledExpression(instructions.ToArray(), constants.ToArray(), variableReferences.ToArray(), takeOwnership: true);
+        return new CompiledExpression(
+            instructions.ToArray(), constants.ToArray(), variableReferences.ToArray(),
+            declaredInputs: null, typedProgram: null, functions: []);
     }
 
-    internal static CompiledExpression FromOwnedArrays(Instruction[] instructions, double[] constants, VariableReference[] variableReferences)
+    internal static CompiledExpression FromOwnedArrays(
+        Instruction[] instructions, double[] constants, VariableReference[] variableReferences, DataSchema? declaredInputs,
+        TypedProgram? typedProgram, ValueArray<ExternalFunctionVersion> functions)
     {
-        return new CompiledExpression(instructions, constants, variableReferences, takeOwnership: true);
+        return new CompiledExpression(instructions, constants, variableReferences, declaredInputs, typedProgram, functions);
     }
 
     internal void ThrowIfUnsupportedForInterpreter()
     {
+        if (TypedProgram is not null)
+            throw new NotSupportedException(
+                "The expression calculates with arrays, integers, Boolean values or C# methods. Call Evaluate without a workspace.");
+
         if (UnsupportedInterpreterOperation == Operation.Invalid)
             return;
 
@@ -100,23 +148,29 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
                 case { PayloadKind: PayloadKind.Constant }:
                     stack.Push(constants[instruction.PayloadIndex].ToString("G", CultureInfo.InvariantCulture));
                     break;
-                case { Arity: 1 }:
-                    stack.Push($"{info.Name}({stack.Pop()})");
-                    break;
-                case { Arity: 2 }:
+                case { IsTerminal: false }:
                     // The operands come off the stack in reverse.
-                    var right = stack.Pop();
-                    var left = stack.Pop();
+                    var operands = new string[instruction.Arity];
+                    for (var i = operands.Length - 1; i >= 0; i--)
+                        operands[i] = stack.Pop();
+
                     stack.Push(info.Notation == OperationNotation.Infix
-                        ? $"({left} {info.Name} {right})"
-                        : $"{info.Name}({left}, {right})");
+                        ? $"({operands[0]} {info.Name} {operands[1]})"
+                        : $"{GetName(instruction, info)}({string.Join(", ", operands)})");
                     break;
                 default:
-                    throw new NotSupportedException($"Operation {info.Operation} has unsupported arity {info.Arity}.");
+                    throw new NotSupportedException($"Operation {info.Operation} cannot appear in an expression program.");
             }
         }
 
         return stack.Single();
+
+        string GetName(Instruction instruction, NumericOperationInfo info)
+        {
+            return instruction.Operation == Operation.CallExternal
+                ? InfixExpressionFormatter.FormatOperationName(Functions[instruction.PayloadIndex].Name)
+                : info.Name;
+        }
     }
 
     public override string ToString() => ToInfixString();
@@ -130,7 +184,10 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
 
         return instructions.AsSpan().SequenceEqual(other.instructions)
                && constants.AsSpan().SequenceEqual(other.constants)
-               && variableReferences.AsSpan().SequenceEqual(other.variableReferences);
+               && variableReferences.AsSpan().SequenceEqual(other.variableReferences)
+               && TypedProgram?.Types == other.TypedProgram?.Types
+               && Functions == other.Functions
+               && DeclaredInputs == other.DeclaredInputs;
     }
 
     public override bool Equals(object? obj) => obj is CompiledExpression other && Equals(other);
@@ -155,7 +212,8 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
     private static (int Depth, int MaxStackDepth, int MaxWorkspaceSlots, Operation UnsupportedOp, int UnsupportedArity) ValidateAndAnalyze(
         Instruction[] instructions,
         double[] constants,
-        VariableReference[] variableReferences)
+        VariableReference[] variableReferences,
+        int functionCount)
     {
         if (instructions.Length == 0)
             throw new ArgumentException("Expression must contain at least one instruction.", nameof(instructions));
@@ -179,7 +237,7 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
             for (var i = 0; i < instructions.Length; i++)
             {
                 var instruction = instructions[i];
-                var info = ValidateInstructionShape(instruction, constants, variableReferences);
+                var info = ValidateInstructionShape(instruction, constants, variableReferences, functionCount);
 
                 if (stackCount < instruction.Arity)
                 {
@@ -223,12 +281,12 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
                     }
 
                     if (resultIsVector)
-                        maxWorkspaceSlots = Math.Max(maxWorkspaceSlots, stackCount + 1 + info.ScratchSpanCount);
+                        maxWorkspaceSlots = Math.Max(maxWorkspaceSlots, stackCount + (info.ScratchSpanCount == 0 ? 1 : info.Arity + info.ScratchSpanCount));
 
                     if (info.Arity is not (1 or 2) && unsupportedOp == Operation.Invalid)
                     {
                         unsupportedOp = instruction.Operation;
-                        unsupportedArity = info.Arity;
+                        unsupportedArity = instruction.Arity;
                     }
                 }
 
@@ -268,12 +326,13 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
     }
 
     private static NumericOperationInfo ValidateInstructionShape(
-        Instruction instruction, double[] constants, VariableReference[] variableReferences)
+        Instruction instruction, double[] constants, VariableReference[] variableReferences, int functionCount)
     {
         if (instruction.Operation == Operation.Invalid)
             throw new ArgumentException("An invalid operation is not allowed.");
 
-        if (!OperationCatalog.TryGetInfo(instruction.Operation, out var info) || info.Arity != instruction.Arity)
+        if (!OperationCatalog.TryGetInfo(instruction.Operation, out var info)
+            || (info.Arity != instruction.Arity && info.Arity != NumericOperationInfo.VariableArity))
             throw new ArgumentException($"Unsupported symbol operation {instruction.Operation} with arity {instruction.Arity}.");
 
         if (instruction.SubtreeLength <= 0)
@@ -286,6 +345,9 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
                 break;
             case PayloadKind.Constant:
                 ValidatePayloadIndex(instruction.PayloadIndex, constants.Length, "constant");
+                break;
+            case PayloadKind.ExternalFunction:
+                ValidatePayloadIndex(instruction.PayloadIndex, functionCount, "function");
                 break;
             case PayloadKind.None:
                 if (instruction.PayloadIndex != -1)

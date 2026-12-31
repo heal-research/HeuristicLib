@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Parlot;
 using Parlot.Fluent;
 using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
@@ -23,12 +24,13 @@ public enum NumericLiteralInterpretation
 /// <c>fixed(value)</c> and <c>param(value)</c> forms override that interpretation. All uses of <c>param(name, value)</c>
 /// share one value, so they must state the same one. <c>fixed(name, value)</c> is a constant with a display name. Within
 /// these forms, <c>int(value)</c> is an integer and <c>fixed(true)</c> a truth value.
-/// A function made by <c>Symbols.Define</c> needs a search space that contains it. The values of the parameters inside it
-/// follow its arguments, as in <c>scaled(x, param(slope, 0.5))</c>. A value with a marker must state the name and type of
-/// its parameter.
+/// The functions of <see cref="Symbols"/> except <see cref="Symbols.Gaussian"/> can be read by name, as in
+/// <c>floorDivide(x, y)</c>. Any other function needs a search space that contains it. The values of the parameters
+/// inside a function made by <c>Symbols.Define</c> follow its arguments, as in
+/// <c>scaled(x, param(slope, 0.5))</c>. A value with a marker must state the name and type of its parameter.
 /// Identifiers containing punctuation, whitespace, or reserved names can be enclosed in backticks;
-/// a backtick within a quoted identifier is escaped by doubling it. A quoted function name always means a defined
-/// function, also if it equals the name of a built-in one.
+/// a backtick within a quoted identifier is escaped by doubling it. A quoted function name always means a function of the
+/// search space that is not built in, also if it equals the name of a built-in one.
 /// Powers follow Python's precedence: <c>-x^2</c> means <c>-(x^2)</c>, <c>x^y^z</c> means <c>x^(y^z)</c>, and an exponent
 /// may carry a sign, so <c>2^-x^2</c> means <c>2^(-(x^2))</c>.
 /// Parsing with a search space binds variables, constants, and operations to the
@@ -186,6 +188,10 @@ public static class InfixExpressionParser
 
     private static ExpressionDraft Bind(SyntaxNode syntax, IReadOnlyList<Symbol>? symbols, NumericLiteralInterpretation numericLiterals)
     {
+        // The parser reads a sum of any length in a loop, but the result is nested as deeply as the sum is long.
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new InvalidOperationException("The expression is nested too deeply.");
+
         return syntax switch
         {
             NumberSyntax number => BindNumericLiteral(number.Value, numericLiterals),
@@ -256,14 +262,17 @@ public static class InfixExpressionParser
         if (!function.WasQuoted && function.Name.Equals("param", StringComparison.OrdinalIgnoreCase))
             return BindParameter(function);
 
-        if (!function.WasQuoted && Symbols.IsReservedName(function.Name))
+        if (!function.WasQuoted && Symbols.FindBuiltIn(function.Name) is FunctionSymbol builtIn)
         {
-            return ApplyBuiltInFunction(function.Name, [.. function.Arguments.Select(argument => Bind(argument, symbols, numericLiterals))])
-                ?? throw new InvalidOperationException($"The built-in function '{function.Name}' does not take {function.Arguments.Count} arguments. Write the name of a defined function in backticks.");
+            if (function.Arguments.Count != builtIn.Arity)
+                throw new InvalidOperationException($"The built-in function '{function.Name}' does not take {function.Arguments.Count} arguments. Write the name of a function of your own in backticks.");
+
+            return Apply(builtIn, [.. function.Arguments.Select(argument => Bind(argument, symbols, numericLiterals))]);
         }
 
         var functions = symbols?
-            .OfType<DefinedFunctionSymbol>()
+            .OfType<FunctionSymbol>()
+            .Where(symbol => !Symbols.IsBuiltIn(symbol))
             .Where(symbol => string.Equals(symbol.Name, function.Name, StringComparison.Ordinal))
             .Where(symbol => function.Arguments.Count == symbol.Arity || function.Arguments.Count == symbol.Arity + symbol.LocalParameters.Count)
             .ToArray() ?? [];
@@ -391,30 +400,6 @@ public static class InfixExpressionParser
 
         literal = new NumberLiteral(value, isInteger);
         return true;
-    }
-
-    private static ExpressionDraft? ApplyBuiltInFunction(string name, IReadOnlyList<ExpressionDraft> children)
-    {
-        return (name.ToLowerInvariant(), children.Count) switch
-        {
-            ("negate", 1) => Negate(children[0]),
-            ("exp", 1) => Exp(children[0]),
-            ("sin", 1) => Sin(children[0]),
-            ("cos", 1) => Cos(children[0]),
-            ("tan", 1) => Tan(children[0]),
-            ("tanh", 1) => Tanh(children[0]),
-            ("log", 1) => Log(children[0]),
-            ("sqrt", 1) => Sqrt(children[0]),
-            ("abs", 1) => Abs(children[0]),
-            ("square", 1) => Square(children[0]),
-            ("cube", 1) => Cube(children[0]),
-            ("cbrt", 1) => CubeRoot(children[0]),
-            ("pow", 2) => Power(children[0], children[1]),
-            ("root", 2) => Root(children[0], children[1]),
-            ("aq", 2) => AnalyticQuotient(children[0], children[1]),
-            ("sigmoid", 1) => Sigmoid(children[0]),
-            _ => null
-        };
     }
 
     private static bool TryGetSignedNumber(SyntaxNode syntax, out double value)

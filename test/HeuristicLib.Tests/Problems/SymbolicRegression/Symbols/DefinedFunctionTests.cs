@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
@@ -21,8 +22,8 @@ public sealed class DefinedFunctionTests
 
         expression.Length.ShouldBe(3);
         expression.ToInfixString().ShouldBe("difference(x, y)");
-        expression.EvaluateSingleRow(("x", 5.0), ("y", 2.0)).ShouldBe(3.0);
-        weightedSum.Call(X, Constant(2.0), X, Constant(3.0)).Build().EvaluateSingleRow(("x", 5.0)).ShouldBe(25.0);
+        expression.EvaluateRow(("x", 5.0), ("y", 2.0)).ShouldBe(3.0);
+        weightedSum.Call(X, Constant(2.0), X, Constant(3.0)).Build().EvaluateRow(("x", 5.0)).ShouldBe(25.0);
     }
 
     [Fact]
@@ -33,8 +34,8 @@ public sealed class DefinedFunctionTests
 
         Symbols.Gaussian.ShouldBe(gaussian);
         expression.Length.ShouldBe(2);
-        expression.EvaluateSingleRow(("x", 0.0)).ShouldBe(1.0);
-        expression.EvaluateSingleRow(("x", -2.0)).ShouldBe(Math.Exp(-4.0), 1e-15);
+        expression.EvaluateRow(("x", 0.0)).ShouldBe(1.0);
+        expression.EvaluateRow(("x", -2.0)).ShouldBe(Math.Exp(-4.0), 1e-15);
         ExpressionMetrics.Complexity.Evaluate(expression).ShouldBe(3.0); // 1 + 2 for the variable, as for any defined function
         Symbols.ExtendedOperations.ShouldNotContain(Symbols.Gaussian);
     }
@@ -75,7 +76,7 @@ public sealed class DefinedFunctionTests
             return x + x;
         });
 
-        (function.Call(X) + function.Call(X)).Build().EvaluateSingleRow(("x", 1.0)).ShouldBe(4.0);
+        (function.Call(X) + function.Call(X)).Build().EvaluateRow(("x", 1.0)).ShouldBe(4.0);
 
         runs.ShouldBe(1);
     }
@@ -88,8 +89,8 @@ public sealed class DefinedFunctionTests
         var edited = expression.WithParameterValues([3.0, 10.0]);
 
         expression.GetParameters().Select(parameter => parameter.Name).ShouldBe(["slope", "slope"]);
-        expression.EvaluateSingleRow(("x", 1.0)).ShouldBe(8.0); // 2 (2 + 2)
-        edited.EvaluateSingleRow(("x", 1.0)).ShouldBe(26.0); // (3 + 3) + (10 + 10)
+        expression.EvaluateRow(("x", 1.0)).ShouldBe(8.0); // 2 (2 + 2)
+        edited.EvaluateRow(("x", 1.0)).ShouldBe(26.0); // (3 + 3) + (10 + 10)
         edited.ShouldNotBe(expression);
     }
 
@@ -114,7 +115,7 @@ public sealed class DefinedFunctionTests
         var edited = expression.WithParameter("factor", 3.0);
 
         expression.GetParameters().Count.ShouldBe(1);
-        edited.EvaluateSingleRow(("x", 4.0), ("y", 5.0)).ShouldBe(27.0);
+        edited.EvaluateRow(("x", 4.0), ("y", 5.0)).ShouldBe(27.0);
     }
 
     [Fact]
@@ -127,8 +128,8 @@ public sealed class DefinedFunctionTests
         var edited = expression.WithParameterValues([3.0, 5.0, 7.0]);
 
         expression.GetParameters<double>().GetValues().ShouldBe([2.0, 2.0, 100.0]);
-        expression.EvaluateSingleRow(("x", 4.0)).ShouldBe(106.0); // (8 + 2) - (2 + 2) + 100
-        edited.EvaluateSingleRow(("x", 4.0)).ShouldBe(12.0); // (12 + 3) - (5 + 5) + 7
+        expression.EvaluateRow(("x", 4.0)).ShouldBe(106.0); // (8 + 2) - (2 + 2) + 100
+        edited.EvaluateRow(("x", 4.0)).ShouldBe(12.0); // (12 + 3) - (5 + 5) + 7
         // Only the name of the outer function is visible at the occurrence.
         edited.RootPoint.GetParameter<double>("slope").Value.ShouldBe(7.0);
         edited.WithParameter(edited.RootPoint, "slope", 0.0).GetParameters<double>().GetValues().ShouldBe([3.0, 5.0, 0.0]);
@@ -141,7 +142,7 @@ public sealed class DefinedFunctionTests
         var expression = outer.Call(X).Build();
 
         expression.GetParameters<double>().GetValues().ShouldBe([2.0, 100.0]);
-        expression.EvaluateSingleRow(("x", 4.0)).ShouldBe(510.0); // (2 * 4 + 2) + (100 * 4 + 100)
+        expression.EvaluateRow(("x", 4.0)).ShouldBe(510.0); // (2 * 4 + 2) + (100 * 4 + 100)
     }
 
     [Fact]
@@ -154,7 +155,7 @@ public sealed class DefinedFunctionTests
 
         edited.GetParameters<double>().GetValues().ShouldBe([9.0]);
         donor.RootPoint.Child(0).ToExpression().GetParameters<double>().GetValues().ShouldBe([9.0]);
-        edited.EvaluateSingleRow(("x", 1.0), ("y", 0.0)).ShouldBe(18.0);
+        edited.EvaluateRow(("x", 1.0), ("y", 0.0)).ShouldBe(18.0);
     }
 
     [Fact]
@@ -195,7 +196,7 @@ public sealed class DefinedFunctionTests
 
         plus.ShouldNotBe(Symbols.Addition);
         expression.ShouldNotBe((X + Variable("y")).Build(space));
-        expression.EvaluateSingleRow(("x", 5.0), ("y", 2.0)).ShouldBe(3.0);
+        expression.EvaluateRow(("x", 5.0), ("y", 2.0)).ShouldBe(3.0);
         expression.ToInfixString().ShouldBe("`+`(x, y)");
         InfixExpressionParser.Parse("`+`(x, y)", space).ShouldBe(expression);
         InfixExpressionParser.Parse("x + y", space).Root.Symbol.ShouldBe(Symbols.Addition);
@@ -247,13 +248,13 @@ public sealed class DefinedFunctionTests
     }
 
     [Fact]
-    public void ABooleanInAnUnusedPlace_StillFailsAtEvaluationOnly()
+    public void AFormulaThatCalculatesWithABoolean_FailsWhenItIsCompiled()
     {
         var flagged = Symbols.Define("flagged", x => x + Constant(true));
         var expression = flagged.Call(X).Build();
 
         expression.ToInfixString().ShouldBe("flagged(x)");
-        Should.Throw<NotSupportedException>(() => expression.Compile()).Message.ShouldContain("Boolean");
+        Should.Throw<InvalidOperationException>(() => expression.Compile()).Message.ShouldContain("Boolean");
     }
 
     [Fact]
@@ -267,6 +268,9 @@ public sealed class DefinedFunctionTests
     [InlineData("Sin", "`Sin`(x)")]
     [InlineData("aq", "`aq`(x)")]
     [InlineData("sigmoid", "`sigmoid`(x)")]
+    [InlineData("Mean", "`Mean`(x)")]
+    [InlineData("floor", "`floor`(x)")]
+    [InlineData("reciprocal", "`reciprocal`(x)")]
     [InlineData("gaussian", "gaussian(x)")]
     [InlineData("other", "other(x)")]
     public void AFunctionNamedLikeABuiltInOne_IsQuotedInText(string name, string text)

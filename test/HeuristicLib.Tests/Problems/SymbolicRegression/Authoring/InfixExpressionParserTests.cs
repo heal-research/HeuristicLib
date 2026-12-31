@@ -230,6 +230,16 @@ public sealed class InfixExpressionParserTests
     }
 
     [Fact]
+    public void AVeryLongSum_IsRejectedInsteadOfEndingTheProcess()
+    {
+        var text = string.Join('+', Enumerable.Repeat("x", 100_000));
+
+        InfixExpressionParser.TryParse(text, out var expression).ShouldBeFalse();
+        expression.ShouldBeNull();
+        Should.Throw<FormatException>(() => InfixExpressionParser.Parse(text)).Message.ShouldContain("nested too deeply");
+    }
+
+    [Fact]
     public void TryParseDraft_ReturnsTheDraftOrFalse()
     {
         InfixExpressionParser.TryParseDraft("x + 2", out var draft).ShouldBeTrue();
@@ -301,6 +311,36 @@ public sealed class InfixExpressionParserTests
         var expression = InfixExpressionParser.Parse(text);
 
         InfixExpressionParser.Parse(expression.ToInfixString()).ShouldBe(expression);
+    }
+
+    // The composed functions need no search space either.
+    [Fact]
+    public void Parse_FindsEveryBuiltInFunctionByItsName()
+    {
+        var functions = Symbols.BuiltInFunctions.Where(symbol => char.IsLetter(symbol.Name[0])).ToArray();
+        functions.Length.ShouldBeGreaterThan(70);
+
+        foreach (var function in functions)
+        {
+            var arguments = string.Join(", ", new[] { "x", "y", "z" }.Take(function.Arity));
+            var expression = InfixExpressionParser.Parse($"{function.Name}({arguments})");
+
+            expression.Root.Symbol.ShouldBe(function);
+            expression.ToInfixString().ShouldBe($"{function.Name}({arguments})");
+            InfixExpressionParser.Parse($"{function.Name.ToUpperInvariant()}({arguments})").ShouldBe(expression);
+        }
+    }
+
+    // Only the parenthesis makes a name a function.
+    [Theory]
+    [InlineData("(max(values) + max)", "(max(values) + _max)")]
+    [InlineData("(min - minimum(min, x))", "(_min - Math.Min(_min, x))")]
+    public void Parse_AcceptsAVariableNamedLikeAFunction(string text, string csharp)
+    {
+        var expression = InfixExpressionParser.Parse(text);
+
+        expression.ToInfixString().ShouldBe(text);
+        expression.ToCSharpString().ShouldBe(csharp);
     }
 
     [Fact]

@@ -54,21 +54,7 @@ internal sealed record DefinedFunctionSymbol : FunctionSymbol
         return hasChanged;
     }
 
-    internal override void EmitNode(ExpressionNode node, ISymbolEmitter emitter)
-    {
-        switch (node)
-        {
-            case ParameterizedFunctionNode occurrence:
-                emitter.EmitBody(Body, occurrence.LocalValues);
-                break;
-            case NestedFunctionNode nested:
-                emitter.EmitNestedBody(Body, nested.FirstSlot);
-                break;
-            default:
-                emitter.EmitBody(Body, []);
-                break;
-        }
-    }
+    protected override void Emit(IExpressionEmitter emitter) => emitter.EmitBody(Body);
 }
 
 /// <summary>A parameter inside a defined function.</summary>
@@ -98,5 +84,5 @@ internal sealed record ArgumentSymbol(int Index) : Symbol("argument", arity: 0)
         throw new NotSupportedException("An argument exists only within the formula of a defined function.");
     }
 
-    internal override void EmitNode(ExpressionNode node, ISymbolEmitter emitter) => emitter.EmitArgument(Index);
+    internal override void EmitNode(ExpressionNode node, IExpressionEmitter emitter) => emitter.EmitArgument(Index);
 }

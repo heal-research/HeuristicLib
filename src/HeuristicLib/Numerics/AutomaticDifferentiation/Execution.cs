@@ -2,7 +2,7 @@ using System.Buffers;
 
 namespace HEAL.HeuristicLib.Numerics.AutomaticDifferentiation;
 
-internal sealed partial class Execution : IDisposable
+internal sealed partial class Execution : IDifferentiableFunction
 {
     private readonly Program program;
     private readonly ReadOnlyMemory<double>[] inputColumns;
@@ -34,8 +34,9 @@ internal sealed partial class Execution : IDisposable
         var maxAdjointScratch = 0;
         foreach (var instruction in program.Instructions)
         {
-            if (OperationCatalog.TryGetInfo(instruction.Operation, out var info))
+            if (instruction.Operation is Operation operation)
             {
+                ref readonly var info = ref OperationCatalog.GetInfoUnchecked(operation);
                 if (info.ScratchSpanCount > maxForwardScratch)
                     maxForwardScratch = info.ScratchSpanCount;
                 if (info.AdjointScratchSpanCount > maxAdjointScratch)
@@ -46,27 +47,28 @@ internal sealed partial class Execution : IDisposable
         scratchSpanCount = maxForwardScratch;
         adjointScratchSpanCount = maxAdjointScratch;
         var maxScratchSpans = Math.Max(scratchSpanCount, adjointScratchSpanCount);
-        var scratchLength = checked(maxScratchSpans * batchCapacity);
+        var scratchLength = checked(maxScratchSpans * batchCapacity * program.MaximumElementCount);
         scratch = scratchLength == 0 ? [] : ArrayPool<double>.Shared.Rent(scratchLength);
+        callMemories = program.Calls.IsEmpty ? [] : [.. program.Calls.Select(CreateCallMemory)];
     }
 
-    internal int ParameterCount => program.ParameterCount;
+    public int ParameterCount => program.ParameterCount;
 
-    internal int RowCount => rowCount;
+    public int RowCount => rowCount;
 
-    internal void ThrowIfDisposed()
+    private void ThrowIfDisposed()
     {
         if (isDisposed)
             throw new ObjectDisposedException(nameof(Execution));
     }
 
-    internal void Evaluate(ReadOnlySpan<double> parameters, Span<double> outputs)
+    public void Evaluate(ReadOnlySpan<double> parameters, Span<double> outputs)
     {
         ValidateEvaluationArguments(parameters, outputs);
         EvaluateForward(parameters, outputs);
     }
 
-    internal void EvaluateWithJacobian(ReadOnlySpan<double> parameters, Span<double> outputs, Span<double> jacobian)
+    public void EvaluateWithJacobian(ReadOnlySpan<double> parameters, Span<double> outputs, Span<double> jacobian)
     {
         ValidateEvaluationArguments(parameters, outputs);
         var expectedJacobianLength = checked(program.ParameterCount * rowCount);
@@ -148,7 +150,7 @@ internal sealed partial class Execution : IDisposable
     private void EvaluateForward(ReadOnlySpan<double> parameters, Span<double> outputs)
     {
         EvaluateScalarInstructions(parameters);
-        if (program.InputCount == 0)
+        if (!program.Instructions[program.RootInstructionIndex].DependsOnInput)
         {
             outputs.Fill(scalarPrimals[program.RootInstructionIndex]);
             return;
@@ -165,7 +167,7 @@ internal sealed partial class Execution : IDisposable
     private void EvaluateForwardAndDifferentiate(ReadOnlySpan<double> parameters, Span<double> outputs, Span<double> jacobian)
     {
         EvaluateScalarInstructions(parameters);
-        if (program.InputCount == 0)
+        if (!program.Instructions[program.RootInstructionIndex].DependsOnInput)
         {
             outputs.Fill(scalarPrimals[program.RootInstructionIndex]);
             DifferentiateInputIndependent(jacobian);

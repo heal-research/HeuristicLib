@@ -4,6 +4,11 @@ using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
+/// <summary>Evaluates expressions in which every value is one <see cref="double"/> per row.</summary>
+/// <remarks>
+/// Its methods throw a <see cref="NotSupportedException"/> for an expression with arrays, integers or Boolean values.
+/// <see cref="ExpressionEvaluationExtensions"/> evaluates every expression.
+/// </remarks>
 public static class ExpressionInterpreter
 {
     private const int BatchSize = 4096;
@@ -24,6 +29,8 @@ public static class ExpressionInterpreter
     // The exception for unsuitable data names the parameter of the public method that was called.
     internal static void Interpret(CompiledExpression expression, DataFrame data, Span<double> destination, string dataParameterName)
     {
+        expression.ThrowIfUnsupportedForInterpreter();
+
         var varCount = expression.VariableReferenceCount;
         var rentedVars = varCount == 0 ? null : ArrayPool<ReadOnlyMemory<double>>.Shared.Rent(varCount);
         try
@@ -41,6 +48,8 @@ public static class ExpressionInterpreter
 
     public static void Interpret(CompiledExpression expression, DataFrame data, Span<double> destination, Span<double> workspace)
     {
+        expression.ThrowIfUnsupportedForInterpreter();
+
         var varCount = expression.VariableReferenceCount;
         var rentedVars = varCount == 0 ? null : ArrayPool<ReadOnlyMemory<double>>.Shared.Rent(varCount);
         try
@@ -94,6 +103,23 @@ public static class ExpressionInterpreter
 
         if (rowCount == 0)
             return;
+
+        // Writing the first batches must not change the input of the later ones.
+        if (rowCount > BatchSize && OverlapsAny(destination, variables))
+        {
+            var result = ArrayPool<double>.Shared.Rent(rowCount);
+            try
+            {
+                Interpret(expression, variables, rowCount, result, workspace, workspaceLength);
+                result.AsSpan(0, rowCount).CopyTo(destination);
+            }
+            finally
+            {
+                ArrayPool<double>.Shared.Return(result);
+            }
+
+            return;
+        }
 
         var instructions = expression.InstructionsInPostOrder;
         if (instructions.Length == 1)
@@ -160,6 +186,17 @@ public static class ExpressionInterpreter
         }
     }
 
+    private static bool OverlapsAny(Span<double> destination, ReadOnlySpan<ReadOnlyMemory<double>> variables)
+    {
+        foreach (var variable in variables)
+        {
+            if (destination.Overlaps(variable.Span))
+                return true;
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// Applies one operation, taking its behavior from the operation catalog. Returns <c>true</c> when the result was
     /// written directly into <paramref name="destinationOverride"/>.
@@ -201,7 +238,8 @@ public static class ExpressionInterpreter
         }
 
         var binarySlotIndex = stack.Count;
-        var binaryScratch = stack.ScratchSpans(binarySlotIndex + 1, info.ScratchSpanCount);
+        // The right operand can be in the slot after the result, so the working memory follows both operands.
+        var binaryScratch = stack.ScratchSpans(binarySlotIndex + 2, info.ScratchSpanCount);
 
         var leftOperand = left.Kind == StackEntryKind.Scalar
             ? Operand.FromScalar(left.Scalar)
@@ -276,7 +314,7 @@ public static class ExpressionInterpreter
         internal Span<double> WorkspaceSlot(int index) => workspace.Slice(index * batchSize, batchSize);
 
         internal ScratchSpans ScratchSpans(int firstSlot, int count) =>
-            count == 0 ? Numerics.ScratchSpans.None : new ScratchSpans(workspace.Slice(firstSlot * batchSize, count * batchSize), batchSize);
+            count == 0 ? Numerics.ScratchSpans.None : new ScratchSpans(workspace.Slice(firstSlot * batchSize, count * batchSize), count);
 
         internal ReadOnlySpan<double> Vector(EvaluationStackEntry entry)
         {

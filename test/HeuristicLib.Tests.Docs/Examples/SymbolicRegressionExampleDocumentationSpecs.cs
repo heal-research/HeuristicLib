@@ -69,7 +69,7 @@ public sealed class SymbolicRegressionExampleDocumentationSpecs
         var best = finalState.Population.EvaluatedCandidates
             .MinBy(candidate => candidate.ObjectiveVector[0])!;
         var compiledModel = best.Candidate.Compile(optimize: true);
-        var predictions = compiledModel.Evaluate(trainingData.Inputs);
+        var predictions = compiledModel.Evaluate<double>(trainingData.Inputs);
 
         Console.WriteLine($"Training MSE: {best.ObjectiveVector[0]:F6}");
         Console.WriteLine($"Model: {best.Candidate.ToInfixString()}");
@@ -78,7 +78,7 @@ public sealed class SymbolicRegressionExampleDocumentationSpecs
 
         foreach (var row in Enumerable.Range(0, 5))
         {
-            Console.WriteLine($"{x[row],5:F2}  {y[row],7:F3}  {predictions[row],10:F3}");
+            Console.WriteLine($"{x[row],5:F2}  {y[row],7:F3}  {predictions.GetValue(row),10:F3}");
         }
         #endregion symbolic-regression-run
 #pragma warning restore xUnit1051
@@ -91,7 +91,7 @@ public sealed class SymbolicRegressionExampleDocumentationSpecs
         best.ObjectiveVector[0].ShouldBeLessThan(1e-20);
         foreach (var row in Enumerable.Range(0, x.Length))
         {
-            predictions[row].ShouldBe(y[row], 1e-9);
+            predictions.GetValue(row).ShouldBe(y[row], 1e-9);
         }
 
         // Which tree the search finds depends on the processor's vector width, so the page shows the two trees on

@@ -33,6 +33,8 @@ internal readonly ref struct Operand
 
     public ReadOnlySpan<double> Span => vector;
 
+    public double this[int index] => IsScalar ? scalar : vector[index];
+
     public static Operand FromScalar(double value) => new(value);
 
     public static Operand FromSpan(ReadOnlySpan<double> values) => new(values);

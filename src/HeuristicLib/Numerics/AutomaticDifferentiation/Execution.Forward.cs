@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace HEAL.HeuristicLib.Numerics.AutomaticDifferentiation;
 
 internal sealed partial class Execution
@@ -13,7 +15,7 @@ internal sealed partial class Execution
 
         for (var instructionIndex = 0; instructionIndex < instructions.Length; instructionIndex++)
         {
-            var instruction = instructions[instructionIndex];
+            ref readonly var instruction = ref instructions[instructionIndex];
             if (instruction.DependsOnInput)
             {
                 continue;
@@ -29,17 +31,23 @@ internal sealed partial class Execution
             }
             else
             {
-                ref readonly var info = ref OperationCatalog.GetInfoUnchecked(instruction.Operation);
-                scalarPrimals[instructionIndex] = info.Arity switch
-                {
-                    1 => OperationCatalog.GetUnaryUnchecked(instruction.Operation)
-                        .Scalar(scalarPrimals[instruction.LeftOperand]),
-                    2 => OperationCatalog.GetBinaryUnchecked(instruction.Operation)
-                        .Scalar(scalarPrimals[instruction.LeftOperand], scalarPrimals[instruction.RightOperand]),
-                    _ => throw new NotSupportedException($"Operation {instruction.Operation} has unsupported arity {info.Arity}.")
-                };
+                scalarPrimals[instructionIndex] = EvaluateScalar(instruction);
             }
         }
+    }
+
+    // An array depends on an input, so there is nothing to reduce here.
+    private double EvaluateScalar(in Instruction instruction)
+    {
+        var left = scalarPrimals[instruction.LeftOperand];
+        if (instruction.Operation is not Operation operation)
+            return left;
+        if (operation == Operation.Where)
+            return IsTrue(scalarPrimals[instruction.Condition]) ? left : scalarPrimals[instruction.RightOperand];
+
+        return OperationCatalog.GetInfoUnchecked(operation).Arity == 1
+            ? OperationCatalog.GetUnaryUnchecked(operation).Scalar(left)
+            : OperationCatalog.GetBinaryUnchecked(operation).Scalar(left, scalarPrimals[instruction.RightOperand]);
     }
 
     private void EvaluateInputDependentInstructions(BatchRange batch)
@@ -47,62 +55,113 @@ internal sealed partial class Execution
         var instructions = program.Instructions;
         for (var instructionIndex = 0; instructionIndex < instructions.Length; instructionIndex++)
         {
-            var instruction = instructions[instructionIndex];
+            ref readonly var instruction = ref instructions[instructionIndex];
             if (!instruction.DependsOnInput || instruction.Operation == Operation.Variable)
             {
                 continue;
             }
 
-            var destination = GetVectorPrimalSlot(instruction.VectorPrimalSlot, batch.Count);
-            var arity = OperationCatalog.GetInfoUnchecked(instruction.Operation).Arity;
-            switch (arity)
+            var destination = GetVectorPrimalSlot(instruction, batch.Count);
+            if (instruction.Operation is not Operation operation)
             {
-                case 1:
-                    EvaluateUnary(instruction, batch, destination);
-                    break;
-                case 2:
-                    EvaluateBinary(instruction, batch, destination);
-                    break;
-                default:
-                    throw new NotSupportedException($"Operation {instruction.Operation} has unsupported arity {arity}.");
+                Expand(instruction, batch, destination);
+                continue;
             }
+
+            ref readonly var info = ref OperationCatalog.GetInfoUnchecked(operation);
+            if (info.Kind == OperationKind.Reduction)
+                Reduce(operation, instruction, batch, destination);
+            else if (info.Kind == OperationKind.Selection)
+                Select(instruction, batch, destination);
+            else if (info.Kind == OperationKind.ExternalCall)
+                Call(instruction, batch);
+            else if (info.Arity == 1)
+                EvaluateUnary(operation, instruction, batch, destination);
+            else
+                EvaluateBinary(operation, instruction, batch, destination);
         }
     }
+
+    private void Expand(in Instruction instruction, BatchRange batch, Span<double> destination)
+    {
+        var operand = GetPrimalValues(instruction.LeftOperand, batch);
+        if (operand.IsScalar)
+        {
+            destination.Fill(operand.Scalar);
+            return;
+        }
+
+        var source = operand.Span;
+        var expansion = program.Expansions[instruction.PayloadIndex];
+        var sourceCount = expansion.Source.ElementCount;
+        var targetCount = expansion.Target.ElementCount;
+        for (var row = 0; row < batch.Count; row++)
+        {
+            ArrayExpansion.Expand(
+                source.Slice(row * sourceCount, sourceCount), expansion.Source.AsSpan(),
+                destination.Slice(row * targetCount, targetCount), expansion.Target.AsSpan());
+        }
+    }
+
+    private void Reduce(Operation operation, in Instruction instruction, BatchRange batch, Span<double> destination)
+    {
+        // An operation with one operand gets it twice.
+        var left = GetVectorPrimal(instruction.LeftOperand, batch);
+        var right = instruction.RightOperand < 0 ? left : GetVectorPrimal(instruction.RightOperand, batch);
+        var elementCount = left.Length / batch.Count;
+        var reduce = OperationCatalog.GetReductionUnchecked(operation).Value;
+        for (var row = 0; row < destination.Length; row++)
+            destination[row] = reduce(left.Slice(row * elementCount, elementCount), right.Slice(row * elementCount, elementCount));
+    }
+
+    private void Select(in Instruction instruction, BatchRange batch, Span<double> destination)
+    {
+        var condition = GetPrimalValues(instruction.Condition, batch);
+        var whenTrue = GetPrimalValues(instruction.LeftOperand, batch);
+        var whenFalse = GetPrimalValues(instruction.RightOperand, batch);
+        for (var i = 0; i < destination.Length; i++)
+            destination[i] = IsTrue(condition[i]) ? whenTrue[i] : whenFalse[i];
+    }
+
+#pragma warning disable S1244 // a condition is exactly 0 or 1
+    private static bool IsTrue(double condition) => condition != 0.0;
+#pragma warning restore S1244
 
     /// <remarks>
     /// At least one operand depends on an input, because otherwise this instruction would not, so the operands are
     /// never both single values and the catalog always has a span-producing shape to apply.
     /// </remarks>
-    private void EvaluateBinary(Instruction instruction, BatchRange batch, Span<double> destination)
+    // .NET 10 would inline this method and EvaluateUnary into the loop over the instructions, which makes a fit about 15 % slower.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void EvaluateBinary(Operation operation, in Instruction instruction, BatchRange batch, Span<double> destination)
     {
-        var left = ResolveOperand(instruction.LeftOperand, batch);
-        var right = ResolveOperand(instruction.RightOperand, batch);
+        var left = GetPrimalValues(instruction.LeftOperand, batch);
+        var right = GetPrimalValues(instruction.RightOperand, batch);
 
         OperationCatalog.ApplyToSpan(
-            in OperationCatalog.GetBinaryUnchecked(instruction.Operation), left, right, destination, ScratchFor(batch.Count));
+            in OperationCatalog.GetBinaryUnchecked(operation), left, right, destination, ScratchFor(destination.Length));
     }
 
-    private Operand ResolveOperand(int operandIndex, BatchRange batch) =>
-        program.Instructions[operandIndex].DependsOnInput
-            ? Operand.FromSpan(GetVectorPrimal(operandIndex, batch))
-            : Operand.FromScalar(scalarPrimals[operandIndex]);
-
-    private void EvaluateUnary(Instruction instruction, BatchRange batch, Span<double> destination)
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void EvaluateUnary(Operation operation, in Instruction instruction, BatchRange batch, Span<double> destination)
     {
-        OperationCatalog.GetUnaryUnchecked(instruction.Operation)
-            .Span(GetVectorPrimal(instruction.LeftOperand, batch), destination, ScratchFor(batch.Count));
+        OperationCatalog.GetUnaryUnchecked(operation)
+            .Span(GetVectorPrimal(instruction.LeftOperand, batch), destination, ScratchFor(destination.Length));
     }
 
     private ReadOnlySpan<double> GetVectorPrimal(int instructionIndex, BatchRange batch)
     {
-        var instruction = program.Instructions[instructionIndex];
+        ref readonly var instruction = ref program.Instructions[instructionIndex];
         return instruction.Operation == Operation.Variable
-            ? inputColumns[instruction.PayloadIndex].Span.Slice(batch.Offset, batch.Count)
-            : GetVectorPrimalSlot(instruction.VectorPrimalSlot, batch.Count);
+            ? inputColumns[instruction.PayloadIndex].Span.Slice(batch.Offset * instruction.ElementCount, batch.Count * instruction.ElementCount)
+            : GetVectorPrimalSlot(instruction, batch.Count);
     }
 
-    private Span<double> GetVectorPrimalSlot(int slot, int count) => vectorPrimals.AsSpan(slot * batchCapacity, count);
+    private Span<double> GetVectorPrimalSlot(in Instruction instruction, int count)
+    {
+        return vectorPrimals.AsSpan(instruction.VectorPrimalSlot * batchCapacity, count * instruction.ElementCount);
+    }
 
     private ScratchSpans ScratchFor(int count) =>
-        scratchSpanCount == 0 ? ScratchSpans.None : new ScratchSpans(scratch.AsSpan(0, scratchSpanCount * count), count);
+        scratchSpanCount == 0 ? ScratchSpans.None : new ScratchSpans(scratch.AsSpan(0, scratchSpanCount * count), scratchSpanCount);
 }

@@ -89,6 +89,11 @@ public abstract class Series
         return new(name, NDArray.FromRows(rows));
     }
 
+    /// <summary>Returns a column with a copy of the given rows, in their order.</summary>
+    /// <param name="rows">The positions of the rows, counted from <paramref name="firstRow"/>.</param>
+    /// <param name="firstRow">The row that counts as the first one.</param>
+    internal abstract Series SelectRows(ReadOnlySpan<int> rows, int firstRow = 0);
+
     internal Series<T> As<T>()
         where T : notnull
     {
@@ -158,6 +163,26 @@ public sealed class Series<T> : Series
 
         var length = ValueShape.ElementCount;
         return NDArray.CreateTensorSpan(Data.AsSpan().Slice(CheckRow(row) * length, length), ValueShape);
+    }
+
+    internal override Series SelectRows(ReadOnlySpan<int> rows, int firstRow = 0)
+    {
+        ArrayShape shape = [rows.Length, .. ValueShape.AsSpan()];
+        var length = ValueShape.ElementCount;
+        var elements = new T[shape.ElementCount];
+        var source = Data.AsSpan()[(firstRow * length)..];
+        if (length == 1)
+        {
+            for (var i = 0; i < rows.Length; i++)
+                elements[i] = source[rows[i]];
+        }
+        else
+        {
+            for (var i = 0; i < rows.Length; i++)
+                source.Slice(rows[i] * length, length).CopyTo(elements.AsSpan(i * length));
+        }
+
+        return new Series<T>(Name, NDArray.FromOwnedArray(shape, elements));
     }
 
     private int CheckRow(int row)

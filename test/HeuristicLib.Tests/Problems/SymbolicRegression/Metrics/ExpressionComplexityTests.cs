@@ -88,7 +88,7 @@ public sealed class ExpressionComplexityTests
     }
 
     // x + 1 scores 3 and y scores 2. Every operation of the library is listed, so that a changed symbol cannot fall back
-    // to the score of an unknown operation, which is 1 plus the scores of its operands: 4 with one operand, 6 with two.
+    // to the score of an unknown operation, which is 1 plus the scores of its operands: 4 with one operand, 6 with two. The last ones have this score on purpose.
     [Theory]
     [InlineData("+", 5.0)]
     [InlineData("-", 5.0)]
@@ -110,16 +110,86 @@ public sealed class ExpressionComplexityTests
     [InlineData("root", 81.0)]
     [InlineData("aq", 12.0)]
     [InlineData("sigmoid", 8.0)]
+    [InlineData("exp2", 8.0)]
+    [InlineData("expm1", 8.0)]
+    [InlineData("log2", 8.0)]
+    [InlineData("log10", 8.0)]
+    [InlineData("log1p", 8.0)]
+    [InlineData("logAddExp", 32.0)]
+    [InlineData("logAddExp2", 32.0)]
+    [InlineData("asin", 8.0)]
+    [InlineData("acos", 8.0)]
+    [InlineData("atan", 8.0)]
+    [InlineData("atan2", 32.0)]
+    [InlineData("sinh", 8.0)]
+    [InlineData("cosh", 8.0)]
+    [InlineData("asinh", 8.0)]
+    [InlineData("acosh", 8.0)]
+    [InlineData("atanh", 8.0)]
+    [InlineData("reciprocal", 4.0)]
+    [InlineData("sign", 4.0)]
+    [InlineData("floorDivide", 6.0)]
+    [InlineData("remainder", 6.0)]
+    [InlineData("fMod", 6.0)]
+    [InlineData("minimum", 6.0)]
+    [InlineData("maximum", 6.0)]
+    [InlineData("clip", 8.0)]
+    [InlineData("hypot", 6.0)]
+    [InlineData("degrees", 4.0)]
+    [InlineData("radians", 4.0)]
+    [InlineData("floor", 4.0)]
+    [InlineData("ceil", 4.0)]
+    [InlineData("trunc", 4.0)]
+    [InlineData("round", 4.0)]
     public void Complexity_OfEveryOperation_IsFixed(string operation, double expected)
     {
-        var symbol = Symbols.ExtendedOperations.Single(symbol => symbol.Name == operation);
-        var operand = Variable("x") + Constant(1.0);
+        var symbol = Symbols.NumericOperations.Single(symbol => symbol.Name == operation);
+        ExpressionDraft[] operands = [Variable("x") + Constant(1.0), Variable("y"), Variable("z")];
 
-        ComplexityOf(Apply(symbol, symbol.Arity == 1 ? [operand] : [operand, Variable("y")])).ShouldBe(expected);
+        ComplexityOf(Apply(symbol, operands[..symbol.Arity])).ShouldBe(expected);
     }
 
-    private static double ComplexityOf(ExpressionDraft expression)
+    // A function sees the current number of a constant or parameter, also of a shared one, and the score of every input:
+    // a variable 2, a number 1, a truth value 1 and x + 1 together 3.
+    [Fact]
+    public void Complexity_OfACustomFunction_SeesTheScoresAndNumbersOfItsInputs()
     {
-        return ExpressionMetrics.Complexity.Evaluate(expression.Build());
+        var symbol = new RecordingSymbol(arity: 6);
+        var expression = symbol.Call(Variable("x"), Constant(2), Parameter(-0.5), Parameter("a", 4.0), Constant(true), Variable("x") + Constant(1.0)).Build();
+
+        ComplexityOf(expression.WithParameter("a", 5.0)).ShouldBe(42.0);
+
+        symbol.Inputs.ShouldBe([new(2.0), new(1.0, 2.0), new(1.0, -0.5), new(1.0, 5.0), new(1.0), new(3.0)]);
+    }
+
+    // More inputs than the metric keeps on the stack.
+    [Fact]
+    public void Complexity_OfAFunctionWithManyInputs_AddsAllScores()
+    {
+        var function = Symbols.Define("first", 1000, inputs => inputs[0]);
+
+        ComplexityOf(function.Call([.. Enumerable.Repeat(Variable("x"), 1000)])).ShouldBe(2001.0);
+    }
+
+    private static double ComplexityOf(ExpressionDraft expression) => ComplexityOf(expression.Build());
+
+    private static double ComplexityOf(ExpressionTree expression) => ExpressionMetrics.Complexity.Evaluate(expression);
+
+    private sealed record RecordingSymbol : FunctionSymbol
+    {
+        internal RecordingSymbol(int arity)
+            : base("recording", arity)
+        {
+        }
+
+        internal ValueArray<ComplexityInput> Inputs { get; private set; }
+
+        public override double ScoreComplexity(ReadOnlySpan<ComplexityInput> inputs)
+        {
+            Inputs = [.. inputs];
+            return 42.0;
+        }
+
+        protected override void Emit(IExpressionEmitter emitter) => emitter.EmitChild(0);
     }
 }

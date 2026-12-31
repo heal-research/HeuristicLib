@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
 /// <summary>Turns a draft into nodes, with one method for each kind of draft.</summary>
@@ -44,6 +46,10 @@ internal abstract class DraftBuilder
 
     protected ImmutableArray<ExpressionNode> BuildInputs(ValueArray<ExpressionDraft> inputs)
     {
+        // A sum of thousands of terms is nested as deeply as it is long. A stack overflow would end the process.
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new InvalidOperationException("The expression is nested too deeply.");
+
         return [.. inputs.Select(input => input.BuildNode(this))];
     }
 }

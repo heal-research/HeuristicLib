@@ -1,4 +1,5 @@
 using System.Globalization;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 
 namespace HEAL.HeuristicLib.Tests.SymbolicRegression;
@@ -170,8 +171,8 @@ public sealed class ParameterSymbolTests
             negative.ShouldNotBe(positive);
             negative.GetHashCode().ShouldNotBe(positive.GetHashCode());
             negative.ShouldBe(positive.WithParameterValues([-0.0]));
-            positive.EvaluateSingleRow(("x", 0.0)).ShouldBe(double.PositiveInfinity);
-            negative.EvaluateSingleRow(("x", 0.0)).ShouldBe(double.NegativeInfinity);
+            positive.EvaluateRow(("x", 0.0)).ShouldBe(double.PositiveInfinity);
+            negative.EvaluateRow(("x", 0.0)).ShouldBe(double.NegativeInfinity);
             positive.RootPoint.Child(1).ReplaceWith(negative.RootPoint.Child(1)).ShouldBe(negative);
             positive.ReplaceMany([(positive.RootPoint.Child(1), negative.RootPoint.Child(1).ToExpression())]).ShouldBe(negative);
         }

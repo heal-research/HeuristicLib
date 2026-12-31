@@ -101,7 +101,7 @@ public static class InteractiveSymbolicRegression
     public static double[] PredictValues(ExpressionTree tree, double[] xValues)
     {
         var inputs = new DataFrame([new Series<double>("x", xValues)]);
-        return tree.Evaluate(inputs);
+        return tree.ToRegressor().Predict(inputs).GetValues().ToArray();
     }
 
     public static string[] GetAvailableSymbols()

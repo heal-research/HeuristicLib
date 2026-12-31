@@ -2,15 +2,24 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 
 /// <summary>Declares an operation that computes its result from its children alone.</summary>
 /// <remarks>
+/// <para>
 /// The static properties of <see cref="Symbols"/> are ready to use, and <c>Symbols.Define</c> composes new functions. Two
-/// defined functions are equal if their names and formulas are. A defined function never equals one that the library
-/// computes with instructions of its own, not even under the same name.
+/// defined functions are equal if their names and formulas are.
+/// </para>
+/// <para>
+/// Derive from this type to write the instructions yourself or to choose the complexity score. Two such functions are
+/// equal if they have the same type, name and settings. Functions of different types always differ, also under one name.
+/// </para>
 /// </remarks>
 public abstract record FunctionSymbol : Symbol
 {
-    private protected FunctionSymbol(string name, int arity)
+    /// <param name="name">The name shown in text. It does not have to differ from the name of another function.</param>
+    /// <param name="arity">The number of children of every occurrence.</param>
+    protected FunctionSymbol(string name, int arity)
         : base(name, arity)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfNegative(arity);
     }
 
     /// <summary>Gets the parameters of which every occurrence holds its own values.</summary>
@@ -18,6 +27,20 @@ public abstract record FunctionSymbol : Symbol
 
     /// <summary>Applies the function to <paramref name="inputs"/>, in the order of its children.</summary>
     public ExpressionDraft Call(params ReadOnlySpan<ExpressionDraft> inputs) => ExpressionDraft.Apply(this, inputs);
+
+    /// <summary>
+    /// Returns the score of an occurrence for <see cref="ExpressionComplexityMetric"/>. The default is 1 plus the scores of
+    /// the inputs.
+    /// </summary>
+    /// <param name="inputs">One entry for each child, in the order of the children.</param>
+    public virtual double ScoreComplexity(ReadOnlySpan<ComplexityInput> inputs)
+    {
+        var score = 1.0;
+        foreach (var input in inputs)
+            score += input.Score;
+
+        return score;
+    }
 
     /// <summary>
     /// Creates an occurrence with the given children. Parameters inside the function start at the values its formula
@@ -35,6 +58,12 @@ public abstract record FunctionSymbol : Symbol
         ThrowIfWrongChildCount(children);
         return CreateNode(children, CreateLocalValues(random));
     }
+
+    /// <summary>Describes the calculation as a sequence that leaves exactly one value.</summary>
+    /// <remarks>It may run several times for one expression, so it must always describe the same calculation.</remarks>
+    protected abstract void Emit(IExpressionEmitter emitter);
+
+    internal sealed override void EmitNode(ExpressionNode node, IExpressionEmitter emitter) => Emit(emitter);
 
     internal ExpressionNode CreateNode(ImmutableArray<ExpressionNode> children, ValueArray<double> localValues)
     {

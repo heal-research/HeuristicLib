@@ -1,18 +1,67 @@
+using HEAL.HeuristicLib.MachineLearning;
 using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
-/// <summary>
-/// Emits compiled instructions for a symbol during expression compilation.
-/// </summary>
+/// <summary>Receives the calculation of a symbol while an expression is compiled.</summary>
 /// <remarks>
-/// An emitter instance is valid only during the synchronous <see cref="Symbol{TNodeValue}.Emit"/> callback that receives it; calls
-/// after compilation finishes or fails are rejected.
+/// <para>
+/// The calculation is written in postfix order. Children, variables and constants each add one value, and an operation
+/// replaces its operands with its result. Exactly one value must remain. Otherwise compiling fails with an
+/// <see cref="InvalidOperationException"/> that names the symbol.
+/// </para>
+/// <para>
+/// The library provides every emitter. It is valid only during the call of <see cref="FunctionSymbol.Emit"/> or
+/// <see cref="Symbol{TNodeValue}.Emit"/> that receives it.
+/// </para>
 /// </remarks>
 public interface IExpressionEmitter
 {
+    /// <summary>Adds the value of a child.</summary>
+    /// <param name="childIndex">The position of the child, from zero to one less than <see cref="Symbol.Arity"/>.</param>
+    /// <remarks>
+    /// A child that is emitted several times is computed several times. Nested calls of such a function multiply, so
+    /// compiling an expression fails if they need more than 1,048,576 instructions.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The symbol has no such child.</exception>
     void EmitChild(int childIndex);
+
+    /// <summary>Adds the value of a variable.</summary>
     void EmitVariable(string name);
+
+    /// <summary>Adds a fixed floating-point number.</summary>
     void EmitConstant(double value);
+
+    /// <summary>Adds a fixed integer. It becomes a floating-point number if the other operand is one.</summary>
+    void EmitConstant(int value);
+
+    /// <summary>Adds a fixed Boolean value.</summary>
+    void EmitConstant(bool value);
+
+    /// <summary>Replaces the last values with the result of an operation. The left operand comes first.</summary>
+    /// <remarks>
+    /// Operands of other types are converted and combined by the rules of <see cref="ExpressionTree.Compile(DataSchema, bool)"/>.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// The symbol has not emitted enough operands, or the operation cannot calculate with their types.
+    /// </exception>
     void EmitOperation(Operation operation);
+
+    /// <summary>Emits the value of an unnamed parameter, which its node holds.</summary>
+    internal void EmitParameter(double value, DType dType);
+
+    /// <summary>Emits a value that the expression holds under a name.</summary>
+    internal void EmitSharedParameter(string name, DType dType);
+
+    /// <summary>Emits a value that the enclosing occurrence of a defined function holds.</summary>
+    internal void EmitLocalParameter(int slot, DType dType);
+
+    /// <summary>Emits a child of the enclosing occurrence of a defined function.</summary>
+    internal void EmitArgument(int index);
+
+    /// <summary>Emits a call of the version that fits the types of the inputs, which are the children of the current node.</summary>
+    internal void EmitCall(ValueArray<ExternalFunctionVersion> versions);
+
+    /// <summary>Emits the formula of the current node, an occurrence of a defined function.</summary>
+    internal void EmitBody(ExpressionNode body);
 }

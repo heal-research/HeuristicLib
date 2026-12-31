@@ -1,229 +1,273 @@
 using System.Diagnostics.CodeAnalysis;
+using HEAL.HeuristicLib.MachineLearning;
 using HEAL.HeuristicLib.Numerics;
 using AD = HEAL.HeuristicLib.Numerics.AutomaticDifferentiation;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
+/// <summary>Creates the program that fits the numbers of an expression.</summary>
+/// <remarks>
+/// <see cref="ExpressionCompiler"/> settles the types and shapes. The program calculates only with <see cref="double"/>
+/// values. A part that contains others and no fitted number is calculated once before the fit and becomes an input.
+/// </remarks>
 internal static class DifferentiableExpressionCompiler
 {
-    internal static bool TryCompile(ExpressionTree expression, [NotNullWhen(true)] out DifferentiableExpression? differentiableExpression) =>
-        TryCompile(expression, out differentiableExpression, out _);
-
-    internal static bool TryCompile(ExpressionTree expression, [NotNullWhen(true)] out DifferentiableExpression? differentiableExpression, [NotNullWhen(false)] out ExpressionCompilationFailure? failure)
+    /// <summary>Compiles an expression whose variables have the types of <paramref name="schema"/>.</summary>
+    /// <param name="parameters">All adjustable numbers of the expression, which also give the expression itself.</param>
+    /// <param name="schema">The columns that the expression may read.</param>
+    /// <param name="differentiableExpression">The compiled expression.</param>
+    /// <param name="failure">What prevents a fit.</param>
+    internal static bool TryCompile(
+        ParameterList parameters, DataSchema schema,
+        [NotNullWhen(true)] out DifferentiableExpression? differentiableExpression, [NotNullWhen(false)] out NumericParameterFittingFailure? failure)
     {
-        return new Compilation(expression).TryRun(out differentiableExpression, out failure);
-    }
+        differentiableExpression = null;
+        if (!ExpressionCompiler.TryCompileForFitting(parameters, schema, out var program, out failure))
+            return false;
 
-    private sealed class Compilation : ISymbolEmitter
-    {
-        private readonly ExpressionTree expression;
-        private readonly ParameterList parameterList;
-        private readonly AD.Builder builder = new();
-        private readonly List<AD.Value> valueStack = [];
-        private readonly Dictionary<string, AD.Value> inputsByName = new(StringComparer.Ordinal);
-        private readonly List<string> variableNames = [];
-        private readonly List<ExpressionParameter<double>> parameters = [];
-        private readonly AD.Value?[] parameterValues;
-        private EmissionFrame? currentFrame;
-        private ExpressionCompilationFailure? failure;
-        private AD.Value? failurePlaceholder;
-
-        internal Compilation(ExpressionTree expression)
+        var resultType = program.Types[^1];
+        if (resultType != new ExpressionType(DType.Float64) && !program.Parameters.IsEmpty)
         {
-            this.expression = expression;
-            parameterList = new ParameterList(expression);
-            parameterValues = new AD.Value?[parameterList.Entries.Count];
+            failure = new NumericParameterFittingFailure.UnsuitableResult(resultType);
+            return false;
         }
 
-        internal bool TryRun([NotNullWhen(true)] out DifferentiableExpression? differentiableExpression, [NotNullWhen(false)] out ExpressionCompilationFailure? compilationFailure)
+        differentiableExpression = new DifferentiableExpression(parameters, program);
+        return true;
+    }
+
+    /// <summary>Lowers a program for rows that all take the same branch of every <see cref="Operation.If"/>.</summary>
+    /// <param name="program">The program.</param>
+    /// <param name="expressionLength">The number of nodes of the expression.</param>
+    /// <param name="branches">For the instructions whose branch is known, whether the condition is true.</param>
+    /// <param name="lowered">The result, if every branch that the calculation needs is known.</param>
+    /// <param name="openBranch">Otherwise an instruction whose branch is unknown.</param>
+    internal static bool TryLower(
+        FittingProgram program, int expressionLength, IReadOnlyDictionary<int, bool> branches,
+        [NotNullWhen(true)] out LoweredProgram? lowered, out int openBranch)
+    {
+        var lowering = new Lowering(program, expressionLength, branches);
+        lowered = lowering.TryFollowBranches(out openBranch) ? lowering.Run() : null;
+        return lowered is not null;
+    }
+
+    private sealed class Lowering
+    {
+        private readonly FittingProgram program;
+        private readonly int expressionLength;
+        private readonly IReadOnlyDictionary<int, bool> branches;
+        private readonly AD.Builder builder;
+        private readonly AD.Value?[] parameters;
+        private readonly AD.Value?[] columns;
+        private readonly List<int> usedParameters = [];
+        private readonly List<FittingInput> inputs = [];
+
+        // The position of the first equal calculation, so that each becomes one value, however often a function repeats an argument.
+        private readonly int[] firstEqual;
+        private readonly bool[] isFitted;
+
+        // Whether the derivative engine could calculate the value, also if it depends on no fitted number.
+        private readonly bool[] isPlain;
+        private readonly AD.Value?[] values;
+        private bool hasBranches;
+
+        internal Lowering(FittingProgram program, int expressionLength, IReadOnlyDictionary<int, bool> branches)
         {
-            var root = Lower(expression.Root, position: 0, call: null);
-            if (valueStack.Count != 1)
-                throw new InvalidOperationException($"Expression lowering must produce exactly one value but produced {valueStack.Count}.");
-            if (failure is not null)
+            this.program = program;
+            this.expressionLength = expressionLength;
+            this.branches = branches;
+            builder = new AD.Builder(program.Instructions.Length);
+            parameters = new AD.Value?[program.Parameters.Count];
+            columns = new AD.Value?[program.Variables.Length];
+            firstEqual = new int[program.Instructions.Length];
+            isFitted = new bool[firstEqual.Length];
+            isPlain = new bool[firstEqual.Length];
+            values = new AD.Value?[firstEqual.Length];
+            InspectCalculations();
+        }
+
+        internal LoweredProgram Run()
+        {
+            var root = Lower(firstEqual.Length - 1);
+            return new LoweredProgram(builder.Build(root), [.. inputs], [.. usedParameters]);
+        }
+
+        /// <summary>Finds the fitted numbers that the known branches use, unless it meets an unknown branch.</summary>
+        internal bool TryFollowBranches(out int openBranch)
+        {
+            openBranch = -1;
+            var isUsed = new bool[parameters.Length];
+            if (!hasBranches)
             {
-                differentiableExpression = null;
-                compilationFailure = failure;
+                Array.Fill(isUsed, true);
+            }
+            else if (!TryFollowBranches(isUsed, out openBranch))
+            {
                 return false;
             }
 
-            differentiableExpression = new DifferentiableExpression(expression, builder.Build(root), [.. variableNames], [.. parameters]);
-            compilationFailure = null;
+            for (var i = 0; i < isUsed.Length; i++)
+            {
+                if (!isUsed[i])
+                    continue;
+
+                parameters[i] = builder.Parameter();
+                usedParameters.Add(i);
+            }
+
             return true;
         }
 
-        public void EmitChild(int childIndex) => EmitChild(GetCurrentFrame(), childIndex);
-
-        public void EmitArgument(int index) => EmitChild(GetCurrentFrame().Call!, index);
-
-        public void EmitVariable(string name)
+        private bool TryFollowBranches(bool[] isUsed, out int openBranch)
         {
-            GetCurrentFrame();
-            if (!inputsByName.TryGetValue(name, out var input))
+            var pending = new Stack<int>([firstEqual.Length - 1]);
+            while (pending.TryPop(out var index))
             {
-                input = builder.Input();
-                inputsByName.Add(name, input);
-                variableNames.Add(name);
+                var instruction = program.Instructions[index];
+                if (instruction.Operation == Operation.Parameter)
+                    isUsed[instruction.PayloadIndex] = true;
+                if (!isFitted[index])
+                    continue;
+
+                var operands = program.GetOperandIndices(index);
+                if (instruction.Operation != Operation.If)
+                {
+                    foreach (var operand in operands)
+                        pending.Push(operand);
+                    continue;
+                }
+
+                openBranch = firstEqual[index];
+                if (!branches.TryGetValue(openBranch, out var isTrue))
+                    return false;
+
+                pending.Push(operands[isTrue ? 1 : 2]);
             }
 
-            valueStack.Add(input);
+            openBranch = -1;
+            return true;
         }
 
-        public void EmitConstant(double value)
+        private void InspectCalculations()
         {
-            GetCurrentFrame();
-            valueStack.Add(builder.Constant(value));
-        }
-
-        public void EmitParameter(double value) => EmitCoordinate(GetCurrentFrame().FirstParameterIndex);
-
-        public void EmitSharedParameter(string name) => EmitCoordinate(GetCurrentFrame().FirstParameterIndex);
-
-        public void EmitLocalParameter(int slot) => EmitCoordinate(GetCurrentFrame().Call!.FirstParameterIndex + slot);
-
-        public void EmitBody(ExpressionNode body, ValueArray<double> localValues) => LowerBody(body);
-
-        public void EmitNestedBody(ExpressionNode body, int firstSlot) => LowerBody(body);
-
-        public void EmitOperation(Operation operation)
-        {
-            var frame = GetCurrentFrame();
-            if (operation is Operation.Variable or Operation.Constant)
-                throw new InvalidOperationException($"Operation {operation} must be emitted through its terminal method.");
-
-            ref readonly var definition = ref OperationCatalog.GetInfo(operation);
-            var arity = definition.Arity;
-            var availableValues = valueStack.Count - frame.StackStart;
-            if (availableValues < arity)
-                throw new InvalidOperationException($"Symbol '{frame.Node.Symbol.Name}' emitted {operation}, which requires {arity} operands, but only {availableValues} are available.");
-            if (!definition.IsDifferentiable)
-                failure ??= new ExpressionCompilationFailure(frame.Node.Symbol, operation);
-            if (failure is not null)
+            // Only a function that repeats an argument makes the program longer than the expression. Without one, the search
+            // for equal calculations would take longer than it saves.
+            var positions = firstEqual.Length > expressionLength ? new Dictionary<Calculation, int>(firstEqual.Length) : null;
+            Span<int> operands = stackalloc int[3];
+            for (var i = 0; i < firstEqual.Length; i++)
             {
-                valueStack.RemoveRange(valueStack.Count - arity, arity);
-                valueStack.Add(failurePlaceholder ??= builder.Constant(double.NaN));
-                return;
-            }
+                var instruction = program.Instructions[i];
+                isFitted[i] = instruction.Operation == Operation.Parameter;
+                isPlain[i] = program.Types[i].DType == DType.Float64 && instruction.Operation != Operation.CallExternal;
+                operands.Fill(-1);
+                var operandIndex = i - 1;
+                for (var operand = 0; operand < instruction.Arity; operand++)
+                {
+                    if (operand < operands.Length)
+                        operands[operand] = firstEqual[operandIndex];
+                    isFitted[i] |= isFitted[operandIndex];
+                    isPlain[i] &= isPlain[operandIndex];
+                    operandIndex -= program.Instructions[operandIndex].SubtreeLength;
+                }
 
-            switch (arity)
-            {
-                case 1:
-                    valueStack.Add(builder.Unary(operation, Pop()));
-                    break;
-                case 2:
-                    // The operands come off the stack in reverse.
-                    var right = Pop();
-                    var left = Pop();
-                    valueStack.Add(builder.Binary(operation, left, right));
-                    break;
-                default:
-                    throw new NotSupportedException($"Operation {operation} has unsupported arity {arity}.");
+                hasBranches |= isFitted[i] && instruction.Operation == Operation.If;
+                firstEqual[i] = i;
+                if (positions is null || instruction.Arity > operands.Length)
+                    continue;
+
+                var calculation = new Calculation(instruction.Operation, instruction.PayloadIndex, program.Types[i].DType, operands[0], operands[1], operands[2]);
+                if (!positions.TryAdd(calculation, i))
+                    firstEqual[i] = positions[calculation];
             }
         }
 
-        // One program value stands for all uses of a number, so the solver sees one coordinate and the sum of the contributions.
-        private void EmitCoordinate(int index)
+        private AD.Value Lower(int index)
         {
-            if (parameterValues[index] is AD.Value known)
-            {
-                valueStack.Add(known);
-                return;
-            }
-
-            AD.Value value;
-            var entry = parameterList.Entries[index];
-            if (entry is ExpressionParameter<double> parameter && NumericParameterFitter.IsFittable(parameter.Declaration))
-            {
-                value = builder.Parameter();
-                parameters.Add(parameter);
-            }
-            else
-            {
-                value = builder.Constant(entry.Number);
-            }
-
-            parameterValues[index] = value;
-            valueStack.Add(value);
+            ref var value = ref values[firstEqual[index]];
+            value ??= LowerNew(index);
+            return value.Value;
         }
 
-        private void EmitChild(EmissionFrame parent, int childIndex)
+        private AD.Value LowerNew(int index)
         {
-            if (childIndex < 0 || childIndex >= parent.Node.Arity)
-                throw new ArgumentOutOfRangeException(nameof(childIndex));
+            var instruction = program.Instructions[index];
+            if (instruction.Operation == Operation.Parameter)
+                return parameters[instruction.PayloadIndex]!.Value;
+            if (instruction.Operation == Operation.Constant)
+                return builder.Constant(program.GetConstant(instruction));
 
-            if (parent.ChildValues[childIndex] is AD.Value childValue)
-            {
-                valueStack.Add(childValue);
-                return;
-            }
+            if (!isFitted[index] && !isPlain[index])
+                return AddInput(index, new FittingInput(VariableIndex: -1, program.CreatePart(index)));
+            if (instruction.Operation == Operation.Variable)
+                return columns[instruction.PayloadIndex] ??= AddInput(index, new FittingInput(instruction.PayloadIndex, Calculation: null));
+            if (instruction.Operation == Operation.If)
+                return LowerBranch(index);
+            if (instruction.Operation == Operation.CallExternal)
+                return LowerCall(index, program.GetFunction(instruction));
 
-            var position = parent.Position + 1;
-            for (var i = 0; i < childIndex; i++)
-                position += parent.Node.GetChild(i).Length;
+            // The last operand stands before the operation, and the others before it.
+            var lastIndex = index - 1;
+            var last = LowerOperand(index, lastIndex);
+            if (instruction.Arity == 1)
+                return builder.Unary(instruction.Operation, last);
 
-            parent.ChildValues[childIndex] = Lower(parent.Node.GetChild(childIndex), position, parent.Call);
+            var secondLastIndex = lastIndex - program.Instructions[lastIndex].SubtreeLength;
+            var secondLast = LowerOperand(index, secondLastIndex);
+            if (instruction.Arity == 2)
+                return builder.Binary(instruction.Operation, secondLast, last);
+
+            var condition = LowerOperand(index, secondLastIndex - program.Instructions[secondLastIndex].SubtreeLength);
+            return builder.Where(condition, secondLast, last);
         }
 
-        private void LowerBody(ExpressionNode body)
+        private AD.Value AddInput(int index, FittingInput input)
         {
-            var frame = GetCurrentFrame();
-            Lower(body, position: -1, frame);
+            inputs.Add(input);
+            return builder.Input(program.Types[index].Shape.ElementCount);
         }
 
-        /// <param name="node">The node to lower.</param>
-        /// <param name="position">The position of the node in the expression. Nodes of a formula have none, so it is ignored for them.</param>
-        /// <param name="call">The call whose formula contains the node, or <see langword="null"/> in the expression itself.</param>
-        private AD.Value Lower(ExpressionNode node, int position, EmissionFrame? call)
+        // For the rows of this program, only one branch exists. A reduction needs all of its elements in each row.
+        private AD.Value LowerBranch(int index)
         {
-            var previousFrame = currentFrame;
-            var firstParameterIndex = (node, call) switch
-            {
-                (NestedFunctionNode nested, not null) => call.FirstParameterIndex + nested.FirstSlot,
-                (_, not null) => -1,
-                _ => parameterList.GetFirstIndex(position)
-            };
-            var frame = new EmissionFrame(node, position, call, firstParameterIndex, valueStack.Count);
-            currentFrame = frame;
-            try
-            {
-                node.Symbol.EmitNode(node, this);
-            }
-            finally
-            {
-                currentFrame = previousFrame;
-            }
-
-            var emittedValueCount = valueStack.Count - frame.StackStart;
-            if (emittedValueCount != 1)
-                throw new InvalidOperationException($"Symbol '{node.Symbol.Name}' must emit exactly one value but emitted {emittedValueCount}.");
-
-            return valueStack[^1];
+            var branchIndex = program.GetOperandIndices(index)[branches[firstEqual[index]] ? 1 : 2];
+            var value = Lower(branchIndex);
+            var (source, target) = (program.Types[branchIndex].Shape, program.Types[index].Shape);
+            return source == target ? value : builder.Expand(value, source, target, isPerRow: true);
         }
 
-        private EmissionFrame GetCurrentFrame()
+        private AD.Value LowerCall(int index, ExternalFunctionVersion function)
         {
-            if (currentFrame is null)
-                throw new InvalidOperationException("Expression emission is only available while lowering a symbol.");
-
-            return currentFrame;
+            var operands = program.GetOperandIndices(index);
+            var shape = program.Types[index].Shape;
+            var callInputs = operands.Select((operand, i) => (
+                function.Shape is null ? LowerOperand(index, operand) : Lower(operand),
+                function.Inputs[i],
+                function.Shape is null ? shape : program.Types[operand].Shape));
+            return builder.Call(function.Compute, function.Backward!, callInputs, shape);
         }
 
-        private AD.Value Pop()
+        /// <summary>Repeats the elements of an operand if the operation calculates element by element with more of them.</summary>
+        private AD.Value LowerOperand(int index, int operandIndex)
         {
-            var index = valueStack.Count - 1;
-            var value = valueStack[index];
-            valueStack.RemoveAt(index);
-            return value;
+            var value = Lower(operandIndex);
+            var shape = program.Types[index].Shape;
+            var operandShape = program.Types[operandIndex].Shape;
+            var isConstant = program.Instructions[operandIndex].Operation == Operation.Constant;
+            var isReduced = OperationCatalog.GetInfo(program.Instructions[index].Operation).Kind == OperationKind.Reduction;
+            return isConstant || isReduced || operandShape.ElementCount == shape.ElementCount ? value : builder.Expand(value, operandShape, shape);
         }
 
-        private sealed class EmissionFrame(ExpressionNode node, int position, EmissionFrame? call, int firstParameterIndex, int stackStart)
-        {
-            internal ExpressionNode Node { get; } = node;
-            internal int Position { get; } = position;
-            internal EmissionFrame? Call { get; } = call;
-            internal int FirstParameterIndex { get; } = firstParameterIndex;
-            internal int StackStart { get; } = stackStart;
-            internal AD.Value?[] ChildValues { get; } = new AD.Value?[node.Arity];
-        }
+        private readonly record struct Calculation(Operation Operation, int PayloadIndex, DType DType, int Last, int SecondLast, int ThirdLast);
     }
 }
+
+/// <summary>A program of the derivative engine for all rows or some of them.</summary>
+/// <param name="Program">The program.</param>
+/// <param name="Inputs">Its inputs.</param>
+/// <param name="Parameters">The positions of its parameters among those of the expression, in ascending order.</param>
+internal sealed record LoweredProgram(AD.Program Program, ValueArray<FittingInput> Inputs, ValueArray<int> Parameters);
+
+/// <summary>One input of the program that fits the numbers of an expression.</summary>
+/// <param name="VariableIndex">The position of the column in <see cref="DifferentiableExpression.VariableNames"/> if the input is a column.</param>
+/// <param name="Calculation">The calculation of the input, or <see langword="null"/> if it is a column.</param>
+internal readonly record struct FittingInput(int VariableIndex, CompiledExpression? Calculation);

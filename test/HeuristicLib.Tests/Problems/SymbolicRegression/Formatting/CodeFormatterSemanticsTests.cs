@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Tests.TestSupport;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -25,7 +26,7 @@ public sealed class CodeFormatterSemanticsTests
     {
         var expression = InfixExpressionParser.Parse(infix);
 
-        EvaluateCSharp(expression.ToCSharpString(), x: 3.0).ShouldBe(expression.EvaluateSingleRow(("x", 3.0)));
+        EvaluateCSharp(expression.ToCSharpString(), x: 3.0).ShouldBe(expression.EvaluateRow(("x", 3.0)));
     }
 
     // Python integers are exact and have no negative zero, so integer literals would not follow floating-point arithmetic.

@@ -79,7 +79,7 @@ public class SymbolicRegressionRedesignSpecs
               { 3.0, 5.0 }
           });
 
-        expression.Evaluate(data).ShouldBe([7.0, 10.0, 13.0]);
+        expression.Evaluate<double>(data).GetValues().ToArray().ShouldBe([7.0, 10.0, 13.0]);
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public class SymbolicRegressionRedesignSpecs
         var draft = Variable("x0") + Constant(2.0) * Variable("x1");
         var expression = draft.Build();
 
-        var predictions = expression.Evaluate(data.Inputs);
+        var predictions = expression.Evaluate<double>(data.Inputs).GetValues().ToArray();
 
         predictions.ShouldBe([7.0, 10.0, 13.0], tolerance: 1e-12);
         data.Inputs.Columns.Select(column => column.Name).Order().ShouldBe(["x0", "x1"]);

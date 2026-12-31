@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using HEAL.HeuristicLib.MachineLearning;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.Numerics.LeastSquares;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
@@ -26,7 +27,14 @@ internal static class NumericParameterFitter
     /// </summary>
     internal static Exception CreateException(NumericParameterFittingFailure failure, string dataParameterName) => failure switch
     {
-        NumericParameterFittingFailure.Compilation(var compilation) => new NotSupportedException($"Expression symbol '{compilation.Symbol.Name}' emitted unsupported operation '{compilation.UnsupportedOperation}' during numeric parameter fitting."),
+        NumericParameterFittingFailure.Compilation(var call) when call.UnsupportedOperation == Operation.CallExternal =>
+            new NotSupportedException(
+                $"A fitted parameter influences the input of function '{call.Symbol.Name}', which has no derivative. "
+                + "State it with derivative or backward."),
+        NumericParameterFittingFailure.Compilation(var compilation) => new NotSupportedException(
+            $"A fitted parameter influences the operands of expression symbol '{compilation.Symbol.Name}', but its operation '{compilation.UnsupportedOperation}' has no derivative."),
+        NumericParameterFittingFailure.UnsuitableResult(var type) => new NotSupportedException(
+            $"The expression gives a {type} for each row, but numeric parameter fitting needs one number."),
         NumericParameterFittingFailure.InputMismatch(var mismatches) =>
             new ArgumentException(string.Join(" ", mismatches), dataParameterName),
         NumericParameterFittingFailure.NumericalOptimization(var numericalOptimization) => new InvalidOperationException($"Numeric parameter fitting failed: {numericalOptimization.Message}"),
@@ -45,17 +53,17 @@ internal static class NumericParameterFitter
             throw new ArgumentException("Regression data must contain at least one row.", nameof(data));
 
         cancellationToken.ThrowIfCancellationRequested();
-        if (maximumIterations == 0 || !expression.GetParameters().Any(parameter => IsFittable(parameter.Symbol)))
+        var parameters = new ParameterList(expression);
+        if (maximumIterations == 0 || !parameters.Entries.Any(parameter => IsFittable(parameter.Symbol)))
         {
             fittedExpression = expression;
             failure = null;
             return true;
         }
 
-        if (!DifferentiableExpressionCompiler.TryCompile(expression, out var differentiableExpression, out var compilationFailure))
+        if (!DifferentiableExpressionCompiler.TryCompile(parameters, data.Inputs.Schema, out var differentiableExpression, out failure))
         {
             fittedExpression = null;
-            failure = new NumericParameterFittingFailure.Compilation(compilationFailure);
             return false;
         }
 
@@ -67,10 +75,11 @@ internal static class NumericParameterFitter
             return true;
         }
 
-        if (!differentiableExpression.TryCreateExecution(data.Inputs, out var execution))
+        if (!differentiableExpression.TryCreateExecution(data.Inputs, out var execution, out var failedOperation))
         {
             fittedExpression = null;
-            failure = new NumericParameterFittingFailure.InputMismatch(differentiableExpression.RequiredInputs.FindMismatches(data.Inputs));
+            failure = new NumericParameterFittingFailure.NumericalOptimization(
+                new LevenbergMarquardtFailure($"The operation {failedOperation} has a result that does not fit into its type."));
             return false;
         }
 
@@ -86,11 +95,15 @@ internal static class NumericParameterFitter
                 return false;
             }
 
-            var invalidParameter = differentiableExpression.Parameters.Where((parameter, i) => !parameter.IsValidValue(result.Parameters[i])).FirstOrDefault();
-            if (invalidParameter is not null)
+            for (var i = 0; i < result.Parameters.Count; i++)
             {
+                var parameter = differentiableExpression.Parameters[i];
+                if (parameter.IsValidValue(result.Parameters[i]))
+                    continue;
+
                 fittedExpression = null;
-                failure = new NumericParameterFittingFailure.NumericalOptimization(new LevenbergMarquardtFailure($"The best value for '{invalidParameter}' is outside its bounds."));
+                failure = new NumericParameterFittingFailure.NumericalOptimization(
+                    new LevenbergMarquardtFailure($"The best value for '{parameter}' is outside its bounds."));
                 return false;
             }
 
@@ -104,6 +117,7 @@ internal static class NumericParameterFitter
 internal abstract record NumericParameterFittingFailure
 {
     internal sealed record Compilation(ExpressionCompilationFailure Failure) : NumericParameterFittingFailure;
+    internal sealed record UnsuitableResult(ExpressionType Type) : NumericParameterFittingFailure;
     internal sealed record InputMismatch(ValueArray<string> Mismatches) : NumericParameterFittingFailure;
     internal sealed record NumericalOptimization(LevenbergMarquardtFailure Failure) : NumericParameterFittingFailure;
 }

@@ -58,14 +58,16 @@ M3 has two parts. Each part is reviewed, inspected and committed on its own.
 
 **Part b, computation**
 
-- [ ] Bind typed overloads, promotions, broadcasting and reductions. Compile compact instructions and external functions. Reuse buffers within a call. Exercise conditional branches, concurrent execution and numerical failures.
-- [ ] Let a function written outside the library emit its own instructions, as `Symbols.Sigmoid` does, by deriving from `FunctionSymbol`. It can override its complexity score, but does not have to. The built-in functions use the same members.
+- [x] Bind types, promotions and broadcasting, with `Sum` and `Mean` as the first reductions. Evaluate tables and plain numbers in one way. Reuse buffers within a call. Exercise concurrent execution and numerical failures.
+- [x] Add the remaining functions, comparisons, logical operations and reductions, with derivatives where they exist.
+- [x] Add external functions with their own derivatives, and conditional branches.
+- [x] Let a function written outside the library emit its own instructions, as `Symbols.Sigmoid` does, by deriving from `FunctionSymbol`. It can override its complexity score, but does not have to. The built-in functions use the same members.
 
 **Exit check of part b.** The spectrum in [S2](acceptance.md#s2-constrained-composition) reduces per row. After restoring the order, shuffled or split rows give the same predictions up to rounding in the last digits. Run the custom operation in S5 and a single integration step in S6. A copy of `Symbols.Sigmoid` written in a test project gives the same results, derivatives and complexity score. Compare compile and interpret costs with `main`, because [M2 used up the budget for compile](expression-core.md#starting-point-for-milestone-3). Bound the [expanded size of nested definitions](expression-core.md#limits).
 
 ## M4 Constrain creation and variation
 
-- [ ] Implement the [space, placement and builder](search.md). Combine result types, budgets, grammar membership and structural rules. Preserve the unrestricted path. Test correlated alternatives, rejection, undo and bounded failure.
+- [ ] Implement the [space, placement and builder](search.md). Combine result types, budgets, grammar membership and structural rules. Add the selection of one element or a segment of a vector, and restrict which shapes a search combines if that is needed. Preserve the unrestricted path. Test correlated alternatives, rejection, undo and bounded failure.
 - [ ] Exercise Grow, Full, population scheduling, crossover, substitution, shrink, insertion, repair and stacked point preferences. Compare complete membership with every successful edit.
 
 **Exit check.** The log grammar in S2 accepts only variable arguments. No illegal point re-enters selection in S5. Compare ordinary creation, mutation and crossover with `main`, because [M2 slightly exceeded the budget for creation](expression-core.md#starting-point-for-milestone-3). Run the separate legacy grammar comparison for [#24](https://github.com/heal-research/HeuristicLib/issues/24) without editing legacy code.
@@ -81,6 +83,7 @@ M3 has two parts. Each part is reviewed, inspected and committed on its own.
 ## M6 Fit parameters and freeze predictions
 
 - [ ] Implement [metrics, scaling and model creation](regression.md). Keep calibration consistent across scoring, fitting and export. Exercise raw and scaled prediction, negative slopes, constant predictions and subset fitting.
+- [ ] Evaluate a compiled formula with other parameter values, in the same parameter order as fitting.
 - [ ] Add selected joint differentiation, bounded Levenberg–Marquardt and derivative-free coordinate search. Compare gradients with numerical references. Run an existing real-vector optimizer on the same selected residual problem through `ParameterFittingProblem`.
 - [ ] Verify categorical label permutations, missing levels, joint losses, constant-target policy and per-target prediction. Coordinate portable model identity and transforms with [#9](https://github.com/heal-research/HeuristicLib/issues/9).
 

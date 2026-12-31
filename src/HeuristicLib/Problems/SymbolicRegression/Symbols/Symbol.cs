@@ -3,8 +3,9 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// <summary>Declares what a node of an expression computes and how many children it has.</summary>
 /// <remarks>
 /// A symbol is an immutable value shared by all its occurrences. Data that differs between occurrences is stored on the
-/// nodes, and the library creates every node. Derive from <see cref="Symbol{TNodeValue}"/> for a custom symbol with data
-/// of its own, and use <see cref="Symbols"/> for functions, constants and parameters.
+/// nodes, and the library creates every node. Derive from <see cref="FunctionSymbol"/> for a function of the children alone
+/// and from <see cref="Symbol{TNodeValue}"/> for a symbol that stores data at every occurrence. <see cref="Symbols"/>
+/// provides functions, constants and parameters.
 /// </remarks>
 public abstract record Symbol
 {
@@ -36,7 +37,7 @@ public abstract record Symbol
         return false;
     }
 
-    internal abstract void EmitNode(ExpressionNode node, ISymbolEmitter emitter);
+    internal abstract void EmitNode(ExpressionNode node, IExpressionEmitter emitter);
 
     private protected void ThrowIfWrongChildCount(ImmutableArray<ExpressionNode> children)
     {
@@ -120,5 +121,5 @@ public abstract record Symbol<TNodeValue> : Symbol
         return true;
     }
 
-    internal sealed override void EmitNode(ExpressionNode node, ISymbolEmitter emitter) => Emit((ExpressionNode<TNodeValue>)node, emitter);
+    internal sealed override void EmitNode(ExpressionNode node, IExpressionEmitter emitter) => Emit((ExpressionNode<TNodeValue>)node, emitter);
 }

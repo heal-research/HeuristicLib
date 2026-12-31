@@ -30,8 +30,18 @@ public sealed record DataSchema
 
     public bool TryGet(string name, [NotNullWhen(true)] out ColumnSchema? column)
     {
-        column = Columns.FirstOrDefault(candidate => string.Equals(candidate.Name, name, StringComparison.Ordinal));
-        return column is not null;
+        // Every fit looks up its columns, so this avoids the memory that a query needs.
+        foreach (var candidate in Columns.AsSpan())
+        {
+            if (string.Equals(candidate.Name, name, StringComparison.Ordinal))
+            {
+                column = candidate;
+                return true;
+            }
+        }
+
+        column = null;
+        return false;
     }
 
     /// <summary>Returns the schema of the named columns in the given order.</summary>

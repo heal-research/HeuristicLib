@@ -25,7 +25,7 @@ var searchSpace = new ExpressionTreeSearchSpace(
     variables: ["x0", "x1"]);
 ```
 
-Choose individual `Symbols`, `MinimalOperations` (arithmetic), `DefaultOperations` or `ExtendedOperations`, or compose a function with [`Symbols.Define`](/guide/domains/symbolic-expressions#compose-a-function). You can also supply the numbers as `constants`, or a symbol list with selection weights. Without `constants`, expressions use adjustable numbers that start between -1 and 1. An empty list allows none.
+Choose individual `Symbols`, `MinimalOperations` (arithmetic), `DefaultOperations`, `ExtendedOperations` or `NumericOperations`, which has every [function of numbers](#functions), compose a function with [`Symbols.Define`](/guide/domains/symbolic-expressions#compose-a-function) or [write one yourself](/guide/domains/symbolic-expressions#write-a-function-yourself). You can also supply the numbers as `constants`, or a symbol list with selection weights. Without `constants`, expressions use adjustable numbers that start between -1 and 1. An empty list allows none.
 
 ### Symbols and numeric terminals
 
@@ -140,14 +140,17 @@ its root:
 - Addition and subtraction add the scores of their operands.
 - Multiplication, division and analytic quotient score
   `(1 + left) * (1 + right)`.
-- Exponential, logarithm, sine, cosine, tangent, hyperbolic tangent and sigmoid score 2
-  raised to the score of their operand.
+- Exponential, logarithmic, trigonometric and hyperbolic functions, their inverses and
+  sigmoid score 2 raised to the score of their operand. With two operands, as in `Atan2`,
+  the scores are added first.
 - Square scores the square of its operand's score. Cube, square root and cube root score
   its cube.
 - Power and root score the score of their first operand, raised to a value that depends on
   the exponent or degree. A constant counts by its magnitude, rounded to an integer, and by
   the reciprocal of its magnitude below 1. Any other expression counts twice its score.
-- Any other operation scores 1 plus the scores of its operands.
+- Any other operation scores 1 plus the scores of its operands, unless a
+  [function of your own](/guide/domains/symbolic-expressions#write-a-function-yourself)
+  chooses another score.
 
 Regression metrics are calculated once from one shared prediction vector and appear
 before expression metrics in the objective vector. Either collection may be empty,
@@ -177,6 +180,8 @@ var algorithm = GeneticAlgorithm.Create(
 
 var finalState = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(123));
 ```
+
+Formulas with functions such as `sin`, `cos` and `exp` can differ in the last digits when they are calculated again. A second search with the same seed can therefore end with another formula.
 
 <ExpressionFit>
 
@@ -229,35 +234,124 @@ Refiner composition, evaluation accounting, and the cost measurements behind the
 recommendations are covered in
 [operator composition](/guide/fundamentals/operator-composition#refiner-composition).
 
-A search space may allow operations the differentiable compiler cannot lower. Pre-run
-validation does not check differentiability, so the refiner reports the incompatibility
-when it first encounters an affected candidate.
+### Functions without a derivative
 
-## Compiled execution
+Fitting needs a derivative of every function that a fitted parameter influences. `Sign`,
+`FloorDivide`, the rounding functions, comparisons, logic, tests, `ArgMin`, `ArgMax`,
+`ToInt32`, `ToBoolean` and the condition of `Where` and `If` have none. Neither has a
+[C# method](/guide/domains/symbolic-expressions#use-a-c-method) without a stated derivative.
+The refiner then leaves the whole candidate unfitted, and the search goes on with it. A part
+without a fitted parameter needs no derivative, so `a * Floor(x)` is fitted and `Floor(a * x)`
+is not. If fitting matters more to a search than these functions, leave them out of its
+operations.
 
-Use `Evaluate` for a one-off prediction. It compiles the expression and evaluates it
-against the data columns:
+Equal operands of `Minimum` and `Maximum` and equal extreme elements of `Min` and `Max` share
+the derivative equally. `Abs`, `Hypot`, `Norm` and `Std` have the derivative 0 where their
+result is 0. `Remainder` and `FMod` treat the quotient as constant. `Where` differentiates both
+values before it selects, so an infinite or missing value can make a fit fail even in a row that
+does not select it. `If` differentiates only the branch that applies to a row.
 
-```csharp
-double[] predictions = expression.Evaluate(data.Inputs);
+### Fit through vectors
+
+Fitting reads the types of the columns from the data, so a parameter can influence a whole
+array. The result must be one number per row. A search treats every variable as one number, so
+write such a formula yourself and pass it to the refiner:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicRegressionDocumentationSpecs.cs#fit-vector{csharp}
+
+The fitted `a` is 2 and `b` is 1.
+
+## Evaluation
+
+`Evaluate` calculates one result for each row of a table and returns a series named "result". `Compile` prepares an expression, so compile it once if you evaluate it more than once:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionEvaluationDocumentationSpecs.cs#evaluate-table{csharp}
+
+`expression.Evaluate<double>(table)` does both steps for a single evaluation. `Evaluate<double>` fails if the result has another type, and `Evaluate` without a type returns a series of any type.
+
+To reuse memory, pass a destination with one place per row:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionEvaluationDocumentationSpecs.cs#evaluate-destination{csharp}
+
+If every value is one `double` per row, a third argument supplies the memory for intermediate values as well. `ExpressionInterpreter.GetWorkspaceLength` returns the length it needs.
+
+A `CompiledExpression` is for evaluation only. Edit the `ExpressionTree` and compile again to change it. Invalid results of a calculation with `double` values are `NaN` or infinity, as IEEE 754 defines. Evaluation does not clamp results. Apply bounds with `ToBounded` on a predictor, or penalties in your objective.
+
+### Vectors, integers and Boolean values
+
+`Compile()` treats every variable as one `double` per row, and a search does the same. Pass a table or a [`DataSchema`](/guide/domains/data-and-machine-learning#check-that-a-table-fits) to read columns with other types and shapes. `expression.Evaluate(table)` takes the types from the table:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionEvaluationDocumentationSpecs.cs#typed-formula{csharp}
+
+```
+Float64[2]
 ```
 
-Use `Compile` when one expression is evaluated many times, such as when scoring a final
-model or predicting repeatedly in production, so the expression is compiled once:
+`ResultType` and `RequiredInputs` are known before the first row is calculated. They follow from these rules:
 
-```csharp
-var compiled = expression.Compile(optimize: true);
-double[] predictions = compiled.Evaluate(data.Inputs);
-```
+| Case                                                       | Rule                                                                                       |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Element types                                              | Formulas read `Float64`, `Int32` and `Boolean`                                             |
+| Functions with an integer form, [listed below](#functions) | `Int32` if every operand is `Int32`, otherwise `Float64`                                   |
+| All other calculations, such as dividing                   | `Float64`                                                                                  |
+| Comparisons                                                | Two numbers give a Boolean value. `Equal` and `NotEqual` also take two Boolean values      |
+| Logic, `Any`, `All`, the condition of `Where` and `If`     | Only Boolean values. `If` takes one per row                                                |
+| The two values of `Where` and `If`                         | Two equal types stay, and `Int32` beside `Float64` becomes `Float64`                       |
+| Boolean values                                             | Converted only by `ToFloat64` and `ToInt32`                                                |
+| `ToInt32`                                                  | Removes the decimal places, and fails for `NaN`, infinity and numbers outside the range    |
+| `ToBoolean`                                                | False only for zero, and fails for `NaN` and infinity                                      |
+| Two arrays                                                 | Combined as in NumPy: the last dimensions are aligned, and a dimension of length 1 expands |
+| Reductions such as `Mean`                                  | Reduce the array of a row to one value. The array needs at least one element               |
+| `Dot`                                                      | Takes two vectors of the same length and expands neither                                   |
 
-`Evaluate` also accepts a caller-provided destination span, and a workspace span for
-allocation-sensitive loops. `EvaluateSingleRow` evaluates one observation from named
-values.
+Types or shapes that do not fit fail when the expression is compiled. The message names the function and both types. An `Int32` result that overflows, or an `Int32` division by zero, makes `Evaluate` throw an `OverflowException`. In a search, such an expression scores like one that predicts `NaN` for every row.
 
-A `CompiledExpression` is for evaluation only. Edit the `ExpressionTree` and compile
-again to change it. Invalid numeric results follow ordinary IEEE 754 behavior and
-produce `NaN` or infinity. Evaluation does not clamp results. Apply bounds with
-`ToBounded` on a predictor, or penalties in your objective.
+An array result needs a `TensorSpan<T>` as destination.
+
+### Functions
+
+Each function is a static method of `ExpressionDraft` and a symbol of the same name in `Symbols`. Where names differ, the draft uses the shorter one, such as `Exp` for `Symbols.Exponential`. Functions marked with \* have an integer form.
+
+| Group                  | Functions                                                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Arithmetic             | `+`\*, `-`\*, `*`\*, `/`, `Negate`\*, `Abs`\*, `Reciprocal`, `Sign`\*, `FloorDivide`\*, `Remainder`\*, `FMod`\* |
+| Bounds                 | `Minimum`\*, `Maximum`\*, `Clip`\*                                                                              |
+| Powers and roots       | `Square`\*, `Cube`\*, `Power`, `Sqrt`, `CubeRoot`, `Root`, `AnalyticQuotient`                                   |
+| Exponential, logarithm | `Exp`, `Exp2`, `Expm1`, `Log`, `Log2`, `Log10`, `Log1p`, `LogAddExp`, `LogAddExp2`, `Sigmoid`                   |
+| Angles                 | `Sin`, `Cos`, `Tan`, `Asin`, `Acos`, `Atan`, `Atan2`, `Hypot`, `Degrees`, `Radians`                             |
+| Hyperbolic             | `Sinh`, `Cosh`, `Tanh`, `Asinh`, `Acosh`, `Atanh`                                                               |
+| Rounding               | `Floor`, `Ceil`, `Trunc`, `Round`                                                                               |
+| Reductions             | `Sum`\*, `Prod`\*, `Min`\*, `Max`\*, `Dot`\*, `Mean`, `Std`, `Var`, `Norm`, `ArgMin`, `ArgMax`, `Any`, `All`    |
+| Comparisons            | `Equal`, `NotEqual`, `Less`, `LessEqual`, `Greater`, `GreaterEqual`                                             |
+| Logic                  | `And`, `Or`, `Xor`, `Not`                                                                                       |
+| Tests                  | `IsFinite`, `IsNaN`, `IsInfinity`                                                                               |
+| Selection              | `Where`, `If`                                                                                                   |
+
+To add a function, [compose it or use a C# method](/guide/domains/symbolic-expressions#compose-a-function).
+
+The built-in functions follow NumPy. `FloorDivide` rounds down, `Remainder` has the sign of the divisor and `FMod` the sign of the dividend. `Round` rounds a tie to the even integer. `Std` and `Var` divide by the number of elements. `ArgMin` and `ArgMax` return the first position as an `Int32`, counted from 0. `NaN` propagates, and every comparison with it is false except `NotEqual`.
+
+`NumericOperations` has the first seven groups, `ComparisonOperations` the comparisons and `LogicalOperations` the logic.
+
+`Where` selects one of two values for each row or element. In a formula, `<`, `<=`, `>` and `>=` compare, and `&`, `|`, `^` and `!` combine conditions:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionEvaluationDocumentationSpecs.cs#select-value{csharp}
+
+`==` and `!=` compare the formulas themselves, so write `Equal(x, y)` for a comparison of values.
+
+`Where` calculates both values before it selects. `If` decides once per row and calculates only the branch that applies. The other branch cannot fail, so this division needs no protection:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionEvaluationDocumentationSpecs.cs#select-branch{csharp}
+
+Use `If` for a branch that can fail or takes long, such as a slow method of your own. `Where` can also select single elements of an array, and it is faster for cheap values.
+
+### Simulations
+
+A simulation evaluates a formula once in each step, often for a single row. Pass the numbers without a table, in the order of the schema:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionEvaluationDocumentationSpecs.cs#simulation{csharp}
+
+Every declared column needs its numbers, also if the formula does not read it. After `Compile()` without a schema, the numbers follow `RequiredInputs`, the order in which the formula first uses its variables. For several rows, write one complete row after the other and set `observationCount`.
 
 ## Building expressions against a search space
 

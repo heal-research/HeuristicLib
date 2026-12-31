@@ -1,30 +1,40 @@
 namespace HEAL.HeuristicLib.Numerics.AutomaticDifferentiation;
 
-internal sealed class Builder
+/// <param name="capacity">The expected number of instructions.</param>
+internal sealed class Builder(int capacity = 0)
 {
     private const int NoIndex = -1;
 
-    private readonly List<BuilderInstruction> instructions = [];
+    private readonly List<Instruction> instructions = new(capacity);
+    private readonly List<double> constants = [];
+    private readonly List<Expansion> expansions = [];
+    private readonly List<ExternalCall> calls = [];
+    private readonly List<int> parameterInstructionIndices = [];
     private int inputCount;
-    private int parameterCount;
+    private int vectorPrimalSlotCount;
+    private int adjointSlotCount;
     private bool isBuilt;
 
-    internal Value Input()
+    /// <summary>Adds a column.</summary>
+    /// <param name="elementCount">The number of elements in each row.</param>
+    internal Value Input(int elementCount = 1)
     {
         EnsureMutable();
-        return Append(Operation.Variable, payloadIndex: inputCount++);
+        return Append(Operation.Variable, payloadIndex: inputCount++, elementCount: elementCount);
     }
 
     internal Value Parameter()
     {
         EnsureMutable();
-        return Append(Operation.Parameter, payloadIndex: parameterCount++);
+        parameterInstructionIndices.Add(instructions.Count);
+        return Append(Operation.Parameter, payloadIndex: parameterInstructionIndices.Count - 1, dependsOnParameter: true);
     }
 
     internal Value Constant(double value)
     {
         EnsureMutable();
-        return Append(Operation.Constant, constantValue: value);
+        constants.Add(value);
+        return Append(Operation.Constant, payloadIndex: constants.Count - 1);
     }
 
     internal Value Add(Value left, Value right) => Binary(Operation.Add, left, right);
@@ -47,40 +57,121 @@ internal sealed class Builder
     internal Value Tan(Value value) => Unary(Operation.Tan, value);
     internal Value Tanh(Value value) => Unary(Operation.Tanh, value);
 
+    /// <summary>Returns the program that calculates <paramref name="root"/>.</summary>
+    /// <exception cref="InvalidOperationException">A value is not needed to calculate the root.</exception>
     internal Program Build(Value root)
     {
         EnsureMutable();
-        var rootInstructionIndex = GetInstructionIndex(root, nameof(root));
-        var reachable = FindReachableInstructions(rootInstructionIndex);
-
-        ValidateTerminalsAreReachable(reachable);
-
-        var program = Compile(reachable, rootInstructionIndex);
+        ThrowIfAnyIsUnused(GetInstructionIndex(root, nameof(root)));
         isBuilt = true;
-        return program;
+        return new Program(
+            [.. instructions], [.. constants], [.. expansions], [.. calls], [.. parameterInstructionIndices], inputCount,
+            vectorPrimalSlotCount, adjointSlotCount);
     }
 
+    /// <remarks>Operands with several elements must have equally many. Use <see cref="Expand"/> before.</remarks>
     internal Value Unary(Operation operation, Value value)
     {
         EnsureMutable();
         var operand = GetInstructionIndex(value, nameof(value));
-        return Append(operation, leftOperand: operand);
+        return Append(operation, leftOperand: operand, elementCount: GetElementCount(operation, instructions[operand].ElementCount));
     }
 
+    /// <inheritdoc cref="Unary"/>
     internal Value Binary(Operation operation, Value left, Value right)
     {
         EnsureMutable();
         var leftOperand = GetInstructionIndex(left, nameof(left));
         var rightOperand = GetInstructionIndex(right, nameof(right));
-        return Append(operation, leftOperand, rightOperand);
+        return Append(operation, leftOperand, rightOperand, elementCount: GetElementCount(operation, CombineElementCounts(leftOperand, rightOperand)));
     }
 
-    private Value Append(Operation operation, int leftOperand = NoIndex, int rightOperand = NoIndex, int payloadIndex = NoIndex, double constantValue = default)
+    /// <summary>Selects elements. Every condition other than 0 is true, and its derivative is never propagated.</summary>
+    /// <inheritdoc cref="Unary"/>
+    internal Value Where(Value condition, Value whenTrue, Value whenFalse)
     {
-        var instructionIndex = instructions.Count;
-        instructions.Add(new BuilderInstruction(operation, leftOperand, rightOperand, payloadIndex, constantValue));
-        return new Value(this, instructionIndex);
+        EnsureMutable();
+        ReadOnlySpan<int> operands = [GetInstructionIndex(condition, nameof(condition)), GetInstructionIndex(whenTrue, nameof(whenTrue)), GetInstructionIndex(whenFalse, nameof(whenFalse))];
+        return Append(Operation.Where, operands[1], operands[2], elementCount: CombineElementCounts(operands), condition: operands[0]);
     }
+
+    /// <summary>Repeats the elements of each row until they fill a larger shape.</summary>
+    /// <param name="value">The value.</param>
+    /// <param name="source">Its shape in one row.</param>
+    /// <param name="target">The larger shape.</param>
+    /// <param name="isPerRow">Whether the result must be stored for each row, even if the value is the same in all of them.</param>
+    internal Value Expand(Value value, ArrayShape source, ArrayShape target, bool isPerRow = false)
+    {
+        EnsureMutable();
+        expansions.Add(new Expansion(source, target));
+        return Append(
+            operation: null, GetInstructionIndex(value, nameof(value)), payloadIndex: expansions.Count - 1,
+            elementCount: target.ElementCount, isPerRow: isPerRow);
+    }
+
+    /// <summary>Calls a method of the user. The result has one value for each row, even if no input depends on the row.</summary>
+    /// <param name="compute">Calculates the result, as in <see cref="ExternalCall.Compute"/>.</param>
+    /// <param name="backward">Calculates the derivatives, as in <see cref="ExternalCall.Backward"/>.</param>
+    /// <param name="inputs">The inputs. A value with a single element may stand for a larger shape.</param>
+    /// <param name="shape">The shape of the result in one row.</param>
+    internal Value Call(
+        RowCalculation compute, RowCalculation backward, IEnumerable<(Value Value, DType DType, ArrayShape Shape)> inputs, ArrayShape shape)
+    {
+        EnsureMutable();
+        var callInputs = inputs.Select(input =>
+            new ExternalInput(GetInstructionIndex(input.Value, nameof(inputs)), input.DType, input.Shape));
+        var call = new ExternalCall(compute, backward, [.. callInputs], shape);
+        calls.Add(call);
+        return Append(
+            Operation.CallExternal, payloadIndex: calls.Count - 1, elementCount: shape.ElementCount, isPerRow: true,
+            dependsOnParameter: call.Inputs.Any(input => instructions[input.Instruction].DependsOnParameter));
+    }
+
+    // A single element is repeated as often as the other operands need it, which is not at all beside an array without elements.
+    private int CombineElementCounts(params ReadOnlySpan<int> operands)
+    {
+        var elementCount = 1;
+        foreach (var operand in operands)
+        {
+            if (instructions[operand].ElementCount != 1)
+                elementCount = instructions[operand].ElementCount;
+        }
+
+        return elementCount;
+    }
+
+    private static int GetElementCount(Operation operation, int operandElementCount)
+    {
+        return OperationCatalog.GetInfo(operation).Kind == OperationKind.Reduction ? 1 : operandElementCount;
+    }
+
+    private Value Append(
+        Operation? operation, int leftOperand = NoIndex, int rightOperand = NoIndex, int payloadIndex = NoIndex,
+        int elementCount = 1, int condition = NoIndex, bool isPerRow = false, bool dependsOnParameter = false)
+    {
+        // A column stays where it is and needs no place of its own.
+        var vectorPrimalSlot = NoIndex;
+        if (isPerRow || DependsOnInput(leftOperand) || DependsOnInput(rightOperand) || DependsOnInput(condition))
+        {
+            vectorPrimalSlot = vectorPrimalSlotCount;
+            vectorPrimalSlotCount = checked(vectorPrimalSlotCount + elementCount);
+        }
+
+        var adjointSlot = NoIndex;
+        if (dependsOnParameter || DependsOnParameter(leftOperand) || DependsOnParameter(rightOperand))
+        {
+            adjointSlot = adjointSlotCount;
+            adjointSlotCount = checked(adjointSlotCount + elementCount);
+        }
+
+        instructions.Add(new Instruction(
+            operation, leftOperand, rightOperand, payloadIndex, vectorPrimalSlot, adjointSlot, elementCount, condition));
+        return new Value(this, instructions.Count - 1);
+    }
+
+    private bool DependsOnInput(int operand) => operand != NoIndex && instructions[operand].DependsOnInput;
+
+    private bool DependsOnParameter(int operand) => operand != NoIndex && instructions[operand].DependsOnParameter;
 
     private int GetInstructionIndex(Value value, string parameterName)
     {
@@ -93,132 +184,44 @@ internal sealed class Builder
         return value.InstructionIndex;
     }
 
-    private bool[] FindReachableInstructions(int rootInstructionIndex)
+    private void ThrowIfAnyIsUnused(int rootInstructionIndex)
     {
-        var reachable = new bool[instructions.Count];
-        var pending = new Stack<int>();
-        pending.Push(rootInstructionIndex);
+        var isUsed = new bool[instructions.Count];
+        isUsed[rootInstructionIndex] = true;
 
-        while (pending.TryPop(out var instructionIndex))
+        // Every operand stands before the operation that uses it.
+        for (var instructionIndex = isUsed.Length - 1; instructionIndex >= 0; instructionIndex--)
         {
-            if (reachable[instructionIndex])
-            {
-                continue;
-            }
-
-            reachable[instructionIndex] = true;
             var instruction = instructions[instructionIndex];
-            if (instruction.LeftOperand != NoIndex)
+            if (!isUsed[instructionIndex])
             {
-                pending.Push(instruction.LeftOperand);
+                var name = instruction.Operation switch
+                {
+                    Operation.Variable => $"Input {instruction.PayloadIndex}",
+                    Operation.Parameter => $"Parameter {instruction.PayloadIndex}",
+                    _ => $"Instruction {instructionIndex}"
+                };
+                throw new InvalidOperationException($"{name} is not reachable from the program root.");
             }
 
-            if (instruction.RightOperand != NoIndex)
+            ReadOnlySpan<int> operands = [instruction.LeftOperand, instruction.RightOperand, instruction.Condition];
+            foreach (var operand in operands)
             {
-                pending.Push(instruction.RightOperand);
+                if (operand != NoIndex)
+                    isUsed[operand] = true;
             }
-        }
 
-        return reachable;
-    }
-
-    private void ValidateTerminalsAreReachable(bool[] reachable)
-    {
-        for (var instructionIndex = 0; instructionIndex < instructions.Count; instructionIndex++)
-        {
-            if (reachable[instructionIndex])
-            {
+            if (instruction.Operation != Operation.CallExternal)
                 continue;
-            }
 
-            var instruction = instructions[instructionIndex];
-            if (instruction.Operation == Operation.Variable)
-                throw new InvalidOperationException($"Input {instruction.PayloadIndex} is not reachable from the program root.");
-
-            if (instruction.Operation == Operation.Parameter)
-                throw new InvalidOperationException($"Parameter {instruction.PayloadIndex} is not reachable from the program root.");
+            foreach (var input in calls[instruction.PayloadIndex].Inputs)
+                isUsed[input.Instruction] = true;
         }
     }
-
-    private Program Compile(bool[] reachable, int rootInstructionIndex)
-    {
-        var oldToNewInstructionIndex = new int[instructions.Count];
-        Array.Fill(oldToNewInstructionIndex, NoIndex);
-
-        var compiledInstructions = new List<Instruction>();
-        var constants = new List<double>();
-        var parameterInstructionIndices = new int[parameterCount];
-        var vectorPrimalSlotCount = 0;
-        var adjointSlotCount = 0;
-
-        for (var oldInstructionIndex = 0; oldInstructionIndex < instructions.Count; oldInstructionIndex++)
-        {
-            if (!reachable[oldInstructionIndex])
-            {
-                continue;
-            }
-
-            var source = instructions[oldInstructionIndex];
-            var leftOperand = MapOperand(source.LeftOperand, oldToNewInstructionIndex);
-            var rightOperand = MapOperand(source.RightOperand, oldToNewInstructionIndex);
-            var dependsOnInput = DependsOnInput(source.Operation, leftOperand, rightOperand, compiledInstructions);
-            var dependsOnParameter = DependsOnParameter(source.Operation, leftOperand, rightOperand, compiledInstructions);
-            var payloadIndex = source.PayloadIndex;
-
-            if (source.Operation == Operation.Constant)
-            {
-                payloadIndex = constants.Count;
-                constants.Add(source.ConstantValue);
-            }
-
-            var vectorPrimalSlot = source.Operation != Operation.Variable && dependsOnInput ? vectorPrimalSlotCount++ : NoIndex;
-            var adjointSlot = dependsOnParameter ? adjointSlotCount++ : NoIndex;
-            var compiledInstructionIndex = compiledInstructions.Count;
-
-            compiledInstructions.Add(new Instruction(source.Operation, leftOperand, rightOperand, payloadIndex, vectorPrimalSlot, adjointSlot));
-            oldToNewInstructionIndex[oldInstructionIndex] = compiledInstructionIndex;
-
-            if (source.Operation == Operation.Parameter)
-            {
-                parameterInstructionIndices[source.PayloadIndex] = compiledInstructionIndex;
-            }
-        }
-
-        if (oldToNewInstructionIndex[rootInstructionIndex] != compiledInstructions.Count - 1)
-            throw new InvalidOperationException("The compiled program root is not the final instruction.");
-
-        return new Program([.. compiledInstructions], [.. constants], parameterInstructionIndices, inputCount, vectorPrimalSlotCount, adjointSlotCount);
-    }
-
-    private static int MapOperand(int oldOperand, int[] oldToNewInstructionIndex)
-    {
-        if (oldOperand == NoIndex)
-            return NoIndex;
-
-        var newOperand = oldToNewInstructionIndex[oldOperand];
-        if (newOperand == NoIndex)
-            throw new InvalidOperationException("An instruction operand is not reachable from the program root.");
-
-        return newOperand;
-    }
-
-    private static bool DependsOnInput(Operation operation, int leftOperand, int rightOperand, List<Instruction> compiledInstructions) =>
-        operation == Operation.Variable || OperandDependsOnInput(leftOperand, compiledInstructions) || OperandDependsOnInput(rightOperand, compiledInstructions);
-
-    private static bool DependsOnParameter(Operation operation, int leftOperand, int rightOperand, List<Instruction> compiledInstructions) =>
-        operation == Operation.Parameter || OperandDependsOnParameter(leftOperand, compiledInstructions) || OperandDependsOnParameter(rightOperand, compiledInstructions);
-
-    private static bool OperandDependsOnInput(int operand, List<Instruction> compiledInstructions) =>
-        operand != NoIndex && compiledInstructions[operand].DependsOnInput;
-
-    private static bool OperandDependsOnParameter(int operand, List<Instruction> compiledInstructions) =>
-        operand != NoIndex && compiledInstructions[operand].DependsOnParameter;
 
     private void EnsureMutable()
     {
         if (isBuilt)
             throw new InvalidOperationException("The automatic-differentiation builder has already been built.");
     }
-
-    private readonly record struct BuilderInstruction(Operation Operation, int LeftOperand, int RightOperand, int PayloadIndex, double ConstantValue);
 }

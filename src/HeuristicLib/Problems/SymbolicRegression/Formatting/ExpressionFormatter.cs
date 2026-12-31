@@ -28,13 +28,13 @@ public abstract class ExpressionFormatter : IExpressionFormatter
     /// <summary>Marks a formatted constant. The default returns the bare value.</summary>
     /// <param name="name">The display name, or <see langword="null"/>.</param>
     /// <param name="value">The formatted value.</param>
-    /// <param name="isInteger">Whether the constant is an <see cref="int"/>, which evaluates like the floating-point number.</param>
+    /// <param name="isInteger">Whether the constant is an <see cref="int"/>.</param>
     protected virtual string FormatFixedValue(string? name, string value, bool isInteger) => value;
 
     /// <summary>Marks the formatted current value of a parameter. The default returns the bare value.</summary>
     /// <param name="name">The name that identifies the value within its scope, or <see langword="null"/>.</param>
     /// <param name="value">The formatted value.</param>
-    /// <param name="isInteger">Whether the parameter is an <see cref="int"/>, which evaluates like the floating-point number.</param>
+    /// <param name="isInteger">Whether the parameter is an <see cref="int"/>.</param>
     protected virtual string FormatParameter(string? name, string value, bool isInteger) => value;
 
     /// <summary>Formats a function. The values of the parameters inside a defined function follow its children.</summary>
@@ -48,6 +48,14 @@ public abstract class ExpressionFormatter : IExpressionFormatter
 
     protected static string FormatInfix(IReadOnlyList<string> children, string operation) =>
         $"({children[0]} {operation} {children[1]})";
+
+    /// <summary>Inserts the children into a notation such as <c>({0} + {1})</c>.</summary>
+    private protected static string FormatNotation(IReadOnlyList<string> children, string notation) =>
+        string.Format(CultureInfo.InvariantCulture, notation, [.. children]);
+
+    /// <summary>Returns the names that the output writes for built-in functions without a notation. A variable of the same name would shadow them.</summary>
+    private protected static IEnumerable<string> GetWrittenNames(IReadOnlyDictionary<FunctionSymbol, string> notations) =>
+        Symbols.BuiltInFunctions.Where(function => !notations.ContainsKey(function)).Select(function => function.Name);
 
     protected static string FormatNumber(double value) => value.ToString("G17", CultureInfo.InvariantCulture);
 

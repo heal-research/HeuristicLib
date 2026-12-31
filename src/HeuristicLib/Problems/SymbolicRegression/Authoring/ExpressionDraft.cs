@@ -182,10 +182,222 @@ public abstract record ExpressionDraft
     public static ExpressionDraft AnalyticQuotient(ExpressionDraft numerator, ExpressionDraft denominator) => Apply(Symbols.AnalyticQuotient, numerator, denominator);
     public static ExpressionDraft Sigmoid(ExpressionDraft child) => Apply(Symbols.Sigmoid, child);
 
+    /// <summary>Converts to a <see cref="double"/>. A Boolean value becomes 1 or 0.</summary>
+    public static ExpressionDraft ToFloat64(ExpressionDraft child) => Apply(Symbols.ToFloat64, child);
+
+    /// <summary>Converts to an <see cref="int"/> by removing the decimal places. A Boolean value becomes 1 or 0.</summary>
+    /// <remarks>Evaluating it for NaN, infinity or a number outside the range fails.</remarks>
+    public static ExpressionDraft ToInt32(ExpressionDraft child) => Apply(Symbols.ToInt32, child);
+
+    /// <summary>Converts to a Boolean value, which is false only for zero.</summary>
+    /// <remarks>Evaluating it for NaN or infinity fails.</remarks>
+    public static ExpressionDraft ToBoolean(ExpressionDraft child) => Apply(Symbols.ToBoolean, child);
+
+    /// <summary>Adds all elements of the array in one row. The sum has the type of the elements.</summary>
+    public static ExpressionDraft Sum(ExpressionDraft child) => Apply(Symbols.Sum, child);
+
+    /// <summary>Calculates the mean of all elements of the array in one row, which is a <see cref="double"/>.</summary>
+    public static ExpressionDraft Mean(ExpressionDraft child) => Apply(Symbols.Mean, child);
+
+    /// <summary>Calculates 1 / x.</summary>
+    public static ExpressionDraft Reciprocal(ExpressionDraft child) => Apply(Symbols.Reciprocal, child);
+
+    /// <summary>Gives -1, 0 or 1.</summary>
+    public static ExpressionDraft Sign(ExpressionDraft child) => Apply(Symbols.Sign, child);
+
+    /// <summary>Divides and rounds down.</summary>
+    /// <remarks>A division by the integer 0 fails.</remarks>
+    public static ExpressionDraft FloorDivide(ExpressionDraft dividend, ExpressionDraft divisor) => Apply(Symbols.FloorDivide, dividend, divisor);
+
+    /// <summary>Calculates the remainder of <see cref="FloorDivide"/>, which has the sign of the divisor.</summary>
+    /// <remarks>A division by the integer 0 fails.</remarks>
+    public static ExpressionDraft Remainder(ExpressionDraft dividend, ExpressionDraft divisor) => Apply(Symbols.Remainder, dividend, divisor);
+
+    /// <summary>Calculates the remainder with the sign of the dividend, like the operator % in C#.</summary>
+    /// <remarks>A division by the integer 0 fails.</remarks>
+    public static ExpressionDraft FMod(ExpressionDraft dividend, ExpressionDraft divisor) => Apply(Symbols.FMod, dividend, divisor);
+
+    /// <summary>Gives the smaller of two values. <see cref="Min"/> reduces an array.</summary>
+    public static ExpressionDraft Minimum(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.Minimum, left, right);
+
+    /// <summary>Gives the larger of two values. <see cref="Max"/> reduces an array.</summary>
+    public static ExpressionDraft Maximum(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.Maximum, left, right);
+
+    /// <summary>Limits a value to the range from a minimum to a maximum.</summary>
+    public static ExpressionDraft Clip(ExpressionDraft child, ExpressionDraft minimum, ExpressionDraft maximum) => Apply(Symbols.Clip, child, minimum, maximum);
+
+    /// <summary>Calculates 2^x.</summary>
+    public static ExpressionDraft Exp2(ExpressionDraft child) => Apply(Symbols.Exp2, child);
+
+    /// <summary>Calculates exp(x) - 1, also accurately for x close to 0.</summary>
+    public static ExpressionDraft Expm1(ExpressionDraft child) => Apply(Symbols.Expm1, child);
+
+    /// <summary>Calculates the logarithm to base 2.</summary>
+    public static ExpressionDraft Log2(ExpressionDraft child) => Apply(Symbols.Log2, child);
+
+    /// <summary>Calculates the logarithm to base 10.</summary>
+    public static ExpressionDraft Log10(ExpressionDraft child) => Apply(Symbols.Log10, child);
+
+    /// <summary>Calculates log(1 + x), also accurately for x close to 0.</summary>
+    public static ExpressionDraft Log1p(ExpressionDraft child) => Apply(Symbols.Log1p, child);
+
+    /// <summary>Calculates log(exp(x) + exp(y)) without an overflow in between.</summary>
+    public static ExpressionDraft LogAddExp(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.LogAddExp, left, right);
+
+    /// <summary>Calculates log2(2^x + 2^y) without an overflow in between.</summary>
+    public static ExpressionDraft LogAddExp2(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.LogAddExp2, left, right);
+
+    /// <summary>Calculates the inverse sine.</summary>
+    public static ExpressionDraft Asin(ExpressionDraft child) => Apply(Symbols.Asin, child);
+
+    /// <summary>Calculates the inverse cosine.</summary>
+    public static ExpressionDraft Acos(ExpressionDraft child) => Apply(Symbols.Acos, child);
+
+    /// <summary>Calculates the inverse tangent.</summary>
+    public static ExpressionDraft Atan(ExpressionDraft child) => Apply(Symbols.Atan, child);
+
+    /// <summary>Calculates the angle of the point (x, y).</summary>
+    public static ExpressionDraft Atan2(ExpressionDraft y, ExpressionDraft x) => Apply(Symbols.Atan2, y, x);
+
+    /// <summary>Calculates the length sqrt(x² + y²).</summary>
+    public static ExpressionDraft Hypot(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.Hypot, left, right);
+
+    /// <summary>Converts an angle from radians to degrees.</summary>
+    public static ExpressionDraft Degrees(ExpressionDraft child) => Apply(Symbols.Degrees, child);
+
+    /// <summary>Converts an angle from degrees to radians.</summary>
+    public static ExpressionDraft Radians(ExpressionDraft child) => Apply(Symbols.Radians, child);
+
+    /// <summary>Calculates the hyperbolic sine.</summary>
+    public static ExpressionDraft Sinh(ExpressionDraft child) => Apply(Symbols.Sinh, child);
+
+    /// <summary>Calculates the hyperbolic cosine.</summary>
+    public static ExpressionDraft Cosh(ExpressionDraft child) => Apply(Symbols.Cosh, child);
+
+    /// <summary>Calculates the inverse hyperbolic sine.</summary>
+    public static ExpressionDraft Asinh(ExpressionDraft child) => Apply(Symbols.Asinh, child);
+
+    /// <summary>Calculates the inverse hyperbolic cosine.</summary>
+    public static ExpressionDraft Acosh(ExpressionDraft child) => Apply(Symbols.Acosh, child);
+
+    /// <summary>Calculates the inverse hyperbolic tangent.</summary>
+    public static ExpressionDraft Atanh(ExpressionDraft child) => Apply(Symbols.Atanh, child);
+
+    /// <summary>Rounds down.</summary>
+    public static ExpressionDraft Floor(ExpressionDraft child) => Apply(Symbols.Floor, child);
+
+    /// <summary>Rounds up.</summary>
+    public static ExpressionDraft Ceil(ExpressionDraft child) => Apply(Symbols.Ceil, child);
+
+    /// <summary>Rounds towards zero.</summary>
+    public static ExpressionDraft Trunc(ExpressionDraft child) => Apply(Symbols.Trunc, child);
+
+    /// <summary>Rounds to the nearest integer, and to the even one if two are equally close.</summary>
+    public static ExpressionDraft Round(ExpressionDraft child) => Apply(Symbols.Round, child);
+
+    /// <summary>Multiplies all elements of the array in one row. The product has the type of the elements.</summary>
+    public static ExpressionDraft Prod(ExpressionDraft child) => Apply(Symbols.Prod, child);
+
+    /// <summary>Gives the smallest element of the array in one row. <see cref="Minimum"/> compares two values.</summary>
+    public static ExpressionDraft Min(ExpressionDraft child) => Apply(Symbols.Min, child);
+
+    /// <summary>Gives the largest element of the array in one row. <see cref="Maximum"/> compares two values.</summary>
+    public static ExpressionDraft Max(ExpressionDraft child) => Apply(Symbols.Max, child);
+
+    /// <summary>Calculates the standard deviation of all elements of the array in one row, which divides by their number.</summary>
+    public static ExpressionDraft Std(ExpressionDraft child) => Apply(Symbols.Std, child);
+
+    /// <summary>Calculates the variance of all elements of the array in one row, which divides by their number.</summary>
+    public static ExpressionDraft Var(ExpressionDraft child) => Apply(Symbols.Var, child);
+
+    /// <summary>Gives the position of the first smallest element of the array in one row, as an <see cref="int"/>.</summary>
+    /// <remarks>Positions start at 0 and count the elements in row-major order.</remarks>
+    public static ExpressionDraft ArgMin(ExpressionDraft child) => Apply(Symbols.ArgMin, child);
+
+    /// <summary>Gives the position of the first largest element of the array in one row, as an <see cref="int"/>.</summary>
+    /// <remarks>Positions start at 0 and count the elements in row-major order.</remarks>
+    public static ExpressionDraft ArgMax(ExpressionDraft child) => Apply(Symbols.ArgMax, child);
+
+    /// <summary>Calculates the root of the sum of all squared elements of the array in one row.</summary>
+    public static ExpressionDraft Norm(ExpressionDraft child) => Apply(Symbols.Norm, child);
+
+    /// <summary>Adds the products of two vectors of the same length.</summary>
+    public static ExpressionDraft Dot(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.Dot, left, right);
+
+    /// <summary>Tests whether at least one element of the Boolean array in one row is true.</summary>
+    public static ExpressionDraft Any(ExpressionDraft child) => Apply(Symbols.Any, child);
+
+    /// <summary>Tests whether all elements of the Boolean array in one row are true.</summary>
+    public static ExpressionDraft All(ExpressionDraft child) => Apply(Symbols.All, child);
+
+    /// <summary>Tests whether two numbers or two Boolean values are equal when the formula is evaluated.</summary>
+    /// <remarks>The operators == and != have another meaning: they tell whether two drafts are the same formula.</remarks>
+    public static ExpressionDraft Equal(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.Equal, left, right);
+
+    /// <summary>Tests whether two numbers or two Boolean values differ when the formula is evaluated.</summary>
+    /// <remarks>The operators == and != have another meaning: they tell whether two drafts are the same formula.</remarks>
+    public static ExpressionDraft NotEqual(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.NotEqual, left, right);
+
+    /// <summary>Tests whether the left number is less than the right one.</summary>
+    public static ExpressionDraft Less(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.Less, left, right);
+
+    /// <summary>Tests whether the left number is at most the right one.</summary>
+    public static ExpressionDraft LessEqual(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.LessEqual, left, right);
+
+    /// <summary>Tests whether the left number is greater than the right one.</summary>
+    public static ExpressionDraft Greater(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.Greater, left, right);
+
+    /// <summary>Tests whether the left number is at least the right one.</summary>
+    public static ExpressionDraft GreaterEqual(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.GreaterEqual, left, right);
+
+    /// <summary>Tests whether both Boolean values are true.</summary>
+    public static ExpressionDraft And(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.And, left, right);
+
+    /// <summary>Tests whether at least one of two Boolean values is true.</summary>
+    public static ExpressionDraft Or(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.Or, left, right);
+
+    /// <summary>Tests whether exactly one of two Boolean values is true.</summary>
+    public static ExpressionDraft Xor(ExpressionDraft left, ExpressionDraft right) => Apply(Symbols.Xor, left, right);
+
+    /// <summary>Gives the opposite of a Boolean value.</summary>
+    public static ExpressionDraft Not(ExpressionDraft child) => Apply(Symbols.Not, child);
+
+    /// <summary>Tests whether the number is neither NaN nor infinite.</summary>
+    public static ExpressionDraft IsFinite(ExpressionDraft child) => Apply(Symbols.IsFinite, child);
+
+    /// <summary>Tests whether the number is NaN.</summary>
+    public static ExpressionDraft IsNaN(ExpressionDraft child) => Apply(Symbols.IsNaN, child);
+
+    /// <summary>Tests whether the number is positive or negative infinity.</summary>
+    public static ExpressionDraft IsInfinity(ExpressionDraft child) => Apply(Symbols.IsInfinity, child);
+
+    /// <summary>Selects <paramref name="whenTrue"/> where the condition is true, and <paramref name="whenFalse"/> elsewhere, element by element.</summary>
+    /// <remarks>It calculates both values and selects afterwards.</remarks>
+    public static ExpressionDraft Where(ExpressionDraft condition, ExpressionDraft whenTrue, ExpressionDraft whenFalse) => Apply(Symbols.Where, condition, whenTrue, whenFalse);
+
+    /// <summary>
+    /// Calculates <paramref name="whenTrue"/> for the rows where the condition is true, and <paramref name="whenFalse"/> for
+    /// the others.
+    /// </summary>
+    /// <remarks>
+    /// It calculates only the selected value of each row, so <c>If(x > 0, Log(x), 0.0)</c> takes no logarithm of a negative
+    /// number. The condition is one Boolean value per row.
+    /// </remarks>
+    public static ExpressionDraft If(ExpressionDraft condition, ExpressionDraft whenTrue, ExpressionDraft whenFalse) =>
+        Apply(Symbols.If, condition, whenTrue, whenFalse);
+
     public static ExpressionDraft operator +(ExpressionDraft left, ExpressionDraft right) => Add(left, right);
     public static ExpressionDraft operator -(ExpressionDraft left, ExpressionDraft right) => Subtract(left, right);
     public static ExpressionDraft operator *(ExpressionDraft left, ExpressionDraft right) => Multiply(left, right);
     public static ExpressionDraft operator /(ExpressionDraft left, ExpressionDraft right) => Divide(left, right);
+    public static ExpressionDraft operator <(ExpressionDraft left, ExpressionDraft right) => Less(left, right);
+    public static ExpressionDraft operator <=(ExpressionDraft left, ExpressionDraft right) => LessEqual(left, right);
+    public static ExpressionDraft operator >(ExpressionDraft left, ExpressionDraft right) => Greater(left, right);
+    public static ExpressionDraft operator >=(ExpressionDraft left, ExpressionDraft right) => GreaterEqual(left, right);
+    public static ExpressionDraft operator &(ExpressionDraft left, ExpressionDraft right) => And(left, right);
+    public static ExpressionDraft operator |(ExpressionDraft left, ExpressionDraft right) => Or(left, right);
+    public static ExpressionDraft operator ^(ExpressionDraft left, ExpressionDraft right) => Xor(left, right);
+    public static ExpressionDraft operator !(ExpressionDraft child) => Not(child);
 }
 
 internal sealed record VariableDraft(string Name, VariableSymbol? Symbol) : ExpressionDraft

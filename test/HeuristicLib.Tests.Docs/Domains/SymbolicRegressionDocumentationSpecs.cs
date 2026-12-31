@@ -3,6 +3,7 @@ using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Evolutionary;
 using HEAL.HeuristicLib.MachineLearning;
 using HEAL.HeuristicLib.SymbolicRegression;
+using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
 namespace HEAL.HeuristicLib.Tests.Docs.Domains;
 
@@ -52,7 +53,7 @@ public sealed class SymbolicRegressionDocumentationSpecs
             problem, RandomNumberGenerator.Create(seed: 123), cancellationToken: TestContext.Current.CancellationToken);
 
         var best = finalState.Population.EvaluatedCandidates.MinBy(candidate => candidate.ObjectiveVector[0])!;
-        var predictions = best.Candidate.Evaluate(data.Inputs);
+        var predictions = best.Candidate.Evaluate<double>(data.Inputs).GetValues().ToArray();
 
         // The noise has a standard deviation of 0.3, so a good model reaches an error near it.
         // Which tree the search finds depends on the processor's vector width, so the caption names no tree.
@@ -68,6 +69,27 @@ public sealed class SymbolicRegressionDocumentationSpecs
             ["infix"] = best.Candidate.ToInfixString(),
             ["tree"] = Node(best.Candidate.Root)
         });
+    }
+
+    [Fact]
+    public void ParametersAreFittedThroughAVector()
+    {
+        var searchSpace = new ExpressionTreeSearchSpace(maximumLength: 10, maximumDepth: 5, Symbols.MinimalOperations, variables: []);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        #region fit-vector
+        var expression = (Parameter("a", 1.0) * Mean(Variable("spectrum")) + Parameter("b", 0.0)).Build();
+        var data = new RegressionData(
+            new DataFrame([Series.FromRows("spectrum", [[0.0, 2.0], [2.0, 4.0], [4.0, 8.0]])]),
+            new Series<double>("y", [3.0, 7.0, 13.0]));
+        var problem = new SymbolicRegressionProblem(data, searchSpace);
+
+        var fitted = new NumericParameterFittingRefiner { MaximumIterations = 20 }
+            .RefineCandidate(expression, RandomNumberGenerator.Create(42), searchSpace, problem, cancellationToken);
+        #endregion fit-vector
+
+        // The means are 1, 3 and 6, so y is 2 * mean + 1.
+        fitted.GetParameters<double>().GetValues().ShouldBe([2.0, 1.0], tolerance: 1e-6);
     }
 
     // A node as its label and children. Constants show their value with two decimals.

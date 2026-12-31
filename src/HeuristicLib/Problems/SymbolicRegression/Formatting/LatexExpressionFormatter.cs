@@ -5,6 +5,57 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 
 public sealed class LatexExpressionFormatter : ExpressionFormatter
 {
+    // A doubled brace stands for one in the output.
+    private static readonly Dictionary<FunctionSymbol, string> Notations = new()
+    {
+        [Symbols.Addition] = "({0} + {1})",
+        [Symbols.Subtraction] = "({0} - {1})",
+        [Symbols.Multiplication] = "({0} \\cdot {1})",
+        [Symbols.Division] = "\\frac{{{0}}}{{{1}}}",
+        [Symbols.Negation] = "-{0}",
+        [Symbols.Exponential] = "\\exp\\left({0}\\right)",
+        [Symbols.Sine] = "\\sin\\left({0}\\right)",
+        [Symbols.Cosine] = "\\cos\\left({0}\\right)",
+        [Symbols.Tangent] = "\\tan\\left({0}\\right)",
+        [Symbols.HyperbolicTangent] = "\\tanh\\left({0}\\right)",
+        [Symbols.Logarithm] = "\\log\\left({0}\\right)",
+        [Symbols.SquareRoot] = "\\sqrt{{{0}}}",
+        [Symbols.Absolute] = "\\left|{0}\\right|",
+        [Symbols.Square] = "\\left({0}\\right)^2",
+        [Symbols.Cube] = "\\left({0}\\right)^3",
+        [Symbols.CubeRoot] = "\\sqrt[3]{{{0}}}",
+        [Symbols.Power] = "\\left({0}\\right)^{{{1}}}",
+        [Symbols.Root] = "\\sqrt[{{{1}}}]{{{0}}}",
+        [Symbols.AnalyticQuotient] = "\\frac{{{0}}}{{\\sqrt{{1 + \\left({1}\\right)^2}}}}",
+        [Symbols.Reciprocal] = "\\frac{{1}}{{{0}}}",
+        [Symbols.Minimum] = "\\min\\left({0}, {1}\\right)",
+        [Symbols.Maximum] = "\\max\\left({0}, {1}\\right)",
+        [Symbols.Exp2] = "2^{{{0}}}",
+        [Symbols.Log2] = "\\log_{{2}}\\left({0}\\right)",
+        [Symbols.Log10] = "\\log_{{10}}\\left({0}\\right)",
+        [Symbols.Asin] = "\\arcsin\\left({0}\\right)",
+        [Symbols.Acos] = "\\arccos\\left({0}\\right)",
+        [Symbols.Atan] = "\\arctan\\left({0}\\right)",
+        [Symbols.Sinh] = "\\sinh\\left({0}\\right)",
+        [Symbols.Cosh] = "\\cosh\\left({0}\\right)",
+        [Symbols.Floor] = "\\left\\lfloor {0} \\right\\rfloor",
+        [Symbols.Ceil] = "\\left\\lceil {0} \\right\\rceil",
+        [Symbols.Min] = "\\min\\left({0}\\right)",
+        [Symbols.Max] = "\\max\\left({0}\\right)",
+        [Symbols.Norm] = "\\left\\|{0}\\right\\|",
+        [Symbols.Dot] = "({0} \\cdot {1})",
+        [Symbols.Equal] = "({0} = {1})",
+        [Symbols.NotEqual] = "({0} \\ne {1})",
+        [Symbols.Less] = "({0} < {1})",
+        [Symbols.LessEqual] = "({0} \\le {1})",
+        [Symbols.Greater] = "({0} > {1})",
+        [Symbols.GreaterEqual] = "({0} \\ge {1})",
+        [Symbols.And] = "({0} \\land {1})",
+        [Symbols.Or] = "({0} \\lor {1})",
+        [Symbols.Xor] = "({0} \\oplus {1})",
+        [Symbols.Not] = "\\lnot {0}"
+    };
+
     protected override string FormatVariable(string variableName) => $"\\mathrm{{{Escape(variableName)}}}";
 
     protected override string FormatConstant(double value)
@@ -28,36 +79,10 @@ public sealed class LatexExpressionFormatter : ExpressionFormatter
 
     protected override string FormatCustomSymbol(string name, IReadOnlyList<string> arguments) => $"\\operatorname{{{Escape(name)}}}\\left({string.Join(", ", arguments)}\\right)";
 
-    protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children) =>
-        (symbol as BuiltInFunctionSymbol)?.Function switch
-        {
-            BuiltInFunction.Addition => FormatInfix(children, "+"),
-            BuiltInFunction.Subtraction => FormatInfix(children, "-"),
-            BuiltInFunction.Multiplication => FormatInfix(children, "\\cdot"),
-            BuiltInFunction.Division => $"\\frac{{{children[0]}}}{{{children[1]}}}",
-            BuiltInFunction.Negation => $"-{children[0]}",
-            BuiltInFunction.Exponential => $"\\exp\\left({children[0]}\\right)",
-            BuiltInFunction.Sine => FormatNamedFunction(children, "sin"),
-            BuiltInFunction.Cosine => FormatNamedFunction(children, "cos"),
-            BuiltInFunction.Tangent => FormatNamedFunction(children, "tan"),
-            BuiltInFunction.HyperbolicTangent => FormatNamedFunction(children, "tanh"),
-            BuiltInFunction.Logarithm => FormatNamedFunction(children, "log"),
-            BuiltInFunction.SquareRoot => $"\\sqrt{{{children[0]}}}",
-            BuiltInFunction.Absolute => $"\\left|{children[0]}\\right|",
-            BuiltInFunction.Square => $"\\left({children[0]}\\right)^2",
-            BuiltInFunction.Cube => $"\\left({children[0]}\\right)^3",
-            BuiltInFunction.CubeRoot => $"\\sqrt[3]{{{children[0]}}}",
-            BuiltInFunction.Power => $"\\left({children[0]}\\right)^{{{children[1]}}}",
-            BuiltInFunction.Root => $"\\sqrt[{{{children[1]}}}]{{{children[0]}}}",
-            BuiltInFunction.AnalyticQuotient => FormatAnalyticQuotient(children),
-            _ => $"\\operatorname{{{Escape(symbol.Name)}}}\\left({string.Join(", ", children)}\\right)"
-        };
-
-    private static string FormatNamedFunction(IReadOnlyList<string> children, string name) =>
-        $"\\{name}\\left({children[0]}\\right)";
-
-    private static string FormatAnalyticQuotient(IReadOnlyList<string> children) =>
-        $"\\frac{{{children[0]}}}{{\\sqrt{{1 + \\left({children[1]}\\right)^2}}}}";
+    protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children)
+    {
+        return Notations.TryGetValue(symbol, out var notation) ? FormatNotation(children, notation) : FormatCustomSymbol(symbol.Name, children);
+    }
 
     private static string Escape(string value)
     {

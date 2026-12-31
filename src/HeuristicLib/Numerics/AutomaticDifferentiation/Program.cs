@@ -4,21 +4,33 @@ internal sealed class Program
 {
     private readonly Instruction[] instructions;
     private readonly double[] constants;
+    private readonly Expansion[] expansions;
     private readonly int[] parameterInstructionIndices;
 
-    internal Program(Instruction[] instructions, double[] constants, int[] parameterInstructionIndices, int inputCount, int vectorPrimalSlotCount, int adjointSlotCount)
+    internal Program(
+        Instruction[] instructions, double[] constants, Expansion[] expansions, ValueArray<ExternalCall> calls,
+        int[] parameterInstructionIndices, int inputCount, int vectorPrimalSlotCount, int adjointSlotCount)
     {
         this.instructions = instructions;
         this.constants = constants;
+        this.expansions = expansions;
+        Calls = calls;
         this.parameterInstructionIndices = parameterInstructionIndices;
         InputCount = inputCount;
         VectorPrimalSlotCount = vectorPrimalSlotCount;
         AdjointSlotCount = adjointSlotCount;
+        foreach (ref readonly var instruction in Instructions)
+            MaximumElementCount = Math.Max(MaximumElementCount, instruction.ElementCount);
     }
 
     internal ReadOnlySpan<Instruction> Instructions => instructions;
 
     internal ReadOnlySpan<double> Constants => constants;
+
+    internal ReadOnlySpan<Expansion> Expansions => expansions;
+
+    /// <summary>The calls of methods of the user.</summary>
+    internal ValueArray<ExternalCall> Calls { get; }
 
     internal ReadOnlySpan<int> ParameterInstructionIndices => parameterInstructionIndices;
 
@@ -28,9 +40,14 @@ internal sealed class Program
 
     internal int ParameterCount => parameterInstructionIndices.Length;
 
+    /// <summary>The number of elements in one row of all values that depend on an input.</summary>
     internal int VectorPrimalSlotCount { get; }
 
+    /// <summary>The number of elements in one row of all values that depend on a parameter.</summary>
     internal int AdjointSlotCount { get; }
+
+    /// <summary>The number of elements in one row of the largest value.</summary>
+    internal int MaximumElementCount { get; }
 
     internal int RootInstructionIndex => instructions.Length - 1;
 
@@ -42,6 +59,9 @@ internal sealed class Program
         return CreateExecution([], 1, 1);
     }
 
+    /// <param name="inputColumns">The elements of every input, one row after the other.</param>
+    /// <param name="rowCount">The number of rows.</param>
+    /// <param name="batchCapacity">The number of rows to calculate at once. Values with several elements per row reduce it.</param>
     internal Execution CreateExecution(ReadOnlySpan<ReadOnlyMemory<double>> inputColumns, int rowCount, int batchCapacity = 256)
     {
         if (inputColumns.Length != InputCount)
@@ -53,12 +73,17 @@ internal sealed class Program
         if (batchCapacity <= 0)
             throw new ArgumentOutOfRangeException(nameof(batchCapacity), batchCapacity, "The batch capacity must be positive.");
 
-        for (var inputIndex = 0; inputIndex < inputColumns.Length; inputIndex++)
+        foreach (ref readonly var instruction in Instructions)
         {
-            if (inputColumns[inputIndex].Length != rowCount)
-                throw new ArgumentException($"Input column {inputIndex} has length {inputColumns[inputIndex].Length}; expected {rowCount}.", nameof(inputColumns));
+            if (instruction.Operation != Operation.Variable)
+                continue;
+
+            var length = inputColumns[instruction.PayloadIndex].Length;
+            var expectedLength = (long)rowCount * instruction.ElementCount;
+            if (length != expectedLength)
+                throw new ArgumentException($"Input column {instruction.PayloadIndex} has length {length}; expected {expectedLength}.", nameof(inputColumns));
         }
 
-        return new Execution(this, inputColumns, rowCount, Math.Min(rowCount, batchCapacity));
+        return new Execution(this, inputColumns, rowCount, Math.Min(rowCount, Math.Max(1, batchCapacity / MaximumElementCount)));
     }
 }

@@ -33,7 +33,7 @@ A column can also hold a vector, such as a spectrum, or a matrix, such as an ima
 
 `GetArray` returns a view that does not copy the values. The view is a `ReadOnlyTensorSpan<T>` of .NET, which cannot be stored in a field. Keep the column instead.
 
-Symbolic expressions read only scalar `double` columns, and a regression target must be scalar. A table may contain other columns as long as no expression reads them.
+A formula can [read such columns](/guide/domains/symbolic-regression#vectors-integers-and-boolean-values) when you evaluate it on a table. A search and a `SymbolicRegressor` read only scalar `double` columns, and a regression target must be scalar. A table may contain other columns as long as no expression reads them.
 
 ### Choose an element type
 
@@ -60,7 +60,7 @@ A column holds one of eight element types, which the enumeration `DType` lists:
 new DataSchema([new("speed"), new("spectrum", shape: [64]), new("isActive", DType.Boolean)])
 ```
 
-A compiled expression reports the columns it reads as `RequiredInputs`. Compare them with a table before you use the model on it:
+Pass a schema to `Compile` to state the types of the columns that a formula reads. A compiled expression reports these columns as `RequiredInputs`. Compare them with a table before you use the model on it:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#data-schema{csharp}
 

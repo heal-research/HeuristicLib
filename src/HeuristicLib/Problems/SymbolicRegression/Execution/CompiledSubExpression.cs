@@ -123,7 +123,7 @@ public readonly struct CompiledSubExpression
                 stack.Push(rightRootIndex - expression.GetInstruction(rightRootIndex).SubtreeLength);
                 return;
             default:
-                PushChildrenRightToLeftFallback(stack, arity, rightRootIndex);
+                PushChildrenRightToLeftFallback(stack, nodeIndex);
                 return;
         }
     }
@@ -144,40 +144,29 @@ public readonly struct CompiledSubExpression
                 queue.Enqueue(rightRootIndex);
                 return;
             default:
-                EnqueueChildrenLeftToRightFallback(queue, arity, rightRootIndex);
+                EnqueueChildrenLeftToRightFallback(queue, nodeIndex);
                 return;
         }
     }
 
-    private void PushChildrenRightToLeftFallback(Stack<int> stack, int arity, int rightRootIndex)
+    private void PushChildrenRightToLeftFallback(Stack<int> stack, int nodeIndex)
     {
-        var childRootIndices = GetChildRootIndices(arity, rightRootIndex);
+        var childRootIndices = GetChildRootIndices(nodeIndex);
         for (var i = childRootIndices.Length - 1; i >= 0; i--)
         {
             stack.Push(childRootIndices[i]);
         }
     }
 
-    private void EnqueueChildrenLeftToRightFallback(Queue<int> queue, int arity, int rightRootIndex)
+    private void EnqueueChildrenLeftToRightFallback(Queue<int> queue, int nodeIndex)
     {
-        foreach (var childRootIndex in GetChildRootIndices(arity, rightRootIndex))
+        foreach (var childRootIndex in GetChildRootIndices(nodeIndex))
         {
             queue.Enqueue(childRootIndex);
         }
     }
 
-    private int[] GetChildRootIndices(int arity, int rightRootIndex)
-    {
-        var childRootIndices = new int[arity];
-        var childRootIndex = rightRootIndex;
-        for (var i = arity - 1; i >= 0; i--)
-        {
-            childRootIndices[i] = childRootIndex;
-            childRootIndex -= expression.GetInstruction(childRootIndex).SubtreeLength;
-        }
-
-        return childRootIndices;
-    }
+    private int[] GetChildRootIndices(int nodeIndex) => Instruction.GetOperandIndices(expression.InstructionsInPostOrder, nodeIndex);
 
     private CompiledSubExpression CreateSubExpression(int instructionIndex)
     {

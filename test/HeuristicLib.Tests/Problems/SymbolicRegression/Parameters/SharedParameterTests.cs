@@ -1,4 +1,5 @@
 using System.Globalization;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
@@ -29,8 +30,8 @@ public sealed class SharedParameterTests
 
         expression.GetParameters().Select(parameter => parameter.Name).ShouldBe(["a", null, null]);
         expression.GetParameters<double>().GetValues().ShouldBe([1.0, 0.0, 0.0]);
-        expression.EvaluateSingleRow(("x", 4.0), ("y", 5.0)).ShouldBe(11.0); // 4 + 5 + 2
-        edited.EvaluateSingleRow(("x", 4.0), ("y", 5.0)).ShouldBe(139.0); // 3 * 4 + 3 * 5 + 10 + 100 + 2
+        expression.EvaluateRow(("x", 4.0), ("y", 5.0)).ShouldBe(11.0); // 4 + 5 + 2
+        edited.EvaluateRow(("x", 4.0), ("y", 5.0)).ShouldBe(139.0); // 3 * 4 + 3 * 5 + 10 + 100 + 2
     }
 
     [Fact]
@@ -54,7 +55,7 @@ public sealed class SharedParameterTests
         var scaled = expression.RootPoint.Child(0).Child(0).Child(0).ToExpression(); // a * x + a * y
 
         scaled.GetParameters().Select(parameter => parameter.Name).ShouldBe(["a"]);
-        scaled.WithParameter("a", 7.0).EvaluateSingleRow(("x", 1.0), ("y", 2.0)).ShouldBe(21.0);
+        scaled.WithParameter("a", 7.0).EvaluateRow(("x", 1.0), ("y", 2.0)).ShouldBe(21.0);
         expression.GetParameter<double>("a").Value.ShouldBe(3.0);
     }
 
@@ -68,7 +69,7 @@ public sealed class SharedParameterTests
 
         edited.GetParameters().Select(parameter => parameter.Name).ShouldBe(["a", null]);
         edited.GetParameters<double>().GetValues().ShouldBe([3.0, 100.0]);
-        edited.WithParameter("a", 1.0).EvaluateSingleRow(("x", 4.0), ("y", 5.0)).ShouldBe(115.0); // 4 + 5 + 4 + 100 + 2
+        edited.WithParameter("a", 1.0).EvaluateRow(("x", 4.0), ("y", 5.0)).ShouldBe(115.0); // 4 + 5 + 4 + 100 + 2
     }
 
     // The target is 2 (x + y) - 3, so a is 2 and both offsets together make up for the fixed 2.

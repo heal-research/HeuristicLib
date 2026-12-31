@@ -1,4 +1,5 @@
 using System.Globalization;
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -31,10 +32,28 @@ public sealed class CustomSymbolTests
         var expression = Apply(Shift, 2, Variable("x")).Build();
 
         expression.Root.ShouldBeAssignableTo<ExpressionNode<int>>().Value.ShouldBe(2);
-        expression.EvaluateSingleRow(("x", 5.0)).ShouldBe(7.0);
+        expression.EvaluateRow(("x", 5.0)).ShouldBe(7.0);
         expression.ToInfixString().ShouldBe("shift(2, x)");
         expression.ShouldBe(Apply(Shift, 2, Variable("x")).Build());
         expression.ShouldNotBe(Apply(Shift, 3, Variable("x")).Build());
+    }
+
+    // The stored integer becomes a double beside x, so the formula needs no plan for integers. A fit leaves it as it is.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AStoredInteger_CalculatesWithDoublesAndWithIntegers(bool optimize)
+    {
+        var numbers = (Parameter("p", 1.0) * Apply(Shift, 2, Variable("x"))).Build();
+        var integers = Apply(Shift, 2, Variable("n")).Build();
+        var table = new DataFrame([new Series<double>("x", [1.0, 4.0]), new Series<int>("n", [1, 4])]);
+        var data = new RegressionData(table, new Series<double>("y", [6.0, 12.0])); // 2 * (x + 2)
+
+        numbers.Compile(optimize).TypedProgram.ShouldBeNull();
+        numbers.Compile(optimize).Evaluate<double>(table).GetValues().ToArray().ShouldBe([3.0, 6.0]);
+        integers.Compile(table, optimize).Evaluate<int>(table).GetValues().ToArray().ShouldBe([3, 6]);
+        NumericParameterFitter.Fit(numbers, data, 20, TestContext.Current.CancellationToken)
+            .GetParameter<double>("p").Value.ShouldBe(2.0, 1e-8);
     }
 
     [Fact]
@@ -59,7 +78,7 @@ public sealed class CustomSymbolTests
 
         expression.ShouldBe(Apply(symbol, new Rounding(MidpointRounding.ToZero), Constant(2.0)).Build());
         expression.ShouldNotBe(Apply(symbol, new Rounding(MidpointRounding.ToEven), Constant(2.0)).Build());
-        expression.ToInfixString().ShouldBe("round(to zero, 2)");
+        expression.ToInfixString().ShouldBe("roundTo(to zero, 2)");
     }
 
     [Fact]
@@ -110,7 +129,7 @@ public sealed class CustomSymbolTests
         public override string ToString() => Mode == MidpointRounding.ToZero ? "to zero" : "other";
     }
 
-    private sealed record RoundingSymbol() : Symbol<Rounding>("round", 1)
+    private sealed record RoundingSymbol() : Symbol<Rounding>("roundTo", 1)
     {
         protected override Rounding CreateValue(IRandomNumberGenerator random) => default;
 

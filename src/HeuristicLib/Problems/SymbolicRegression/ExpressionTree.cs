@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
+using HEAL.HeuristicLib.MachineLearning;
 using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
@@ -82,7 +83,7 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
     public IEnumerable<ExpressionNode> TraversePostOrder() => Root.TraversePostOrder();
     public IEnumerable<ExpressionNode> TraverseBreadthFirst() => Root.TraverseBreadthFirst();
 
-    /// <summary>Compiles this expression for repeated evaluation.</summary>
+    /// <summary>Compiles this expression for repeated evaluation. Every variable is one <see cref="double"/> per row.</summary>
     /// <param name="optimize">
     /// Whether to fold subtrees that hold only constants and to remove identity operations such as <c>x + 0</c>,
     /// <c>x - 0</c>, <c>x * 1</c> and <c>x / 1</c>.
@@ -95,6 +96,38 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
     public CompiledExpression Compile(bool optimize = true)
     {
         return ExpressionCompiler.Compile(this, optimize);
+    }
+
+    /// <summary>Compiles this expression for repeated evaluation of tables with the columns of <paramref name="schema"/>.</summary>
+    /// <param name="schema">The columns with their element types and shapes. The expression need not read all of them.</param>
+    /// <param name="optimize"><inheritdoc cref="Compile(bool)" path="/param[@name='optimize']"/></param>
+    /// <remarks>
+    /// <para>
+    /// Expressions calculate with <see cref="double"/>, <see cref="int"/> and <see cref="bool"/>. Integers alone give an
+    /// integer if the function has an integer form, such as an addition or a maximum. The user guide marks these functions.
+    /// All others convert integers to <see cref="double"/>, as does another operand of that type. Boolean values are
+    /// converted only by <see cref="ExpressionDraft.ToFloat64"/> and <see cref="ExpressionDraft.ToInt32"/>.
+    /// </para>
+    /// <para>
+    /// Two arrays combine as in NumPy: the last dimensions are aligned, and a dimension of length 1 expands. This concerns
+    /// only the value of a single row, never the number of rows.
+    /// </para>
+    /// <para>For the effect of the optimization on the sign of a zero, see <see cref="Compile(bool)"/>.</para>
+    /// </remarks>
+    /// <exception cref="ArgumentException">The schema lacks a column, or a column has an element type that expressions do not support.</exception>
+    /// <exception cref="InvalidOperationException">A function cannot calculate with the types or shapes of its inputs.</exception>
+    public CompiledExpression Compile(DataSchema schema, bool optimize = true)
+    {
+        return ExpressionCompiler.Compile(this, schema, nameof(schema), optimize);
+    }
+
+    /// <summary>Compiles this expression for repeated evaluation of tables with the same columns as <paramref name="data"/>.</summary>
+    /// <param name="data">A table whose columns have the needed element types and shapes. Its values do not matter.</param>
+    /// <param name="optimize"><inheritdoc cref="Compile(bool)" path="/param[@name='optimize']"/></param>
+    /// <inheritdoc cref="Compile(DataSchema, bool)"/>
+    public CompiledExpression Compile(DataFrame data, bool optimize = true)
+    {
+        return ExpressionCompiler.Compile(this, data.Schema, nameof(data), optimize);
     }
 
     /// <summary>Returns the expression with the occurrence at <paramref name="point"/> replaced.</summary>
@@ -191,6 +224,15 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
     /// valid for its parameter.
     /// </exception>
     public ExpressionTree WithParameterValues<T>(IReadOnlyList<ExpressionParameter<T>> parameters, ReadOnlySpan<T> values)
+        where T : struct, INumber<T>, IMinMaxValue<T> =>
+        WithParameterValues(parameters, values, new ParameterList(this));
+
+    /// <inheritdoc cref="WithParameterValues{T}(IReadOnlyList{ExpressionParameter{T}}, ReadOnlySpan{T})"/>
+    /// <param name="parameters">The parameters to change.</param>
+    /// <param name="values">Their new values.</param>
+    /// <param name="parameterList">All adjustable numbers of this expression.</param>
+    internal ExpressionTree WithParameterValues<T>(
+        IReadOnlyList<ExpressionParameter<T>> parameters, ReadOnlySpan<T> values, ParameterList parameterList)
         where T : struct, INumber<T>, IMinMaxValue<T>
     {
         if (values.Length != parameters.Count)
@@ -200,15 +242,17 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
         for (var i = 0; i < edits.Length; i++)
             edits[i] = (parameters[i], double.CreateChecked(values[i]));
 
-        return WithNumbers(edits);
+        return WithNumbers(edits, parameterList);
     }
 
-    internal ExpressionTree WithNumbers(IReadOnlyList<(ExpressionParameter Parameter, double Value)> edits)
+    internal ExpressionTree WithNumbers(IReadOnlyList<(ExpressionParameter Parameter, double Value)> edits) =>
+        WithNumbers(edits, new ParameterList(this));
+
+    private ExpressionTree WithNumbers(IReadOnlyList<(ExpressionParameter Parameter, double Value)> edits, ParameterList parameters)
     {
         if (edits.Count == 0)
             return this;
 
-        var parameters = new ParameterList(this);
         var values = parameters.Entries.Select(entry => entry.Number).ToArray();
         var isEdited = new bool[values.Length];
         foreach (var (parameter, value) in edits)

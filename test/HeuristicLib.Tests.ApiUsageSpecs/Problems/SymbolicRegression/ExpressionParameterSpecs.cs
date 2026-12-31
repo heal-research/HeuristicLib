@@ -71,7 +71,9 @@ public class ExpressionParameterSpecs
         var moved = expression.WithParameter(second, "mean", 3.0);
 
         moved.ToInfixString().ShouldBe("(peak(x, 0, 1) + peak(x, 3, 1))");
-        moved.EvaluateSingleRow(("x", 3.0)).ShouldBe(Math.Exp(-4.5) + 1.0, tolerance: 1e-12);
+        var result = new double[1];
+        moved.Evaluate([3.0], result, observationCount: 1);
+        result[0].ShouldBe(Math.Exp(-4.5) + 1.0, tolerance: 1e-12);
     }
 
     [Fact]

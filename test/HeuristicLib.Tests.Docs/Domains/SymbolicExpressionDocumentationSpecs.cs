@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.MachineLearning;
+using HEAL.HeuristicLib.Numerics;
 using HEAL.HeuristicLib.SymbolicRegression;
 using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
@@ -119,6 +121,21 @@ public sealed class SymbolicExpressionDocumentationSpecs
         moved.ToInfixString().ShouldBe("(peak(x, 0, 1) + peak(x, 3, 1))");
     }
 
+    [Fact]
+    public void AFunctionWritesItsOwnInstructions()
+    {
+        #region call-custom-function
+        var softplus = new SoftplusSymbol();
+        var expression = softplus.Call(Variable("x")).Build();
+        #endregion call-custom-function
+
+        var data = new DataFrame([Series<double>.FromOwnedArray("x", [0.0])]);
+
+        expression.ToInfixString().ShouldBe("softplus(x)");
+        ExpressionInterpreter.Interpret(expression.Compile(), data)[0].ShouldBe(Math.Log(2.0), 1e-15);
+        ExpressionMetrics.Complexity.Evaluate(expression).ShouldBe(4.0);
+    }
+
     [Theory]
     [InlineData("x0 +", true), InlineData("x0 + 1", false)]
     public void InvalidInputIsReportedWithoutAnException(string text, bool isReported)
@@ -200,4 +217,22 @@ public sealed class SymbolicExpressionDocumentationSpecs
         InfixExpressionParser.Parse("`sensor value` + 1").ToInfixString().ShouldBe("(`sensor value` + 1)");
         InfixExpressionParser.Parse("`sensor ``A```").ToInfixString().ShouldBe("`sensor ``A```");
     }
+
+    #region custom-function
+    private sealed record SoftplusSymbol() : FunctionSymbol("softplus", arity: 1)
+    {
+        // log(1 + exp(x)), with the operands of every operation before it
+        protected override void Emit(IExpressionEmitter emitter)
+        {
+            emitter.EmitConstant(1.0);
+            emitter.EmitChild(0);
+            emitter.EmitOperation(Operation.Exp);
+            emitter.EmitOperation(Operation.Add);
+            emitter.EmitOperation(Operation.Log);
+        }
+
+        // Optional. The default is 1 plus the scores of the inputs.
+        public override double ScoreComplexity(ReadOnlySpan<ComplexityInput> inputs) => Math.Pow(2.0, inputs[0].Score);
+    }
+    #endregion custom-function
 }

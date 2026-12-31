@@ -1,9 +1,13 @@
+using HEAL.HeuristicLib.Tests.TestSupport;
+
 using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
 namespace HEAL.HeuristicLib.Tests.SymbolicRegression.Execution;
 
 public sealed class SymbolicExpressionCompilerTests
 {
+    private static readonly FunctionSymbol Double = Symbols.Define("double", x => x + x);
+
     [Fact]
     public void Compile_LowersNodesWithoutSymbolMetadata()
     {
@@ -13,7 +17,7 @@ public sealed class SymbolicExpressionCompilerTests
         var compiled = expression.Compile(optimize: false);
 
         compiled.TraversePostOrder().Select(node => node.Operation).ShouldBe([Operation.Variable, Operation.Constant, Operation.Add]);
-        expression.EvaluateSingleRow(("x0", 3.0)).ShouldBe(15.0);
+        expression.EvaluateRow(("x0", 3.0)).ShouldBe(15.0);
     }
 
     [Fact]
@@ -74,7 +78,7 @@ public sealed class SymbolicExpressionCompilerTests
         var expression = Sigmoid(Variable("x0")).Build();
 
         expression.Length.ShouldBe(2);
-        expression.EvaluateSingleRow(("x0", 0.0)).ShouldBe(0.5);
+        expression.EvaluateRow(("x0", 0.0)).ShouldBe(0.5);
         expression.Compile(optimize: false).ToInfixString().ShouldBe("(1 / (1 + exp(negate(x0))))");
     }
 
@@ -120,7 +124,7 @@ public sealed class SymbolicExpressionCompilerTests
     {
         var expression = (Constant(1.0) / (Variable("x") + Constant(0.0))).Build();
 
-        expression.Compile(optimize).EvaluateSingleRow(("x", -0.0)).ShouldBe(expected);
+        expression.Compile(optimize).EvaluateRow(("x", -0.0)).ShouldBe(expected);
     }
 
     [Fact]
@@ -173,7 +177,7 @@ public sealed class SymbolicExpressionCompilerTests
         // The first term adds the constant 0 to the pool. The second one divides by -0 and must stay negative.
         var expression = (Variable("x") * Constant(0.0) + Variable("x") / Constant(-0.0)).Build();
 
-        expression.Compile(optimize).EvaluateSingleRow(("x", 1.0)).ShouldBe(double.NegativeInfinity);
+        expression.Compile(optimize).EvaluateRow(("x", 1.0)).ShouldBe(double.NegativeInfinity);
     }
 
     [Fact]
@@ -208,19 +212,19 @@ public sealed class SymbolicExpressionCompilerTests
 
         captured.ShouldNotBeNull();
         Should.Throw<InvalidOperationException>(() => captured.EmitConstant(1.0));
+        Should.Throw<InvalidOperationException>(() => captured.EmitConstant(1));
+        Should.Throw<InvalidOperationException>(() => captured.EmitConstant(true));
         Should.Throw<InvalidOperationException>(() => captured.EmitVariable("x0"));
         Should.Throw<InvalidOperationException>(() => captured.EmitOperation(Operation.Negate));
         Should.Throw<InvalidOperationException>(() => captured.EmitChild(0));
 
         var bodyWasCompiled = false;
         var body = Apply(new CapturingSymbol(_ => bodyWasCompiled = true, ThrowDuringEmit: false), 0.0, Constant(1.0)).Build().Root;
-        var internalEmitter = captured.ShouldBeAssignableTo<ISymbolEmitter>().ShouldNotBeNull();
-        Should.Throw<InvalidOperationException>(() => internalEmitter.EmitParameter(1.0));
-        Should.Throw<InvalidOperationException>(() => internalEmitter.EmitSharedParameter("a")).Message.ShouldContain("while compiling"); // not that the name is unknown
-        Should.Throw<InvalidOperationException>(() => internalEmitter.EmitLocalParameter(0));
-        Should.Throw<InvalidOperationException>(() => internalEmitter.EmitArgument(0));
-        Should.Throw<InvalidOperationException>(() => internalEmitter.EmitBody(body, []));
-        Should.Throw<InvalidOperationException>(() => internalEmitter.EmitNestedBody(body, 0));
+        Should.Throw<InvalidOperationException>(() => captured.EmitParameter(1.0, DType.Float64));
+        Should.Throw<InvalidOperationException>(() => captured.EmitSharedParameter("a", DType.Float64)).Message.ShouldContain("while compiling"); // not that the name is unknown
+        Should.Throw<InvalidOperationException>(() => captured.EmitLocalParameter(0, DType.Float64));
+        Should.Throw<InvalidOperationException>(() => captured.EmitArgument(0));
+        Should.Throw<InvalidOperationException>(() => captured.EmitBody(body));
         bodyWasCompiled.ShouldBeFalse();
     }
 
@@ -253,7 +257,116 @@ public sealed class SymbolicExpressionCompilerTests
         var failing = new CapturingSymbol(_ => { }, ThrowDuringEmit: true);
         var function = Symbols.Define("function", x => Apply(new FallbackSymbol(), 5.0, x) + Parameter("a", 1.0));
 
-        function.Call(Apply(failing, 0.0, Constant(2.0))).Build().EvaluateSingleRow().ShouldBe(6.0);
+        function.Call(Apply(failing, 0.0, Constant(2.0))).Build().EvaluateRow().ShouldBe(6.0);
+    }
+
+    [Fact]
+    public void Compile_AfterASymbolReplacedAFailedInput_ReadsItsOtherInput()
+    {
+        var failing = new CapturingSymbol(_ => { }, ThrowDuringEmit: true);
+        var symbol = new EmittingSymbol(arity: 2, emitter =>
+        {
+            try
+            {
+                emitter.EmitChild(0);
+            }
+            catch (InvalidOperationException)
+            {
+                emitter.EmitConstant(5.0);
+            }
+
+            emitter.EmitChild(1);
+            emitter.EmitOperation(Operation.Add);
+        });
+
+        symbol.Call(Apply(failing, 0.0, Constant(2.0)), Variable("x")).Build().EvaluateRow(("x", 3.0)).ShouldBe(8.0);
+    }
+
+    // The surrounding sum has already emitted y, which the symbol must not take as an operand of its own.
+    [Theory]
+    [InlineData("nothing")]
+    [InlineData("two values")]
+    [InlineData("operand missing")]
+    [InlineData("child -1")]
+    [InlineData("child 1")]
+    public void AWrongEmission_FailsWithTheNameOfTheSymbol(string emission)
+    {
+        var symbol = new EmittingSymbol(arity: 1, emitter =>
+        {
+            switch (emission)
+            {
+                case "two values":
+                    emitter.EmitChild(0);
+                    emitter.EmitChild(0);
+                    break;
+                case "operand missing":
+                    emitter.EmitChild(0);
+                    emitter.EmitOperation(Operation.Add);
+                    break;
+                case "child -1":
+                    emitter.EmitChild(-1);
+                    break;
+                case "child 1":
+                    emitter.EmitChild(1);
+                    break;
+            }
+        });
+        var expression = (Variable("y") + symbol.Call(Variable("x"))).Build();
+
+        Should.Throw<Exception>(() => expression.Compile(optimize: true)).Message.ShouldContain("'emitting'");
+        Should.Throw<Exception>(() => expression.Compile(optimize: false)).Message.ShouldContain("'emitting'");
+        Should.Throw<Exception>(() => expression.CompileForFitting()).Message.ShouldContain("'emitting'");
+    }
+
+    // 19 nested calls of x + x give 2^19 variables and 2^19 - 1 additions. Each negation adds one instruction.
+    // instructions: allowed up to 2^20 = 1,048,576
+    [Theory]
+    [InlineData(0, 1_048_575)]
+    [InlineData(1, 1_048_576)]
+    [InlineData(2, null)]
+    public void Compile_NestedCallsOfADefinedFunction_AllowsAMillionInstructions(int negationCount, int? expectedLength)
+    {
+        var expression = Nest(Symbols.Negation, negationCount, Nest(Double, 19, Variable("x"))).Build();
+
+        if (expectedLength is int length)
+            expression.Compile().Length.ShouldBe(length);
+        else
+            Should.Throw<InvalidOperationException>(() => expression.Compile());
+    }
+
+    // Written out, each has 2^40 inputs. Folding would leave one constant, but only after 2^40 additions.
+    [Theory]
+    [InlineData("defined function")]
+    [InlineData("defined function of a constant")]
+    [InlineData("function of the user")]
+    [InlineData("function of the user with a value")]
+    public void Compile_FortyNestedCalls_FailBeforeTheyFillTheMemory(string kind)
+    {
+        var expression = kind switch
+        {
+            "defined function" => Nest(Double, 40, Variable("x")).Build(),
+            "defined function of a constant" => Nest(Double, 40, Constant(1.0)).Build(),
+            "function of the user with a value" => Enumerable.Range(0, 40)
+                .Aggregate(Variable("x"), (argument, _) => Apply(new RepeatingSymbol(), 1, argument)).Build(),
+            _ => Nest(new EmittingSymbol(arity: 1, EmitSumOfInputWithItself), 40, Variable("x")).Build()
+        };
+
+        var message = Should.Throw<InvalidOperationException>(() => expression.Compile()).Message;
+
+        message.ShouldContain("length 41");
+        message.ShouldContain("1048576");
+        message.ShouldContain("several times");
+    }
+
+    // A balanced sum of 2^18 calls of sigmoid with 7 instructions each. All nodes of a level are one object.
+    [Fact]
+    public void Compile_ALargeTreeOfBuiltInFunctions_HasNoLimit()
+    {
+        var node = Sigmoid(Variable("x")).Build().Root;
+        for (var level = 0; level < 18; level++)
+            node = Symbols.Addition.CreateNode(node, node);
+
+        ExpressionTree.FromNode(node).Compile().Length.ShouldBe((8 << 18) - 1);
     }
 
     [Theory]
@@ -286,6 +399,11 @@ public sealed class SymbolicExpressionCompilerTests
             result.ShouldBe([expectedRow0, expectedRow1]);
     }
 
+    private static ExpressionDraft Nest(FunctionSymbol function, int count, ExpressionDraft innermost)
+    {
+        return Enumerable.Range(0, count).Aggregate(innermost, (argument, _) => function.Call(argument));
+    }
+
     private static double[] GetConstants(CompiledExpression expression)
     {
         var constants = new List<double>();
@@ -296,6 +414,33 @@ public sealed class SymbolicExpressionCompilerTests
         }
 
         return [.. constants];
+    }
+
+    private static void EmitSumOfInputWithItself(IExpressionEmitter emitter)
+    {
+        emitter.EmitChild(0);
+        emitter.EmitChild(0);
+        emitter.EmitOperation(Operation.Add);
+    }
+
+    private sealed record EmittingSymbol : FunctionSymbol
+    {
+        private readonly Action<IExpressionEmitter> emission;
+
+        internal EmittingSymbol(int arity, Action<IExpressionEmitter> emission)
+            : base("emitting", arity)
+        {
+            this.emission = emission;
+        }
+
+        protected override void Emit(IExpressionEmitter emitter) => emission(emitter);
+    }
+
+    private sealed record RepeatingSymbol() : Symbol<int>("repeating", 1)
+    {
+        protected override int CreateValue(IRandomNumberGenerator random) => 1;
+
+        protected override void Emit(ExpressionNode<int> node, IExpressionEmitter emitter) => EmitSumOfInputWithItself(emitter);
     }
 
     private sealed record ScaleSymbol() : Symbol<double>("scale", 1)

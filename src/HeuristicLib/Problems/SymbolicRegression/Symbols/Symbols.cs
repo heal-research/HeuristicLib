@@ -7,26 +7,224 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// <remarks>Use these declarations in a search space. Write formulas with <see cref="ExpressionDraft"/>.</remarks>
 public static class Symbols
 {
-    public static FunctionSymbol Addition { get; } = new BuiltInFunctionSymbol(BuiltInFunction.Addition, "+", Operation.Add);
-    public static FunctionSymbol Subtraction { get; } = new BuiltInFunctionSymbol(BuiltInFunction.Subtraction, "-", Operation.Subtract);
-    public static FunctionSymbol Multiplication { get; } = new BuiltInFunctionSymbol(BuiltInFunction.Multiplication, "*", Operation.Multiply);
-    public static FunctionSymbol Division { get; } = new BuiltInFunctionSymbol(BuiltInFunction.Division, "/", Operation.Divide);
-    public static FunctionSymbol Negation { get; } = new BuiltInFunctionSymbol(BuiltInFunction.Negation, "negate", Operation.Negate);
-    public static FunctionSymbol Exponential { get; } = new BuiltInFunctionSymbol(BuiltInFunction.Exponential, "exp", Operation.Exp);
-    public static FunctionSymbol Sine { get; } = new BuiltInFunctionSymbol(BuiltInFunction.Sine, "sin", Operation.Sin);
-    public static FunctionSymbol Cosine { get; } = new BuiltInFunctionSymbol(BuiltInFunction.Cosine, "cos", Operation.Cos);
-    public static FunctionSymbol Tangent { get; } = new BuiltInFunctionSymbol(BuiltInFunction.Tangent, "tan", Operation.Tan);
-    public static FunctionSymbol HyperbolicTangent { get; } = new BuiltInFunctionSymbol(BuiltInFunction.HyperbolicTangent, "tanh", Operation.Tanh);
-    public static FunctionSymbol Logarithm { get; } = new BuiltInFunctionSymbol(BuiltInFunction.Logarithm, "log", Operation.Log);
-    public static FunctionSymbol SquareRoot { get; } = new BuiltInFunctionSymbol(BuiltInFunction.SquareRoot, "sqrt", Operation.Sqrt);
-    public static FunctionSymbol Absolute { get; } = new BuiltInFunctionSymbol(BuiltInFunction.Absolute, "abs", Operation.Abs);
-    public static FunctionSymbol Square { get; } = new BuiltInFunctionSymbol(BuiltInFunction.Square, "square", Operation.Square);
-    public static FunctionSymbol Cube { get; } = new BuiltInFunctionSymbol(BuiltInFunction.Cube, "cube", Operation.Cube);
-    public static FunctionSymbol CubeRoot { get; } = new BuiltInFunctionSymbol(BuiltInFunction.CubeRoot, "cbrt", Operation.CubeRoot);
-    public static FunctionSymbol Power { get; } = new BuiltInFunctionSymbol(BuiltInFunction.Power, "pow", Operation.Power);
-    public static FunctionSymbol Root { get; } = new BuiltInFunctionSymbol(BuiltInFunction.Root, "root", Operation.Root);
-    public static FunctionSymbol AnalyticQuotient { get; } = new BuiltInFunctionSymbol(BuiltInFunction.AnalyticQuotient, "aq", Operation.AnalyticQuotient);
+    public static FunctionSymbol Addition { get; } = new BuiltInFunctionSymbol(Operation.Add);
+    public static FunctionSymbol Subtraction { get; } = new BuiltInFunctionSymbol(Operation.Subtract);
+    public static FunctionSymbol Multiplication { get; } = new BuiltInFunctionSymbol(Operation.Multiply);
+    public static FunctionSymbol Division { get; } = new BuiltInFunctionSymbol(Operation.Divide);
+    public static FunctionSymbol Negation { get; } = new BuiltInFunctionSymbol(Operation.Negate);
+    public static FunctionSymbol Exponential { get; } = new BuiltInFunctionSymbol(Operation.Exp);
+    public static FunctionSymbol Sine { get; } = new BuiltInFunctionSymbol(Operation.Sin);
+    public static FunctionSymbol Cosine { get; } = new BuiltInFunctionSymbol(Operation.Cos);
+    public static FunctionSymbol Tangent { get; } = new BuiltInFunctionSymbol(Operation.Tan);
+    public static FunctionSymbol HyperbolicTangent { get; } = new BuiltInFunctionSymbol(Operation.Tanh);
+    public static FunctionSymbol Logarithm { get; } = new BuiltInFunctionSymbol(Operation.Log);
+    public static FunctionSymbol SquareRoot { get; } = new BuiltInFunctionSymbol(Operation.Sqrt);
+    public static FunctionSymbol Absolute { get; } = new BuiltInFunctionSymbol(Operation.Abs);
+    public static FunctionSymbol Square { get; } = new BuiltInFunctionSymbol(Operation.Square);
+    public static FunctionSymbol Cube { get; } = new BuiltInFunctionSymbol(Operation.Cube);
+    public static FunctionSymbol CubeRoot { get; } = new BuiltInFunctionSymbol(Operation.CubeRoot);
+    public static FunctionSymbol Power { get; } = new BuiltInFunctionSymbol(Operation.Power);
+    public static FunctionSymbol Root { get; } = new BuiltInFunctionSymbol(Operation.Root);
+    public static FunctionSymbol AnalyticQuotient { get; } = new BuiltInFunctionSymbol(Operation.AnalyticQuotient);
     public static FunctionSymbol Sigmoid { get; } = new SigmoidSymbol();
+
+    /// <summary>Gets the conversion to a <see cref="double"/>. A Boolean value becomes 1 or 0.</summary>
+    public static FunctionSymbol ToFloat64 { get; } = new BuiltInFunctionSymbol(Operation.ToFloat64);
+
+    /// <summary>Gets the conversion to an <see cref="int"/>, which removes the decimal places. A Boolean value becomes 1 or 0.</summary>
+    /// <remarks>Evaluating it for NaN, infinity or a number outside the range fails.</remarks>
+    public static FunctionSymbol ToInt32 { get; } = new BuiltInFunctionSymbol(Operation.ToInt32);
+
+    /// <summary>Gets the conversion to a Boolean value, which is false only for zero.</summary>
+    /// <remarks>Evaluating it for NaN or infinity fails.</remarks>
+    public static FunctionSymbol ToBoolean { get; } = new BuiltInFunctionSymbol(Operation.ToBoolean);
+
+    /// <summary>Gets the sum of all elements of the array in one row. It has the type of the elements.</summary>
+    public static FunctionSymbol Sum { get; } = new BuiltInFunctionSymbol(Operation.Sum);
+
+    /// <summary>Gets the mean of all elements of the array in one row, which is a <see cref="double"/>.</summary>
+    public static FunctionSymbol Mean { get; } = new BuiltInFunctionSymbol(Operation.Mean);
+
+    /// <summary>Gets the reciprocal 1 / x.</summary>
+    public static FunctionSymbol Reciprocal { get; } = Define("reciprocal", x => ExpressionDraft.Constant(1.0) / x);
+
+    /// <summary>Gets the sign, which is -1, 0 or 1.</summary>
+    public static FunctionSymbol Sign { get; } = new BuiltInFunctionSymbol(Operation.Sign);
+
+    /// <summary>Gets the quotient, rounded down.</summary>
+    /// <remarks>A division by the integer 0 fails.</remarks>
+    public static FunctionSymbol FloorDivide { get; } = new BuiltInFunctionSymbol(Operation.FloorDivide);
+
+    /// <summary>Gets the remainder of <see cref="FloorDivide"/>, which has the sign of the divisor.</summary>
+    /// <remarks>A division by the integer 0 fails.</remarks>
+    public static FunctionSymbol Remainder { get; } = new BuiltInFunctionSymbol(Operation.Remainder);
+
+    /// <summary>Gets the remainder with the sign of the dividend, like the operator % in C#.</summary>
+    /// <remarks>A division by the integer 0 fails.</remarks>
+    public static FunctionSymbol FMod { get; } = new BuiltInFunctionSymbol(Operation.FMod);
+
+    /// <summary>Gets the smaller of two values. <see cref="Min"/> reduces an array.</summary>
+    public static FunctionSymbol Minimum { get; } = new BuiltInFunctionSymbol(Operation.Minimum);
+
+    /// <summary>Gets the larger of two values. <see cref="Max"/> reduces an array.</summary>
+    public static FunctionSymbol Maximum { get; } = new BuiltInFunctionSymbol(Operation.Maximum);
+
+    /// <summary>Gets the value limited to the range from a minimum to a maximum.</summary>
+    public static FunctionSymbol Clip { get; } = Define("clip", (x, minimum, maximum) => Minimum(Maximum(x, minimum), maximum));
+
+    /// <summary>Gets the power 2^x.</summary>
+    public static FunctionSymbol Exp2 { get; } = new Exp2Symbol();
+
+    /// <summary>Gets exp(x) - 1, also accurately for x close to 0.</summary>
+    public static FunctionSymbol Expm1 { get; } = new BuiltInFunctionSymbol(Operation.Expm1);
+
+    /// <summary>Gets the logarithm to base 2.</summary>
+    public static FunctionSymbol Log2 { get; } = new BuiltInFunctionSymbol(Operation.Log2);
+
+    /// <summary>Gets the logarithm to base 10.</summary>
+    public static FunctionSymbol Log10 { get; } = new BuiltInFunctionSymbol(Operation.Log10);
+
+    /// <summary>Gets log(1 + x), also accurately for x close to 0.</summary>
+    public static FunctionSymbol Log1p { get; } = new BuiltInFunctionSymbol(Operation.Log1p);
+
+    /// <summary>Gets log(exp(x) + exp(y)) without an overflow in between.</summary>
+    public static FunctionSymbol LogAddExp { get; } = new BuiltInFunctionSymbol(Operation.LogAddExp);
+
+    /// <summary>Gets log2(2^x + 2^y) without an overflow in between.</summary>
+    public static FunctionSymbol LogAddExp2 { get; } = new BuiltInFunctionSymbol(Operation.LogAddExp2);
+
+    /// <summary>Gets the inverse sine.</summary>
+    public static FunctionSymbol Asin { get; } = new BuiltInFunctionSymbol(Operation.Asin);
+
+    /// <summary>Gets the inverse cosine.</summary>
+    public static FunctionSymbol Acos { get; } = new BuiltInFunctionSymbol(Operation.Acos);
+
+    /// <summary>Gets the inverse tangent.</summary>
+    public static FunctionSymbol Atan { get; } = new BuiltInFunctionSymbol(Operation.Atan);
+
+    /// <summary>Gets the angle of the point (x, y). The first input is y.</summary>
+    public static FunctionSymbol Atan2 { get; } = new BuiltInFunctionSymbol(Operation.Atan2);
+
+    /// <summary>Gets the length sqrt(x² + y²).</summary>
+    public static FunctionSymbol Hypot { get; } = new BuiltInFunctionSymbol(Operation.Hypot);
+
+    /// <summary>Gets the angle in degrees for one in radians.</summary>
+    public static FunctionSymbol Degrees { get; } = Define("degrees", x => x * ExpressionDraft.Constant(180.0 / Math.PI));
+
+    /// <summary>Gets the angle in radians for one in degrees.</summary>
+    public static FunctionSymbol Radians { get; } = Define("radians", x => x * ExpressionDraft.Constant(Math.PI / 180.0));
+
+    /// <summary>Gets the hyperbolic sine.</summary>
+    public static FunctionSymbol Sinh { get; } = new BuiltInFunctionSymbol(Operation.Sinh);
+
+    /// <summary>Gets the hyperbolic cosine.</summary>
+    public static FunctionSymbol Cosh { get; } = new BuiltInFunctionSymbol(Operation.Cosh);
+
+    /// <summary>Gets the inverse hyperbolic sine.</summary>
+    public static FunctionSymbol Asinh { get; } = new BuiltInFunctionSymbol(Operation.Asinh);
+
+    /// <summary>Gets the inverse hyperbolic cosine.</summary>
+    public static FunctionSymbol Acosh { get; } = new BuiltInFunctionSymbol(Operation.Acosh);
+
+    /// <summary>Gets the inverse hyperbolic tangent.</summary>
+    public static FunctionSymbol Atanh { get; } = new BuiltInFunctionSymbol(Operation.Atanh);
+
+    /// <summary>Gets the next lower integer.</summary>
+    public static FunctionSymbol Floor { get; } = new BuiltInFunctionSymbol(Operation.Floor);
+
+    /// <summary>Gets the next higher integer.</summary>
+    public static FunctionSymbol Ceil { get; } = new BuiltInFunctionSymbol(Operation.Ceil);
+
+    /// <summary>Gets the number without its decimal places.</summary>
+    public static FunctionSymbol Trunc { get; } = new BuiltInFunctionSymbol(Operation.Trunc);
+
+    /// <summary>Gets the nearest integer, and the even one if two are equally close.</summary>
+    public static FunctionSymbol Round { get; } = new BuiltInFunctionSymbol(Operation.Round);
+
+    /// <summary>Gets the product of all elements of the array in one row. It has the type of the elements.</summary>
+    public static FunctionSymbol Prod { get; } = new BuiltInFunctionSymbol(Operation.Prod);
+
+    /// <summary>Gets the smallest element of the array in one row. <see cref="Minimum"/> compares two values.</summary>
+    public static FunctionSymbol Min { get; } = new BuiltInFunctionSymbol(Operation.Min);
+
+    /// <summary>Gets the largest element of the array in one row. <see cref="Maximum"/> compares two values.</summary>
+    public static FunctionSymbol Max { get; } = new BuiltInFunctionSymbol(Operation.Max);
+
+    /// <summary>Gets the standard deviation of all elements of the array in one row, which divides by their number.</summary>
+    public static FunctionSymbol Std { get; } = new BuiltInFunctionSymbol(Operation.Std);
+
+    /// <summary>Gets the variance of all elements of the array in one row, which divides by their number.</summary>
+    public static FunctionSymbol Var { get; } = new BuiltInFunctionSymbol(Operation.Var);
+
+    /// <summary>Gets the position of the first smallest element of the array in one row, as an <see cref="int"/>.</summary>
+    /// <remarks>Positions start at 0 and count the elements in row-major order.</remarks>
+    public static FunctionSymbol ArgMin { get; } = new BuiltInFunctionSymbol(Operation.ArgMin);
+
+    /// <summary>Gets the position of the first largest element of the array in one row, as an <see cref="int"/>.</summary>
+    /// <remarks>Positions start at 0 and count the elements in row-major order.</remarks>
+    public static FunctionSymbol ArgMax { get; } = new BuiltInFunctionSymbol(Operation.ArgMax);
+
+    /// <summary>Gets the root of the sum of all squared elements of the array in one row.</summary>
+    public static FunctionSymbol Norm { get; } = new BuiltInFunctionSymbol(Operation.Norm);
+
+    /// <summary>Gets the sum of the products of two vectors of the same length.</summary>
+    public static FunctionSymbol Dot { get; } = new BuiltInFunctionSymbol(Operation.Dot);
+
+    /// <summary>Gets whether at least one element of the Boolean array in one row is true.</summary>
+    public static FunctionSymbol Any { get; } = new BuiltInFunctionSymbol(Operation.Any);
+
+    /// <summary>Gets whether all elements of the Boolean array in one row are true.</summary>
+    public static FunctionSymbol All { get; } = new BuiltInFunctionSymbol(Operation.All);
+
+    /// <summary>Gets whether two numbers or two Boolean values are equal.</summary>
+    public static FunctionSymbol Equal { get; } = new BuiltInFunctionSymbol(Operation.Equal);
+
+    /// <summary>Gets whether two numbers or two Boolean values differ.</summary>
+    public static FunctionSymbol NotEqual { get; } = new BuiltInFunctionSymbol(Operation.NotEqual);
+
+    /// <summary>Gets whether the first number is less than the second one.</summary>
+    public static FunctionSymbol Less { get; } = new BuiltInFunctionSymbol(Operation.Less);
+
+    /// <summary>Gets whether the first number is at most the second one.</summary>
+    public static FunctionSymbol LessEqual { get; } = new BuiltInFunctionSymbol(Operation.LessEqual);
+
+    /// <summary>Gets whether the first number is greater than the second one.</summary>
+    public static FunctionSymbol Greater { get; } = new BuiltInFunctionSymbol(Operation.Greater);
+
+    /// <summary>Gets whether the first number is at least the second one.</summary>
+    public static FunctionSymbol GreaterEqual { get; } = new BuiltInFunctionSymbol(Operation.GreaterEqual);
+
+    /// <summary>Gets whether both Boolean values are true.</summary>
+    public static FunctionSymbol And { get; } = new BuiltInFunctionSymbol(Operation.And);
+
+    /// <summary>Gets whether at least one of two Boolean values is true.</summary>
+    public static FunctionSymbol Or { get; } = new BuiltInFunctionSymbol(Operation.Or);
+
+    /// <summary>Gets whether exactly one of two Boolean values is true.</summary>
+    public static FunctionSymbol Xor { get; } = new BuiltInFunctionSymbol(Operation.Xor);
+
+    /// <summary>Gets the opposite of a Boolean value.</summary>
+    public static FunctionSymbol Not { get; } = new BuiltInFunctionSymbol(Operation.Not);
+
+    /// <summary>Gets whether the number is neither NaN nor infinite.</summary>
+    public static FunctionSymbol IsFinite { get; } = new BuiltInFunctionSymbol(Operation.IsFinite);
+
+    /// <summary>Gets whether the number is NaN.</summary>
+    public static FunctionSymbol IsNaN { get; } = new BuiltInFunctionSymbol(Operation.IsNaN);
+
+    /// <summary>Gets whether the number is positive or negative infinity.</summary>
+    public static FunctionSymbol IsInfinity { get; } = new BuiltInFunctionSymbol(Operation.IsInfinity);
+
+    /// <summary>Gets the second input where the first one is true, and the third one elsewhere.</summary>
+    /// <remarks>It calculates both values and selects afterwards.</remarks>
+    public static FunctionSymbol Where { get; } = new BuiltInFunctionSymbol(Operation.Where);
+
+    /// <summary>Gets the second input for the rows where the first one is true, and the third one for the others.</summary>
+    /// <remarks>
+    /// It calculates only the selected input of each row, so the other one cannot fail there. The condition is one Boolean
+    /// value per row. Select the elements of an array with <see cref="Where"/>.
+    /// </remarks>
+    public static FunctionSymbol If { get; } = new BuiltInFunctionSymbol(Operation.If);
 
     // Defined after the functions in its formula, because static properties are initialized in this order.
     /// <summary>Gets the bell curve exp(-x²), a function like any other that <c>Define</c> composes.</summary>
@@ -49,11 +247,40 @@ public static class Symbols
         Sigmoid
     ];
 
-    /// <summary>Returns whether <paramref name="name"/> without backticks means one of these functions in text.</summary>
-    internal static bool IsReservedName(string name)
-    {
-        return ExtendedOperations.Any(function => string.Equals(function.Name, name, StringComparison.OrdinalIgnoreCase));
-    }
+    /// <summary>Gets <see cref="ExtendedOperations"/> and all other functions that calculate a number from one, two or three numbers.</summary>
+    public static IReadOnlyList<FunctionSymbol> NumericOperations { get; } =
+    [
+        .. ExtendedOperations,
+        Reciprocal, Sign, FloorDivide, Remainder, FMod,
+        Minimum, Maximum, Clip,
+        Exp2, Expm1, Log2, Log10, Log1p, LogAddExp, LogAddExp2,
+        Asin, Acos, Atan, Atan2, Hypot, Degrees, Radians,
+        Sinh, Cosh, Asinh, Acosh, Atanh,
+        Floor, Ceil, Trunc, Round
+    ];
+
+    /// <summary>Gets the functions that compare two values.</summary>
+    public static IReadOnlyList<FunctionSymbol> ComparisonOperations { get; } =
+        [Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual];
+
+    /// <summary>Gets the functions that combine Boolean values.</summary>
+    public static IReadOnlyList<FunctionSymbol> LogicalOperations { get; } = [And, Or, Xor, Not];
+
+    // Every function that text can name without a search space.
+    private static readonly Dictionary<string, FunctionSymbol> BuiltInFunctionByName = ((FunctionSymbol[])
+    [
+        .. NumericOperations, .. ComparisonOperations, .. LogicalOperations,
+        ToFloat64, ToInt32, ToBoolean, IsFinite, IsNaN, IsInfinity, Where, If,
+        Sum, Mean, Prod, Min, Max, Std, Var, ArgMin, ArgMax, Norm, Dot, Any, All
+    ]).ToDictionary(function => function.Name, StringComparer.OrdinalIgnoreCase);
+
+    internal static IEnumerable<FunctionSymbol> BuiltInFunctions => BuiltInFunctionByName.Values;
+
+    /// <summary>Returns whether text can name the function without a search space that contains it.</summary>
+    internal static bool IsBuiltIn(FunctionSymbol function) => function.Equals(FindBuiltIn(function.Name));
+
+    /// <summary>Returns the function that <paramref name="name"/> means in text without backticks, or <see langword="null"/>.</summary>
+    internal static FunctionSymbol? FindBuiltIn(string name) => BuiltInFunctionByName.GetValueOrDefault(name);
 
     public static VariableSymbol Variable(IReadOnlyList<string> variables, IReadOnlyList<double>? selectionWeights = null) => new(variables, selectionWeights);
 
@@ -63,7 +290,7 @@ public static class Symbols
     /// <summary>Declares a fixed integer, which differs from the floating-point number of the same value.</summary>
     public static ConstantSymbol<int> Constant(int value, string? displayName = null) => new(value, displayName);
 
-    /// <summary>Declares a fixed truth value. Expressions with one can be written and edited, but not yet evaluated.</summary>
+    /// <summary>Declares a fixed truth value. A calculation with numbers needs <see cref="ToFloat64"/> or <see cref="ToInt32"/> first.</summary>
     public static ConstantSymbol<bool> Constant(bool value, string? displayName = null) => new(value, displayName);
 
     /// <summary>Declares an unnamed number that starts uniformly between -1 and 1 and has no bounds.</summary>
@@ -130,7 +357,11 @@ public static class Symbols
     /// formula. Within the formula, uses of one parameter name share a value. To share a value between occurrences, pass
     /// a named parameter as an argument.
     /// </para>
-    /// <para>An argument that the formula uses several times is computed several times.</para>
+    /// <para>
+    /// An argument that the formula uses several times is computed several times. Nested calls of such a function multiply,
+    /// so compiling an expression fails if they need more than 1,048,576 instructions.
+    /// </para>
+    /// <para>Derive from <see cref="FunctionSymbol"/> to write the instructions or the complexity score yourself.</para>
     /// </remarks>
     /// <exception cref="ArgumentException">The formula uses something that is not available within a definition, or its parameters conflict.</exception>
     public static FunctionSymbol Define(string name, Func<ExpressionDraft, ExpressionDraft> definition) =>
@@ -155,6 +386,87 @@ public static class Symbols
 
         return DefinitionDraftBuilder.Define(name, arity, definition);
     }
+
+    /// <summary>Creates a function from a method for one number, such as <c>x => x * x</c>.</summary>
+    /// <remarks>
+    /// The method calculates element by element, and an array expands as in a built-in function. It must give the same result
+    /// for the same input. Give the parameters of a lambda explicit types for other inputs than <see cref="double"/>.
+    /// </remarks>
+    /// <typeparam name="T">The type of the result: <see cref="double"/>, <see cref="int"/> or <see cref="bool"/>.</typeparam>
+    /// <param name="name">The name shown in text. It does not have to differ from the name of another function.</param>
+    /// <param name="compute">The method.</param>
+    /// <param name="derivative">
+    /// Returns the partial derivative for each input, from the same numbers. Only fitting a parameter that influences an
+    /// input of the function needs it.
+    /// </param>
+    /// <exception cref="ArgumentException">
+    /// The result has another type, or it has no derivative because it is not a <see cref="double"/>.
+    /// </exception>
+    public static ExternalFunctionSymbol Function<T>(string name, Func<double, T> compute, Func<double, double>? derivative = null) =>
+        new(name, [ExternalFunctionVersion.Create(name, compute, derivative: derivative)]);
+
+    /// <summary>Creates a function from a method for two numbers, such as <c>(x, y) => x * y</c>.</summary>
+    /// <inheritdoc cref="Function{T}(string, Func{double, T}, Func{double, double}?)"/>
+    public static ExternalFunctionSymbol Function<T>(
+        string name, Func<double, double, T> compute, Func<double, double, (double, double)>? derivative = null) =>
+        new(name, [ExternalFunctionVersion.Create(name, compute, derivative: derivative)]);
+
+    /// <summary>Creates a function from a method for three numbers.</summary>
+    /// <inheritdoc cref="Function{T}(string, Func{double, T}, Func{double, double}?)"/>
+    public static ExternalFunctionSymbol Function<T>(
+        string name, Func<double, double, double, T> compute, Func<double, double, double, (double, double, double)>? derivative = null) =>
+        new(name, [ExternalFunctionVersion.Create(name, compute, derivative: derivative)]);
+
+    /// <summary>Creates a function from a method that calculates many numbers at once, such as <c>TensorPrimitives.Exp</c>.</summary>
+    /// <inheritdoc cref="Function(string, Delegate, ArrayShapeRule?, Delegate?)"/>
+    public static ExternalFunctionSymbol Function(
+        string name, Action<ReadOnlySpan<double>, Span<double>> compute,
+        Action<ReadOnlySpan<double>, ReadOnlySpan<double>, ReadOnlySpan<double>, Span<double>>? backward = null) =>
+        Function(name, (Delegate)compute, shape: null, backward);
+
+    /// <summary>Creates a function from a method that calculates many numbers from two inputs at once.</summary>
+    /// <inheritdoc cref="Function(string, Delegate, ArrayShapeRule?, Delegate?)"/>
+    public static ExternalFunctionSymbol Function(
+        string name, Action<ReadOnlySpan<double>, ReadOnlySpan<double>, Span<double>> compute,
+        Action<ReadOnlySpan<double>, ReadOnlySpan<double>, ReadOnlySpan<double>, ReadOnlySpan<double>,
+            Span<double>, Span<double>>? backward = null) =>
+        Function(name, (Delegate)compute, shape: null, backward);
+
+    /// <summary>Creates a function from a method with other types, or with arrays.</summary>
+    /// <remarks>
+    /// <para>A method has one of these forms, where T is <see cref="double"/>, <see cref="int"/> or <see cref="bool"/>:</para>
+    /// <list type="bullet">
+    /// <item><description>It takes one T per input and returns the result.</description></item>
+    /// <item><description>
+    /// It takes a <c>ReadOnlySpan&lt;T&gt;</c> per input and writes into a <c>Span&lt;T&gt;</c>, element by element.
+    /// </description></item>
+    /// <item><description>
+    /// It takes or writes arrays as <c>ReadOnlyTensorSpan&lt;T&gt;</c> and <c>TensorSpan&lt;T&gt;</c>, whose first dimension
+    /// counts the rows. A value with one element per row stays a span. The shape rule states the other dimensions, and the
+    /// inputs must fit it exactly.
+    /// </description></item>
+    /// </list>
+    /// <para>
+    /// The method receives many rows at once, in blocks of any size and order. It must calculate each row from this row
+    /// alone, fill the whole result and keep no span. The library cannot check this. Several threads may call the method
+    /// at once.
+    /// </para>
+    /// <para>
+    /// An exception of the method leaves the evaluation unchanged, and ends a search.
+    /// </para>
+    /// </remarks>
+    /// <param name="name">The name shown in text. It does not have to differ from the name of another function.</param>
+    /// <param name="compute">The method.</param>
+    /// <param name="shape">The shapes of one row, exactly if the method uses arrays.</param>
+    /// <param name="backward">
+    /// Calculates the derivatives for many rows. It takes the inputs, the result, the derivative of the output by each element
+    /// of the result, and one destination for each input of type <see cref="double"/>, in this order. It must fill every
+    /// destination with the product of the given derivative and that of the function. Only fitting a parameter that influences an input
+    /// needs it.
+    /// </param>
+    /// <exception cref="ArgumentException">The method, the rule or the derivative is unsuitable. The message says why.</exception>
+    public static ExternalFunctionSymbol Function(string name, Delegate compute, ArrayShapeRule? shape = null, Delegate? backward = null) =>
+        new(name, [ExternalFunctionVersion.Create(name, compute, shape, backward: backward)]);
 
     private static string RequireName(string name)
     {

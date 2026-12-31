@@ -1,4 +1,5 @@
 using System.Numerics.Tensors;
+using HEAL.HeuristicLib.Tests.TestSupport;
 
 namespace HEAL.HeuristicLib.Tests.MachineLearning.Data;
 
@@ -182,7 +183,7 @@ public sealed class SeriesTests
         series.GetValue(1).ShouldBe(3);
         Should.Throw<ArgumentOutOfRangeException>(() => series.GetValue(2));
         Should.Throw<ArgumentOutOfRangeException>(() => series.GetValue(-1));
-        (ExpressionDraft.Variable("x") * ExpressionDraft.Constant(10.0)).Build().Evaluate(new DataFrame([series])).ShouldBe([20, 30]);
+        (ExpressionDraft.Variable("x") * ExpressionDraft.Constant(10.0)).Build().EvaluateNumbers(new DataFrame([series])).ShouldBe([20, 30]);
     }
 
     [Fact]

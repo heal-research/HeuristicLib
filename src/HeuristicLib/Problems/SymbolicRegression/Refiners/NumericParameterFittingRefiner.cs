@@ -21,9 +21,11 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// where it improves the problem objective.
 /// </para>
 /// <para>
-/// An expression the solver cannot fit is returned unchanged, as is one with no parameter to fit. The solver does not know
-/// the bounds of the parameters, so the expression also stays unchanged if a fitted value violates them. An expression
-/// using an operation that cannot be differentiated, or a variable the training data does not supply, throws instead.
+/// An expression the solver cannot fit is returned unchanged, as is one with no parameter to fit. That includes an
+/// expression in which a fitted parameter influences an operation without a derivative, such as
+/// <see cref="Symbols.Floor"/>. The solver does not know the bounds of the parameters, so the expression also stays
+/// unchanged if a fitted value violates them. The refiner throws if the expression does not give one number per row or if
+/// the data does not supply a variable.
 /// </para>
 /// <para>
 /// Linear scaling stays an evaluation concern. The fit runs against raw targets even where the problem applies scaling
@@ -133,10 +135,10 @@ public sealed record NumericParameterFittingRefiner
             return fittedExpression;
         }
 
-        // A solve that does not converge failed for this candidate alone, so it is left as it was. An undifferentiable
-        // operation or an unbound variable follows from the search space and the data, so every affected candidate
-        // fails the same way and reporting it once is what keeps a misconfigured run from looking like an unlucky one.
-        if (failure is NumericParameterFittingFailure.NumericalOptimization)
+        // A solve that does not converge and an operation without a derivative concern this candidate alone, so it is left
+        // as it was. A missing variable or an unsuitable type follows from the search space and the data, so every affected
+        // candidate fails the same way and reporting it keeps a misconfigured run from looking like an unlucky one.
+        if (failure is NumericParameterFittingFailure.NumericalOptimization or NumericParameterFittingFailure.Compilation)
             return candidate;
 
         throw NumericParameterFitter.CreateException(failure, FittingData is null ? nameof(problem) : nameof(FittingData));

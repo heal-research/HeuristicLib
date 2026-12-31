@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Tests.TestSupport;
 using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
 namespace HEAL.HeuristicLib.Tests.SymbolicRegression;
@@ -66,10 +67,10 @@ public sealed class SymbolicRegressionReferenceTests
         var reference = GetCase(name);
         var parent = reference.Build();
 
-        var edited = BindParameters(parent).WithParameterValues(reference.ReplacementParameters);
+        var edited = parent.CompileForFitting().WithParameterValues(reference.ReplacementParameters);
 
-        BindParameters(parent).CreateInitialParameterValues().ShouldBe(reference.Parameters);
-        BindParameters(edited).CreateInitialParameterValues().ShouldBe(reference.ReplacementParameters);
+        parent.CompileForFitting().CreateInitialParameterValues().ShouldBe(reference.Parameters);
+        edited.CompileForFitting().CreateInitialParameterValues().ShouldBe(reference.ReplacementParameters);
         ShouldBelongToTheSearchSpace(edited);
         ShouldPredict(edited.ToRegressor(), reference.PredictionsAfterReplacement);
         ShouldPredict(parent.ToRegressor(), reference.RawPredictions);
@@ -136,12 +137,6 @@ public sealed class SymbolicRegressionReferenceTests
     {
         SearchSpace.Contains(expression).ShouldBeTrue();
         expression.TraversePreOrder().ShouldAllBe(node => SearchSpace.Symbols.Any(symbol => ReferenceEquals(symbol, node.Symbol)));
-    }
-
-    private static DifferentiableExpression BindParameters(ExpressionTree expression)
-    {
-        DifferentiableExpressionCompiler.TryCompile(expression, out var compiled).ShouldBeTrue();
-        return compiled;
     }
 
     private static void ShouldPredict(IRegressor regressor, double[] expected)

@@ -57,18 +57,32 @@ public readonly record struct ArrayShape
     /// <exception cref="ArgumentException">The number of elements exceeds <see cref="int.MaxValue"/>.</exception>
     public static ArrayShape Create(ReadOnlySpan<int> dimensions)
     {
-        var elementCount = 1L;
         foreach (var dimension in dimensions)
         {
             if (dimension < 0)
                 throw new ArgumentOutOfRangeException(nameof(dimensions), dimension, "A dimension must not be negative.");
-
-            elementCount *= Math.Max(dimension, 1);
-            if (elementCount > int.MaxValue)
-                throw new ArgumentException($"An array cannot have more than {int.MaxValue} elements.", nameof(dimensions));
         }
 
-        return new(ValueArray.FromOwnedArray(dimensions.ToArray()));
+        if (!TryCreate(dimensions, out var shape))
+            throw new ArgumentException($"An array cannot have more than {int.MaxValue} elements.", nameof(dimensions));
+
+        return shape;
+    }
+
+    /// <summary>Creates a shape from dimensions that are not negative, unless it has too many elements.</summary>
+    internal static bool TryCreate(ReadOnlySpan<int> dimensions, out ArrayShape shape)
+    {
+        shape = default;
+        var elementCount = 1L;
+        foreach (var dimension in dimensions)
+        {
+            elementCount *= Math.Max(dimension, 1);
+            if (elementCount > int.MaxValue)
+                return false;
+        }
+
+        shape = new(ValueArray.FromOwnedArray(dimensions.ToArray()));
+        return true;
     }
 
     internal ReadOnlySpan<int> AsSpan() => dimensions.AsSpan();

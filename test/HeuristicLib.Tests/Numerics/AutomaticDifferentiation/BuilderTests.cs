@@ -52,23 +52,16 @@ public sealed class BuilderTests
     }
 
     [Fact]
-    public void BuildDiscardsUnreachableIntermediateCalculations()
+    public void BuildRejectsUnreachableIntermediateCalculations()
     {
         var builder = new Builder();
-        var input = builder.Input();
         var parameter = builder.Parameter();
-        var deadLeft = builder.Constant(1.0);
-        var deadRight = builder.Constant(2.0);
-        _ = builder.Add(deadLeft, deadRight);
-        var root = builder.Multiply(parameter, input);
+        _ = builder.Negate(parameter);
+        var root = builder.Exp(parameter);
 
-        var program = builder.Build(root);
+        var exception = Should.Throw<InvalidOperationException>(() => builder.Build(root));
 
-        program.Instructions.ToArray().Select(instruction => instruction.Operation)
-            .ShouldBe([Operation.Variable, Operation.Parameter, Operation.Multiply]);
-        program.Constants.Length.ShouldBe(0);
-        program.Instructions[2].LeftOperand.ShouldBe(1);
-        program.Instructions[2].RightOperand.ShouldBe(0);
+        exception.Message.ShouldBe("Instruction 1 is not reachable from the program root.");
     }
 
     [Fact]

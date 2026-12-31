@@ -126,7 +126,15 @@ public sealed class SymbolicRegressionProblem
 
     private void EvaluateExpression(ExpressionTree expression, int rowCount, Span<double> destination)
     {
-        var compiled = expression.Compile();
+        var compiled = ExpressionCompiler.CompileForRegression(expression);
+        if (compiled.TypedProgram is not null)
+        {
+            // An expression with a result that does not fit into its type is a bad one, but the search goes on.
+            if (!TypedExpressionInterpreter.TryInterpret(compiled, TrainingData.Inputs, destination, nameof(expression), out _))
+                destination.Fill(double.NaN);
+            return;
+        }
+
         var varCount = compiled.VariableReferenceCount;
         var rentedVars = varCount == 0 ? null : ArrayPool<ReadOnlyMemory<double>>.Shared.Rent(varCount);
         try

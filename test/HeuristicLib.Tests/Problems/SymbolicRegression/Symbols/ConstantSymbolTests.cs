@@ -1,3 +1,5 @@
+using HEAL.HeuristicLib.Tests.TestSupport;
+
 using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
 namespace HEAL.HeuristicLib.Tests.SymbolicRegression;
@@ -20,11 +22,11 @@ public sealed class ConstantSymbolTests
     {
         var expression = (Variable("x") / Constant(2)).Build();
 
-        expression.EvaluateSingleRow(("x", 5.0)).ShouldBe(2.5);
+        expression.EvaluateRow(("x", 5.0)).ShouldBe(2.5);
     }
 
     [Fact]
-    public void ABoolean_CanBeWrittenAndEditedButNotEvaluated()
+    public void ABoolean_CanBeWrittenAndEditedButNotCalculatedWith()
     {
         var expression = (Variable("x") * Constant(true)).Build();
         var point = expression.RootPoint.Child(1);
@@ -33,9 +35,8 @@ public sealed class ConstantSymbolTests
 
         expression.ToInfixString(InfixConstantNotation.MarkAll).ShouldBe("(x * fixed(true))");
         edited.ToInfixString(InfixConstantNotation.MarkAll).ShouldBe("(x * fixed(false))");
-        Should.Throw<NotSupportedException>(() => expression.Compile()).Message.ShouldContain("'true'");
-        Should.Throw<NotSupportedException>(() => expression.EvaluateSingleRow(("x", 1.0)));
-        expression.WithConstant(point, Symbols.Constant(3)).EvaluateSingleRow(("x", 2.0)).ShouldBe(6.0);
+        Should.Throw<InvalidOperationException>(() => expression.Compile()).Message.ShouldContain("Float64 and Boolean");
+        expression.WithConstant(point, Symbols.Constant(3)).EvaluateRow(("x", 2.0)).ShouldBe(6.0);
     }
 
     [Theory]

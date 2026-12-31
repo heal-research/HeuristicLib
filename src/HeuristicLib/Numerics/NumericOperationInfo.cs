@@ -10,6 +10,7 @@ namespace HEAL.HeuristicLib.Numerics;
 internal readonly record struct NumericOperationInfo(
     Operation Operation,
     string Name,
+    OperationKind Kind,
     int Arity,
     PayloadKind PayloadKind,
     bool IsDifferentiable,
@@ -17,7 +18,41 @@ internal readonly record struct NumericOperationInfo(
     int AdjointScratchSpanCount,
     OperationNotation Notation)
 {
+    /// <summary>The arity of an operation whose instructions state their own number of operands.</summary>
+    public const int VariableArity = -1;
+
     public bool IsTerminal => Arity == 0;
+}
+
+/// <summary>What an operation does with the types and shapes of its operands.</summary>
+internal enum OperationKind
+{
+    /// <summary>Reads a value and has no operands.</summary>
+    Terminal,
+
+    /// <summary>Calculates numbers from numbers, element by element.</summary>
+    Calculation,
+
+    /// <summary>Changes the element type.</summary>
+    Conversion,
+
+    /// <summary>Calculates one value from all elements of a row.</summary>
+    Reduction,
+
+    /// <summary>Compares two values, element by element.</summary>
+    Comparison,
+
+    /// <summary>Combines Boolean values, element by element.</summary>
+    Logic,
+
+    /// <summary>Tests a property of a number, element by element.</summary>
+    Test,
+
+    /// <summary>Selects from two values by a Boolean one.</summary>
+    Selection,
+
+    /// <summary>Calls a method of the user, which decides about types and shapes.</summary>
+    ExternalCall
 }
 
 /// <summary>How an instruction's payload index is read.</summary>
@@ -28,7 +63,10 @@ internal enum PayloadKind
     Constant,
 
     /// <summary>Indexes the caller-optimized parameter vector. Only differentiation programs carry this.</summary>
-    Parameter
+    Parameter,
+
+    /// <summary>Indexes the methods of the user that belong to a compiled expression.</summary>
+    ExternalFunction
 }
 
 /// <summary>How an operation is written when an expression is rendered.</summary>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
@@ -18,7 +19,7 @@ public abstract record ConstantSymbol : Symbol
     /// <summary>Gets the name shown for the constant, which also tells it from an unnamed constant of the same value.</summary>
     public string? DisplayName { get; }
 
-    /// <summary>Gets the value as the number an evaluation uses, or <see langword="null"/> for a Boolean.</summary>
+    /// <summary>Gets the value as a number, or <see langword="null"/> for a Boolean.</summary>
     internal abstract double? Number { get; }
 }
 
@@ -72,12 +73,20 @@ public sealed record ConstantSymbol<T> : ConstantSymbol
 
     public override int GetHashCode() => HashCode.Combine(ExactValueComparer<T>.Instance.GetHashCode(Value), DisplayName);
 
-    internal override void EmitNode(ExpressionNode node, ISymbolEmitter emitter)
+    internal override void EmitNode(ExpressionNode node, IExpressionEmitter emitter)
     {
-        if (Number is not double number)
-            throw new NotSupportedException($"The Boolean constant '{Name}' cannot be evaluated. Expressions compute Float64 values only.");
-
-        emitter.EmitConstant(number);
+        switch (Value)
+        {
+            case int number:
+                emitter.EmitConstant(number);
+                break;
+            case bool flag:
+                emitter.EmitConstant(flag);
+                break;
+            case double number:
+                emitter.EmitConstant(number);
+                break;
+        }
     }
 
     private static string Format(T value) => value switch

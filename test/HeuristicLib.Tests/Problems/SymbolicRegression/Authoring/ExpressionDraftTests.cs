@@ -44,6 +44,15 @@ public sealed class ExpressionDraftTests
     }
 
     [Fact]
+    public void AVeryDeepDraft_IsRejectedInsteadOfEndingTheProcess()
+    {
+        var sum = Enumerable.Repeat<ExpressionDraft>(Variable("x"), 100_000).Aggregate((left, right) => left + right);
+
+        sum.TryBuild([Symbols.Addition, new VariableSymbol(["x"])], out _).ShouldBeFalse();
+        Should.Throw<InvalidOperationException>(() => sum.Build()).Message.ShouldContain("nested too deeply");
+    }
+
+    [Fact]
     public void Variable_RejectsANameNotAllowedByItsExplicitSymbol()
     {
         var symbol = new VariableSymbol(["x0"]);

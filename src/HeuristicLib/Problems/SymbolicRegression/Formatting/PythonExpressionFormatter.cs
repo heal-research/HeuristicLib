@@ -9,8 +9,73 @@ public sealed class PythonExpressionFormatter : ExpressionFormatter
         "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"
     ];
 
+    private static readonly Dictionary<FunctionSymbol, string> Notations = new()
+    {
+        [Symbols.Addition] = "({0} + {1})",
+        [Symbols.Subtraction] = "({0} - {1})",
+        [Symbols.Multiplication] = "({0} * {1})",
+        [Symbols.Division] = "({0} / {1})",
+        [Symbols.Negation] = "(-{0})",
+        [Symbols.Exponential] = "math.exp({0})",
+        [Symbols.Sine] = "math.sin({0})",
+        [Symbols.Cosine] = "math.cos({0})",
+        [Symbols.Tangent] = "math.tan({0})",
+        [Symbols.HyperbolicTangent] = "math.tanh({0})",
+        [Symbols.Logarithm] = "math.log({0})",
+        [Symbols.SquareRoot] = "math.sqrt({0})",
+        [Symbols.Absolute] = "abs({0})",
+        [Symbols.Square] = "({0} ** 2.0)",
+        [Symbols.Cube] = "({0} ** 3.0)",
+        [Symbols.CubeRoot] = "math.cbrt({0})",
+        [Symbols.Power] = "math.pow({0}, {1})",
+        [Symbols.Root] = "math.pow({0}, 1.0 / {1})",
+        [Symbols.AnalyticQuotient] = "({0} / math.sqrt(1.0 + ({1} * {1})))",
+        [Symbols.FloorDivide] = "({0} // {1})",
+        [Symbols.Remainder] = "({0} % {1})",
+        [Symbols.FMod] = "math.fmod({0}, {1})",
+        [Symbols.Exp2] = "math.exp2({0})",
+        [Symbols.Expm1] = "math.expm1({0})",
+        [Symbols.Log2] = "math.log2({0})",
+        [Symbols.Log10] = "math.log10({0})",
+        [Symbols.Log1p] = "math.log1p({0})",
+        [Symbols.Asin] = "math.asin({0})",
+        [Symbols.Acos] = "math.acos({0})",
+        [Symbols.Atan] = "math.atan({0})",
+        [Symbols.Atan2] = "math.atan2({0}, {1})",
+        [Symbols.Hypot] = "math.hypot({0}, {1})",
+        [Symbols.Degrees] = "math.degrees({0})",
+        [Symbols.Radians] = "math.radians({0})",
+        [Symbols.Sinh] = "math.sinh({0})",
+        [Symbols.Cosh] = "math.cosh({0})",
+        [Symbols.Asinh] = "math.asinh({0})",
+        [Symbols.Acosh] = "math.acosh({0})",
+        [Symbols.Atanh] = "math.atanh({0})",
+        [Symbols.Floor] = "math.floor({0})",
+        [Symbols.Ceil] = "math.ceil({0})",
+        [Symbols.Trunc] = "math.trunc({0})",
+        [Symbols.Round] = "round({0})",
+        [Symbols.Equal] = "({0} == {1})",
+        [Symbols.NotEqual] = "({0} != {1})",
+        [Symbols.Less] = "({0} < {1})",
+        [Symbols.LessEqual] = "({0} <= {1})",
+        [Symbols.Greater] = "({0} > {1})",
+        [Symbols.GreaterEqual] = "({0} >= {1})",
+        [Symbols.And] = "({0} and {1})",
+        [Symbols.Or] = "({0} or {1})",
+        [Symbols.Xor] = "({0} != {1})",
+        [Symbols.Not] = "(not {0})",
+        [Symbols.IsFinite] = "math.isfinite({0})",
+        [Symbols.IsNaN] = "math.isnan({0})",
+        [Symbols.IsInfinity] = "math.isinf({0})",
+        [Symbols.Where] = "({1} if {0} else {2})",
+        [Symbols.If] = "({1} if {0} else {2})"
+    };
+
     // The output uses these names, which a variable of the same name would shadow.
-    private static readonly HashSet<string> ReservedVariableNames = [.. ReservedWords, "math", "abs", "sigmoid"];
+    private static readonly HashSet<string> ReservedVariableNames =
+    [
+        .. ReservedWords, "math", "abs", "round", .. GetWrittenNames(Notations)
+    ];
 
     protected override string FormatVariable(string variableName) => SanitizeIdentifier(variableName, ReservedVariableNames);
 
@@ -32,39 +97,16 @@ public sealed class PythonExpressionFormatter : ExpressionFormatter
 
     protected override string FormatCustomSymbol(string name, IReadOnlyList<string> arguments) => FormatFunction(arguments, SanitizeIdentifier(name, ReservedWords));
 
-    protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children) =>
-        (symbol as BuiltInFunctionSymbol)?.Function switch
-        {
-            BuiltInFunction.Addition => FormatInfix(children, "+"),
-            BuiltInFunction.Subtraction => FormatInfix(children, "-"),
-            BuiltInFunction.Multiplication => FormatInfix(children, "*"),
-            BuiltInFunction.Division => FormatInfix(children, "/"),
-            BuiltInFunction.Negation => $"(-{children[0]})",
-            BuiltInFunction.Exponential => FormatFunction(children, "math.exp"),
-            BuiltInFunction.Sine => FormatFunction(children, "math.sin"),
-            BuiltInFunction.Cosine => FormatFunction(children, "math.cos"),
-            BuiltInFunction.Tangent => FormatFunction(children, "math.tan"),
-            BuiltInFunction.HyperbolicTangent => FormatFunction(children, "math.tanh"),
-            BuiltInFunction.Logarithm => FormatFunction(children, "math.log"),
-            BuiltInFunction.SquareRoot => FormatFunction(children, "math.sqrt"),
-            BuiltInFunction.Absolute => FormatFunction(children, "abs"),
-            BuiltInFunction.Square => FormatPower(children[0], "2.0"),
-            BuiltInFunction.Cube => FormatPower(children[0], "3.0"),
-            BuiltInFunction.CubeRoot => FormatFunction(children, "math.cbrt"),
-            BuiltInFunction.Power => FormatFunction(children, "math.pow"),
-            BuiltInFunction.Root => $"math.pow({children[0]}, 1.0 / {children[1]})",
-            BuiltInFunction.AnalyticQuotient => FormatAnalyticQuotient(children),
-            _ => FormatFunction(children, SanitizeIdentifier(symbol.Name, ReservedWords))
-        };
-
-    // The power operator binds tighter than a minus sign, so a negative base needs its own parentheses.
-    private static string FormatPower(string value, string exponent)
+    protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children)
     {
-        return value.StartsWith('-') ? $"(({value}) ** {exponent})" : $"({value} ** {exponent})";
-    }
+        // The power operator binds tighter than a minus sign, so a negative base needs its own parentheses.
+        if ((symbol == Symbols.Square || symbol == Symbols.Cube) && children[0].StartsWith('-'))
+            children = [$"({children[0]})"];
 
-    private static string FormatAnalyticQuotient(IReadOnlyList<string> children) =>
-        $"({children[0]} / math.sqrt(1.0 + ({children[1]} * {children[1]})))";
+        return Notations.TryGetValue(symbol, out var notation)
+            ? FormatNotation(children, notation)
+            : FormatFunction(children, SanitizeIdentifier(symbol.Name, ReservedWords));
+    }
 }
 
 public static class PythonExpressionFormattingExtensions

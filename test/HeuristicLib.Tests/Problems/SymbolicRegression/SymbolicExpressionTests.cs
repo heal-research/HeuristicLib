@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Tests.TestSupport;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
 using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
@@ -33,7 +34,7 @@ public sealed class SymbolicExpressionTests
         node.Symbol.ShouldBeSameAs(symbol);
         node.Arity.ShouldBe(0);
         node.ShouldBeAssignableTo<ExpressionNode<int>>().Value.ShouldBe(1);
-        ExpressionTree.FromNode(node).EvaluateSingleRow().ShouldBe(1.0);
+        ExpressionTree.FromNode(node).Evaluate<int>(new DataFrame(rowCount: 1)).GetValue(0).ShouldBe(1);
     }
 
     [Fact]
@@ -365,7 +366,7 @@ public sealed class SymbolicExpressionTests
 
         expression.ToInfixString().ShouldBe("(x0 + x1)");
         edited.ToInfixString().ShouldBe("(x0 - x1)");
-        edited.EvaluateSingleRow(("x0", 5.0), ("x1", 2.0)).ShouldBe(3.0);
+        edited.EvaluateRow(("x0", 5.0), ("x1", 2.0)).ShouldBe(3.0);
     }
 
     [Fact]
@@ -510,7 +511,7 @@ public sealed class SymbolicExpressionTests
 
         expression.ToInfixString().ShouldBe("(x0 + (2 * x1))");
         edited.ToInfixString().ShouldBe("(x0 + x2)");
-        edited.EvaluateSingleRow(("x0", 3.0), ("x2", 4.0)).ShouldBe(7.0);
+        edited.EvaluateRow(("x0", 3.0), ("x2", 4.0)).ShouldBe(7.0);
     }
 
     [Fact]
@@ -538,26 +539,24 @@ public sealed class SymbolicExpressionTests
             .OfType<ExpressionNode<string>>()
             .Select(child => child.Value)
             .ShouldBe(["x0", "x1", "x2"]);
-        expression.EvaluateSingleRow(("x0", 1.0), ("x1", 2.0), ("x2", 3.0)).ShouldBe(6.0);
+        expression.EvaluateRow(("x0", 1.0), ("x1", 2.0), ("x2", 3.0)).ShouldBe(6.0);
     }
 
     [Fact]
     public void Evaluate_UsesVariableNamesAndAppliesOperations()
     {
-        CreateLinearExpression().EvaluateSingleRow(("x1", 5.0), ("x0", 3.0)).ShouldBe(13.0);
-        Sqrt(Log(Variable("x0") / Constant(Math.E))).Build().EvaluateSingleRow(("x0", Math.E * Math.E)).ShouldBe(1.0, tolerance: 1e-12);
+        CreateLinearExpression().EvaluateRow(("x1", 5.0), ("x0", 3.0)).ShouldBe(13.0);
+        Sqrt(Log(Variable("x0") / Constant(Math.E))).Build().EvaluateRow(("x0", Math.E * Math.E)).ShouldBe(1.0, tolerance: 1e-12);
     }
 
     [Fact]
-    public void Evaluate_RejectsMissingAndDuplicateVariableBindings()
+    public void Evaluate_RejectsATableWithoutTheColumn()
     {
         var expression = Variable("x0").Build();
 
         Should.Throw<ArgumentException>(() => expression.Evaluate(new DataFrame([]))).Message.ShouldContain("'x0'");
         Should.Throw<ArgumentException>(() =>
             expression.Evaluate(new DataFrame([Series<double>.FromOwnedArray("x1", [1.0])]))).Message.ShouldContain("'x0'");
-        Should.Throw<ArgumentException>(() => expression.EvaluateSingleRow(("x1", 1.0))).Message.ShouldContain("'x0'");
-        Should.Throw<ArgumentException>(() => expression.EvaluateSingleRow(("x0", 1.0), ("x0", 2.0)));
     }
 
     [Fact]
@@ -578,7 +577,7 @@ public sealed class SymbolicExpressionTests
     {
         var data = DataFrame.FromMatrix(["x0", "x1"], new[,] { { 1.0, 3.0 }, { 2.0, 4.0 }, { 3.0, 5.0 } });
 
-        CreateLinearExpression().Evaluate(data).ShouldBe([7.0, 10.0, 13.0]);
+        CreateLinearExpression().EvaluateNumbers(data).ShouldBe([7.0, 10.0, 13.0]);
     }
 
     [Fact]
@@ -587,8 +586,8 @@ public sealed class SymbolicExpressionTests
         var data = new DataFrame([Series.FromRows("spectrum", [[1.0], [2.0]]), new Series<double>("x0", [3.0, 4.0])]);
         var sum = (Variable("spectrum") + Variable("x0")).Build();
 
-        Should.Throw<ArgumentException>(() => sum.Evaluate(data)).Message.ShouldContain("'spectrum'");
-        Variable("x0").Build().Evaluate(data).ShouldBe([3.0, 4.0]);
+        Should.Throw<ArgumentException>(() => sum.Compile().Evaluate(data)).Message.ShouldContain("'spectrum'");
+        Variable("x0").Build().EvaluateNumbers(data).ShouldBe([3.0, 4.0]);
     }
 
     // The first column fits, so only the check of all columns finds the others.
@@ -625,11 +624,11 @@ public sealed class SymbolicExpressionTests
     {
         var expression = Variable("x0").Build();
         var data = new DataFrame(rowCount: 1);
-        var values = new Dictionary<string, double> { ["x1"] = 1.0 };
 
         ParameterName(() => expression.Evaluate(data)).ShouldBe("data");
-        ParameterName(() => expression.EvaluateSingleRow(("x1", 1.0))).ShouldBe("variableValues");
-        ParameterName(() => expression.EvaluateSingleRow(values)).ShouldBe("variableValues");
+        ParameterName(() => expression.Evaluate(data, new double[1])).ShouldBe("data");
+        ParameterName(() => expression.Compile(data)).ShouldBe("data");
+        ParameterName(() => expression.Compile(new DataSchema([]))).ShouldBe("schema");
         ParameterName(() => expression.ToRegressor().Predict(data)).ShouldBe("inputs");
         ParameterName(() => expression.ToRegressor().Predict(data, new double[1])).ShouldBe("inputs");
 
@@ -656,7 +655,7 @@ public sealed class SymbolicExpressionTests
     [Fact]
     public void Evaluate_RepeatsAConstantForEveryRowOfDataWithoutColumns()
     {
-        Constant(2.5).Build().Evaluate(new DataFrame(rowCount: 3)).ShouldBe([2.5, 2.5, 2.5]);
+        Constant(2.5).Build().EvaluateNumbers(new DataFrame(rowCount: 3)).ShouldBe([2.5, 2.5, 2.5]);
     }
 
     [Fact]
@@ -740,15 +739,15 @@ public sealed class SymbolicExpressionTests
     {
         var data = new DataFrame([Series<double>.FromOwnedArray("x0", [1.0, 2.0, 3.0])]);
 
-        (Constant(10.0) - Variable("x0")).Build().Evaluate(data).ShouldBe([9.0, 8.0, 7.0]);
-        (Constant(12.0) / Variable("x0")).Build().Evaluate(data).ShouldBe([12.0, 6.0, 4.0]);
-        (Variable("x0") - Constant(1.0)).Build().Evaluate(data).ShouldBe([0.0, 1.0, 2.0]);
+        (Constant(10.0) - Variable("x0")).Build().EvaluateNumbers(data).ShouldBe([9.0, 8.0, 7.0]);
+        (Constant(12.0) / Variable("x0")).Build().EvaluateNumbers(data).ShouldBe([12.0, 6.0, 4.0]);
+        (Variable("x0") - Constant(1.0)).Build().EvaluateNumbers(data).ShouldBe([0.0, 1.0, 2.0]);
     }
 
     [Fact]
     public void Evaluate_ProcessesBatchesBeyondTheDefaultBatchSize()
     {
-        CreateLinearExpression().Evaluate(CreateLinearData(8193)).ShouldBe(Enumerable.Range(0, 8193).Select(row => 2.0 * row).ToArray());
+        CreateLinearExpression().EvaluateNumbers(CreateLinearData(8193)).ShouldBe(Enumerable.Range(0, 8193).Select(row => 2.0 * row).ToArray());
     }
 
     [Fact]

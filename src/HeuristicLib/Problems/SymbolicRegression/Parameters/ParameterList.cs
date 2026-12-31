@@ -10,17 +10,18 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// </remarks>
 internal sealed class ParameterList
 {
-    private readonly ExpressionTree expression;
     private readonly List<ExpressionParameter> entries = [];
     private readonly int[] firstIndexByPosition;
     private readonly Dictionary<string, int> indexBySharedName = new(StringComparer.Ordinal);
 
     internal ParameterList(ExpressionTree expression)
     {
-        this.expression = expression;
+        Expression = expression;
         firstIndexByPosition = new int[expression.Length];
         Collect(expression.Root, position: 0);
     }
+
+    internal ExpressionTree Expression { get; }
 
     internal IReadOnlyList<ExpressionParameter> Entries => entries;
 
@@ -36,9 +37,9 @@ internal sealed class ParameterList
     internal ExpressionTree WithValues(double[] values)
     {
         if (entries.All(entry => IsUnchanged(entry, values)))
-            return expression;
+            return Expression;
 
-        var root = Rebuild(expression.Root, position: 0, values);
+        var root = Rebuild(Expression.Root, position: 0, values);
         return root.HasSharedParameters ? new ExpressionTree(root, GetSharedParameters(root, values)) : new ExpressionTree(root);
     }
 
@@ -53,7 +54,7 @@ internal sealed class ParameterList
                 break;
             case { Symbol: ParameterSymbol { ParameterName: string name } shared }:
                 if (indexBySharedName.TryAdd(name, entries.Count))
-                    Add(shared, expression.SharedParameters.GetValue(name));
+                    Add(shared, Expression.SharedParameters.GetValue(name));
                 else
                     firstIndexByPosition[position] = indexBySharedName[name];
                 break;
@@ -71,7 +72,7 @@ internal sealed class ParameterList
         }
     }
 
-    private void Add(ParameterSymbol declaration, double value) => entries.Add(declaration.CreateEntry(expression, entries.Count, value));
+    private void Add(ParameterSymbol declaration, double value) => entries.Add(declaration.CreateEntry(Expression, entries.Count, value));
 
     private ExpressionNode Rebuild(ExpressionNode node, int position, double[] values)
     {
