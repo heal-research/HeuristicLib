@@ -81,12 +81,12 @@ public sealed class ConstructorMappingTests
 
     // Core wrappers name each child argument after the slot it initializes, also where no catalog exposes them yet.
     [Theory]
-    [InlineData(typeof(PipelineMutator<RealVector>), "ChildOperators", "childOperators")]
-    [InlineData(typeof(PipelineRefiner<RealVector>), "ChildOperators", "childOperators")]
-    [InlineData(typeof(PipelineInterceptor<RealVector, PopulationState<RealVector>>), "ChildOperators", "childOperators")]
+    [InlineData(typeof(PipelineOperator<Mutation, RealVector>), "ChildOperators", "childOperators")]
+    [InlineData(typeof(PipelineOperator<Refinement, RealVector>), "ChildOperators", "childOperators")]
+    [InlineData(typeof(PipelineOperator<Interception<PopulationState<RealVector>>, RealVector>), "ChildOperators", "childOperators")]
     [InlineData(typeof(AllTerminator<RealVector>), "ChildOperators", "childOperators")]
     [InlineData(typeof(AnyTerminator<RealVector>), "ChildOperators", "childOperators")]
-    [InlineData(typeof(IteratedRefiner<RealVector>), "ChildOperator", "childOperator")]
+    [InlineData(typeof(IteratedOperator<Refinement, RealVector>), "ChildOperator", "childOperator")]
     [InlineData(typeof(CachingEvaluator<RealVector>), "ChildOperator", "childOperator")]
     [InlineData(typeof(LimitEvaluator<RealVector>), "ChildOperator", "childOperator")]
     [InlineData(typeof(RelativeQualityEvaluator<RealVector>), "ChildOperator", "childOperator")]

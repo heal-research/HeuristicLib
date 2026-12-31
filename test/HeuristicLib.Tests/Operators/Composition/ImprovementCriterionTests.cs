@@ -161,9 +161,9 @@ public class ImprovementCriterionTests
     }
 
     [Fact]
-    public void Default_OnASingleObjectiveProblem_RequiresAStrictlyBetterObjectiveVector()
+    public void StrictlyBetter_OnASingleObjectiveProblem_RequiresAStrictlyBetterObjectiveVector()
     {
-        var criterion = ImprovementChecking.Default;
+        var criterion = ImprovementChecking.StrictlyBetter;
 
         criterion.IsImprovement(Vector(1.0), Vector(2.0), SingleObjective.Minimize).ShouldBeTrue();
         criterion.IsImprovement(Vector(2.0), Vector(2.0), SingleObjective.Minimize).ShouldBeFalse();
@@ -182,15 +182,14 @@ public class ImprovementCriterionTests
         var refined = Vector(first, second);
         var original = Vector(2.0, 2.0);
 
-        ImprovementChecking.Default.IsImprovement(refined, original, directions).ShouldBe(better);
         ImprovementChecking.StrictlyBetter.IsImprovement(refined, original, directions).ShouldBe(better);
         ImprovementChecking.NotWorse.IsImprovement(refined, original, directions).ShouldBe(notWorse);
     }
 
     [Fact]
-    public void Default_OnAProblemWithAConfiguredTotalOrder_UsesThatOrder()
+    public void StrictlyBetter_OnAProblemWithAConfiguredTotalOrder_UsesThatOrder()
     {
-        var criterion = ImprovementChecking.Default;
+        var criterion = ImprovementChecking.StrictlyBetter;
         var directions = MultiObjective.WeightedSum([ObjectiveDirection.Minimize, ObjectiveDirection.Minimize], [1.0, 1.0]);
 
         criterion.IsImprovement(Vector(1.0, 3.0), Vector(2.0, 3.0), directions).ShouldBeTrue();
@@ -219,7 +218,6 @@ public class ImprovementCriterionTests
         ImprovementChecking.StrictlyBetter.IsImprovement(nan, finite, directions).ShouldBeFalse();
         ImprovementChecking.NotWorse.IsImprovement(nan, finite, directions).ShouldBeFalse();
         ImprovementChecking.Dominance.IsImprovement(nan, finite, directions).ShouldBeFalse();
-        ImprovementChecking.Default.IsImprovement(nan, finite, directions).ShouldBeFalse();
         ImprovementChecking.MinimumImprovement(0.0).IsImprovement(nan, finite, directions).ShouldBeFalse();
         ImprovementChecking.MinimumRelativeImprovement(0.0).IsImprovement(nan, finite, directions).ShouldBeFalse();
     }
@@ -236,7 +234,6 @@ public class ImprovementCriterionTests
         ImprovementChecking.StrictlyBetter.IsImprovement(finite, nan, directions).ShouldBeTrue();
         ImprovementChecking.NotWorse.IsImprovement(finite, nan, directions).ShouldBeTrue();
         ImprovementChecking.Dominance.IsImprovement(finite, nan, directions).ShouldBeTrue();
-        ImprovementChecking.Default.IsImprovement(finite, nan, directions).ShouldBeTrue();
     }
 
     [Fact]

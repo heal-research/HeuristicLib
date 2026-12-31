@@ -14,7 +14,7 @@ public class EvolutionStrategyTests
     public void ReevaluationRefreshesParentSelectionAndSurvivors(EvolutionStrategyType strategy)
     {
         var problem = FuncProblem.Create(static (int candidate) => -candidate, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
-        var algorithm = EvolutionStrategy.Create(new RandomCreator(), NoChangeMutator<int>.Instance,
+        var algorithm = EvolutionStrategy.Create(new RandomCreator(), NoChangeOperator<Mutation, int>.Instance,
             selector: new BestSelector<int>(), populationSize: 1, numberOfOffspring: 1,
             strategy: strategy, maximumGenerations: 1, reevaluation: Trigger.EveryIteration());
         var initial = Population.From([1, 2], [new ObjectiveVector(-10), new ObjectiveVector(-5)]).ToPopulationState();

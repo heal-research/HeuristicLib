@@ -73,15 +73,15 @@ public class CreatorConfigurationEqualityTests
     }
 
     [Fact]
-    public void TransformedCreator_ExposesItsSourceAndTransformation()
+    public void TransformWith_ExposesItsChildAndTransformation()
     {
         var source = new ConstantCreator(1);
         var transformation = new AddOneMutator();
 
         var creator = source.TransformWith(transformation);
 
-        creator.SourceCreator.ShouldBeSameAs(source);
-        creator.TransformationMutator.ShouldBeSameAs(transformation);
+        creator.ChildOperator.ShouldBeSameAs(source);
+        creator.Mutator.ShouldBeSameAs(transformation);
     }
 
 

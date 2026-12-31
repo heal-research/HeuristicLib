@@ -113,7 +113,7 @@ public class ObservationModuleTests
     [Fact]
     public void AnInterceptorObservation_ReadsTheStatesAtTheInterceptorsSearchState()
     {
-        IOperator<Interception<PopulationState<int>>, int> interceptor = new IdentityInterceptor<int, PopulationState<int>>();
+        IOperator<Interception<PopulationState<int>>, int> interceptor = new NoChangeOperator<Interception<PopulationState<int>>, int>();
         var problem = CreateProblem();
         var state = Population.From([EvaluatedCandidate.From(4, 4)]).ToPopulationState();
         var observed = new List<PopulationState<int>>();

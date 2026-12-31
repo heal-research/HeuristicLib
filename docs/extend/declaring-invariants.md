@@ -52,6 +52,12 @@ So **declaring is opt-in, per invariant**. An operator that implements nothing, 
 
 `Ensures` describes the operator's output. For a mutator, `true` means it keeps the invariant of its input. For a creator, it means every created candidate has it.
 
+A repair also produces the invariant when its input does not have it. It says so with `Restores`, which answers `false` by default:
+
+<<< ../../test/HeuristicLib.Tests.Docs/Extending/InvariantDocumentationSpecs.cs#operator-restores{csharp}
+
+`BitSwapMutator` does not restore the cardinality. It keeps the number of set elements, also when that number is wrong. [Operators in a sequence](#operators-in-a-sequence) shows what the answer changes.
+
 The other half is `Requires`, the invariants an operator needs of the candidates handed to it:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/InvariantDocumentationSpecs.cs#operator-requires{csharp}
@@ -89,6 +95,25 @@ To declare children in your own composition, see
 another problem and declare that on its parameter, see
 [Resolve an operator under another objective](/extend/writing-operators#resolve-an-operator-under-another-objective).
 
+### Operators in a sequence
+
+Some compositions run their children one after another, such as a pipeline or `crossover.TransformWith(repair)`. Validation
+checks each of them at its place in the sequence:
+
+- A step may break an invariant that a later step restores. `BitFlipMutator` followed by a cardinality repair keeps candidates
+  in a fixed cardinality space.
+- A step that requires an invariant is reported when an earlier step breaks it and none in between restores it.
+
+A repair counts only when it always runs. At a rate below one, or before the step that breaks the invariant, the report
+stays.
+
+The slots of an algorithm are not a sequence for validation, so a repair in the refiner slot does not make up for a crossover
+that breaks an invariant. Attach the repair to the crossover instead.
+
+A composition of your own that runs its children in order implements `ISequentialOperator` and lists them in `Stages`, in the
+order of their parameters. It answers `Ensures`, `Restores` and `Requires` with `EnsuresInSequence`, `RestoresInSequence` and
+`RequiresInSequence` of `OperatorContractComposition`. A child that runs again on its own result is listed twice in a row.
+
 ## Declarations are claims, so check them
 
 Nothing forces `Ensures` to be truthful. An operator can claim to preserve cardinality and not do it, and the compatibility check believes it. The check compares declarations and does not execute operators.
@@ -96,6 +121,8 @@ Nothing forces `Ensures` to be truthful. An operator can claim to preserve cardi
 `OperatorContractVerification.Verify`, from `HEAL.HeuristicLib.Operators`, closes that loop by running the operator over sample candidates and testing the result with `Holds`:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/InvariantDocumentationSpecs.cs#verify-contract{csharp}
+
+Samples outside the search space check the invariants that the operator restores. Include some for a repair.
 
 Compatibility checking never calls `Holds`. It compares declarations. `Verify` is where `Holds` is applied to actual
 output.

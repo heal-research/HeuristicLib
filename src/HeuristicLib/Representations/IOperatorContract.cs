@@ -27,4 +27,14 @@ public interface IOperatorContract<TCandidate>
     /// implies it.
     /// </summary>
     ValueArray<ICandidateInvariant<TCandidate>> Requires => [];
+
+    /// <summary>
+    /// Determines whether every candidate this operator produces has <paramref name="invariant"/> even when its input did
+    /// not have it, as a repair does. An operator that only keeps the invariant answers <see langword="false"/>.
+    /// </summary>
+    /// <remarks>
+    /// Validation then accepts an earlier step of the same sequence that breaks the invariant. An operator that answers
+    /// <see langword="true"/> here also answers <see langword="true"/> from <see cref="Ensures"/>.
+    /// </remarks>
+    bool Restores(ICandidateInvariant<TCandidate> invariant) => false;
 }

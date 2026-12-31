@@ -8,7 +8,7 @@ namespace HEAL.HeuristicLib;
 /// An interceptor returns the state it transforms, so the operation names that state, and an interceptor fits only
 /// algorithms over exactly that state.
 /// </remarks>
-public sealed class Interception<TSearchState> : IOperation<Interception<TSearchState>>
+public sealed class Interception<TSearchState> : IChainableOperation<Interception<TSearchState>>
     where TSearchState : class, ISearchState
 {
     static bool IOperation<Interception<TSearchState>>.IsExecutor<TCandidate, TRunSearchState>(IExecutor executor) =>
@@ -36,5 +36,15 @@ public sealed class Interception<TSearchState> : IOperation<Interception<TSearch
     {
         public TSearchState Transform(TSearchState currentState, TSearchState? previousState, IRandomNumberGenerator random) =>
             Wrapper.Invoke<Invocation, TSearchState>(new(Executor, currentState, previousState, random));
+    }
+
+    static IExecutor IChainableOperation<Interception<TSearchState>>.Chain<TCandidate, TRunSearchState>(IReadOnlyList<IExecutor> steps, CancellationToken cancellationToken) =>
+        new ChainedExecutor(steps, cancellationToken);
+
+    private sealed class ChainedExecutor(IReadOnlyList<IExecutor> steps, CancellationToken cancellationToken)
+        : ChainingExecutor<IInterceptionExecutor<TSearchState>>(steps, cancellationToken), IInterceptionExecutor<TSearchState>
+    {
+        public TSearchState Transform(TSearchState currentState, TSearchState? previousState, IRandomNumberGenerator random) =>
+            Run(currentState, random, (step, state, stepRandom) => step.Transform(state, previousState, stepRandom));
     }
 }

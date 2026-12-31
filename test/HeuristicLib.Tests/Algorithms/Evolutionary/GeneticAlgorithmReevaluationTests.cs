@@ -7,7 +7,7 @@ public sealed class GeneticAlgorithmReevaluationTests
     {
         var version = new Counter();
         var algorithm = GeneticAlgorithm.Create(new PairCreator(), SelectFirstParentCrossover<int>.Instance,
-            NoChangeMutator<int>.Instance, selector: new BestSelector<int>(), populationSize: 2, elites: 1,
+            NoChangeOperator<Mutation, int>.Instance, selector: new BestSelector<int>(), populationSize: 2, elites: 1,
             maximumGenerations: 2, reevaluation: Trigger.OnChange(version.Clock));
         var sign = 1;
         var problem = FuncProblem.Create((int candidate) => sign * candidate, new Space(), SingleObjective.Minimize);
@@ -28,7 +28,7 @@ public sealed class GeneticAlgorithmReevaluationTests
     public void PeriodicReevaluationSkipsInitializationAndCountsOnlyEvolutionarySteps()
     {
         var algorithm = GeneticAlgorithm.Create(new PairCreator(), SelectFirstParentCrossover<int>.Instance,
-            NoChangeMutator<int>.Instance, populationSize: 2, maximumGenerations: 5, reevaluation: Trigger.EveryNthIteration(2));
+            NoChangeOperator<Mutation, int>.Instance, populationSize: 2, maximumGenerations: 5, reevaluation: Trigger.EveryNthIteration(2));
         var problem = FuncProblem.Create(static (int candidate) => candidate, new Space(), SingleObjective.Minimize);
         var calls = new Counter();
         var run = algorithm.Substitute(algorithm.Evaluator.Invocations.Counting(calls)).CreateRun(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);

@@ -7,7 +7,7 @@ public class RefinerConfigurationEqualityTests
     [Fact]
     public void MultiRefinerTopologies_WithEqualChildRefiners_AreNotEqualAcrossTypes()
     {
-        var pipeline = PipelineRefiner.Create(new AddOffsetRefiner(1), new AddOffsetRefiner(2));
+        var pipeline = PipelineOperator.Create(new AddOffsetRefiner(1), new AddOffsetRefiner(2));
         var chooseOne = ChoosePerItemOperator.Create(new AddOffsetRefiner(1), new AddOffsetRefiner(2));
 
         pipeline.ShouldNotBe<object>(chooseOne);
@@ -26,7 +26,7 @@ public class RefinerConfigurationEqualityTests
     // value-like settings must not be expressed as an observer wrapper.
 
     [Fact]
-    public void IteratedRefiner_WithEqualChildRefinerAndIterations_IsEqual()
+    public void IteratedOperator_WithEqualChildRefinerAndIterations_IsEqual()
     {
         var left = new AddOffsetRefiner(1).AsIterated(3);
         var right = new AddOffsetRefiner(1).AsIterated(3);
@@ -36,7 +36,7 @@ public class RefinerConfigurationEqualityTests
     }
 
     [Fact]
-    public void IteratedRefiner_WithDifferentIterations_IsNotEqual()
+    public void IteratedOperator_WithDifferentIterations_IsNotEqual()
     {
         var left = new AddOffsetRefiner(1).AsIterated(3);
         var right = new AddOffsetRefiner(1).AsIterated(4);
@@ -45,7 +45,7 @@ public class RefinerConfigurationEqualityTests
     }
 
     [Fact]
-    public void IteratedRefiner_WithDifferentChildRefiner_IsNotEqual()
+    public void IteratedOperator_WithDifferentChildRefiner_IsNotEqual()
     {
         var left = new AddOffsetRefiner(1).AsIterated(3);
         var right = new AddOffsetRefiner(2).AsIterated(3);
@@ -65,10 +65,10 @@ public class RefinerConfigurationEqualityTests
     [Fact]
     public void NestedRefinerComposition_WithEqualParts_IsEqual()
     {
-        var left = PipelineRefiner.Create(
+        var left = PipelineOperator.Create(
             new AddOffsetRefiner(1).AsIterated(2),
             new AddOffsetRefiner(2).AsIterated(2));
-        var right = PipelineRefiner.Create(
+        var right = PipelineOperator.Create(
             new AddOffsetRefiner(1).AsIterated(2),
             new AddOffsetRefiner(2).AsIterated(2));
 
@@ -79,10 +79,10 @@ public class RefinerConfigurationEqualityTests
     [Fact]
     public void NestedRefinerComposition_WithDifferentNestedChildRefiner_IsNotEqual()
     {
-        var left = PipelineRefiner.Create(
+        var left = PipelineOperator.Create(
             new AddOffsetRefiner(1).AsIterated(2),
             new AddOffsetRefiner(2).AsIterated(2));
-        var right = PipelineRefiner.Create(
+        var right = PipelineOperator.Create(
             new AddOffsetRefiner(9).AsIterated(2),
             new AddOffsetRefiner(2).AsIterated(2));
 

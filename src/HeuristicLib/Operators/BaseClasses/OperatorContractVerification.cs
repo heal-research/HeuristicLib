@@ -6,7 +6,7 @@ namespace HEAL.HeuristicLib.Operators;
 /// <remarks>
 /// A declaration is hand written and can be wrong, and compatibility checking believes it. This closes that gap by
 /// running the operator over candidates from a search space and confirming that every invariant it claims to ensure
-/// still holds afterwards.
+/// still holds afterwards, and every invariant it claims to restore also for candidates outside the search space.
 /// <para>
 /// This is a testing tool, not part of a run. Use it in an operator's own tests, exhaustively where a space is small
 /// enough to enumerate and over representative samples otherwise. Passing does not prove the declaration; failing
@@ -20,8 +20,8 @@ public static class OperatorContractVerification
     /// did not survive, or an empty list when every answer held for every sample.
     /// </summary>
     /// <remarks>
-    /// Samples are expected to be members of <paramref name="searchSpace"/>. A sample that is not a member is skipped,
-    /// because an operator promises nothing about input it should never receive.
+    /// Samples are expected to be members of <paramref name="searchSpace"/>. A sample that is not a member only checks the
+    /// invariants the operator restores, because it promises nothing else about input it should never receive.
     /// </remarks>
     public static IReadOnlyList<string> Verify<TCandidate>(IOperator candidateOperator, ISearchSpace<TCandidate> searchSpace, IEnumerable<TCandidate> samples, Func<TCandidate, TCandidate> produce)
     {
@@ -32,21 +32,23 @@ public static class OperatorContractVerification
             .Where(invariant => contract?.Ensures(invariant) == true)
             .ToArray();
 
-        if (claimed.Length == 0)
-        {
-            return [];
-        }
+        var restored = searchSpace.Invariants
+            .Where(invariant => contract?.Restores(invariant) == true)
+            .ToArray();
 
-        var violations = new List<string>();
+        var violations = restored.Except(claimed)
+            .Select(invariant => $"{operatorName} declares that it restores {invariant.Name}, but not that it ensures it.")
+            .ToList();
         foreach (var sample in samples)
         {
-            if (!searchSpace.Contains(sample))
+            var expected = searchSpace.Contains(sample) ? claimed : restored;
+            if (expected.Length == 0)
             {
                 continue;
             }
 
             var produced = produce(sample);
-            violations.AddRange(claimed
+            violations.AddRange(expected
                 .Where(invariant => !invariant.Holds(produced))
                 .Select(invariant => $"{operatorName} declares that it ensures {invariant.Name}, but produced a candidate without it."));
         }

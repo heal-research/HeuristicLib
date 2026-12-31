@@ -18,9 +18,9 @@ public sealed class AlgorithmRandomStreamTests
             Selector = recorder.Record(new RandomSelector<RealVector>()),
             Crossover = recorder.Record(new SinglePointCrossover()),
             Mutator = recorder.Record(new GaussianMutator(1.0, 0.1)),
-            Refiner = recorder.Record(NoChangeRefiner<RealVector>.Instance),
+            Refiner = recorder.Record(NoChangeOperator<Refinement, RealVector>.Instance),
             Evaluator = recorder.Record(new ProblemEvaluator<RealVector>()),
-            Interceptor = recorder.Record(new IdentityInterceptor<RealVector, PopulationState<RealVector>>()),
+            Interceptor = recorder.Record(new NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector>()),
             PopulationSize = 4,
             MaxEffort = 4,
             MaximumGenerations = 3

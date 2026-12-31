@@ -155,9 +155,9 @@ public sealed class ConfigurationDepthTests
     {
         // The shared pipeline spans two levels. The first child reaches it at level 2, the second one level too deep.
         var shared = Nest(new GaussianMutator(1, 0.1), 1);
-        var mutator = PipelineMutator.Create(shared, Nest(shared, Maximum - 2));
+        var mutator = PipelineOperator.Create(shared, Nest(shared, Maximum - 2));
 
-        Catalog.CheckExport(PipelineMutator.Create(shared, Nest(shared, Maximum - 3))).Diagnostics.ShouldBeEmpty();
+        Catalog.CheckExport(PipelineOperator.Create(shared, Nest(shared, Maximum - 3))).Diagnostics.ShouldBeEmpty();
         Catalog.CheckExport(mutator).Diagnostics.ShouldHaveSingleItem().Path.ShouldStartWith("ChildOperators[1].");
     }
 
@@ -170,7 +170,7 @@ public sealed class ConfigurationDepthTests
 
     private static ConfigurationDefinition Pipeline(params ConfigurationValue[] children)
     {
-        return new("PipelineMutator", [("ChildOperators", new Value.Sequence([.. children]))]);
+        return new("PipelineOperator", [("ChildOperators", new Value.Sequence([.. children]))]);
     }
 
     // Pipelines around one leaf, each the only child of the one above. Named definitions are called after their level.
@@ -190,7 +190,7 @@ public sealed class ConfigurationDepthTests
     private static IOperator<Mutation, RealVector> Nest(IOperator<Mutation, RealVector> mutator, int pipelines)
     {
         for (var i = 0; i < pipelines; i++)
-            mutator = PipelineMutator.Create(mutator);
+            mutator = PipelineOperator.Create(mutator);
         return mutator;
     }
 }

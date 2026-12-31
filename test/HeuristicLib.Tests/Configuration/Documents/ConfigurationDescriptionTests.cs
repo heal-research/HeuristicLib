@@ -83,7 +83,7 @@ public sealed class ConfigurationDescriptionTests
     [Fact]
     public void AListInputMatchesTheConstructorArgumentOfItsName()
     {
-        var children = Catalog.Describe("PipelineMutator").Bind(MutatorSlot).Parameters["ChildOperators"];
+        var children = Catalog.Describe("PipelineOperator").Bind(MutatorSlot).Parameters["ChildOperators"];
 
         children.Parameter.ShouldBeSameAs(MultiOperator<Mutation, RealVector>.ChildOperatorsParameter);
         children.ValueType.ShouldBe(typeof(IOperator<Mutation, RealVector>));
@@ -124,7 +124,7 @@ public sealed class ConfigurationDescriptionTests
     // Each row names a slot the configuration cannot fill: an open algorithm, an open operator and a concrete operator.
     [Theory]
     [InlineData("GeneticAlgorithm", typeof(IOperator<Mutation, RealVector>))]
-    [InlineData("PipelineMutator", typeof(IOperator<Selection, RealVector>))]
+    [InlineData("PipelineOperator", typeof(IOperator<Selection, RealVector>))]
     [InlineData("RealVector.GaussianMutator", typeof(IOperator<Selection, RealVector>))]
     public void BindRejectsAnIncompatibleSlot(string id, Type slot)
     {

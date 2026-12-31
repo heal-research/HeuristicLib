@@ -14,7 +14,7 @@ public sealed class GenericBindingTests
         var ga = Bind(typeof(GeneticAlgorithm<>), typeof(IAlgorithm<RealVector>));
         ga.ShouldBe(typeof(GeneticAlgorithm<RealVector>));
         var interceptor = GeneticAlgorithm<RealVector>.InterceptorParameter.ValueType;
-        Bind(typeof(IdentityInterceptor<,>), interceptor).ShouldBe(typeof(IdentityInterceptor<RealVector, PopulationState<RealVector>>));
+        Bind(typeof(NoChangeOperator<,>), interceptor).ShouldBe(typeof(NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector>));
     }
 
     [Fact]

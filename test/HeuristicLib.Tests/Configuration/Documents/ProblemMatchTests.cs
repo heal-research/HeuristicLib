@@ -130,7 +130,7 @@ public sealed class ProblemMatchTests
     [Fact]
     public void ASlotBelowAReferenceLeavesTheExecutionOpen()
     {
-        var pipeline = new ConfigurationDefinition("PipelineMutator", [("ChildOperators", new Value.Sequence([]))]);
+        var pipeline = new ConfigurationDefinition("PipelineOperator", [("ChildOperators", new Value.Sequence([]))]);
         var draft = Draft("SharingAlgorithm", ("ChildAlgorithm", new ConfigurationDefinition("GeneticAlgorithm")), ("Shared", new Value.Sequence([new Value.Reference("shared")])))
             .WithDefinition("shared", new ConfigurationDefinition("GeneticAlgorithm", [("Mutator", pipeline)]));
 
@@ -206,9 +206,9 @@ public sealed class ProblemMatchTests
     [Fact]
     public void AnInterceptorDependsOnTheExactSearchState()
     {
-        new ExecutionSignature(Bounded.SearchSpace, Bounded.Problem, typeof(PopulationState<RealVector>)).Supports(new IdentityInterceptor<RealVector, ISearchState>()).ShouldBeFalse();
+        new ExecutionSignature(Bounded.SearchSpace, Bounded.Problem, typeof(PopulationState<RealVector>)).Supports(new KeepingInterceptor()).ShouldBeFalse();
 
-        Decision(Library.FindCompatible(typeof(IdentityInterceptor<RealVector, ISearchState>), Bounded), "IdentityInterceptor")
+        Decision(Consumer.FindCompatible(typeof(IOperator<Interception<ISearchState>, RealVector>), Bounded), nameof(KeepingInterceptor))
             .ShouldBe((Conditional, ConfigurationCodes.ExecutionUnknown));
     }
 
@@ -250,7 +250,7 @@ public sealed class ProblemMatchTests
         static string Search(string algorithm) => ConfigurationJson.Write(Draft(algorithm,
             ("Creator", new ConfigurationDefinition("RealVector.UniformDistributedCreator")),
             ("Crossover", new ConfigurationDefinition("RealVector.DiscreteCrossover")),
-            ("Mutator", new ConfigurationDefinition("NoChangeMutator")),
+            ("Mutator", new ConfigurationDefinition("NoChangeOperator")),
             ("Terminator", new ConfigurationDefinition(nameof(OffspringSelectionTerminator)))));
     }
 
@@ -282,6 +282,12 @@ public sealed class ProblemMatchTests
     public void TheSignatureNamesItsTypes()
     {
         Bounded.ToString().ShouldBe("BoundedRealVectorSearchSpace with TestFunctionProblem");
+    }
+
+    [Configuration(nameof(KeepingInterceptor))]
+    public sealed record KeepingInterceptor : StatelessInterceptor<RealVector, ISearchState>
+    {
+        public override ISearchState Transform(ISearchState currentState, ISearchState? previousState, IRandomNumberGenerator random) => currentState;
     }
 
     [Configuration(nameof(OffspringSelectionTerminator))]

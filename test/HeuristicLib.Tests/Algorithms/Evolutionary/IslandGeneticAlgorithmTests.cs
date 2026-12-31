@@ -17,7 +17,7 @@ public sealed class IslandGeneticAlgorithmTests
         Migrants = 1,
         Creator = new NumberCreator(),
         Crossover = SelectFirstParentCrossover<int>.Instance,
-        Mutator = NoChangeMutator<int>.Instance,
+        Mutator = NoChangeOperator<Mutation, int>.Instance,
         Selector = new InOrderSelector(),
         Elites = 0
     };
@@ -190,7 +190,7 @@ public sealed class IslandGeneticAlgorithmTests
     public void EachIsland_CallsTheOperatorsForItself()
     {
         var (creations, selections, batches, candidates, refined, emigrations) = (new Counter(), new Counter(), new Counter(), new Counter(), new Counter(), new Counter());
-        var refiner = NoChangeRefiner<int>.Instance;
+        var refiner = NoChangeOperator<Refinement, int>.Instance;
         var algorithm = Copying with { IslandSize = 5, Elites = 1, MigrationInterval = 2, MaximumGenerations = 5, Refiner = refiner };
         var run = algorithm.Substitute(algorithm.Creator.Invocations.Counting(creations), algorithm.Selector.Invocations.Counting(selections),
                 algorithm.Evaluator.Invocations.Counting(batches), algorithm.Evaluator.Invocations.CountingCandidates(candidates),

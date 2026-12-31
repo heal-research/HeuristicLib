@@ -26,7 +26,7 @@ public sealed class ImprovementCriterionDocumentationSpecs
     [Fact]
     public void ACustomCriterionAppliesItsMarginInTheObjectiveDirection()
     {
-        IOperator<Refinement, RealVector> parameterFitting = new NoChangeRefiner<RealVector>();
+        IOperator<Refinement, RealVector> parameterFitting = new NoChangeOperator<Refinement, RealVector>();
 
         #region improvement-criterion-usage
         var criterion = new FirstObjectiveImprovement(Margin: 0.01);

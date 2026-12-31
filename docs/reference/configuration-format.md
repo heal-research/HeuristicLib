@@ -22,7 +22,7 @@ This document holds the same nudge mutator twice in a pipeline. The mutator is t
 {
   "version": 1,
   "root": {
-    "type": "PipelineMutator",
+    "type": "PipelineOperator",
     "parameters": {
       "ChildOperators": [
         {
@@ -388,7 +388,7 @@ Every shape has a `kind`. Some kinds add a field:
   "version": 1,
   "matches": [
     {
-      "id": "PipelineMutator",
+      "id": "PipelineOperator",
       "compatibility": "conditional",
       "reason": {
         "code": "children-required",

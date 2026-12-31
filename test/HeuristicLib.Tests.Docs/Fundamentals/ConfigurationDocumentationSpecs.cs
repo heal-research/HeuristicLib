@@ -246,17 +246,17 @@ public sealed class ConfigurationDocumentationSpecs
         var replacement = swappedOnly.Algorithms[0].ShouldBeOfType<GeneticAlgorithm<RealVector>>().Mutator;
         var pipeline = swappedOnly.Algorithms[1].ShouldBeOfType<GeneticAlgorithm<RealVector>>().Mutator;
         replacement.ShouldBeOfType<PolynomialMutator>();
-        pipeline.ShouldBeOfType<PipelineMutator<RealVector>>().ChildOperators[0].ShouldBeSameAs(replacement);
-        pipeline.ShouldBeOfType<PipelineMutator<RealVector>>().ChildOperators[1].ShouldBeSameAs(b);
+        pipeline.ShouldBeOfType<PipelineOperator<Mutation, RealVector>>().ChildOperators[0].ShouldBeSameAs(replacement);
+        pipeline.ShouldBeOfType<PipelineOperator<Mutation, RealVector>>().ChildOperators[1].ShouldBeSameAs(b);
 
-        var original = second.Mutator.ShouldBeOfType<PipelineMutator<RealVector>>();
+        var original = second.Mutator.ShouldBeOfType<PipelineOperator<Mutation, RealVector>>();
         first.Mutator.ShouldBeSameAs(a);
         original.ChildOperators[0].ShouldBeSameAs(a);
         original.ChildOperators[1].ShouldBeSameAs(b);
 
         var swapped = swapFirst.Algorithms[0].ShouldBeOfType<GeneticAlgorithm<RealVector>>();
         var swappedSecond = swapFirst.Algorithms[1].ShouldBeOfType<GeneticAlgorithm<RealVector>>();
-        var swappedPipeline = swappedSecond.Mutator.ShouldBeOfType<PipelineMutator<RealVector>>();
+        var swappedPipeline = swappedSecond.Mutator.ShouldBeOfType<PipelineOperator<Mutation, RealVector>>();
         swapped.Mutator.ShouldBeOfType<PolynomialMutator>();
         swappedPipeline.ChildOperators[0].ShouldBeSameAs(swapped.Mutator);
         swappedPipeline.ChildOperators[1].ShouldBeOfType<CountedOperator<Mutation, RealVector>>().ChildOperator.ShouldBeSameAs(b);
@@ -264,7 +264,7 @@ public sealed class ConfigurationDocumentationSpecs
 
         var counted = countFirst.Algorithms[0].ShouldBeOfType<GeneticAlgorithm<RealVector>>();
         var countedSecond = countFirst.Algorithms[1].ShouldBeOfType<GeneticAlgorithm<RealVector>>();
-        var countedPipeline = countedSecond.Mutator.ShouldBeOfType<PipelineMutator<RealVector>>();
+        var countedPipeline = countedSecond.Mutator.ShouldBeOfType<PipelineOperator<Mutation, RealVector>>();
         countedPipeline.ChildOperators[0].ShouldBeSameAs(counted.Mutator);
         counted.Mutator.ShouldBeOfType<CountedOperator<Mutation, RealVector>>().ChildOperator.ShouldBeOfType<PolynomialMutator>();
         countedPipeline.ChildOperators[1].ShouldBeOfType<CountedOperator<Mutation, RealVector>>().ChildOperator.ShouldBeSameAs(b);

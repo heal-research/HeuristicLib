@@ -17,6 +17,7 @@ public sealed class RankAnalyzer<TCandidate, TSearchState> : Analyzer<RankState<
 {
     /// <param name="crossovers">Crossovers whose offspring become graph edges from two parents.</param>
     /// <param name="mutators">Mutators whose offspring become graph edges from one parent.</param>
+    /// <param name="refiners">Refiners whose refined candidates become graph edges from the candidate they refine.</param>
     /// <param name="algorithms">
     /// Algorithms whose yielded populations close a generation, which is also where ranks are read. At least one is required.
     /// </param>
@@ -30,6 +31,7 @@ public sealed class RankAnalyzer<TCandidate, TSearchState> : Analyzer<RankState<
     public RankAnalyzer(IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> algorithms,
                         IReadOnlyList<IOperator<Crossover, TCandidate>>? crossovers = null,
                         IReadOnlyList<IOperator<Mutation, TCandidate>>? mutators = null,
+                        IReadOnlyList<IOperator<Refinement, TCandidate>>? refiners = null,
                         IEqualityComparer<TCandidate>? equality = null,
                         IComparer<ObjectiveVector>? objectiveComparer = null)
     {
@@ -37,7 +39,7 @@ public sealed class RankAnalyzer<TCandidate, TSearchState> : Analyzer<RankState<
             throw new InvalidOperationException("A rank analysis needs at least one algorithm to observe.");
         this.algorithms = algorithms.ToValueArray();
         ObjectiveComparer = objectiveComparer;
-        Genealogy = new GenealogyAnalyzer<TCandidate, TSearchState>(crossovers, mutators, algorithms, equality)
+        Genealogy = new GenealogyAnalyzer<TCandidate, TSearchState>(crossovers, mutators, refiners, algorithms, equality)
         { ObjectiveComparer = objectiveComparer };
     }
 
@@ -110,12 +112,14 @@ public static class RankAnalysisTraces
         /// <param name="algorithm">The algorithm whose yielded populations close generations and trigger rank recording.</param>
         /// <param name="crossover">An optional crossover to observe, matched by reference.</param>
         /// <param name="mutator">An optional mutator to observe, matched by reference.</param>
+        /// <param name="refiner">An optional refiner to observe, matched by reference.</param>
         /// <param name="equality">Candidate identity in the graph; omitted means default equality.</param>
         /// <param name="objectiveComparer">Orders each generation; omitted means the problem must supply a total order.</param>
         public static RankAnalyzer<T, TR> Rank<T, TR>(
             IAlgorithm<T, TR> algorithm,
             IOperator<Crossover, T>? crossover = null,
             IOperator<Mutation, T>? mutator = null,
+            IOperator<Refinement, T>? refiner = null,
             IEqualityComparer<T>? equality = null,
             IComparer<ObjectiveVector>? objectiveComparer = null)
             where T : notnull
@@ -124,6 +128,7 @@ public static class RankAnalysisTraces
                 [algorithm],
                 crossover is null ? null : (IReadOnlyList<IOperator<Crossover, T>>)[crossover],
                 mutator is null ? null : (IReadOnlyList<IOperator<Mutation, T>>)[mutator],
+                refiner is null ? null : (IReadOnlyList<IOperator<Refinement, T>>)[refiner],
                 equality, objectiveComparer);
     }
 }

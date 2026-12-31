@@ -122,7 +122,7 @@ public sealed class CustomWrapperDocumentationSpecs
             (RealVector candidate) => candidate[0] * candidate[0],
             searchSpace,
             SingleObjective.Minimize);
-        var mutator = new NoChangeMutator<RealVector>();
+        var mutator = new NoChangeOperator<Mutation, RealVector>();
         var algorithm = new GeneticAlgorithm<RealVector>
         {
             Creator = new UniformDistributedCreator(),
@@ -141,14 +141,14 @@ public sealed class CustomWrapperDocumentationSpecs
         #endregion custom-wrapper-run
 
         messages.Count.ShouldBe(2);
-        messages[0].ShouldBe("NoChangeMutator`1: call 1, 3 offspring");
-        messages[1].ShouldBe("NoChangeMutator`1: call 2, 3 offspring");
+        messages[0].ShouldBe("NoChangeOperator`2: call 1, 3 offspring");
+        messages[1].ShouldBe("NoChangeOperator`2: call 2, 3 offspring");
     }
 
     [Fact]
     public void EachExecutorOfTheWrapperNumbersItsOwnCalls()
     {
-        var mutator = new NoChangeMutator<RealVector>();
+        var mutator = new NoChangeOperator<Mutation, RealVector>();
         var calls = new List<int>();
         var logged = new LoggedMutator<RealVector>(mutator, (_, call, _) => calls.Add(call));
         var searchSpace = new BoundedRealVectorSearchSpace(1, -10.0, 10.0);
@@ -179,7 +179,7 @@ public sealed class CustomWrapperDocumentationSpecs
         {
             Creator = new UniformDistributedCreator(),
             Crossover = SelectFirstParentCrossover<RealVector>.Instance,
-            Mutator = new NoChangeMutator<RealVector>(),
+            Mutator = new NoChangeOperator<Mutation, RealVector>(),
             PopulationSize = 4,
             MutationRate = 1.0,
             MaximumGenerations = 3

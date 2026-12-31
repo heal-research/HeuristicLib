@@ -54,7 +54,7 @@ public sealed class CoreConverterTests
     public void ListsOfNumbersKeepTheirSpecialValues()
     {
         var target = new TargetTerminator<RealVector>([1.0, double.PositiveInfinity, double.NaN]);
-        var choice = new ChoosePerItemOperator<Mutation, RealVector>([new NoChangeMutator<RealVector>(), new NoChangeMutator<RealVector>()])
+        var choice = new ChoosePerItemOperator<Mutation, RealVector>([new NoChangeOperator<Mutation, RealVector>(), new NoChangeOperator<Mutation, RealVector>()])
         {
             Weights = [0.25, double.PositiveInfinity]
         };

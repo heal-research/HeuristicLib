@@ -28,5 +28,7 @@ public abstract record MultiOperator<TOperation, TCandidate> : Operator<TOperati
 
     public virtual bool? Ensures(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Ensures(ChildOperators, invariant);
 
+    public virtual bool Restores(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Restores(ChildOperators, invariant);
+
     public virtual ValueArray<ICandidateInvariant<TCandidate>> Requires => OperatorContractComposition.Requires<TCandidate>(ChildOperators);
 }

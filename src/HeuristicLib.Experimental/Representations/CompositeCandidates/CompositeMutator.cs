@@ -17,7 +17,7 @@ namespace HEAL.HeuristicLib.CompositeCandidates;
 /// no components. Validation then requires <see cref="OthersMutator"/>, which <c>KeepOthers()</c> sets.
 /// </para>
 /// <para>
-/// Every mutator receives its component of the original parents, unlike in a <see cref="PipelineMutator{TCandidate}"/>,
+/// Every mutator receives its component of the original parents, unlike in a <see cref="PipelineOperator{TOperation, TCandidate}"/>,
 /// where each mutator continues with the result of the one before. The order of the slots therefore decides only which
 /// random stream each mutator draws from, forked by its position. This holds when the components are independent, as the
 /// properties of a record are. When two components overlap, the later slot overwrites what they share.
@@ -51,11 +51,11 @@ public sealed record CompositeMutator<TCompositeCandidate, TCompositeSearchSpace
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     /// <summary>Takes every component without a slot from the result of <paramref name="mutator"/>.</summary>
-    /// <param name="mutator">A mutator of whole candidates, usually one that works for any type, such as <see cref="NoChangeMutator{TCandidate}"/>.</param>
+    /// <param name="mutator">A mutator of whole candidates, usually one that works for any type, such as <see cref="NoChangeOperator{TOperation, TCandidate}"/>.</param>
     public CompositeMutator<TCompositeCandidate, TCompositeSearchSpace> Others(IOperator<Mutation, TCompositeCandidate> mutator) => this with { OthersMutator = mutator };
 
     /// <summary>Leaves every component without a slot unchanged.</summary>
-    public CompositeMutator<TCompositeCandidate, TCompositeSearchSpace> KeepOthers() => Others(NoChangeMutator<TCompositeCandidate>.Instance);
+    public CompositeMutator<TCompositeCandidate, TCompositeSearchSpace> KeepOthers() => Others(NoChangeOperator<Mutation, TCompositeCandidate>.Instance);
 
     protected override void Validate(ValidationContext context)
     {
@@ -121,7 +121,7 @@ public static class CompositeMutator
         where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
     {
         /// <summary>Mutates this slot's component and takes the others from the result of <paramref name="mutator"/>.</summary>
-        /// <param name="mutator">A mutator of whole candidates, usually one that works for any type, such as <see cref="NoChangeMutator{TCandidate}"/>.</param>
+        /// <param name="mutator">A mutator of whole candidates, usually one that works for any type, such as <see cref="NoChangeOperator{TOperation, TCandidate}"/>.</param>
         public CompositeMutator<TCompositeCandidate, TCompositeSearchSpace> Others(IOperator<Mutation, TCompositeCandidate> mutator) => Create(slot).Others(mutator);
 
         /// <summary>Mutates this slot's component and leaves the others unchanged.</summary>

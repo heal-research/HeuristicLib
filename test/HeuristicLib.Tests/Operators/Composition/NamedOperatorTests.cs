@@ -53,10 +53,10 @@ public sealed class NamedOperatorTests
         IOperator<Crossover, int> crossover = new SelectFirstParentCrossover<int>();
         IOperator<Evaluation, int> evaluator = new ProblemEvaluator<int>();
         IOperator<Mutation, int> mutator = new AdvancingMutator();
-        IOperator<Refinement, int> refiner = new NoChangeRefiner<int>();
+        IOperator<Refinement, int> refiner = new NoChangeOperator<Refinement, int>();
         IOperator<Replacement, int> replacer = new CommaSelectionReplacer<int>();
         IOperator<Selection, int> selector = new TournamentSelector<int>(2);
-        IOperator<Interception<PopulationState<int>>, int> interceptor = new IdentityInterceptor<int, PopulationState<int>>();
+        IOperator<Interception<PopulationState<int>>, int> interceptor = new NoChangeOperator<Interception<PopulationState<int>>, int>();
         IOperator<Termination, int> terminator = new NeverTerminator<int>();
         IAlgorithm<int, PopulationState<int>> algorithm = new AdditiveStepAlgorithm(2);
 

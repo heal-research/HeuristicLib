@@ -299,7 +299,7 @@ public sealed class DescriptionDefaultTests
         public ValueArray<IConfigurationNode> Members { get; init; } = [new Counter(), new Duration()];
 
         public IOperator<Mutation, RealVector> Pair { get; init; } =
-            new CountedOperator<Mutation, RealVector>(new CountedOperator<Mutation, RealVector>(new NoChangeMutator<RealVector>(), Shared), Shared);
+            new CountedOperator<Mutation, RealVector>(new CountedOperator<Mutation, RealVector>(new NoChangeOperator<Mutation, RealVector>(), Shared), Shared);
 
         public static IReadOnlyList<IParameter> Parameters { get; } =
         [

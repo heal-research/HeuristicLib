@@ -42,7 +42,7 @@ public class CycleAlgorithmAnalysisScenarios
     private static CycleRunResult RunCycleAlgorithm(Shared shared)
     {
         var evaluator = new IncrementingEvaluator();
-        var interceptor = new IdentityInterceptor<int, PopulationState<int>>();
+        var interceptor = new NoChangeOperator<Interception<PopulationState<int>>, int>();
         var algorithm1 = new SingleStepAlgorithm(1, evaluator, interceptor);
         var algorithm2 = new SingleStepAlgorithm(2, evaluator, interceptor);
         var cycle = algorithm1.CycleWith(algorithm2, maximumCycles: 3);

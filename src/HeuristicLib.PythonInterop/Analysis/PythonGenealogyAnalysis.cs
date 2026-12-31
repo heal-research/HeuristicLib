@@ -167,7 +167,7 @@ public class PythonGenealogyAnalysis
                     populationSize: parameters.PopulationSize,
                     mutationRate: parameters.MutationRate,
                     elites: parameters.Elites);
-                return RunPopulation(ga, ga.Evaluator, ga.Crossover, ga.Mutator);
+                return RunPopulation(ga, ga.Evaluator, ga.Crossover, ga.Mutator, ga.Refiner);
             case "es":
                 var es = EvolutionStrategy.Create(
                     RequireCreator(), RequireMutator(),
@@ -177,7 +177,7 @@ public class PythonGenealogyAnalysis
                     populationSize: parameters.PopulationSize,
                     numberOfOffspring: parameters.NoChildren,
                     strategy: parameters.Strategy);
-                return RunPopulation(es, es.Evaluator, es.Crossover, es.Mutator);
+                return RunPopulation(es, es.Evaluator, es.Crossover, es.Mutator, es.Refiner);
             case "nsga2":
                 var nsga2 = NSGA2.Create(
                     RequireCreator(), RequireCrossover(), RequireMutator(),
@@ -185,7 +185,7 @@ public class PythonGenealogyAnalysis
                     refiner: refiner,
                     populationSize: parameters.PopulationSize,
                     mutationRate: parameters.MutationRate);
-                return RunPopulation(nsga2, nsga2.Evaluator, nsga2.Crossover, nsga2.Mutator);
+                return RunPopulation(nsga2, nsga2.Evaluator, nsga2.Crossover, nsga2.Mutator, nsga2.Refiner);
             case "ls":
                 var hillClimber = HillClimber.Create(
                     RequireCreator(), RequireMutator(),
@@ -217,9 +217,10 @@ public class PythonGenealogyAnalysis
             IAlgorithm<TCandidate, PopulationState<TCandidate>> algorithm,
             IOperator<Evaluation, TCandidate> evaluator,
             IOperator<Crossover, TCandidate>? crossover,
-            IOperator<Mutation, TCandidate>? mutator)
+            IOperator<Mutation, TCandidate>? mutator,
+            IOperator<Refinement, TCandidate>? usedRefiner)
         {
-            var analyzers = CreateAnalyzers(parameters, algorithm, evaluator, crossover, mutator, callback);
+            var analyzers = CreateAnalyzers(parameters, algorithm, evaluator, crossover, mutator, usedRefiner, callback);
             var configured = analyzers.AttachTo(algorithm.TerminatedAfterIterations(parameters.Iterations));
             var populationRun = new AlgorithmRun<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>>(
                 configured, problem, RandomNumberGenerator.Create(parameters.Seed));
@@ -279,13 +280,14 @@ public class PythonGenealogyAnalysis
         IOperator<Evaluation, TCandidate> evaluator,
         IOperator<Crossover, TCandidate>? crossover,
         IOperator<Mutation, TCandidate>? mutator,
+        IOperator<Refinement, TCandidate>? refiner,
         Action<PopulationState<TCandidate>>? callback)
         where TCandidate : notnull
         where TSearchSpace : class, ISearchSpace<TCandidate>
     {
         var qualities = algorithm.Iterations.TracePopulationCandidates(objectiveComparer: parameters.ObjectiveComparer);
         var rankAnalysis = parameters.TrackGenealogy
-            ? Analyzer.Rank(algorithm, crossover, mutator, objectiveComparer: parameters.ObjectiveComparer)
+            ? Analyzer.Rank(algorithm, crossover, mutator, refiner, objectiveComparer: parameters.ObjectiveComparer)
             : null;
         var qualityCurve = Analyzer.BestSoFar(evaluator, objectiveComparer: parameters.ObjectiveComparer);
         var populations = parameters.TrackPopulations

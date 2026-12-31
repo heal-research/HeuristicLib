@@ -95,7 +95,7 @@ public class AlgorithmObservationTests
     public async Task AlgorithmAndInterceptorSources_CanBeUsedInTheSameRun()
     {
         var problem = CreateProblem();
-        var interceptor = new IdentityInterceptor<RealVector, PopulationState<RealVector>>();
+        var interceptor = new NoChangeOperator<Interception<PopulationState<RealVector>>, RealVector>();
         var algorithm = CreateAlgorithm(problem, maximumGenerations: 3) with { Interceptor = interceptor };
         var atIterationEnd = algorithm.Iterations.TracePopulationCandidates();
         var atInterceptor = interceptor.Invocations.Trace(

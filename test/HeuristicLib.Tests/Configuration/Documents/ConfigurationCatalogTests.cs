@@ -106,9 +106,9 @@ public sealed class ConfigurationCatalogTests
     public void RebuiltPipelineSharesOnlyItsRepeatedChild()
     {
         var repeated = new GaussianMutator(1, 0.1);
-        var pipeline = new PipelineMutator<RealVector>([repeated, repeated, new GaussianMutator(1, 0.1)]);
+        var pipeline = new PipelineOperator<Mutation, RealVector>([repeated, repeated, new GaussianMutator(1, 0.1)]);
 
-        var children = Catalog.Build<PipelineMutator<RealVector>>(RoundTrip(Catalog, pipeline)).ChildOperators;
+        var children = Catalog.Build<PipelineOperator<Mutation, RealVector>>(RoundTrip(Catalog, pipeline)).ChildOperators;
 
         children.ShouldBe(pipeline.ChildOperators);
         children[1].ShouldBeSameAs(children[0]);
