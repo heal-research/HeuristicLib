@@ -72,8 +72,10 @@ public class GSEMOTests
     [InlineData(0, 0, new[] { Child })]
     public void ADominatedMemberOfTheStartState_StaysUntilAChildRemovesIt(double first, double second, string[] expected)
     {
-        ArchiveAfter(new ObjectiveVector(first, second), MultiObjective.Minimize(2), Named("a", 1, 1), Named("b", 3, 3))
-            .ShouldBe(expected);
+        var child = new ObjectiveVector(first, second);
+
+        ArchiveAfter(child, MultiObjective.Minimize(2), Named("a", 1, 1), Named("b", 3, 3)).ShouldBe(expected);
+        ArchiveAfter(child, MultiObjective.Minimize(2), Named("b", 3, 3), Named("a", 1, 1)).ShouldBe(expected, ignoreOrder: true);
     }
 
     [Fact]

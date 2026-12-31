@@ -15,8 +15,8 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// Use of Epsilon-Dominance in Evolutionary Multi-Objective Optimization, Proceedings of the 10th Annual Conference on
 /// Genetic and Evolutionary Computation. In the original, the member stays.
 /// <para>
-/// The population of each state is the archive. It has no size limit. Every step compares each child with the members and
-/// copies the archive into the new state, so steps take longer as it grows.
+/// The population of each state is the archive. It has no size limit. Every step compares each child with all members and
+/// copies the archive, so steps take longer as it grows.
 /// </para>
 /// <para>
 /// A run that starts from a state continues with its population as the archive. Members of it that dominate each other stay
@@ -64,7 +64,7 @@ public record GSEMO<TCandidate>
     public int? MaximumIterations { get; init; } = GSEMODefaults.MaximumIterations;
 
     /// <summary>
-    /// The number of children created and evaluated together in each step. The expected value is positive.
+    /// The number of children created and evaluated together in each step after the first. The expected value is positive.
     /// </summary>
     /// <remarks>
     /// The original algorithm creates one. A larger batch lets a slow evaluation run in parallel or handle many candidates
@@ -147,7 +147,11 @@ public record GSEMO<TCandidate>
 
             var parents = RandomSelector.Select(archive, batchSize, random.Fork("Selection"));
             var children = mutator.Mutate([.. parents.Select(parent => parent.Candidate)], random.Fork(nameof(Mutator)));
-            return Population.From(AddAll(archive, RefineAndEvaluate(children, random))).ToPopulationState();
+            // Each child enters unless a member dominates it. It always removes the members that it dominates or equals. A
+            // rejected child finds such members only when the previous state was not a front.
+            archive = RefineAndEvaluate(children, random)
+                .Aggregate(archive, (front, child) => DominationCalculator.AddToParetoFront(front, child, objective));
+            return Population.From(archive).ToPopulationState();
         }
 
         private IReadOnlyList<EvaluatedCandidate<TCandidate>> RefineAndEvaluate(
@@ -161,17 +165,10 @@ public record GSEMO<TCandidate>
         // New scores can make members dominate or equal each other, so the archive is built again.
         private List<EvaluatedCandidate<TCandidate>> Reevaluate(IReadOnlyList<TCandidate> members, IRandomNumberGenerator random)
         {
-            return AddAll([], members.ToEvaluated(evaluator.Evaluate(members, random)));
-        }
-
-        // Each candidate enters unless a member dominates it, and then removes the members that it dominates or equals.
-        private List<EvaluatedCandidate<TCandidate>> AddAll(
-            IReadOnlyList<EvaluatedCandidate<TCandidate>> archive, IReadOnlyList<EvaluatedCandidate<TCandidate>> candidates)
-        {
-            List<EvaluatedCandidate<TCandidate>> result = [.. archive];
-            foreach (var candidate in candidates)
-                DominationCalculator.TryAddToParetoFrontInPlace(result, candidate, objective);
-            return result;
+            var archive = new List<EvaluatedCandidate<TCandidate>>();
+            foreach (var member in members.ToEvaluated(evaluator.Evaluate(members, random)))
+                DominationCalculator.TryAddToParetoFrontInPlace(archive, member, objective);
+            return archive;
         }
     }
 }
