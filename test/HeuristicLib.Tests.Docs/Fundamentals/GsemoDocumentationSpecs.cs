@@ -35,5 +35,17 @@ public class GsemoDocumentationSpecs
         // The page states that the front has eleven members, one for every number of leading ones.
         state.Population.EvaluatedCandidates.Select(member => (member.ObjectiveVector[0], member.ObjectiveVector[1])).Order()
             .ShouldBe(Enumerable.Range(0, 11).Select(ones => ((double)ones, 10.0 - ones)));
+
+        #region g-semo-batch
+        var batched = algorithm with { BatchSize = 10, MaximumIterations = 1_000 };
+        #endregion g-semo-batch
+
+        // The page states how many candidates this run evaluates.
+        var evaluations = new Counter();
+        var run = batched.CreateRun(
+            problem, RandomNumberGenerator.Create(seed: 42), [batched.Evaluator.Invocations.CountingCandidates(evaluations)],
+            cancellationToken: cancellationToken);
+        await run.CompleteAsync();
+        run.Result(evaluations).CurrentCount.ShouldBe(9_991);
     }
 }

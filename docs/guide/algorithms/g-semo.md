@@ -30,11 +30,21 @@ The front of this problem has eleven members, one for every number of leading on
 
 Prefer a mutator that can turn any candidate into any other one. `BitFlipMutator` can, because it flips each bit with a small probability. With a mutator that only takes small steps, the search can stop finding new members before it has the whole front.
 
+## Create several children per step
+
+Each step creates one child, as in the original algorithm. Set `BatchSize` to create and evaluate several children together. This pays off when an evaluation is slow and can [run in parallel](/guide/execution/running-algorithms#run-batches-in-parallel) or takes many candidates at once:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/GsemoDocumentationSpecs.cs#g-semo-batch{csharp}
+
+The children enter the archive one after another, but all their parents come from the archive before the step. A larger batch can therefore need more evaluations for the same front. On the example problem with 20 bits, the median of 101 runs rose by 2% with a batch size of 10 and by 21% with 100.
+
+`MaximumIterations` counts steps, so lower it when you raise the batch size. The run above evaluates at most 9,991 candidates: the first one, and ten in each of the other 999 steps.
+
 ## Watch the size of the archive
 
 The archive has no size limit. On problems with real-valued objectives, nearly every child can be a new tradeoff, and the archive then grows until the run ends.
 
-Each step compares the child with every member and copies the archive, so its time grows with the number of members. If every child is a new tradeoff, twice as many iterations take four times as long. On a desktop computer, such a run with an evaluation that costs almost nothing took less than a second for 10,000 iterations and about 20 seconds for 50,000. Beside a slow evaluation this hardly matters.
+Each step compares its children with the members and copies the archive, so its time grows with the number of members. If every child is a new tradeoff, twice as many iterations take four times as long. A larger batch copies the archive less often but makes the same comparisons. On a desktop computer, such a run with an evaluation that costs almost nothing took less than a second for 10,000 iterations and about 20 seconds for 50,000. Beside a slow evaluation this hardly matters.
 
 Memory can become a problem earlier if you keep all states of a run, because each state holds an archive of its own.
 
@@ -42,7 +52,7 @@ Use [NSGA-II](./nsga-ii) when the population should keep a fixed size.
 
 ## Choose the next experiment
 
-Each iteration evaluates one candidate, so compare G-SEMO with [NSGA-II](./nsga-ii) under the [same evaluation budget](/examples/compare-algorithms#give-every-algorithm-the-same-budget), not after the same number of iterations. [Track the hypervolume](/examples/multi-objective#track-progress-toward-the-front) to see how fast each front grows. The [defaults](/reference/algorithms#gsemodefaults) list the settings.
+Each iteration evaluates only `BatchSize` candidates, so compare G-SEMO with [NSGA-II](./nsga-ii) under the [same evaluation budget](/examples/compare-algorithms#give-every-algorithm-the-same-budget), not after the same number of iterations. [Track the hypervolume](/examples/multi-objective#track-progress-toward-the-front) to see how fast each front grows. The [defaults](/reference/algorithms#gsemodefaults) list the settings.
 
 ## References
 

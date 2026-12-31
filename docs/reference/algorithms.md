@@ -144,9 +144,10 @@ All values except the iteration limit follow standard particle swarm optimizatio
 | Setting             | Default            |
 | ------------------- | ------------------ |
 | `MaximumIterations` | 100,000            |
+| `BatchSize`         | 1                  |
 | `Evaluator`         | `ProblemEvaluator` |
 
-Each iteration creates one candidate, so the limit allows as many candidates as the defaults of `NSGA2`. The archive has [no size limit](/guide/algorithms/g-semo#watch-the-size-of-the-archive).
+With a batch size of 1, each iteration creates one candidate, so the limit allows as many candidates as the defaults of `NSGA2`. The archive has [no size limit](/guide/algorithms/g-semo#watch-the-size-of-the-archive).
 
 ### `HillClimberDefaults`
 
@@ -210,7 +211,7 @@ The island genetic algorithm also checks the trigger once per generation and cal
 
 `ParticleSwarmOptimization` scores the best position of every particle again before the particles move. The new scores decide which positions attract the swarm and which positions the particles go on remembering.
 
-`GSEMO` scores the whole archive again before it chooses the parent. It then removes the members that the new scores make dominated or equal to another one. The cost grows with the size of the archive.
+`GSEMO` scores the whole archive again before it chooses the parents. It then removes the members that the new scores make dominated or equal to another one. The cost grows with the size of the archive.
 
 `CMAEvolutionStrategy` has no `Reevaluation` setting, because it retains no candidates. Every generation samples new ones and learns only from their fresh scores. The best score of the previous generation is used only to count generations with equal quality. When the objective changes during a run, the distribution widens again and follows the new optimum. Once the run has ended by itself, for example as `Converged`, it no longer notices a change. Start a new run in that case, because continuing from the last state would end at once.
 

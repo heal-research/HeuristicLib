@@ -129,6 +129,63 @@ public class GSEMOTests
         evaluated.Count.ShouldBe(200);
     }
 
+    // The archive is a (0, 4) and d (4, 0), both minimized. The children of one step score in the given order.
+    // Partitions: all enter, a later child is dominated by, dominates or equals an earlier one, and one child is dominated
+    // by a member while the next one enters.
+    [Theory]
+    [InlineData(new double[] { 1, 3, 3, 1 }, new[] { "a", "d", "1", "2" })]
+    [InlineData(new double[] { 1, 1, 2, 2 }, new[] { "a", "d", "1" })]
+    [InlineData(new double[] { 2, 2, 1, 1 }, new[] { "a", "d", "2" })]
+    [InlineData(new double[] { 2, 2, 2, 2 }, new[] { "a", "d", "2" })]
+    [InlineData(new double[] { 5, 5, 2, 2 }, new[] { "a", "d", "2" })]
+    public void TheChildrenOfABatch_EnterOneAfterAnother(double[] scores, string[] expected)
+    {
+        var problem = FuncProblem.Create(
+            (string name) => name == "1" ? new ObjectiveVector(scores[0], scores[1]) : new ObjectiveVector(scores[2], scores[3]),
+            DummySearchSpace<string>.Instance, MultiObjective.Minimize(2));
+        var algorithm = GSEMO.Create(new ConstantCreator(Child), new NumberingMutator(), maximumIterations: 1, batchSize: 2);
+
+        algorithm.RunToCompletion(
+                problem, RandomNumberGenerator.Create(1), Archive(Named("a", 0, 4), Named("d", 4, 0)),
+                TestContext.Current.CancellationToken)
+            .Population.Candidates.ShouldBe(expected);
+    }
+
+    // The first step creates the first member. Every other step calls the evaluator once with a whole batch, and sizes below
+    // one act as one.
+    [Theory]
+    [InlineData(-1, 1)]
+    [InlineData(0, 1)]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    [InlineData(5, 5)]
+    public void EveryStepAfterTheFirst_EvaluatesOneBatch(int batchSize, int expected)
+    {
+        var algorithm = BitAlgorithm with { BatchSize = batchSize, MaximumIterations = 3 };
+        var batches = new List<int>();
+        algorithm.CreateRun(LeadingOnesTrailingZeros, RandomNumberGenerator.Create(1),
+            [algorithm.Evaluator.Invocations.Observing(call => batches.Add(call.Candidates.Count))],
+            cancellationToken: TestContext.Current.CancellationToken).Complete();
+
+        batches.ShouldBe([1, expected, expected]);
+    }
+
+    // The probability that 60 random picks from three members miss one of them is below 1 in a billion.
+    [Fact]
+    public void EveryChildOfABatch_HasAParentOfItsOwn()
+    {
+        var algorithm = Constant() with { BatchSize = 60 };
+        var parents = new List<string>();
+        algorithm.CreateRun(
+            Problem(new ObjectiveVector(1, 3), MultiObjective.Minimize(2)), RandomNumberGenerator.Create(1),
+            [algorithm.Mutator.Invocations.Observing(call => parents.AddRange(call.Parents))],
+            cancellationToken: TestContext.Current.CancellationToken)
+            .Complete(Archive(Named("a", 0, 4), Named("b", 2, 2), Named("c", 4, 0)));
+
+        parents.Count.ShouldBe(60);
+        parents.Distinct().Order().ShouldBe(["a", "b", "c"]);
+    }
+
     // With 300 runs, each of the three members is expected 100 times with a standard deviation of about 8.
     [Fact]
     public void EveryMember_IsEquallyLikelyToBeTheParent()
@@ -223,10 +280,11 @@ public class GSEMOTests
         var reevaluation = Trigger.EveryIteration();
         GSEMO<Permutation>[] algorithms =
         [
-            GSEMO.Create(creator, mutator, evaluator, refiner, interceptor, maximumIterations: 7, reevaluation: reevaluation),
-            GSEMO.For(problem, creator, mutator, evaluator, refiner, interceptor, maximumIterations: 7, reevaluation: reevaluation),
+            GSEMO.Create(creator, mutator, evaluator, refiner, interceptor, maximumIterations: 7, batchSize: 3, reevaluation: reevaluation),
+            GSEMO.For(problem, creator, mutator, evaluator, refiner, interceptor,
+                maximumIterations: 7, batchSize: 3, reevaluation: reevaluation),
             GSEMO.For(problem.SearchSpace, creator, mutator, evaluator, refiner, interceptor,
-                maximumIterations: 7, reevaluation: reevaluation)
+                maximumIterations: 7, batchSize: 3, reevaluation: reevaluation)
         ];
 
         foreach (var algorithm in algorithms)
@@ -238,11 +296,12 @@ public class GSEMOTests
             algorithm.Interceptor.ShouldBeSameAs(interceptor);
             algorithm.Reevaluation.ShouldBeSameAs(reevaluation);
             algorithm.MaximumIterations.ShouldBe(7);
+            algorithm.BatchSize.ShouldBe(3);
         }
     }
 
-    // A nonpositive limit creates no candidate. A positive limit includes the first member, and each iteration evaluates one
-    // candidate.
+    // A nonpositive limit creates no candidate. A positive limit includes the first member, and with the default batch size
+    // each iteration evaluates one candidate.
     [Theory]
     [InlineData(-1, 0)]
     [InlineData(0, 0)]
@@ -301,6 +360,14 @@ public class GSEMOTests
         public override IReadOnlyList<string> Mutate(IReadOnlyList<string> parents, IRandomNumberGenerator random)
         {
             return [.. Enumerable.Repeat(Value, parents.Count)];
+        }
+    }
+
+    private sealed record NumberingMutator : StatelessMutator<string>
+    {
+        public override IReadOnlyList<string> Mutate(IReadOnlyList<string> parents, IRandomNumberGenerator random)
+        {
+            return [.. parents.Select((_, index) => $"{index + 1}")];
         }
     }
 

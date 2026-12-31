@@ -13,10 +13,12 @@ public static class GSEMODefaults
     /// that by setting the limit to <see langword="null"/>.
     /// </summary>
     /// <remarks>
-    /// Each iteration creates one candidate, so this is as many candidates as <see cref="NSGA2{TCandidate}"/> creates with
-    /// its defaults.
+    /// With the default <see cref="BatchSize"/>, each iteration creates one candidate, so this is as many candidates as
+    /// <see cref="NSGA2{TCandidate}"/> creates with its defaults.
     /// </remarks>
     public const int MaximumIterations = NSGA2Defaults.PopulationSize * NSGA2Defaults.MaximumGenerations;
+
+    public const int BatchSize = 1;
 
     public static IOperator<Evaluation, TCandidate> Evaluator<TCandidate>() => new ProblemEvaluator<TCandidate>();
 }
