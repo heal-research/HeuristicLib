@@ -5,41 +5,35 @@ using HEAL.HeuristicLib.Operators;
 namespace HEAL.HeuristicLib.Composition;
 
 /// <summary>
-/// Adds objective-aware retention to another refiner. It evaluates each candidate before and after refinement and keeps
-/// whichever one the configured criterion preferred.
+/// Adds objective-aware retention to a mutator or refiner. It evaluates each candidate before and after the change and
+/// keeps whichever one the configured criterion preferred.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The algorithm still evaluates the returned candidate afterwards, so a naive configuration performs three problem
-/// evaluations per refined candidate: two here and one in the algorithm. Sharing one
+/// evaluations per changed candidate: two here and one in the algorithm. Sharing one
 /// <see cref="CachingEvaluator{TCandidate}"/> instance with the algorithm turns the third into a
 /// cache hit.
 /// </para>
 /// <para>
-/// A refiner that cannot improve a candidate returns it unchanged, so the candidate stays the same whatever the criterion
-/// decides. A failed refinement is therefore never turned into a worse candidate. Both comparison evaluations draw from
+/// A child that cannot improve a candidate returns it unchanged, so the candidate stays the same whatever the criterion
+/// decides. A failed change is therefore never turned into a worse candidate. Both comparison evaluations draw from
 /// their own random stream, so a noisy problem measures the two candidates with independent noise.
 /// </para>
 /// <para>
 /// Wrapping order matters and expresses genuinely different searches. An
-/// <see cref="IteratedOperator{TOperation, TCandidate}"/> around this refiner is a memetic hill climb that
-/// keeps each round only if it improved, while this refiner around an iterated one runs every round and then accepts or
+/// <see cref="IteratedOperator{TOperation, TCandidate}"/> around this operator is a hill climb that
+/// keeps each round only if it improved, while this operator around an iterated one runs every round and then accepts or
 /// rejects the final result once.
 /// </para>
 /// </remarks>
-[Configuration("ImprovementCheckingRefiner")]
-public sealed record ImprovementCheckingRefiner<TCandidate>
-    : Operator<Refinement, TCandidate>, IOperatorContract<TCandidate>
+[Configuration("ImprovementCheckingOperator")]
+public sealed record ImprovementCheckingOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
+    where TOperation : ICandidateInputOperation<TOperation>, ICandidateOperation<TOperation>
 {
-    public ImprovementCheckingRefiner(IOperator<Refinement, TCandidate> refiner)
+    public ImprovementCheckingOperator(IOperator<TOperation, TCandidate> childOperator) : base(childOperator)
     {
-        Refiner = refiner;
     }
-
-    /// <summary>
-    /// Gets the refiner whose result is accepted or rejected.
-    /// </summary>
-    public IOperator<Refinement, TCandidate> Refiner { get; init; }
 
     /// <summary>
     /// Gets the evaluator used for both comparison evaluations.
@@ -52,7 +46,7 @@ public sealed record ImprovementCheckingRefiner<TCandidate>
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = new ProblemEvaluator<TCandidate>();
 
     /// <summary>
-    /// Gets the criterion deciding whether a refined candidate is kept.
+    /// Gets the criterion deciding whether a changed candidate is kept.
     /// </summary>
     /// <remarks>
     /// The default is <see cref="ImprovementChecking.Default"/>, which requires a strictly better objective vector where
@@ -62,84 +56,68 @@ public sealed record ImprovementCheckingRefiner<TCandidate>
     /// </remarks>
     public IImprovementCriterion Criterion { get; init; } = ImprovementChecking.Default;
 
-    public static Parameter<ImprovementCheckingRefiner<TCandidate>, IOperator<Refinement, TCandidate>> RefinerParameter { get; } =
-        new(nameof(Refiner), static refiner => refiner.Refiner, static (refiner, value) => refiner with { Refiner = value });
+    public static Parameter<ImprovementCheckingOperator<TOperation, TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
+        new(nameof(Evaluator), static owner => owner.Evaluator, static (owner, value) => owner with { Evaluator = value });
 
-    public static Parameter<ImprovementCheckingRefiner<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static refiner => refiner.Evaluator, static (refiner, value) => refiner with { Evaluator = value });
+    public static Parameter<ImprovementCheckingOperator<TOperation, TCandidate>, IImprovementCriterion> CriterionParameter { get; } =
+        new(nameof(Criterion), static owner => owner.Criterion, static (owner, value) => owner with { Criterion = value });
 
-    public static Parameter<ImprovementCheckingRefiner<TCandidate>, IImprovementCriterion> CriterionParameter { get; } =
-        new(nameof(Criterion), static refiner => refiner.Criterion, static (refiner, value) => refiner with { Criterion = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [RefinerParameter, EvaluatorParameter, CriterionParameter];
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [EvaluatorParameter, CriterionParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    // It restores nothing, because it can keep the original candidate.
-    public bool? Ensures(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Ensures([Refiner], invariant);
+    // It can keep the original candidate, so it restores nothing.
+    public override bool Restores(ICandidateInvariant<TCandidate> invariant) => false;
 
-    public ValueArray<ICandidateInvariant<TCandidate>> Requires => OperatorContractComposition.Requires<TCandidate>([Refiner]);
+    protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope) =>
+        TOperation.WrapCandidates<TCandidate, TSearchState>(scope.ResolveOperator(ChildOperator),
+            new ImprovementWrapper(scope.Resolve(Evaluator), Criterion, scope.Problem));
 
-    protected override IExecutor CreateExecutor<TRunSearchSpace, TRunProblem, TRunSearchState>(
-        ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)
+    private sealed class ImprovementWrapper(IEvaluationExecutor<TCandidate> evaluator, IImprovementCriterion criterion, IProblem problem)
+        : ICandidateInvocationWrapper<TCandidate>
     {
-        var refiner = scope.Resolve(Refiner);
-        var evaluator = scope.Resolve(Evaluator);
-        return new Executor(refiner, evaluator, Criterion, scope.Problem);
-    }
-
-    private sealed class Executor(IRefinementExecutor<TCandidate> refiner, IEvaluationExecutor<TCandidate> evaluator, IImprovementCriterion criterion, IProblem problem)
-        : RefinementExecutor<TCandidate>
-    {
-        public override IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        public IReadOnlyList<TResult> Invoke<TExecutor, TResult>(TExecutor executor, IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random,
+            Func<TExecutor, IReadOnlyList<TCandidate>, IRandomNumberGenerator, IReadOnlyList<TResult>> call)
+            where TExecutor : class, IExecutor
         {
-            return ImprovementCheckedBatch.Run(candidates, batch => refiner.Refine(batch, random.Fork(nameof(Refiner))), "refiner",
-                evaluator, criterion, problem.Objective, random.Fork(nameof(Evaluator)));
+            // The result of a candidate operation is a list of candidates, so TResult is TCandidate.
+            if (candidates.Count == 0)
+                return (IReadOnlyList<TResult>)candidates;
+
+            var evaluationRandom = random.Fork(nameof(Evaluator));
+            var originalObjectiveVectors = evaluator.Evaluate(candidates, evaluationRandom.Fork(0));
+            var changed = (IReadOnlyList<TCandidate>)call(executor, candidates, random.Fork(nameof(ChildOperator)));
+            if (changed.Count != candidates.Count)
+                throw new InvalidOperationException($"The operator returned {changed.Count} candidates for {candidates.Count} candidates. Checking for improvement needs exactly one candidate for each candidate.");
+
+            var changedObjectiveVectors = evaluator.Evaluate(changed, evaluationRandom.Fork(1));
+
+            var accepted = new TCandidate[candidates.Count];
+            for (var index = 0; index < accepted.Length; index++)
+            {
+                accepted[index] = criterion.IsImprovement(changedObjectiveVectors[index], originalObjectiveVectors[index], problem.Objective)
+                    ? changed[index]
+                    : candidates[index];
+            }
+
+            return (IReadOnlyList<TResult>)(object)accepted;
         }
     }
 }
 
-/// <summary>What the improvement checking operators share: evaluates a batch before and after a change and keeps the improvements.</summary>
-internal static class ImprovementCheckedBatch
+public static class ImprovementCheckingOperator
 {
-    public static IReadOnlyList<TCandidate> Run<TCandidate>(IReadOnlyList<TCandidate> candidates, Func<IReadOnlyList<TCandidate>, IReadOnlyList<TCandidate>> change, string role,
-        IEvaluationExecutor<TCandidate> evaluator, IImprovementCriterion criterion, ObjectiveDirections objective, IRandomNumberGenerator evaluationRandom)
-    {
-        if (candidates.Count == 0)
-            return candidates;
+    public static ImprovementCheckingOperator<TOperation, TCandidate> Create<TOperation, TCandidate>(IOperator<TOperation, TCandidate> childOperator)
+        where TOperation : ICandidateInputOperation<TOperation>, ICandidateOperation<TOperation> => new(childOperator);
 
-        var originalObjectiveVectors = evaluator.Evaluate(candidates, evaluationRandom.Fork(0));
-        var changed = change(candidates);
-        if (changed.Count != candidates.Count)
-            throw new InvalidOperationException($"The {role} returned {changed.Count} candidates for {candidates.Count} candidates. A {role} must return exactly one candidate for each candidate it receives.");
+    public static ImprovementCheckingOperator<TOperation, TCandidate> Create<TOperation, TCandidate>(IOperator<TOperation, TCandidate> childOperator, IImprovementCriterion criterion)
+        where TOperation : ICandidateInputOperation<TOperation>, ICandidateOperation<TOperation> => new(childOperator) { Criterion = criterion };
 
-        var changedObjectiveVectors = evaluator.Evaluate(changed, evaluationRandom.Fork(1));
+    public static ImprovementCheckingOperator<TOperation, TCandidate> Create<TOperation, TCandidate>(IOperator<TOperation, TCandidate> childOperator, IOperator<Evaluation, TCandidate> evaluator)
+        where TOperation : ICandidateInputOperation<TOperation>, ICandidateOperation<TOperation> => new(childOperator) { Evaluator = evaluator };
 
-        var accepted = new TCandidate[candidates.Count];
-        for (var index = 0; index < accepted.Length; index++)
-        {
-            accepted[index] = criterion.IsImprovement(changedObjectiveVectors[index], originalObjectiveVectors[index], objective)
-                ? changed[index]
-                : candidates[index];
-        }
-
-        return accepted;
-    }
-}
-
-public static class ImprovementCheckingRefiner
-{
-    public static ImprovementCheckingRefiner<TCandidate> Create<TCandidate>(IOperator<Refinement, TCandidate> refiner) =>
-        new(refiner);
-
-    public static ImprovementCheckingRefiner<TCandidate> Create<TCandidate>(IOperator<Refinement, TCandidate> refiner, IImprovementCriterion criterion) =>
-        new(refiner) { Criterion = criterion };
-
-    public static ImprovementCheckingRefiner<TCandidate> Create<TCandidate>(IOperator<Refinement, TCandidate> refiner, IOperator<Evaluation, TCandidate> evaluator) =>
-        new(refiner) { Evaluator = evaluator };
-
-    public static ImprovementCheckingRefiner<TCandidate> Create<TCandidate>(IOperator<Refinement, TCandidate> refiner, IOperator<Evaluation, TCandidate> evaluator, IImprovementCriterion criterion) =>
-        new(refiner) { Evaluator = evaluator, Criterion = criterion };
+    public static ImprovementCheckingOperator<TOperation, TCandidate> Create<TOperation, TCandidate>(IOperator<TOperation, TCandidate> childOperator, IOperator<Evaluation, TCandidate> evaluator, IImprovementCriterion criterion)
+        where TOperation : ICandidateInputOperation<TOperation>, ICandidateOperation<TOperation> => new(childOperator) { Evaluator = evaluator, Criterion = criterion };
 }
 
 /// <summary>
@@ -380,20 +358,21 @@ internal static class ImprovementMargin
     }
 }
 
-public static class ImprovementCheckingRefinerExtensions
+public static class ImprovementCheckingOperatorExtensions
 {
-    extension<TCandidate>(IOperator<Refinement, TCandidate> refiner)
+    extension<TOperation, TCandidate>(IOperator<TOperation, TCandidate> source)
+        where TOperation : ICandidateInputOperation<TOperation>, ICandidateOperation<TOperation>
     {
-        public ImprovementCheckingRefiner<TCandidate> CheckedForImprovement() =>
-            new ImprovementCheckingRefiner<TCandidate>(refiner);
+        /// <summary>Keeps each changed candidate only if it improves the original one.</summary>
+        public ImprovementCheckingOperator<TOperation, TCandidate> CheckedForImprovement() => ImprovementCheckingOperator.Create(source);
 
-        public ImprovementCheckingRefiner<TCandidate> CheckedForImprovement(IImprovementCriterion criterion) =>
-            new ImprovementCheckingRefiner<TCandidate>(refiner) { Criterion = criterion };
+        /// <summary>Keeps each changed candidate only if it improves the original one.</summary>
+        public ImprovementCheckingOperator<TOperation, TCandidate> CheckedForImprovement(IImprovementCriterion criterion) => ImprovementCheckingOperator.Create(source, criterion);
 
-        public ImprovementCheckingRefiner<TCandidate> CheckedForImprovement(IOperator<Evaluation, TCandidate> evaluator) =>
-            new ImprovementCheckingRefiner<TCandidate>(refiner) { Evaluator = evaluator };
+        /// <summary>Keeps each changed candidate only if it improves the original one.</summary>
+        public ImprovementCheckingOperator<TOperation, TCandidate> CheckedForImprovement(IOperator<Evaluation, TCandidate> evaluator) => ImprovementCheckingOperator.Create(source, evaluator);
 
-        public ImprovementCheckingRefiner<TCandidate> CheckedForImprovement(IOperator<Evaluation, TCandidate> evaluator, IImprovementCriterion criterion) =>
-            new ImprovementCheckingRefiner<TCandidate>(refiner) { Evaluator = evaluator, Criterion = criterion };
+        /// <summary>Keeps each changed candidate only if it improves the original one.</summary>
+        public ImprovementCheckingOperator<TOperation, TCandidate> CheckedForImprovement(IOperator<Evaluation, TCandidate> evaluator, IImprovementCriterion criterion) => ImprovementCheckingOperator.Create(source, evaluator, criterion);
     }
 }

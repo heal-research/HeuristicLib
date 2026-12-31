@@ -36,11 +36,11 @@ public sealed class RepairValidationTests
 
         // A repair of the candidates outside the search space repairs all that need it.
         Check(flip.TransformWith(repair.AppliedIf(new OutsideSearchSpaceCondition<BoolVector>()))).ShouldBe("");
-        Check(flip.TransformWith(repair.AppliedIf(new InSearchSpaceCondition<BoolVector>()))).ShouldBe("SourceMutator");
+        Check(flip.TransformWith(repair.AppliedIf(new InSearchSpaceCondition<BoolVector>()))).ShouldBe("ChildOperator");
 
         // A swap only keeps the number of set bits, so it repairs nothing.
         Check(flip.Then(swap)).ShouldBe("ChildOperators[0]");
-        Check(flip.TransformWith(swap.AsRefiner())).ShouldBe("SourceMutator");
+        Check(flip.TransformWith(swap.AsRefiner())).ShouldBe("ChildOperator");
         // The repair comes too early, does not always run, or never runs.
         Check(asMutator.Then(flip)).ShouldBe("ChildOperators[1]");
         Check(flip.Then(asMutator.AppliedAtRate(0.5))).ShouldBe("ChildOperators[0]");
@@ -76,14 +76,14 @@ public sealed class RepairValidationTests
         var unstable = new NeedsTwoAndBreaks();
 
         Check(unstable.AsIterated(1).TransformWith(repair)).ShouldBe("");
-        Check(unstable.AsIterated(2).TransformWith(repair)).ShouldBe("SourceMutator.ChildOperator");
-        Check(new NeedsTwo().Then(new BitFlipMutator()).AsIterated(3).TransformWith(repair)).ShouldBe("SourceMutator.ChildOperator.ChildOperators[0]");
+        Check(unstable.AsIterated(2).TransformWith(repair)).ShouldBe("ChildOperator.ChildOperator");
+        Check(new NeedsTwo().Then(new BitFlipMutator()).AsIterated(3).TransformWith(repair)).ShouldBe("ChildOperator.ChildOperator.ChildOperators[0]");
         Check(unstable.Then(asMutator).AsIterated(3)).ShouldBe("");
         // One finding, although the operator is checked twice.
         Check(new BitFlipMutator().AsIterated(2)).ShouldBe("ChildOperator");
         // The same instance in two places is checked once at each of them.
         Check(unstable.Then(unstable, asMutator)).ShouldBe("ChildOperators[1]");
-        Check(new TwoSteps(unstable, unstable).TransformWith(repair)).ShouldBe("SourceMutator.Second");
+        Check(new TwoSteps(unstable, unstable).TransformWith(repair)).ShouldBe("ChildOperator.Second");
         Check(new TwoSteps(new BitFlipMutator(), asMutator)).ShouldBe("");
     }
 
@@ -109,6 +109,32 @@ public sealed class RepairValidationTests
         Check(flip.Then(replace.AppliedIf(new OutsideSearchSpaceCondition<BoolVector>()))).ShouldBe("");
         Check(flip.Then(replace.AppliedAtRate(0.5))).ShouldBe("ChildOperators[0]");
         Check(flip.Then(new RandomBoolVectorCreator().AsMutator())).ShouldNotBe("");
+    }
+
+    [Fact]
+    public void AConditionalOperator_AnswersForBothOfItsOperators()
+    {
+        var flip = new BitFlipMutator();
+        var swap = new BitSwapMutator();
+        var asMutator = new RestoreCardinality().AsMutator();
+        var outside = new OutsideSearchSpaceCondition<BoolVector>();
+
+        Check(flip.Then(asMutator.AppliedIf(outside, otherwise: swap))).ShouldBe("");
+        Check(flip.Then(asMutator.AppliedIf(outside, otherwise: flip))).ShouldBe("ChildOperators[0],ChildOperators[1].Otherwise");
+        Check(swap.AppliedIf(outside, otherwise: flip)).ShouldBe("Otherwise");
+        Check(flip.AppliedIf(outside)).ShouldBe("ChildOperator");
+    }
+
+    [Fact]
+    public void AnOperatorThatChangesNothing_KeepsWhatARepairRestored()
+    {
+        IOperatorContract<BoolVector> repairs = new BitFlipMutator().Then(new RestoreCardinality().AsMutator(), new NoChangeMutator<BoolVector>());
+        var cardinality = new RestoreCardinality();
+
+        foreach (var invariant in new FixedCardinalityBoolVectorSearchSpace(6, 3).Invariants.Where(cardinality.Restores))
+        {
+            repairs.Restores(invariant).ShouldBeTrue();
+        }
     }
 
     [Fact]

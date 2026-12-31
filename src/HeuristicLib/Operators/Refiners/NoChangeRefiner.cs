@@ -5,9 +5,12 @@ namespace HEAL.HeuristicLib;
 
 /// <summary>Returns every candidate unchanged.</summary>
 [Configuration("NoChangeRefiner")]
-public record NoChangeRefiner<TCandidate> : SingleCandidateRefiner<TCandidate>
+public record NoChangeRefiner<TCandidate> : SingleCandidateRefiner<TCandidate>, IOperatorContract<TCandidate>
 {
     public static readonly NoChangeRefiner<TCandidate> Instance = new();
+
+    /// <summary>Keeps every invariant, because the candidates do not change.</summary>
+    public bool? Ensures(ICandidateInvariant<TCandidate> invariant) => true;
 
     public override TCandidate RefineCandidate(TCandidate candidate, IRandomNumberGenerator random) => NoChangeRefiner.Refine(candidate, random);
 }

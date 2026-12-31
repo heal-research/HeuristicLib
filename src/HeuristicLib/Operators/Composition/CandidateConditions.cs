@@ -31,29 +31,3 @@ public sealed record InSearchSpaceCondition<TCandidate> : ICandidateCondition<TC
 {
     public bool Holds(TCandidate candidate, IProblem<TCandidate, ISearchSpace<TCandidate>> problem) => problem.SearchSpace.Contains(candidate);
 }
-
-/// <summary>What the conditional operators share: runs two parts of a batch separately and restores the order.</summary>
-internal static class ConditionalBatch
-{
-    public static IReadOnlyList<TResult> Run<TItem, TResult>(IReadOnlyList<TItem> items, Func<TItem, bool> condition, IRandomNumberGenerator random,
-        Func<IReadOnlyList<TItem>, IRandomNumberGenerator, IReadOnlyList<TResult>> matching, Func<IReadOnlyList<TItem>, IRandomNumberGenerator, IReadOnlyList<TResult>> otherwise)
-    {
-        var holds = items.Select(condition).ToArray();
-        var results = new TResult[items.Count];
-        Scatter(true, matching);
-        Scatter(false, otherwise);
-        return results;
-
-        void Scatter(bool part, Func<IReadOnlyList<TItem>, IRandomNumberGenerator, IReadOnlyList<TResult>> run)
-        {
-            var positions = Enumerable.Range(0, items.Count).Where(i => holds[i] == part).ToArray();
-            if (positions.Length == 0)
-                return;
-            var partResults = run([.. positions.Select(i => items[i])], random.Fork(part ? 0 : 1));
-            if (partResults.Count != positions.Length)
-                throw new InvalidOperationException($"The operator returned {partResults.Count} results for {positions.Length} candidates. A condition needs one result per candidate.");
-            foreach (var (index, position) in positions.Index())
-                results[position] = partResults[index];
-        }
-    }
-}

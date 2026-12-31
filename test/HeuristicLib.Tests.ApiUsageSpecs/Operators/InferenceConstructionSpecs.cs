@@ -46,9 +46,9 @@ public class InferenceConstructionSpecs
         crossover.AsMutator(creator).ShouldBe(CrossoverMutator.Create(crossover, creator));
         selector.AsReplacer(previousPopulationCompetes: true).ShouldBe(SelectionReplacer.Create(selector, previousPopulationCompetes: true));
 
-        creator.TransformWith(refiner).ShouldBe(RefinedCreator.Create(creator, refiner));
-        crossover.TransformWith(refiner).ShouldBe(RefinedCrossover.Create(crossover, refiner));
-        mutator.TransformWith(refiner).ShouldBe(RefinedMutator.Create(mutator, refiner));
+        creator.TransformWith(refiner).ShouldBe(RefinedOperator.Create(creator, refiner));
+        crossover.TransformWith(refiner).ShouldBe(RefinedOperator.Create(crossover, refiner));
+        mutator.TransformWith(refiner).ShouldBe(RefinedOperator.Create(mutator, refiner));
 
         mutator.Then(mutator, mutator).ShouldBe(PipelineOperator.Create(mutator, mutator, mutator));
         mutator.AsIterated(3).ShouldBe(IteratedOperator.Create(mutator, iterations: 3));
@@ -56,11 +56,11 @@ public class InferenceConstructionSpecs
         selector.CycleWith(selector, trigger).ShouldBe(CycleOperator.Create([selector, selector], trigger));
         evaluator.AppliedWhen(trigger, otherwise: evaluator).ShouldBe(TriggeredOperator.Create(evaluator, trigger, otherwise: evaluator));
         crossover.BestOf(3, evaluator).ShouldBe(BestOfOperator.Create(crossover, trials: 3, evaluator));
-        mutator.CheckedForImprovement(evaluator).ShouldBe(ImprovementCheckingMutator.Create(mutator, evaluator));
+        mutator.CheckedForImprovement(evaluator).ShouldBe(ImprovementCheckingOperator.Create(mutator, evaluator));
 
-        mutator.AppliedIf(outside).ShouldBe(ConditionalMutator.Create(mutator, outside));
-        refiner.AppliedIf(outside).ShouldBe(ConditionalRefiner.Create(refiner, outside));
-        evaluator.AppliedIf(outside, evaluator).ShouldBe(ConditionalEvaluator.Create(evaluator, outside, evaluator));
+        mutator.AppliedIf(outside).ShouldBe(ConditionalOperator.Create(mutator, outside, NoChangeMutator<RealVector>.Instance));
+        refiner.AppliedIf(outside).ShouldBe(ConditionalOperator.Create(refiner, outside, NoChangeRefiner<RealVector>.Instance));
+        evaluator.AppliedIf(outside, evaluator).ShouldBe(ConditionalOperator.Create(evaluator, outside, evaluator));
 
         selector.Among(selector, poolSize: 0.5).ShouldBe(PreselectingSelector.Create(selector, selector, poolSize: 0.5));
         selector.MixedWith(selector, share: 0.25).ShouldBe(MixedSelector.Create([selector, selector], [0.75, 0.25]));
@@ -98,9 +98,9 @@ public class InferenceConstructionSpecs
 
         var pipelineMutator = PipelineOperator.Create(algorithm.Mutator, algorithm.Mutator);
         var fluentPipelineMutator = algorithm.Mutator.Then(algorithm.Mutator);
-        var mutatedCreator = MutatedCreator.Create(algorithm.Creator, algorithm.Mutator);
+        var mutatedCreator = MutatedOperator.Create(algorithm.Creator, algorithm.Mutator);
         var fluentMutatedCreator = algorithm.Creator.TransformWith(algorithm.Mutator);
-        var mutatedCrossover = MutatedCrossover.Create(algorithm.Crossover, algorithm.Mutator);
+        var mutatedCrossover = MutatedOperator.Create(algorithm.Crossover, algorithm.Mutator);
         var fluentMutatedCrossover = algorithm.Crossover.TransformWith(algorithm.Mutator);
         var pipelineInterceptor = PipelineOperator.Create(identityInterceptor, identityInterceptor);
         var fluentPipelineInterceptor = identityInterceptor.Then(identityInterceptor);
@@ -168,10 +168,10 @@ public class InferenceConstructionSpecs
         reconfiguredAlgorithm.Interceptor.ShouldBeSameAs(identityInterceptor);
         pipelineMutator.ChildOperators.Count.ShouldBe(2);
         fluentPipelineMutator.ChildOperators.Count.ShouldBe(2);
-        mutatedCreator.SourceCreator.ShouldBeSameAs(algorithm.Creator);
-        fluentMutatedCreator.SourceCreator.ShouldBeSameAs(algorithm.Creator);
-        mutatedCrossover.SourceCrossover.ShouldBeSameAs(algorithm.Crossover);
-        fluentMutatedCrossover.SourceCrossover.ShouldBeSameAs(algorithm.Crossover);
+        mutatedCreator.ChildOperator.ShouldBeSameAs(algorithm.Creator);
+        fluentMutatedCreator.ChildOperator.ShouldBeSameAs(algorithm.Creator);
+        mutatedCrossover.ChildOperator.ShouldBeSameAs(algorithm.Crossover);
+        fluentMutatedCrossover.ChildOperator.ShouldBeSameAs(algorithm.Crossover);
         pipelineInterceptor.ChildOperators.Count.ShouldBe(2);
         fluentPipelineInterceptor.ChildOperators.Count.ShouldBe(2);
         identityInterceptor.Substitute(identityInterceptor.Invocations.Counting(countingInterceptor)).ShouldNotBeSameAs(identityInterceptor);

@@ -55,7 +55,7 @@ Algorithms use the router to apply parameter-derived behavior in their execution
 
 ## Operations
 
-A new operation consists of an executor interface, an operation type implementing `IOperation<TSelf>`, typed resolution extensions and, to be observable, an observation record and an `Invocations` source. [Defining operations](/extend/defining-operations) shows the parts. A built-in operation is defined the same way. A capability that a composition needs is an interface the operation implements, such as `IItemOperation<TSelf>`, `ICandidateOperation<TSelf>` or `IChainableOperation<TSelf>`, so that an operation of another assembly gets the same compositions.
+A new operation consists of an executor interface, an operation type implementing `IOperation<TSelf>`, typed resolution extensions and, to be observable, an observation record and an `Invocations` source. [Defining operations](/extend/defining-operations) shows the parts. A built-in operation is defined the same way. A capability that a composition needs is an interface the operation implements, such as `IItemOperation<TSelf>`, `ICandidateOperation<TSelf>`, `ICandidateInputOperation<TSelf>` or `IChainableOperation<TSelf>`, so that an operation of another assembly gets the same compositions.
 
 ## Literature references
 

@@ -27,8 +27,8 @@ Find your idea in the first column and the operator you want to change in the he
 | [Apply to some candidates](#on-a-condition)<br>`AppliedIf`                                         |         |           | ✓       | ✓       | (✓)       |          |          |             |            |
 | [Run in sequence](#sequential-composition)<br>`Then`                                               |         |           | ✓       | ✓       |           |          |          | ✓           |            |
 | [Repeat on its own result](#repeat-an-operator)<br>`AsIterated`                                    |         |           | ✓       | ✓       |           |          |          | ✓           |            |
-| [Always mutate the result](#transformed-operators)<br>`TransformWith(mutator)`                     | ✓       | ✓         |         |         |           |          |          |             |            |
-| [Always refine the result](#transformed-operators)<br>`TransformWith(refiner)`                     | ✓       | ✓         | ✓       |         |           |          |          |             |            |
+| [Always mutate the result](#transformed-operators)<br>`TransformWith(mutator)`                     | ✓       | ✓         | ✓       | ✓       |           |          |          |             |            |
+| [Always refine the result](#transformed-operators)<br>`TransformWith(refiner)`                     | ✓       | ✓         | ✓       | ✓       |           |          |          |             |            |
 | [Keep the best of several trials](#keep-the-best-of-several-trials)<br>`BestOf`                    | ✓       | ✓         | ✓       | ✓       |           |          |          |             |            |
 | [Keep only improvements](#improvement-checking)<br>`CheckedForImprovement`                         |         |           | ✓       | ✓       |           |          |          |             |            |
 | [Use as a mutator](#use-an-operator-in-another-role)<br>`AsMutator`                                | ✓       | (✓)       |         | ✓       |           |          |          |             |            |
@@ -152,7 +152,7 @@ The trigger is checked once per call. A genetic algorithm calls its refiner once
 
 ### On a condition
 
-`AppliedIf` decides for each candidate and keeps the order of the batch. A mutator or refiner leaves the other candidates unchanged. An evaluator names the evaluator for the others, for example one that returns a penalty.
+`AppliedIf` decides for each candidate and keeps the order of the batch. Name the operator for the other candidates with `otherwise`. A mutator or refiner can omit it and then leaves them unchanged. An evaluator always names one, for example an evaluator that returns a penalty.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/OperatorCompositionDocumentationSpecs.cs#condition{csharp}
 
@@ -223,7 +223,7 @@ With 80 candidates, 30 generations and five `NumericParameterFittingRefiner` ite
 
 ### Improvement checking
 
-`ImprovementCheckingRefiner` keeps the original candidate when the refined result fails the acceptance criterion. `ImprovementCheckingMutator` does the same for a mutator, also through `CheckedForImprovement()`.
+`ImprovementCheckingOperator` keeps the original candidate when the result of a refiner or mutator fails the acceptance criterion.
 
 ```csharp
 var refiner = parameterFitting.CheckedForImprovement();
@@ -329,21 +329,17 @@ This is **Baldwinian** refinement. For **Lamarckian** refinement, configure the 
 
 ## Transformed operators
 
-`TransformWith` always runs a mutator or a refiner on the complete result of a creator, a crossover or a mutator. The argument decides the type:
-
-| Source    | With a mutator     | With a refiner     |
-| --------- | ------------------ | ------------------ |
-| Creator   | `MutatedCreator`   | `RefinedCreator`   |
-| Crossover | `MutatedCrossover` | `RefinedCrossover` |
-| Mutator   | Use `Then`         | `RefinedMutator`   |
+`TransformWith` always runs a mutator or a refiner on the complete result of a creator, crossover, mutator or refiner. With a mutator it returns a `MutatedOperator`, with a refiner a `RefinedOperator`. The role stays that of the first operator, so a mutated crossover is still a crossover.
 
 ```csharp
 var creator = baseCreator.TransformWith(repair);
-var crossover = RefinedCrossover.Create(baseCrossover, repair);
+var crossover = RefinedOperator.Create(baseCrossover, repair);
 var mutator = baseMutator.TransformWith(repair);
 ```
 
 Use it for a repair that belongs to one operator. The refiner slot of an algorithm refines every offspring instead, including those that no mutation changed. For several steps, pass a pipeline, as in `baseCrossover.TransformWith(repair.Then(simplification))`.
+
+To run several mutators or several refiners in sequence, prefer [`Then`](#sequential-composition), which keeps all steps in one list. `TransformWith` gives the same kind of result with one level of nesting for each step.
 
 The transformation runs once for every outer call, even when it changes nothing. A mutator at a rate or a weighted choice may be supplied deliberately, but users should normally read transformed composition as unconditional postprocessing.
 
@@ -482,7 +478,7 @@ var constructed = new OperatorCountBudgetAlgorithm<RealVector, PopulationState<R
 
 Source counters, durations, analyzers and `Observing`, placed with `Substitute`, add `CountedOperator`, `TimedOperator` or `ObservedOperator` wrappers around the configurations they select.
 
-Measure `MutatedCrossover` to include mutation or its child crossover to exclude it. Name a child with `mutator.Named("exploration")` for easy selection.
+Measure the `MutatedOperator` around a crossover to include mutation, or its child crossover to exclude it. Name a child with `mutator.Named("exploration")` for easy selection.
 
 See [Analysis of algorithm runs](/guide/execution/observability-and-analysis) for observation, counter, duration and selection APIs, and [Select by name](/guide/execution/observability-and-analysis#select-by-name) for named boundaries.
 

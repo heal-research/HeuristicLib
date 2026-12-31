@@ -96,7 +96,7 @@ public sealed class ContextualRefinementDesignSpecs
     public void ComponentHillClimb_IsJudgedInTheContextOfEachCandidate()
     {
         var problem = new ThiefProblem(cities: 6, items: 8);
-        var hillClimb = new IteratedOperator<Refinement, BoolVector>(ImprovementCheckingRefiner.Create(new FlipOneBitRefiner()), iterations: 20).OnInContext(ThiefSpace.Part2);
+        var hillClimb = new IteratedOperator<Refinement, BoolVector>(ImprovementCheckingOperator.Create(new FlipOneBitRefiner()), iterations: 20).OnInContext(ThiefSpace.Part2);
         var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<ThiefCandidate, ThiefSpace, IProblem<ThiefCandidate, ThiefSpace>>(hillClimb, problem);
         var random = RandomNumberGenerator.Create(8);
         ThiefCandidate[] candidates = [new([5, 0, 4, 1, 3, 2], [false, true, false, false, true, false, false, false]), new([0, 1, 2, 3, 4, 5], [false, false, false, false, false, false, false, true])];
@@ -122,7 +122,7 @@ public sealed class ContextualRefinementDesignSpecs
                 maximumGenerations: 5)
             with
         {
-            Refiner = new IteratedOperator<Refinement, BoolVector>(ImprovementCheckingRefiner.Create(new FlipOneBitRefiner()), iterations: 10).OnInContext(ThiefSpace.Part2)
+            Refiner = new IteratedOperator<Refinement, BoolVector>(ImprovementCheckingOperator.Create(new FlipOneBitRefiner()), iterations: 10).OnInContext(ThiefSpace.Part2)
         };
 
         var state = algorithm.RunToCompletion(problem, RandomNumberGenerator.Create(9), cancellationToken: TestContext.Current.CancellationToken);

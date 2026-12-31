@@ -4,7 +4,7 @@ using HEAL.HeuristicLib.Operators;
 namespace HEAL.HeuristicLib;
 
 /// <summary>Identifies refining candidates when declaring an operator slot.</summary>
-public sealed class Refinement : ICandidateOperation<Refinement>, IChainableOperation<Refinement>
+public sealed class Refinement : ICandidateOperation<Refinement>, ICandidateInputOperation<Refinement>, IChainableOperation<Refinement>
 {
     static bool IOperation<Refinement>.IsExecutor<TCandidate, TSearchState>(IExecutor executor) =>
         executor is IRefinementExecutor<TCandidate>;
@@ -54,5 +54,15 @@ public sealed class Refinement : ICandidateOperation<Refinement>, IChainableOper
     {
         public IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
             Run(candidates, random, static (step, batch, stepRandom) => step.Refine(batch, stepRandom));
+    }
+
+    static IExecutor ICandidateInputOperation<Refinement>.WrapCandidates<TCandidate, TSearchState>(IExecutor executor, ICandidateInvocationWrapper<TCandidate> wrapper) =>
+        new CandidateWrappedExecutor<TCandidate>((IRefinementExecutor<TCandidate>)executor, wrapper);
+
+    private sealed class CandidateWrappedExecutor<TCandidate>(IRefinementExecutor<TCandidate> executor, ICandidateInvocationWrapper<TCandidate> wrapper)
+        : IRefinementExecutor<TCandidate>
+    {
+        public IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
+            wrapper.Invoke(executor, candidates, random, static (child, batch, batchRandom) => child.Refine(batch, batchRandom));
     }
 }

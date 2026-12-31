@@ -31,16 +31,16 @@ The core assembly exposes these entries:
 - **Permutation mutators:** `Permutation.InsertionMutator`, `Permutation.InversionMutator`, `Permutation.ScrambleMutator`, `Permutation.Swap3Mutator`, `Permutation.SwapMutator`, `Permutation.TranslocationInversionMutator`, `Permutation.TranslocationMutator`.
 - **Selectors:** `BestSelector`, `WorstSelector`, `RandomSelector`, `TournamentSelector`, `ProportionalSelector`, `LinearRankSelector`, `GeneralizedRankSelector`, `ParetoCrowdingTournamentSelector`, `EliteSelector`, `GenderSpecificSelector`, `ObjectiveProjectingSelector`, `OrderedParentPairsSelector`, `DistinctParentPairsSelector`, `MixedSelector`, `PreselectingSelector`.
 - **Replacers:** `CommaSelectionReplacer`, `PlusSelectionReplacer`, `ElitismReplacer`, `ParetoCrowdingReplacer`.
-- **Crossovers and mutators for any candidate:** `RandomCrossover`, `SelectFirstParentCrossover`, `SelectSecondParentCrossover`, `NoChangeMutator`, `ImprovementCheckingMutator`.
-- **Evaluators and refiners:** `ProblemEvaluator`, `RefinementEvaluator`, `LimitEvaluator`, `RelativeQualityEvaluator`, `RepeatingEvaluator`, `CachingEvaluator`, `KeyedCachingEvaluator`, `NoChangeRefiner`, `ImprovementCheckingRefiner`.
+- **Crossovers and mutators for any candidate:** `RandomCrossover`, `SelectFirstParentCrossover`, `SelectSecondParentCrossover`, `NoChangeMutator`.
+- **Evaluators and refiners:** `ProblemEvaluator`, `RefinementEvaluator`, `LimitEvaluator`, `RelativeQualityEvaluator`, `RepeatingEvaluator`, `CachingEvaluator`, `KeyedCachingEvaluator`, `NoChangeRefiner`.
 - **Terminators:** `AfterIterationsTerminator`, `AfterOperatorCountTerminator`, `AfterElapsedTimeTerminator`, `AfterOperatorDurationTerminator`, `TargetTerminator`, `StagnationTerminator`, `NeverTerminator`, `AllTerminator`, `AnyTerminator`.
 - **Interceptors:** `IdentityInterceptor`.
 - **Wrappers for any operator:** `CountedOperator`, `TimedOperator`, `NamedOperator`, `RetryOperator`, `ObservedOperator`.
 - **Choices between operators:** `ChoosePerItemOperator`, `ChoosePerInvocationOperator`.
 - **Sequences, turns and trials:** `PipelineOperator`, `IteratedOperator`, `CycleOperator`, `TriggeredOperator`, `BestOfOperator`.
-- **Operators with a following mutation or refinement:** `MutatedCreator`, `RefinedCreator`, `MutatedCrossover`, `RefinedCrossover`, `RefinedMutator`.
+- **Operators with a following mutation or refinement:** `MutatedOperator`, `RefinedOperator`.
 - **Operators in another role:** `MutationRefiner`, `RefinementMutator`, `CreationMutator`, `CrossoverMutator`, `SelectionReplacer`.
-- **Operators for matching candidates:** `ConditionalMutator`, `ConditionalRefiner`, `ConditionalEvaluator`, `InSearchSpaceCondition`, `OutsideSearchSpaceCondition`.
+- **Operators that check each candidate:** `ImprovementCheckingOperator`, `ConditionalOperator`, `InSearchSpaceCondition`, `OutsideSearchSpaceCondition`.
 - **Measurement:** `Counter`, `Duration`, `CounterClock`, `DurationClock`, `ElapsedClock`.
 - **Analysis:** `BestSoFarAnalyzer`, `EveryObservationRetention`, `EveryNthRetention`, `OnChangeRetention`, `LatestOnlyRetention`.
 - **Triggers and adaptations:** `EveryNthIterationTrigger`, `OnChangeTrigger`, `ScaleAdaptation`, `OffsetAdaptation`.

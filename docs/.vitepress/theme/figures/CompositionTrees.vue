@@ -30,7 +30,7 @@ const panels = [
         detail: ["each stage refines", "the previous result"],
     },
     {
-        root: "MutatedCrossover",
+        root: "MutatedOperator",
         children: [
             ["baseCrossover", "1"],
             ["repairMutator", "2"],
@@ -50,7 +50,7 @@ const childY = (index: number) => 46.5 + index * 38;
             class="hl-dg"
             viewBox="-14 -14 720 226"
             role="img"
-            aria-label="Four compositions as trees. ChoosePerItemOperator holds a uniform creator weighted 0.75 and a normal creator weighted 0.25. AppliedAtRate 0.2 holds the mutator and a no change mutator. PipelineOperator holds repair, simplification and parameter fitting in order. MutatedCrossover holds a base crossover followed by a repair mutator."
+            aria-label="Four compositions as trees. ChoosePerItemOperator holds a uniform creator weighted 0.75 and a normal creator weighted 0.25. AppliedAtRate 0.2 holds the mutator and a no change mutator. PipelineOperator holds repair, simplification and parameter fitting in order. MutatedOperator holds a base crossover followed by a repair mutator."
         >
             <g v-for="panel in panels" :key="panel.root">
                 <rect class="node primary" :x="panel.x" y="0.5" :width="rootWidth" height="30" rx="8" />

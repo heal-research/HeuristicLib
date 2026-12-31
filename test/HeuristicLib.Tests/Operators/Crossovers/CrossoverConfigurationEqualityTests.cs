@@ -42,14 +42,14 @@ public class CrossoverConfigurationEqualityTests
     }
 
     [Fact]
-    public void MutatedCrossover_ExposesItsSourceAndTransformation()
+    public void TransformWith_ExposesItsChildAndTransformation()
     {
         var source = new OffsetCrossover(1);
         var transformation = new AddOneMutator();
 
         var crossover = source.TransformWith(transformation);
 
-        crossover.SourceCrossover.ShouldBeSameAs(source);
+        crossover.ChildOperator.ShouldBeSameAs(source);
         crossover.Mutator.ShouldBeSameAs(transformation);
     }
 

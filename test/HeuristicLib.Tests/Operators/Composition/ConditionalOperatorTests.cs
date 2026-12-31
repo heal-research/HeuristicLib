@@ -17,11 +17,33 @@ public sealed class ConditionalOperatorTests
     }
 
     [Fact]
+    public void AppliedIf_LeavesTheOtherCandidatesToAnotherOperator()
+    {
+        var outside = new OutsideSearchSpaceCondition<RealVector>();
+
+        Mutate(new Add(-5).AppliedIf(outside, otherwise: new Add(1)), 8, 2, 10, 4).ShouldBe([3, 3, 5, 5]);
+        Refine(new Clamp().AppliedIf(outside, otherwise: new Halve()), 8, 2).ShouldBe([5.12, 1]);
+    }
+
+    [Fact]
+    public void AppliedIf_NeedsOneResultPerCandidate()
+    {
+        var mutator = new DropLast().AppliedIf(new OutsideSearchSpaceCondition<RealVector>());
+
+        Should.Throw<InvalidOperationException>(() => Mutate(mutator, 8, 9));
+    }
+
+    [Fact]
     public void AppliedIf_AvoidsEvaluationsOfInvalidCandidates()
     {
         var evaluator = Scope().Resolve(new ProblemEvaluator<RealVector>().AppliedIf(new InSearchSpaceCondition<RealVector>(), otherwise: new Penalty()));
 
         evaluator.Evaluate(Vectors(2, 100, 3), Rng()).Select(quality => quality[0]).ShouldBe([4, 1e9, 9]);
+    }
+
+    private sealed record DropLast : StatelessMutator<RealVector>
+    {
+        public override IReadOnlyList<RealVector> Mutate(IReadOnlyList<RealVector> parents, IRandomNumberGenerator random) => [.. parents.SkipLast(1)];
     }
 
     private sealed record Penalty : SingleCandidateEvaluator<RealVector>

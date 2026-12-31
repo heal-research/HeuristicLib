@@ -55,9 +55,24 @@ public interface IItemOperation<TSelf> : IOperation<TSelf> where TSelf : IItemOp
 /// <summary>An item operation whose calls return one candidate per item, as an <c>IReadOnlyList&lt;TCandidate&gt;</c>.</summary>
 /// <remarks>
 /// The operation adds no member. It states what <see cref="Composition.BestOfOperator{TOperation, TCandidate}"/> needs to
-/// compare several results for the same item.
+/// compare several results for the same item, and what <see cref="Composition.MutatedOperator{TOperation, TCandidate}"/> and
+/// <see cref="Composition.RefinedOperator{TOperation, TCandidate}"/> need to change the results.
 /// </remarks>
 public interface ICandidateOperation<TSelf> : IItemOperation<TSelf> where TSelf : ICandidateOperation<TSelf>;
+
+/// <summary>An item operation whose items are candidates, such as mutation, refinement or evaluation.</summary>
+/// <remarks>
+/// It gives a wrapper access to the candidates of a call. <see cref="Composition.ConditionalOperator{TOperation, TCandidate}"/>
+/// needs this to split them, and <see cref="Composition.ImprovementCheckingOperator{TOperation, TCandidate}"/> to compare
+/// them with the results.
+/// </remarks>
+public interface ICandidateInputOperation<TSelf> : IItemOperation<TSelf> where TSelf : ICandidateInputOperation<TSelf>
+{
+    /// <summary>Returns an executor whose named method passes each call, with its candidates, to the wrapper.</summary>
+    /// <remarks>The executor passes <see cref="IOperation{TSelf}.IsExecutor{TCandidate, TSearchState}"/>.</remarks>
+    static abstract IExecutor WrapCandidates<TCandidate, TSearchState>(IExecutor executor, ICandidateInvocationWrapper<TCandidate> wrapper)
+        where TSearchState : class, ISearchState;
+}
 
 /// <summary>An operation whose result is a valid input for its next call, such as mutating candidates or transforming a search state.</summary>
 /// <remarks>

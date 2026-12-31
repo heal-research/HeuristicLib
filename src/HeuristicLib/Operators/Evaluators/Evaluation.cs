@@ -4,7 +4,7 @@ using HEAL.HeuristicLib.Operators;
 namespace HEAL.HeuristicLib;
 
 /// <summary>Identifies evaluating candidates when declaring an operator slot.</summary>
-public sealed class Evaluation : IItemOperation<Evaluation>
+public sealed class Evaluation : ICandidateInputOperation<Evaluation>
 {
     static bool IOperation<Evaluation>.IsExecutor<TCandidate, TSearchState>(IExecutor executor) =>
         executor is IEvaluationExecutor<TCandidate>;
@@ -44,5 +44,15 @@ public sealed class Evaluation : IItemOperation<Evaluation>
     {
         public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
             Children.Route(candidates, random, (child, batch, batchRandom) => child.Evaluate(batch, batchRandom));
+    }
+
+    static IExecutor ICandidateInputOperation<Evaluation>.WrapCandidates<TCandidate, TSearchState>(IExecutor executor, ICandidateInvocationWrapper<TCandidate> wrapper) =>
+        new CandidateWrappedExecutor<TCandidate>((IEvaluationExecutor<TCandidate>)executor, wrapper);
+
+    private sealed class CandidateWrappedExecutor<TCandidate>(IEvaluationExecutor<TCandidate> executor, ICandidateInvocationWrapper<TCandidate> wrapper)
+        : IEvaluationExecutor<TCandidate>
+    {
+        public IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
+            wrapper.Invoke(executor, candidates, random, static (child, batch, batchRandom) => child.Evaluate(batch, batchRandom));
     }
 }

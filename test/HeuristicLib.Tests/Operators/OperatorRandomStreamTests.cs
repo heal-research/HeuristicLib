@@ -22,8 +22,8 @@ public sealed class OperatorRandomStreamTests
 
     private static readonly Dictionary<string, (int Calls, Action<StreamRecorder, ResolutionScope<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>, IRandomNumberGenerator> Call)> Compositions = new()
     {
-        ["MutatedCreator"] = (2, (recorder, scope, random) => scope.Resolve(MutatedCreator.Create(recorder.Record(new OneCreator()), recorder.Record(Mutator))).Create(8, random)),
-        ["MutatedCrossover"] = (2, (recorder, scope, random) => scope.Resolve(MutatedCrossover.Create(recorder.Record(Crossover), recorder.Record(Mutator))).Cross(ParentPairs, random)),
+        ["MutatedCreator"] = (2, (recorder, scope, random) => scope.Resolve(MutatedOperator.Create(recorder.Record(new OneCreator()), recorder.Record(Mutator))).Create(8, random)),
+        ["MutatedCrossover"] = (2, (recorder, scope, random) => scope.Resolve(MutatedOperator.Create(recorder.Record(Crossover), recorder.Record(Mutator))).Cross(ParentPairs, random)),
         ["PipelineOperator"] = (2, (recorder, scope, random) => scope.Resolve(PipelineOperator.Create(recorder.Record(Mutator), recorder.Record(Mutator))).Mutate(Candidates, random)),
         ["PipelineOperator"] = (2, (recorder, scope, random) => scope.Resolve(PipelineOperator.Create(recorder.Record(Refiner), recorder.Record(Refiner))).Refine(Candidates, random)),
         ["IteratedOperator"] = (3, (recorder, scope, random) => scope.Resolve(IteratedOperator.Create(recorder.Record(Refiner), 3)).Refine(Candidates, random)),

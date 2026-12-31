@@ -66,9 +66,16 @@ public sealed class CompositionOverviewDocumentationSpecs
             [Of(Evaluator, Evaluator.AppliedIf(Condition, otherwise: Evaluator))]),
         ["Then"] = ([Of(Mutator, Mutator.Then(Mutator)), Of(Refiner, Refiner.Then(Refiner)), Of(Interceptor, Interceptor.Then(Interceptor))], []),
         ["AsIterated"] = ([Of(Mutator, Mutator.AsIterated(2)), Of(Refiner, Refiner.AsIterated(2)), Of(Interceptor, Interceptor.AsIterated(2))], []),
-        ["TransformWith(mutator)"] = ([Of(Creator, Creator.TransformWith(Mutator)), Of(Crossover, Crossover.TransformWith(Mutator))], []),
+        ["TransformWith(mutator)"] = (
+            [
+                Of(Creator, Creator.TransformWith(Mutator)), Of(Crossover, Crossover.TransformWith(Mutator)),
+                Of(Mutator, Mutator.TransformWith(Mutator)), Of(Refiner, Refiner.TransformWith(Mutator))
+            ], []),
         ["TransformWith(refiner)"] = (
-            [Of(Creator, Creator.TransformWith(Refiner)), Of(Crossover, Crossover.TransformWith(Refiner)), Of(Mutator, Mutator.TransformWith(Refiner))], []),
+            [
+                Of(Creator, Creator.TransformWith(Refiner)), Of(Crossover, Crossover.TransformWith(Refiner)),
+                Of(Mutator, Mutator.TransformWith(Refiner)), Of(Refiner, Refiner.TransformWith(Refiner))
+            ], []),
         ["BestOf"] = ([Of(Creator, Creator.BestOf(2)), Of(Crossover, Crossover.BestOf(2)), Of(Mutator, Mutator.BestOf(2)), Of(Refiner, Refiner.BestOf(2))], []),
         ["CheckedForImprovement"] = ([Of(Mutator, Mutator.CheckedForImprovement()), Of(Refiner, Refiner.CheckedForImprovement())], []),
         ["AsMutator"] = (

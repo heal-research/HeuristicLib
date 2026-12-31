@@ -9,11 +9,14 @@ public sealed class TransformationTests
     [Fact]
     public void TransformWith_ChoosesTheTypeByItsArgument()
     {
-        MutatedCreator<RealVector> mutatedCreator = new Constant(1).TransformWith(new Add(1));
-        RefinedCreator<RealVector> refinedCreator = new Constant(1).TransformWith(new Halve());
-        MutatedCrossover<RealVector> mutatedCrossover = new Digits().TransformWith(new Add(1));
-        RefinedCrossover<RealVector> refinedCrossover = new Digits().TransformWith(new Halve());
-        RefinedMutator<RealVector> refinedMutator = new Add(1).TransformWith(new Halve());
+        MutatedOperator<Creation, RealVector> mutatedCreator = new Constant(1).TransformWith(new Add(1));
+        RefinedOperator<Creation, RealVector> refinedCreator = new Constant(1).TransformWith(new Halve());
+        MutatedOperator<Crossover, RealVector> mutatedCrossover = new Digits().TransformWith(new Add(1));
+        RefinedOperator<Crossover, RealVector> refinedCrossover = new Digits().TransformWith(new Halve());
+        RefinedOperator<Mutation, RealVector> refinedMutator = new Add(1).TransformWith(new Halve());
+        MutatedOperator<Mutation, RealVector> mutatedMutator = new Add(1).TransformWith(new Add(2));
+        MutatedOperator<Refinement, RealVector> mutatedRefiner = new Halve().TransformWith(new Add(1));
+        RefinedOperator<Refinement, RealVector> refinedRefiner = new Halve().TransformWith(new Halve());
         var parents = Vectors(1, 2).ToParentPairs();
 
         Scope().Resolve(mutatedCreator).Create(2, Rng()).Numbers().ShouldBe([2, 2]);
@@ -21,6 +24,9 @@ public sealed class TransformationTests
         Scope().Resolve(mutatedCrossover).Cross(parents, Rng()).Numbers().ShouldBe([13]);
         Scope().Resolve(refinedCrossover).Cross(parents, Rng()).Numbers().ShouldBe([6]);
         Mutate(refinedMutator, 1, 2).ShouldBe([1, 1.5]);
+        Mutate(mutatedMutator, 1, 2).ShouldBe([4, 5]);
+        Refine(mutatedRefiner, 2, 4).ShouldBe([2, 3]);
+        Refine(refinedRefiner, 2, 4).ShouldBe([0.5, 1]);
     }
 
     [Fact]
@@ -30,7 +36,7 @@ public sealed class TransformationTests
 
         var changed = algorithm.WithParameterValue("Crossover.Refiner.Iterations", 5);
 
-        ((RefinedCrossover<RealVector>)changed.Crossover).Refiner.ShouldBe(new Halve().AsIterated(5));
+        ((RefinedOperator<Crossover, RealVector>)changed.Crossover).Refiner.ShouldBe(new Halve().AsIterated(5));
     }
 
     [Fact]

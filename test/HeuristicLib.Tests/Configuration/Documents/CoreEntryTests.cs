@@ -54,8 +54,8 @@ public sealed class CoreEntryTests
         [
             ("RealVector.UniformDistributedCreator", ""),
             ("RealVector.NormalDistributedCreator", """ "Means":[1.0,2.0],"Sigmas":[0.5] """),
-            ("MutatedCreator", $""" "SourceCreator":{Creator},"Mutator":{Mutator} """),
-            ("RefinedCreator", $""" "SourceCreator":{Creator},"Refiner":{Refiner} """)
+            ("MutatedOperator", $""" "ChildOperator":{Creator},"Mutator":{Mutator} """),
+            ("RefinedOperator", $""" "ChildOperator":{Creator},"Refiner":{Refiner} """)
         ]),
         (typeof(IOperator<Crossover, RealVector>),
         [
@@ -65,8 +65,8 @@ public sealed class CoreEntryTests
             ("RealVector.SimulatedBinaryCrossover", ""), ("RealVector.SinglePointCrossover", ""),
             ("RealVector.UniformArithmeticCrossover", ""),
             ("RandomCrossover", ""), ("SelectFirstParentCrossover", ""), ("SelectSecondParentCrossover", ""),
-            ("MutatedCrossover", $""" "SourceCrossover":{Crossover},"Mutator":{Mutator} """),
-            ("RefinedCrossover", $""" "SourceCrossover":{Crossover},"Refiner":{Refiner} """)
+            ("MutatedOperator", $""" "ChildOperator":{Crossover},"Mutator":{Mutator} """),
+            ("RefinedOperator", $""" "ChildOperator":{Crossover},"Refiner":{Refiner} """)
         ]),
         (typeof(IOperator<Mutation, RealVector>),
         [
@@ -84,12 +84,12 @@ public sealed class CoreEntryTests
             ("CycleOperator", $""" "ChildOperators":[{Mutator}] """),
             ("TriggeredOperator", $$""" "ChildOperator":{{Mutator}},"Trigger":{"type":"EveryNthIterationTrigger","parameters":{"Interval":5} },"Otherwise":{"type":"NoChangeMutator"} """),
             ("BestOfOperator", $""" "ChildOperator":{Mutator},"Trials":3 """),
-            ("ImprovementCheckingMutator", $""" "Mutator":{Mutator} """),
-            ("RefinedMutator", $""" "SourceMutator":{Mutator},"Refiner":{Refiner} """),
+            ("ImprovementCheckingOperator", $""" "ChildOperator":{Mutator} """),
+            ("RefinedOperator", $""" "ChildOperator":{Mutator},"Refiner":{Refiner} """),
             ("RefinementMutator", $""" "Refiner":{Refiner} """),
             ("CreationMutator", $""" "Creator":{Creator} """),
             ("CrossoverMutator", $""" "Crossover":{Crossover},"PartnerCreator":{Creator} """),
-            ("ConditionalMutator", $""" "Mutator":{Mutator},"Condition":{Condition} """)
+            ("ConditionalOperator", $$""" "ChildOperator":{{Mutator}},"Condition":{{Condition}},"Otherwise":{"type":"NoChangeMutator"} """)
         ]),
         (typeof(IOperator<Creation, IntegerVector>),
         [
@@ -150,7 +150,7 @@ public sealed class CoreEntryTests
             ("RelativeQualityEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"BestKnown":[1.0] """),
             ("RefinementEvaluator", $""" "Refiner":{Refiner} """),
             ("RepeatingEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"Repetitions":3 """),
-            ("ConditionalEvaluator", $""" "Evaluator":{Evaluator},"Condition":{Condition},"Otherwise":{Evaluator} """),
+            ("ConditionalOperator", $""" "ChildOperator":{Evaluator},"Condition":{Condition},"Otherwise":{Evaluator} """),
             ("CachingEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"} """),
             ("KeyedCachingEvaluator", """ "ChildOperator":{"type":"ProblemEvaluator"},"KeySelector":{"type":"IdentityCacheKeySelector"} """),
             ("ObservedOperator", $$""" "ChildOperator":{"type":"ProblemEvaluator"},"Observation":"Evaluation","Receiver":{"type":"BestSoFarAnalyzer","parameters":{"Evaluations":{{Counter}} } } """)
@@ -158,10 +158,10 @@ public sealed class CoreEntryTests
         (typeof(IOperator<Refinement, RealVector>),
         [
             ("NoChangeRefiner", ""),
-            ("ImprovementCheckingRefiner", $""" "Refiner":{Refiner} """),
+            ("ImprovementCheckingOperator", $""" "ChildOperator":{Refiner} """),
             ("IteratedOperator", $""" "ChildOperator":{Refiner},"Iterations":2 """),
             ("MutationRefiner", $""" "Mutator":{Mutator} """),
-            ("ConditionalRefiner", $""" "Refiner":{Refiner},"Condition":{Condition} """)
+            ("ConditionalOperator", $$""" "ChildOperator":{{Refiner}},"Condition":{{Condition}},"Otherwise":{"type":"NoChangeRefiner"} """)
         ]),
         (typeof(IOperator<Interception<PopulationState<RealVector>>, RealVector>),
         [
@@ -324,6 +324,7 @@ public sealed class CoreEntryTests
     [Fact]
     public void EveryCoreEntryHasACase()
     {
-        Cases.SelectMany(slot => slot.Entries).Select(entry => entry.Id).Append("ObservedAlgorithm").ShouldBe(Catalog.Types.Keys, ignoreOrder: true);
+        // An operator for several operations has a case for each role it is checked in.
+        Cases.SelectMany(slot => slot.Entries).Select(entry => entry.Id).Distinct().Append("ObservedAlgorithm").ShouldBe(Catalog.Types.Keys, ignoreOrder: true);
     }
 }

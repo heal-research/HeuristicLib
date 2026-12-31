@@ -45,13 +45,14 @@ Mutators:
   BestOfOperator: Conditional
   ChoosePerInvocationOperator: Conditional
   ChoosePerItemOperator: Conditional
-  ConditionalMutator: Conditional
+  ConditionalOperator: Conditional
   CountedOperator: Conditional
   CreationMutator: Conditional
   CrossoverMutator: Conditional
   CycleOperator: Conditional
-  ImprovementCheckingMutator: Conditional
+  ImprovementCheckingOperator: Conditional
   IteratedOperator: Conditional
+  MutatedOperator: Conditional
   NamedOperator: Conditional
   NoChangeMutator: Compatible
   ObservedOperator: Conditional
@@ -61,7 +62,7 @@ Mutators:
   RealVector.NonUniformMutator: Compatible
   RealVector.PolynomialMutator: Compatible
   RealVector.UniformMutator: Compatible
-  RefinedMutator: Conditional
+  RefinedOperator: Conditional
   RefinementMutator: Conditional
   RetryOperator: Conditional
   TimedOperator: Conditional

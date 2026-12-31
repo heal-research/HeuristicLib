@@ -1,8 +1,9 @@
+using HEAL.HeuristicLib.Tests.Operators.Composition;
 using HEAL.HeuristicLib.Tests.TestSupport.Mocks;
 
 namespace HEAL.HeuristicLib.Tests.Composition.Operators;
 
-public class ImprovementCheckingRefinerTests
+public class ImprovementCheckingOperatorTests
 {
     [Fact]
     public void Refine_KeepsTheRefinedCandidateWhenItImproves()
@@ -19,6 +20,14 @@ public class ImprovementCheckingRefinerTests
         var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(new AddOffsetRefiner(5).CheckedForImprovement(), CreateProblem());
 
         Refine(executor, 10, 20).ShouldBe([10, 20]);
+    }
+
+    [Fact]
+    public void Mutate_KeepsAMutationOnlyIfItImprovesItsParent()
+    {
+        CompositionFixture.Mutate(new Add(1).CheckedForImprovement(), -3, 0, 3).ShouldBe([-2, 0, 3]);
+        CompositionFixture.Mutate(new Add(1).CheckedForImprovement(ImprovementChecking.MinimumImprovement(-100)), -3, 0, 3).ShouldBe([-2, 1, 4]);
+        CompositionFixture.Mutate(new Add(1).CheckedForImprovement()).ShouldBeEmpty();
     }
 
     // A refiner that cannot improve a candidate returns it unchanged, so failure never produces a worse candidate.
@@ -145,7 +154,7 @@ public class ImprovementCheckingRefinerTests
     }
 
     [Fact]
-    public void ImprovementCheckingRefiner_DefaultsToAProblemEvaluatorAndTheDefaultCriterion()
+    public void CheckedForImprovement_DefaultsToAProblemEvaluatorAndTheDefaultCriterion()
     {
         var refiner = new AddOffsetRefiner(-5).CheckedForImprovement();
 
@@ -182,22 +191,22 @@ public class ImprovementCheckingRefinerTests
         var evaluator = CreateEvaluator();
         var criterion = ImprovementChecking.NotWorse;
 
-        ImprovementCheckingRefiner.Create(child).ShouldBe(child.CheckedForImprovement());
-        ImprovementCheckingRefiner.Create(child, criterion).ShouldBe(child.CheckedForImprovement(criterion));
-        ImprovementCheckingRefiner.Create(child, evaluator).ShouldBe(child.CheckedForImprovement(evaluator));
-        ImprovementCheckingRefiner.Create(child, evaluator, criterion).ShouldBe(child.CheckedForImprovement(evaluator, criterion));
+        ImprovementCheckingOperator.Create(child).ShouldBe(child.CheckedForImprovement());
+        ImprovementCheckingOperator.Create(child, criterion).ShouldBe(child.CheckedForImprovement(criterion));
+        ImprovementCheckingOperator.Create(child, evaluator).ShouldBe(child.CheckedForImprovement(evaluator));
+        ImprovementCheckingOperator.Create(child, evaluator, criterion).ShouldBe(child.CheckedForImprovement(evaluator, criterion));
     }
 
     [Fact]
-    public void ImprovementCheckingRefiner_RetainsItsRefiner()
+    public void CheckedForImprovement_RetainsItsChild()
     {
         var child = new AddOffsetRefiner(-5);
 
-        child.CheckedForImprovement().Refiner.ShouldBeSameAs(child);
+        child.CheckedForImprovement().ChildOperator.ShouldBeSameAs(child);
     }
 
     [Fact]
-    public void ImprovementCheckingRefiner_WithEqualSettings_IsEqual()
+    public void CheckedForImprovement_WithEqualSettings_IsEqual()
     {
         var left = new AddOffsetRefiner(-5).CheckedForImprovement();
         var right = new AddOffsetRefiner(-5).CheckedForImprovement();
