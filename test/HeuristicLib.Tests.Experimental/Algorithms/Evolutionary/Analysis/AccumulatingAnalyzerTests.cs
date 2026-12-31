@@ -65,7 +65,7 @@ public class AccumulatingAnalyzerTests
         var algorithm = GeneticAlgorithm.For(problem, creator: new UniformDistributedCreator(problem.SearchSpace),
             crossover: new UniformArithmeticCrossover(), mutator: new GaussianMutator(1.0, 0.1),
             populationSize: 4, maximumGenerations: 3, mutationRate: 1);
-        var genealogy = Analyzer.Genealogy(algorithm.Crossover, algorithm.Mutator, algorithm);
+        var genealogy = Analyzer.Genealogy(algorithm.Crossover, algorithm.Mutator, algorithm: algorithm);
         Analyzer<RankState<RealVector>> ranks = Analyzer.Rank(algorithm, algorithm.Crossover, algorithm.Mutator);
         IAlgorithm<RealVector, PopulationState<RealVector>> receiver = algorithm;
         var configured = receiver.Substitute(genealogy, ranks);
@@ -87,6 +87,38 @@ public class AccumulatingAnalyzerTests
         first.Result(genealogy).ShouldNotBeSameAs(second.Result(genealogy));
         first.Result(ranks).ShouldNotBeSameAs(second.Result(ranks));
         first.Result(ranks).Graph.ShouldNotBeSameAs(second.Result(ranks).Graph);
+    }
+
+    [Fact]
+    public void Genealogy_LinksRefinedOffspringToTheirParents()
+    {
+        var problem = new TestFunctionProblem(new SphereFunction(1));
+        // Every offspring is refined, so no survivor equals what crossover or mutation returned.
+        var algorithm = GeneticAlgorithm.For(problem, creator: new UniformDistributedCreator(problem.SearchSpace),
+            crossover: new UniformArithmeticCrossover(), mutator: new GaussianMutator(1.0, 0.1), refiner: new HalvingRefiner(),
+            populationSize: 4, maximumGenerations: 3, mutationRate: 1, elites: 0);
+        var genealogy = Analyzer.Genealogy(algorithm.Crossover, algorithm.Mutator, algorithm.Refiner, algorithm);
+        var withoutRefiner = Analyzer.Genealogy(algorithm.Crossover, algorithm.Mutator, algorithm: algorithm);
+        var ranks = Analyzer.Rank(algorithm, algorithm.Crossover, algorithm.Mutator, algorithm.Refiner);
+
+        var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(1), [genealogy, withoutRefiner, ranks], cancellationToken: TestContext.Current.CancellationToken);
+        run.Complete();
+
+        HasSurvivingAncestor(run.Result(genealogy)).ShouldAllBe(hasAncestor => hasAncestor);
+        HasSurvivingAncestor(run.Result(withoutRefiner)).ShouldAllBe(hasAncestor => !hasAncestor);
+        run.Result(ranks).Ranks.Count.ShouldBe(2);
+        run.Result(ranks).Ranks.ShouldAllBe(row => row.Any(rank => !double.IsNaN(rank)));
+
+        // Whether each survivor of the last generation descends from a survivor of the first.
+        static IEnumerable<bool> HasSurvivingAncestor(GenealogyGraph<RealVector> graph)
+        {
+            return graph.CurrentGeneration.Select(survivor => survivor.Ancestors().Any(node => node is { Generation: 1, Layer: 0 }));
+        }
+    }
+
+    private sealed record HalvingRefiner : SingleCandidateRefiner<RealVector>
+    {
+        public override RealVector RefineCandidate(RealVector candidate, IRandomNumberGenerator random) => candidate * 0.5;
     }
 
     [Fact]

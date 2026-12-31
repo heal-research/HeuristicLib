@@ -21,5 +21,7 @@ public abstract record WrappingOperator<TOperation, TCandidate> : Operator<TOper
 
     public virtual bool? Ensures(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Ensures([ChildOperator], invariant);
 
+    public virtual bool Restores(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Restores([ChildOperator], invariant);
+
     public virtual ValueArray<ICandidateInvariant<TCandidate>> Requires => OperatorContractComposition.Requires<TCandidate>([ChildOperator]);
 }

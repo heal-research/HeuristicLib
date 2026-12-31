@@ -20,7 +20,7 @@ public sealed class FormatDocumentationSpecs
         {
           "version": 1,
           "root": {
-            "type": "PipelineMutator",
+            "type": "PipelineOperator",
             "parameters": {
               "ChildOperators": [
                 {
@@ -101,7 +101,7 @@ public sealed class FormatDocumentationSpecs
           "version": 1,
           "matches": [
             {
-              "id": "PipelineMutator",
+              "id": "PipelineOperator",
               "compatibility": "conditional",
               "reason": {
                 "code": "children-required",
@@ -169,8 +169,8 @@ public sealed class FormatDocumentationSpecs
         separate.GetParameterValue("ChildOperators[0]").ShouldBeOfType<ConfigurationDefinition>().Type.ShouldBe("Example.NudgeMutator");
         separate.GetParameterValue("ChildOperators[1]").ShouldBeOfType<ConfigurationDefinition>().Type.ShouldBe("Example.NudgeMutator");
 
-        var rebuiltShared = Catalog.Build<PipelineMutator<RealVector>>(shared);
-        var rebuiltSeparate = Catalog.Build<PipelineMutator<RealVector>>(separate);
+        var rebuiltShared = Catalog.Build<PipelineOperator<Mutation, RealVector>>(shared);
+        var rebuiltSeparate = Catalog.Build<PipelineOperator<Mutation, RealVector>>(separate);
         rebuiltShared.ChildOperators[0].ShouldBeSameAs(rebuiltShared.ChildOperators[1]);
         rebuiltSeparate.ChildOperators[0].ShouldNotBeSameAs(rebuiltSeparate.ChildOperators[1]);
         rebuiltSeparate.ChildOperators[0].ShouldBe(rebuiltSeparate.ChildOperators[1]);
@@ -208,7 +208,7 @@ public sealed class FormatDocumentationSpecs
 
     private static ConfigurationDefinition Pipeline(ConfigurationValue child)
     {
-        return new("PipelineMutator", [("ChildOperators", new ConfigurationValue.Sequence([child]))]);
+        return new("PipelineOperator", [("ChildOperators", new ConfigurationValue.Sequence([child]))]);
     }
 
     [Fact]
@@ -316,10 +316,10 @@ public sealed class FormatDocumentationSpecs
     [Fact]
     public void AReportWritesEachLocationAsSegmentsAndAsText()
     {
-        var pipeline = new ConfigurationDefinition("PipelineMutator",
+        var pipeline = new ConfigurationDefinition("PipelineOperator",
             [("ChildOperators", new ConfigurationValue.Sequence([new ConfigurationDefinition("Example.NudgeMutator")]))]);
         var document = new ConfigurationDocument(
-            new ConfigurationDefinition("PipelineMutator",
+            new ConfigurationDefinition("PipelineOperator",
                 [("ChildOperators", new ConfigurationValue.Sequence([new ConfigurationValue.Reference("mutation.v2")]))]),
             [("mutation.v2", pipeline)]);
 
@@ -338,7 +338,7 @@ public sealed class FormatDocumentationSpecs
         var matches = Catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", bounded);
 
         // The page quotes these two matches of the answer, indented.
-        var quoted = matches.Where(match => match.Description.Id is "PipelineMutator" or "RealVector.GaussianMutator").ToJson();
+        var quoted = matches.Where(match => match.Description.Id is "PipelineOperator" or "RealVector.GaussianMutator").ToJson();
         quoted.ShouldBe(JsonNode.Parse(MutationSlotAnswer)!.ToJsonString());
     }
 
@@ -347,8 +347,8 @@ public sealed class FormatDocumentationSpecs
     public void TheSegmentsLeadToTheInputInTheDocument()
     {
         const string json = """
-            {"version":1,"root":{"type":"PipelineMutator","parameters":{"ChildOperators":[{"$ref":"mutation.v2"}]}},
-             "definitions":{"mutation.v2":{"type":"PipelineMutator","parameters":{"ChildOperators":[
+            {"version":1,"root":{"type":"PipelineOperator","parameters":{"ChildOperators":[{"$ref":"mutation.v2"}]}},
+             "definitions":{"mutation.v2":{"type":"PipelineOperator","parameters":{"ChildOperators":[
                {"type":"Example.RangeNudgeMutator","parameters":{"Steps":{"Minimum":0,"Maximum":"far"}}}]}}}}
             """;
 
@@ -468,7 +468,7 @@ public sealed class FormatDocumentationSpecs
         var gaussian = Catalog.Describe("RealVector.GaussianMutator").ToJson();
         var directed = Catalog.Describe("Example.DirectedNudgeMutator").ToJson();
         var range = Catalog.Describe("Example.RangeNudgeMutator").ToJson();
-        var pipeline = Catalog.Describe("PipelineMutator").ToJson();
+        var pipeline = Catalog.Describe("PipelineOperator").ToJson();
 
         // The page's shape table quotes these fragments.
         Input(gaussian, "Positions").ShouldBe("""{"key":"Positions","required":true,"nullable":false,"participation":"setting","shape":{"kind":"choice","alternatives":{"Count":{"kind":"integer"},"Fraction":{"kind":"real"}}}}""");

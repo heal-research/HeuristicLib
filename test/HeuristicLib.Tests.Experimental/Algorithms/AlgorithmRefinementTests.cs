@@ -193,7 +193,7 @@ public class AlgorithmRefinementTests
             Elites = 0,
             MaxEffort = PopulationSize,
             MaximumGenerations = Generations,
-            Refiner = PipelineRefiner.Create(new FarFromOriginRefiner(), refiner)
+            Refiner = PipelineOperator.Create(new FarFromOriginRefiner(), refiner)
         };
 
         var populationSizes = new List<int>();

@@ -81,7 +81,7 @@ public class GenealogyGraphTests
         var evalQualities = Analyzer.BestSoFar(algorithm.Evaluator);
         var qualities = algorithm.Iterations.TracePopulationCandidates();
         var genealogyAnalysis =
-            Analyzer.Genealogy(algorithm.Crossover, algorithm.Mutator, algorithm);
+            Analyzer.Genealogy(algorithm.Crossover, algorithm.Mutator, algorithm: algorithm);
 
         var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(AlgorithmRandomSeed), [evalQualities, qualities, genealogyAnalysis], cancellationToken: TestContext.Current.CancellationToken);
         var res = run.Complete();
@@ -145,7 +145,7 @@ public class GenealogyGraphTests
             MaximumGenerations = maximumIterations
         };
 
-        var genealogy = Analyzer.Genealogy(algorithm.Crossover, algorithm.Mutator, algorithm);
+        var genealogy = Analyzer.Genealogy(algorithm.Crossover, algorithm.Mutator, algorithm: algorithm);
         var qualities = algorithm.Iterations.TracePopulationCandidates();
 
         var run = algorithm.CreateRun(problem, RandomNumberGenerator.Create(AlgorithmRandomSeed), [genealogy, qualities], cancellationToken: TestContext.Current.CancellationToken);

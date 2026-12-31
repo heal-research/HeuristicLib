@@ -5,8 +5,8 @@ namespace HEAL.HeuristicLib.Tests.Operators;
 public sealed class ConcreteOperatorResolutionTests
 {
     [Theory]
-    [InlineData(nameof(TransformedCreator<int>))]
-    [InlineData(nameof(TransformedCrossover<int>))]
+    [InlineData(nameof(MutatedCreator<int>))]
+    [InlineData(nameof(MutatedCrossover<int>))]
     [InlineData(nameof(RefinementEvaluator<int>))]
     [InlineData(nameof(ImprovementCheckingRefiner<int>))]
     [InlineData(nameof(EliteSelector<int>))]
@@ -20,8 +20,8 @@ public sealed class ConcreteOperatorResolutionTests
         IOperator<Evaluation, int> evaluator = new ProblemEvaluator<int>();
         IOperator<Selection, int> female = new RangeSelector(0);
         IOperator<Selection, int> male = new RangeSelector(1);
-        var transformedCreator = new TransformedCreator<int>(creator, mutator);
-        var transformedCrossover = new TransformedCrossover<int>(crossover, mutator);
+        var transformedCreator = new MutatedCreator<int>(creator, mutator);
+        var transformedCrossover = new MutatedCrossover<int>(crossover, mutator);
         var refiningEvaluator = new RefinementEvaluator<int>(refiner) { Evaluator = evaluator };
         var checkingRefiner = new ImprovementCheckingRefiner<int>(refiner) { Evaluator = evaluator };
         var eliteSelector = new EliteSelector<int>(female);
@@ -36,18 +36,18 @@ public sealed class ConcreteOperatorResolutionTests
         var problem = FuncProblem.Create(static (int candidate) => candidate, DummySearchSpace<int>.Instance, SingleObjective.Minimize);
         var random = RandomNumberGenerator.Create(42);
         var population = new[] { 10, 20, 30 }.Select(candidate => EvaluatedCandidate.From(candidate, new ObjectiveVector(candidate))).ToArray();
-        var countedTransformedCreator = transformedCreator.Substitute(counting);
-        var countedTransformedCrossover = transformedCrossover.Substitute(counting);
+        var countedMutatedCreator = transformedCreator.Substitute(counting);
+        var countedMutatedCrossover = transformedCrossover.Substitute(counting);
         var countedRefiningEvaluator = refiningEvaluator.Substitute(counting);
         var countedCheckingRefiner = checkingRefiner.Substitute(counting);
         var countedEliteSelector = eliteSelector.Substitute(counting);
         var countedGenderSelector = genderSelector.Substitute(counting);
         Action<ResolutionScope, bool> invoke = kind switch
         {
-            nameof(TransformedCreator<int>) => (scope, counted) => scope.For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(problem)
-                .Resolve(counted ? countedTransformedCreator : transformedCreator).Create(1, random).ShouldBe([11]),
-            nameof(TransformedCrossover<int>) => (scope, counted) => scope.For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(problem)
-                .Resolve(counted ? countedTransformedCrossover : transformedCrossover).Cross([new Parents<int>(10, 20)], random).ShouldBe([11]),
+            nameof(MutatedCreator<int>) => (scope, counted) => scope.For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(problem)
+                .Resolve(counted ? countedMutatedCreator : transformedCreator).Create(1, random).ShouldBe([11]),
+            nameof(MutatedCrossover<int>) => (scope, counted) => scope.For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(problem)
+                .Resolve(counted ? countedMutatedCrossover : transformedCrossover).Cross([new Parents<int>(10, 20)], random).ShouldBe([11]),
             nameof(RefinementEvaluator<int>) => (scope, counted) => scope.For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(problem)
                 .Resolve(counted ? countedRefiningEvaluator : refiningEvaluator).Evaluate([10], random).ShouldBe([new ObjectiveVector(9)]),
             nameof(ImprovementCheckingRefiner<int>) => (scope, counted) => scope.For<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(problem)
@@ -62,8 +62,8 @@ public sealed class ConcreteOperatorResolutionTests
         };
         long[] expectedInvocations = kind switch
         {
-            nameof(TransformedCreator<int>) => [1, 0, 1, 0, 0, 0, 0],
-            nameof(TransformedCrossover<int>) => [0, 1, 1, 0, 0, 0, 0],
+            nameof(MutatedCreator<int>) => [1, 0, 1, 0, 0, 0, 0],
+            nameof(MutatedCrossover<int>) => [0, 1, 1, 0, 0, 0, 0],
             nameof(RefinementEvaluator<int>) => [0, 0, 0, 1, 1, 0, 0],
             nameof(ImprovementCheckingRefiner<int>) => [0, 0, 0, 1, 2, 0, 0],
             nameof(EliteSelector<int>) => [0, 0, 0, 0, 0, 1, 0],

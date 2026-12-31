@@ -42,23 +42,33 @@ Start a draft that names only the algorithm. The catalog can already tell which 
 
 ```
 Mutators:
+  BestOfOperator: Conditional
   ChoosePerInvocationOperator: Conditional
   ChoosePerItemOperator: Conditional
+  ConditionalMutator: Conditional
   CountedOperator: Conditional
+  CreationMutator: Conditional
+  CrossoverMutator: Conditional
+  CycleOperator: Conditional
+  ImprovementCheckingMutator: Conditional
+  IteratedOperator: Conditional
   NamedOperator: Conditional
   NoChangeMutator: Compatible
   ObservedOperator: Conditional
-  PipelineMutator: Conditional
+  PipelineOperator: Conditional
   RealVector.BreederGeneticAlgorithmMutator: Compatible
   RealVector.GaussianMutator: Compatible
   RealVector.NonUniformMutator: Compatible
   RealVector.PolynomialMutator: Compatible
   RealVector.UniformMutator: Compatible
+  RefinedMutator: Conditional
+  RefinementMutator: Conditional
   RetryOperator: Conditional
   TimedOperator: Conditional
+  TriggeredOperator: Conditional
 ```
 
-The mutators for real vectors need a bounded search space, and the Sphere problem has one. `CountedOperator` and the other conditional entries wrap mutators, so they stay conditional until those are chosen. This example continues with `RealVector.GaussianMutator`. Entries of other roles, such as `TournamentSelector`, are incompatible and the program skips them.
+The mutators for real vectors need a bounded search space, and the Sphere problem has one. `CountedOperator` and the other conditional entries hold operators of their own, so they stay conditional until those are chosen. This example continues with `RealVector.GaussianMutator`. Entries of other roles, such as `TournamentSelector`, are incompatible and the program skips them.
 
 ## Record the choices
 

@@ -62,7 +62,7 @@ public sealed class DraftSlotTests
         [
             ("Shared", new Value.Sequence([link])),
             ("ChildAlgorithm", new ConfigurationDefinition("GeneticAlgorithm", [("Mutator", link)]))
-        ]), [("pipeline", new ConfigurationDefinition("PipelineMutator"))]);
+        ]), [("pipeline", new ConfigurationDefinition("PipelineOperator"))]);
 
         var matches = Catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Shared[0].ChildOperators[0]");
 

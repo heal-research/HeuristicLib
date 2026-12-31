@@ -27,15 +27,15 @@ public class RefinerBatchSemanticsTests
     }
 
     [Fact]
-    public void PipelineRefiner_PassesAResizedPopulationToTheNextStage()
+    public void PipelineOfRefiners_PassesAResizedPopulationToTheNextStage()
     {
-        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<Individual, DummySearchSpace<Individual>, FuncProblem<Individual, DummySearchSpace<Individual>>>(PipelineRefiner.Create(new DropLastRefiner(), new AddOffsetRefiner(1)), Problem);
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<Individual, DummySearchSpace<Individual>, FuncProblem<Individual, DummySearchSpace<Individual>>>(PipelineOperator.Create(new DropLastRefiner(), new AddOffsetRefiner(1)), Problem);
 
         Refine(executor, 1, 2, 3).Select(individual => individual.Value).ShouldBe([2, 3]);
     }
 
     [Fact]
-    public void IteratedRefiner_ResizesThePopulationOncePerIteration()
+    public void IteratedOperator_ResizesThePopulationOncePerIteration()
     {
         var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<Individual, DummySearchSpace<Individual>, FuncProblem<Individual, DummySearchSpace<Individual>>>(new DropLastRefiner().AsIterated(2), Problem);
 
@@ -71,8 +71,8 @@ public class RefinerBatchSemanticsTests
         var noChange = NoChangeRefiner<Individual>.Instance;
 
         yield return ("no change", noChange);
-        yield return ("pipeline", PipelineRefiner.Create(noChange, noChange));
-        yield return ("empty pipeline", PipelineRefiner.Create<Individual>());
+        yield return ("pipeline", PipelineOperator.Create(noChange, noChange));
+        yield return ("empty pipeline", PipelineOperator.Create<Refinement, Individual>());
         yield return ("iterated", noChange.AsIterated(3));
         yield return ("choose one", ChoosePerItemOperator.Create(noChange));
         yield return ("rate limited", new AddOffsetRefiner(1).AppliedAtRate(0.0));

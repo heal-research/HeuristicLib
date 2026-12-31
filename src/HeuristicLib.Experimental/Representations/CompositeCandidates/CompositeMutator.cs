@@ -17,7 +17,7 @@ namespace HEAL.HeuristicLib.CompositeCandidates;
 /// no components. Validation then requires <see cref="OthersMutator"/>, which <c>KeepOthers()</c> sets.
 /// </para>
 /// <para>
-/// Every mutator receives its component of the original parents, unlike in a <see cref="PipelineMutator{TCandidate}"/>,
+/// Every mutator receives its component of the original parents, unlike in a <see cref="PipelineOperator{TOperation, TCandidate}"/>,
 /// where each mutator continues with the result of the one before. The order of the slots therefore decides only which
 /// random stream each mutator draws from, forked by its position. This holds when the components are independent, as the
 /// properties of a record are. When two components overlap, the later slot overwrites what they share.

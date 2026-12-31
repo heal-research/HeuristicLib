@@ -41,7 +41,7 @@ public class ObservationSourceRequirementTests
     }
 
     /// <summary>
-    /// Genealogy observes three kinds of source and each kind on its own is optional, so the requirement is that the
+    /// Genealogy observes four kinds of source and each kind on its own is optional, so the requirement is that the
     /// analyzer has some source rather than one of a particular kind.
     /// </summary>
     [Fact]
@@ -50,7 +50,7 @@ public class ObservationSourceRequirementTests
         var exception = Should.Throw<ArgumentException>(() =>
             new GenealogyAnalyzer<RealVector, PopulationState<RealVector>>());
 
-        exception.Message.ShouldContain("at least one crossover, mutator or algorithm");
+        exception.Message.ShouldContain("at least one crossover, mutator, refiner or algorithm");
     }
 
     [Fact]
@@ -61,6 +61,8 @@ public class ObservationSourceRequirementTests
             crossovers: [new SinglePointCrossover()]);
         var withMutatorOnly = new GenealogyAnalyzer<RealVector, PopulationState<RealVector>>(
             mutators: [new GaussianMutator(0.1, 0.1)]);
+        var withRefinerOnly = new GenealogyAnalyzer<RealVector, PopulationState<RealVector>>(
+            refiners: [new GaussianMutator(0.1, 0.1).AsRefiner()]);
         var problem = new TestFunctionProblem(new RastriginFunction(dimension: 2));
         var withAlgorithmOnly = new GenealogyAnalyzer<RealVector, PopulationState<RealVector>>(
             algorithms:
@@ -76,6 +78,7 @@ public class ObservationSourceRequirementTests
         // Each analyzer places exactly one recording substitution, on the source it was given.
         withCrossoverOnly.Expand().Count.ShouldBe(1);
         withMutatorOnly.Expand().Count.ShouldBe(1);
+        withRefinerOnly.Expand().Count.ShouldBe(1);
         withAlgorithmOnly.Expand().Count.ShouldBe(1);
     }
 

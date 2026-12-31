@@ -22,13 +22,13 @@ First check the [built-in compositions](/guide/fundamentals/operator-composition
 
 The executor is a private nested `Executor` that derives from the role's executor base, such as `MutationExecutor<TCandidate>`. It holds the resolved children and mutable fields.
 
-When one call runs several children, give each child its own random stream with `random.Fork(index)`, keyed by the child's position. A single-candidate operator forks each item from its batch position, so two children that receive the same generator draw the same numbers for the same item. `PipelineMutator` forks one stream per stage. When each child has its own property, fork by the property name, as in [an algorithm](/extend/writing-algorithms#random-streams). A composition that calls only one child once can pass its generator on.
+When one call runs several children, give each child its own random stream with `random.Fork(index)`, keyed by the child's position. A single-candidate operator forks each item from its batch position, so two children that receive the same generator draw the same numbers for the same item. `PipelineOperator` forks one stream per stage. When each child has its own property, fork by the property name, as in [an algorithm](/extend/writing-algorithms#random-streams). A composition that calls only one child once can pass its generator on.
 
 A generic wrapper of your own returns `TOperation.Wrap<TCandidate, TSearchState, TWrapper>(scope.ResolveOperator(ChildOperator), wrapper)` with a struct `IInvocationWrapper`, which works for every operation, including ones you [define](/extend/defining-operations). The wrapper can read the call's random number generator and proceed with another one or on another executor of the same operation.
 
 ## Declare children with a specific part
 
-Derive from `Operator<TOperation, TCandidate>` when a composition coordinates different operations or declares children with specific domain responsibilities. `TransformedCreator` and `TransformedCrossover` follow this path because each coordinates both a source operator and a mutator.
+Derive from `Operator<TOperation, TCandidate>` when a composition coordinates different operations or declares children with specific domain responsibilities. `MutatedCreator` and `RefinedCrossover` follow this path because each coordinates a source operator and an operator of another role.
 
 A composition deriving from `Operator<TOperation, TCandidate>` declares its own children, because pre-run validation and substitution reach a child only through its declaration. `EliteSelector` declares the selector that fills the remaining places and the number of elites. [`[Parameter]`](/extend/declaring-parameters) generates both declarations. This configuration excerpt omits the executor body:
 

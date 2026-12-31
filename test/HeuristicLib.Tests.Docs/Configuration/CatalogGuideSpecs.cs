@@ -79,17 +79,20 @@ public sealed class CatalogGuideSpecs
             "BestSelector", "WorstSelector", "RandomSelector", "TournamentSelector", "ProportionalSelector", "LinearRankSelector",
             "GeneralizedRankSelector", "ParetoCrowdingTournamentSelector", "EliteSelector", "GenderSpecificSelector",
             "ObjectiveProjectingSelector", "OrderedParentPairsSelector", "DistinctParentPairsSelector",
+            "MixedSelector", "PreselectingSelector", "SelectionReplacer",
             "CommaSelectionReplacer", "PlusSelectionReplacer", "ElitismReplacer", "ParetoCrowdingReplacer",
             "ChoosePerItemOperator", "ChoosePerInvocationOperator", "LimitEvaluator", "RelativeQualityEvaluator",
             "AfterElapsedTimeTerminator", "AfterOperatorDurationTerminator", "TargetTerminator",
             "RandomCrossover", "SelectFirstParentCrossover", "SelectSecondParentCrossover", "NoChangeMutator",
-            "PipelineMutator", "ProblemEvaluator", "RefinementEvaluator", "NoChangeRefiner", "IteratedRefiner",
-            "PipelineRefiner", "AfterIterationsTerminator", "AfterOperatorCountTerminator", "StagnationTerminator",
-            "NeverTerminator", "AllTerminator", "AnyTerminator", "IdentityInterceptor", "PipelineInterceptor", "CountedOperator",
-            "TimedOperator", "NamedOperator", "RetryOperator", "TransformedCreator", "TransformedCrossover", "Counter",
+            "ProblemEvaluator", "RefinementEvaluator", "NoChangeRefiner", "AfterIterationsTerminator", "AfterOperatorCountTerminator", "StagnationTerminator",
+            "NeverTerminator", "AllTerminator", "AnyTerminator", "IdentityInterceptor", "CountedOperator",
+            "TimedOperator", "NamedOperator", "RetryOperator", "PipelineOperator", "IteratedOperator", "CycleOperator", "TriggeredOperator",
+            "BestOfOperator", "MutatedCreator", "RefinedCreator", "MutatedCrossover", "RefinedCrossover", "RefinedMutator",
+            "MutationRefiner", "RefinementMutator", "CreationMutator", "CrossoverMutator", "ConditionalMutator", "ConditionalRefiner",
+            "ConditionalEvaluator", "InSearchSpaceCondition", "OutsideSearchSpaceCondition", "Counter",
             "Duration", "CounterClock", "DurationClock", "ElapsedClock", "EveryNthIterationTrigger", "OnChangeTrigger",
             "ScaleAdaptation", "OffsetAdaptation", "RepeatingEvaluator", "CachingEvaluator", "KeyedCachingEvaluator",
-            "ImprovementCheckingRefiner", "MeanObjectiveVectorAggregator", "MedianObjectiveVectorAggregator",
+            "ImprovementCheckingRefiner", "ImprovementCheckingMutator", "MeanObjectiveVectorAggregator", "MedianObjectiveVectorAggregator",
             "BestObjectiveVectorAggregator", "WorstObjectiveVectorAggregator", "DefaultImprovementCriterion",
             "StrictlyBetterCriterion", "NotWorseCriterion", "DominanceCriterion", "MinimumImprovementCriterion",
             "MinimumRelativeImprovementCriterion", "FixedComparisonFactor", "LinearComparisonFactor", "LinearAgingScheme", "FibonacciAgingScheme",
@@ -118,7 +121,7 @@ public sealed class CatalogGuideSpecs
         Offered(offered.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Sphere)).ShouldBe<string>(["RealVector.GaussianMutator"]);
         // Filtering configurations keeps the options, and the original catalog stays unchanged.
         offered.Options.Count.ShouldBe(catalog.Options.Count);
-        catalog.Types.ContainsKey("PipelineMutator").ShouldBeTrue();
+        catalog.Types.ContainsKey("PipelineOperator").ShouldBeTrue();
     }
 
     [Fact]
@@ -208,11 +211,11 @@ public sealed class CatalogGuideSpecs
         var mutator = catalog.Describe("GeneticAlgorithm").Bind<IAlgorithm<RealVector>>().Parameters["Mutator"];
 
         #region describe-list
-        var pipeline = catalog.Describe("PipelineMutator").Bind(mutator.ValueType);
+        var pipeline = catalog.Describe("PipelineOperator").Bind(mutator.ValueType);
         var children = pipeline.Parameters["ChildOperators"];
         #endregion describe-list
 
-        pipeline.ConfigurationType.ShouldBe(typeof(PipelineMutator<RealVector>));
+        pipeline.ConfigurationType.ShouldBe(typeof(PipelineOperator<Mutation, RealVector>));
         (children.IsList, children.IsRequired, children.Participation).ShouldBe((true, true, ParameterParticipation.Child));
         children.ValueType.ShouldBe(mutator.ValueType);
 
@@ -306,20 +309,20 @@ public sealed class CatalogGuideSpecs
         #endregion compatibility-slot
 
         // The compatibility table on the page, with and without an execution.
-        mutators.Where(match => match.Id is "CountedOperator" or "PipelineMutator" or "RealVector.GaussianMutator")
+        mutators.Where(match => match.Id is "CountedOperator" or "PipelineOperator" or "RealVector.GaussianMutator")
             .Select(match => (match.Id, match.Compatibility, match.Reason)).ShouldBe<(string, ConfigurationCompatibility, CompatibilityReason?)>(
         [
             ("CountedOperator", Conditional, ChildrenDecide),
-            ("PipelineMutator", Conditional, ChildrenDecide),
+            ("PipelineOperator", Conditional, ChildrenDecide),
             ("RealVector.GaussianMutator", Compatible, null)
         ]);
-        string[] quoted = ["CountedOperator", "PipelineMutator", "RealVector.GaussianMutator"];
+        string[] quoted = ["CountedOperator", "PipelineOperator", "RealVector.GaussianMutator"];
         Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator")).Intersect(quoted).ShouldBe(quoted);
         Gaussian(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator"))
             .ShouldBe((Conditional, new CompatibilityReason(ConfigurationCodes.ExecutionUnknown, "Execution requirements remain unchecked.")));
         Gaussian(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded))
             .ShouldBe((Incompatible, new CompatibilityReason(ValidationCodes.UnsupportedExecution, "The declared search space, problem or search state rejects this execution.")));
-        Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded)).Intersect(quoted).ShouldBe(["CountedOperator", "PipelineMutator"]);
+        Offered(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", Unbounded)).Intersect(quoted).ShouldBe(["CountedOperator", "PipelineOperator"]);
 
         // An execution describes the slot itself, which here runs under the execution of the algorithm.
         Decisions(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", problem)).ShouldBe(Decisions(catalog.FindCompatible<IAlgorithm<RealVector>>(draft, "Mutator", execution)));
@@ -396,7 +399,7 @@ public sealed class CatalogGuideSpecs
         var vendor = edited.WithParameterValue("Selector", new ConfigurationDefinition("Vendor.Roulette", [("Pressure", 2)]));
         ConfigurationJson.Read(ConfigurationJson.Write(vendor)).ShouldBe(vendor);
         // Replacing the slot rewires it and keeps the definition.
-        var rewired = edited.WithParameterValue("Mutator", new ConfigurationDefinition("PipelineMutator"));
+        var rewired = edited.WithParameterValue("Mutator", new ConfigurationDefinition("PipelineOperator"));
         rewired.Definitions.ContainsKey("mutation").ShouldBeTrue();
         // Maps compare by their entries.
         new ConfigurationDefinition("Type", [("A", 1), ("B", 2)]).ShouldBe(new ConfigurationDefinition("Type", [("B", 2), ("A", 1)]));
@@ -425,14 +428,14 @@ public sealed class CatalogGuideSpecs
     public void AReferenceSharesOneInstanceAndAnInlineCopyDoesNot()
     {
         ConfigurationDefinition gaussian = new("RealVector.GaussianMutator", [("Positions", 1), ("MutationStrength", 0.1)]);
-        var linked = new ConfigurationDocument(new ConfigurationDefinition("PipelineMutator",
+        var linked = new ConfigurationDocument(new ConfigurationDefinition("PipelineOperator",
             [("ChildOperators", new ConfigurationValue.Sequence([new ConfigurationValue.Reference("m"), new ConfigurationValue.Reference("m")]))]),
             [("m", gaussian)]);
-        var copied = new ConfigurationDocument(new ConfigurationDefinition("PipelineMutator",
+        var copied = new ConfigurationDocument(new ConfigurationDefinition("PipelineOperator",
             [("ChildOperators", new ConfigurationValue.Sequence([gaussian, gaussian]))]));
 
-        var shared = Catalog.Build<PipelineMutator<RealVector>>(linked);
-        var separate = Catalog.Build<PipelineMutator<RealVector>>(copied);
+        var shared = Catalog.Build<PipelineOperator<Mutation, RealVector>>(linked);
+        var separate = Catalog.Build<PipelineOperator<Mutation, RealVector>>(copied);
 
         shared.ChildOperators[0].ShouldBeSameAs(shared.ChildOperators[1]);
         separate.ChildOperators[0].ShouldBe(separate.ChildOperators[1]);

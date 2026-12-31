@@ -10,25 +10,61 @@ Four compositions as trees. The composed configuration sits on top and holds its
 
 ## Choose a composition
 
-Each composition coordinates child operators. For custom policies, [write a composition](/extend/writing-compositions).
+Find your idea in the first column and the operator you want to change in the header. The result is again an operator of the same role, so you can combine compositions. Only the rows that start with "Use as" change the role.
 
-| Composition                          | Coordination semantics                                                                                        | Helpers and examples                                                                                        | Applicability                                                |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Weighted alternatives per item       | Chooses a child independently for each item of a call, invokes grouped child batches and restores input order | `ChoosePerItemOperator`                                                                                     | Creators, crossovers, mutators, evaluators and refiners      |
-| Weighted alternatives per invocation | Chooses one child for the complete operation invocation                                                       | `ChoosePerInvocationOperator`                                                                               | Every operation-parameterized operator                       |
-| Conditional application              | Chooses between an operation and role specific unchanged behavior                                             | `mutator.AppliedAtRate(...)`, `crossover.AppliedAtRate(...)`, `refiner.AppliedAtRate(...)`                  | Mutators, crossovers and refiners                            |
-| Sequential composition               | Passes each stage result to the next stage in order                                                           | `PipelineMutator`, `PipelineRefiner`, `PipelineInterceptor`                                                 | Mutators, refiners and interceptors                          |
-| Repeated composition                 | Feeds a result back into the same child for a configured number of iterations                                 | `IteratedRefiner`                                                                                           | Refiners                                                     |
-| Objective-aware retention            | Measures a child's result and keeps it only when a criterion counts it as an improvement                      | `ImprovementCheckingRefiner`                                                                                | Refiners                                                     |
-| Transient refinement evaluation      | Refines candidates temporarily, measures the refined copies and discards them                                 | `RefinementEvaluator`                                                                                       | Evaluators composed with a refiner                           |
-| Unconditional postprocessing         | Invokes a source operation and always transforms its complete result                                          | `TransformedCreator`, `TransformedCrossover`                                                                | Creators and crossovers with a mutator transformation        |
-| Logical composition                  | Combines child conditions with Boolean logic                                                                  | `AnyTerminator`, `AllTerminator`                                                                            | Terminators                                                  |
-| Fallback composition                 | Handles part of a request directly and delegates the remainder                                                | `PredefinedCandidatesCreator`                                                                               | Creators                                                     |
-| Specialized coordination             | Applies a policy whose meaning depends on one operator contract                                               | Caching, repetition and evaluation limits, elite inclusion, mate restrictions and gender specific selection | Evaluators and selectors                                     |
-| Operator work budgets                | Stops an algorithm when the counted or timed work of selected operators reaches a limit                       | `LimitedToInvocations`, `LimitedToCandidates`, `LimitedToCount`, `LimitedToDuration`                        | Algorithms                                                   |
-| Inspection                           | Wraps a selected execution boundary to observe, count or measure calls                                        | `Observing`, source counters and source durations                                                           | Role-specific observations. Counting and timing across roles |
+- ✓ means that the role supports the composition.
+- (✓) means that you also name a second operator, because the role has no neutral result or needs a partner.
 
-For roles without a helper, define how your policy handles inputs and intermediate results.
+<div class="hl-role-matrix">
+
+| Idea                                                                                               | Creator | Crossover | Mutator | Refiner | Evaluator | Selector | Replacer | Interceptor | Terminator |
+| -------------------------------------------------------------------------------------------------- | ------- | --------- | ------- | ------- | --------- | -------- | -------- | ----------- | ---------- |
+| [Choose for each item](#weighted-alternatives)<br>`ChoosePerItemOperator`                          | ✓       | ✓         | ✓       | ✓       | ✓         |          |          |             |            |
+| [Choose for each call](#weighted-alternatives)<br>`ChoosePerInvocationOperator`                    | ✓       | ✓         | ✓       | ✓       | ✓         | ✓        | ✓        | ✓           | ✓          |
+| [Take turns](#take-turns)<br>`CycleWith`                                                           | ✓       | ✓         | ✓       | ✓       | ✓         | ✓        | ✓        | ✓           | ✓          |
+| [Apply at a rate](#conditional-application)<br>`AppliedAtRate`                                     |         | ✓         | ✓       | ✓       |           |          |          | ✓           |            |
+| [Apply when a trigger fires](#on-a-trigger)<br>`AppliedWhen`                                       | (✓)     | ✓         | ✓       | ✓       | (✓)       | (✓)      | (✓)      | ✓           | ✓          |
+| [Apply to some candidates](#on-a-condition)<br>`AppliedIf`                                         |         |           | ✓       | ✓       | (✓)       |          |          |             |            |
+| [Run in sequence](#sequential-composition)<br>`Then`                                               |         |           | ✓       | ✓       |           |          |          | ✓           |            |
+| [Repeat on its own result](#repeat-an-operator)<br>`AsIterated`                                    |         |           | ✓       | ✓       |           |          |          | ✓           |            |
+| [Always mutate the result](#transformed-operators)<br>`TransformWith(mutator)`                     | ✓       | ✓         |         |         |           |          |          |             |            |
+| [Always refine the result](#transformed-operators)<br>`TransformWith(refiner)`                     | ✓       | ✓         | ✓       |         |           |          |          |             |            |
+| [Keep the best of several trials](#keep-the-best-of-several-trials)<br>`BestOf`                    | ✓       | ✓         | ✓       | ✓       |           |          |          |             |            |
+| [Keep only improvements](#improvement-checking)<br>`CheckedForImprovement`                         |         |           | ✓       | ✓       |           |          |          |             |            |
+| [Use as a mutator](#use-an-operator-in-another-role)<br>`AsMutator`                                | ✓       | (✓)       |         | ✓       |           |          |          |             |            |
+| [Use as a refiner](#use-an-operator-in-another-role)<br>`AsRefiner`                                |         |           | ✓       |         |           |          |          |             |            |
+| [Use as a replacer](#use-an-operator-in-another-role)<br>`AsReplacer`                              |         |           |         |         |           | ✓        |          |             |            |
+| [Retry failed calls](#retry-failed-calls)<br>`Retry`                                               | ✓       | ✓         | ✓       | ✓       | ✓         | ✓        | ✓        | ✓           | ✓          |
+| [Name for selection](#observation-and-inspection-boundaries)<br>`Named`                            | ✓       | ✓         | ✓       | ✓       | ✓         | ✓        | ✓        | ✓           | ✓          |
+| [Count, time or observe](#observation-and-inspection-boundaries)<br>`Counted`, `Timed`, `Observed` | ✓       | ✓         | ✓       | ✓       | ✓         | ✓        | ✓        | ✓           | ✓          |
+
+</div>
+
+`ChoosePerItemOperator`, `ChoosePerInvocationOperator`, `CycleWith` and `Then` take any number of operators in one list. The other compositions hold one operator for each of their parts. Give them a composition when a part needs several, as in `crossover.TransformWith(repair.Then(simplification))`.
+
+### Compositions for one role
+
+Some ideas make sense for a single role:
+
+| Role       | Idea                                                                       | Helper                                      |
+| ---------- | -------------------------------------------------------------------------- | ------------------------------------------- |
+| Creator    | [Start with known candidates](#specialized-wrappers)                       | `SeededWith`                                |
+| Evaluator  | [Reuse earlier results](#evaluations-of-a-refined-candidate)               | `Cached`                                    |
+| Evaluator  | [Stop evaluating after a limit](#evaluations-of-a-refined-candidate)       | `LimitEvaluations`                          |
+| Evaluator  | [Evaluate several times and aggregate](#specialized-wrappers)              | `AsRepeated`                                |
+| Evaluator  | [Score a refined copy of the candidate](#refinement-evaluation)            | `AppliedAfterRefinement`                    |
+| Evaluator  | [Report quality relative to the best known](#specialized-wrappers)         | `ScaledToBestKnown`                         |
+| Selector   | [Share the parent pairs among several selectors](#combined-selectors)      | `MixedWith`, `MixedSelector`                |
+| Selector   | [Select from the picks of another selector](#combined-selectors)           | `Among`                                     |
+| Selector   | [Take each parent of a pair from its own selector](#combined-selectors)    | `PairWith`                                  |
+| Selector   | [Always include the best candidates](#specialized-wrappers)                | `CombinedWithElites`                        |
+| Selector   | [Control the parents of a pair](#specialized-wrappers)                     | `DistinctParentPairs`, `OrderedParentPairs` |
+| Selector   | [Select on one of several objectives](#specialized-wrappers)               | `OnObjective`                               |
+| Terminator | [Stop when any or all of several conditions hold](#terminator-composition) | `Or`, `And`                                 |
+
+`MixedSelector`, `Or` and `And` also take any number of operators. Whole [algorithms](./algorithms) compose with `Then`, `CycleWith` and `TerminatedBy`, and [budgets](#budgets-on-operator-work) stop them after a given amount of operator work.
+
+For a policy that is missing here, [write a composition](/extend/writing-compositions).
 
 ## Cardinality conventions
 
@@ -56,7 +92,7 @@ One mutation call of six candidates with two children, A and B. `ChoosePerItemOp
 
 **Per item.** `ChoosePerItemOperator` groups items by child, calls each selected child once and restores input order. Each item must yield one result. Items are requested candidates, crossover parent groups or individual inputs to mutation, evaluation or refinement.
 
-**Per invocation.** `ChoosePerInvocationOperator` passes the entire input and generator to one child. This works for any operation, including selectors and custom operators.
+**Per invocation.** `ChoosePerInvocationOperator` passes the entire input and generator to one child. This works for any operation, including selectors and custom operators. To divide one selection among several selectors, use a [mixed selector](#combined-selectors).
 
 ### Set the weights
 
@@ -89,7 +125,7 @@ var evaluator = ChoosePerInvocationOperator.Create(
     [0.1, 0.9]);
 ```
 
-### Conditional application
+### Apply an operator at a rate {#conditional-application}
 
 `AppliedAtRate` chooses between an operator and a fallback. Use it to spend an expensive refinement on a fraction of the population.
 
@@ -98,37 +134,82 @@ var evaluator = ChoosePerInvocationOperator.Create(
 | `mutator.AppliedAtRate(mutationRate)`    | Candidate        | `NoChangeMutator` keeps the candidate                 |
 | `crossover.AppliedAtRate(crossoverRate)` | Parent group     | `SelectFirstParentCrossover` returns the first parent |
 | `refiner.AppliedAtRate(refinementRate)`  | Candidate        | `NoChangeRefiner` keeps the candidate                 |
+| `interceptor.AppliedAtRate(rate)`        | Call             | `IdentityInterceptor` keeps the state                 |
 
-A [transformed creator or crossover](#transformed-creators-and-crossovers) always applies its transformation.
+A [transformed operator](#transformed-operators) always applies its transformation.
+
+## Apply an operator only sometimes
+
+### On a trigger
+
+`AppliedWhen` runs a call only when a trigger fires:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/OperatorCompositionDocumentationSpecs.cs#trigger{csharp}
+
+Without `otherwise`, a crossover returns the first parents, a mutator or refiner keeps its candidates, an interceptor keeps the state and a terminator does not stop. Creators, evaluators, selectors and replacers have no neutral result, so they always name the operator for the other calls.
+
+The trigger is checked once per call. A genetic algorithm calls its refiner once per generation, but ALPS calls it once per layer, so `EveryNthIteration(10)` fires several times per generation there. Use a trigger on a [clock](/reference/glossary#clock) when the calls do not match the iterations.
+
+### On a condition
+
+`AppliedIf` decides for each candidate and keeps the order of the batch. A mutator or refiner leaves the other candidates unchanged. An evaluator names the evaluator for the others, for example one that returns a penalty.
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/OperatorCompositionDocumentationSpecs.cs#condition{csharp}
+
+`OutsideSearchSpaceCondition` and `InSearchSpaceCondition` ask the search space of the run. Implement `ICandidateCondition<TCandidate>` for a rule of your own.
+
+## Take turns
+
+`CycleWith` uses the next operator for every call and starts over after the last one. With a trigger, an operator keeps its turn until the trigger fires:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/OperatorCompositionDocumentationSpecs.cs#cycle{csharp}
+
+Like a trigger, a turn counts calls and not generations. [`CycleAlgorithm`](./algorithms) takes turns between whole algorithms.
 
 ## Sequential composition
 
-`PipelineMutator` passes the complete result batch from each mutator to the next mutator in order. Each mutator draws from its own random stream, forked by its position.
+`PipelineOperator` passes the complete result of each operator to the next one in order. It chains mutators, refiners and interceptors. Each stage draws from its own random stream, forked by its position.
 
-```csharp
-var mutator = PipelineMutator.Create(firstMutator, secondMutator);
-var fluentMutator = firstMutator.Then(secondMutator);
-```
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/OperatorCompositionDocumentationSpecs.cs#chain-list{csharp}
 
-`PipelineRefiner` does the same for refiners. Ordering is semantically significant and a stage may appear more than once, so `repair`, `simplification`, `parameter fitting`, `simplification` is an ordinary configuration rather than a special case.
+The three forms are equal. `Then` takes any number of operators, and on a pipeline it adds them to the list of that pipeline. The steps therefore stay on one level, with paths such as `ChildOperators[2]`.
 
-```csharp
-var refiner = PipelineRefiner.Create(repair, simplification, parameterFitting);
-var fluentRefiner = repair.Then(simplification, parameterFitting);
-```
+::: details When a group should stay together
+`first.Then(second)` creates a new pipeline that holds the steps. To observe, count or time a group as a whole, keep it as one step with `PipelineOperator.Create(group, third)`, or give it a name with `group.Named("exploration")` before the next `Then`. A pipeline passed as an argument, as in `first.Then(group)`, also stays one step.
+:::
 
-`PipelineInterceptor` similarly passes the transformed search state from each interceptor to the next interceptor.
+`CycleWith`, `Or`, `And` and the [`MixedWith`](#combined-selectors) of selectors join their lists in the same way, and so do `Then` and `CycleWith` of algorithms. `CycleWith` with a trigger starts a new cycle, because it has its own turn length. A cycle of algorithms with a limit stays one turn of the next cycle.
 
-```csharp
-var interceptor = PipelineInterceptor.Create(firstInterceptor, secondInterceptor);
-var fluentInterceptor = firstInterceptor.Then(secondInterceptor);
-```
+Ordering is semantically significant and a stage may appear more than once, so `repair`, `simplification`, `parameter fitting`, `simplification` is an ordinary configuration rather than a special case.
 
-Selectors and replacers need a custom pipeline specifying which populations and counts each stage receives.
+Selectors and replacers have no pipeline, because each stage would need its own population and count. [Combined selectors](#combined-selectors) covers the common cases.
 
 A pipeline stage may change cardinality when the following stages and owning algorithm support it. Pipeline composition itself does not need to restore a relationship with the original input positions.
 
-Creators do not form a natural pipeline because a creator does not consume candidates from another creator. Crossovers also consume parent groups rather than candidates produced by another crossover. Transformed composition covers the common postprocessing need for these roles.
+Creators do not form a natural pipeline because a creator does not consume candidates from another creator. Crossovers also consume parent groups rather than candidates produced by another crossover. [Transformed operators](#transformed-operators) cover the common postprocessing need for these roles.
+
+### Repeat an operator
+
+`IteratedOperator` feeds each result back to its child with a fresh random fork. It runs exactly `Iterations` times, even when a candidate stays unchanged.
+
+```csharp
+var refiner = IteratedOperator.Create(parameterFitting, iterations: 5);
+var fluentRefiner = parameterFitting.AsIterated(5);
+```
+
+## Keep the best of several trials
+
+`BestOf` runs an operator several times on the same input and keeps the best candidate for each item. It works for creators, crossovers, mutators and refiners:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/OperatorCompositionDocumentationSpecs.cs#best-of{csharp}
+
+Every trial is evaluated, so five trials cost five evaluations per candidate, and the algorithm evaluates the kept candidate again. The shared cache above avoids the repeated evaluation.
+
+To try several operators and keep the best result, combine it with a cycle: `a.CycleWith(b, c).BestOf(3)` runs `a`, `b` and `c` once each.
+
+::: warning Repair before you evaluate
+`BestOf` and `CheckedForImprovement` evaluate the candidates of the operator inside them. When that operator can leave the search space, put the repair inside, as in `mutator.Then(repair).BestOf(3)`. In `mutator.BestOf(3).Then(repair)` the repair comes after the evaluation. Validation does not report this order, although the problem then receives invalid candidates.
+:::
 
 ## Refiner composition
 
@@ -140,16 +221,9 @@ Creators do not form a natural pipeline because a creator does not consume candi
 With 80 candidates, 30 generations and five `NumericParameterFittingRefiner` iterations, refinement slowed the run by a factor of 45 to 120 across datasets of 200 to 20,000 rows. Each other role took under 2%.
 :::
 
-`IteratedRefiner` feeds each result back to its child with a fresh random fork. It runs exactly `Iterations` times, even when a candidate stays unchanged.
-
-```csharp
-var refiner = IteratedRefiner.Create(parameterFitting, iterations: 5);
-var fluentRefiner = parameterFitting.AsIterated(5);
-```
-
 ### Improvement checking
 
-`ImprovementCheckingRefiner` keeps the original candidate when the refined result fails the acceptance criterion.
+`ImprovementCheckingRefiner` keeps the original candidate when the refined result fails the acceptance criterion. `ImprovementCheckingMutator` does the same for a mutator, also through `CheckedForImprovement()`.
 
 ```csharp
 var refiner = parameterFitting.CheckedForImprovement();
@@ -200,8 +274,8 @@ A criterion is a configuration. [Declare its settings](/extend/declaring-paramet
 Nesting decides where acceptance happens, and the two orders run different searches:
 
 ```csharp
-IteratedRefiner.Create(parameterFitting.CheckedForImprovement(), iterations: 5)  // memetic hill climb
-parameterFitting.AsIterated(5).CheckedForImprovement()                           // accept the final result once
+parameterFitting.CheckedForImprovement().AsIterated(5)  // memetic hill climb
+parameterFitting.AsIterated(5).CheckedForImprovement()  // accept the final result once
 ```
 
 A refinement that has to pass through a worse candidate to reach a better one is rejected by the first, because the uphill step never survives its round, and kept by the second, which judges only the final result.
@@ -253,23 +327,40 @@ This is **Baldwinian** refinement. For **Lamarckian** refinement, configure the 
 
 `RefinementEvaluator` compares nothing and evaluates once. Give it the algorithm's evaluator configuration to share that evaluator's executor, as [above](#evaluations-of-a-refined-candidate) explains.
 
-## Transformed creators and crossovers
+## Transformed operators
 
-`TransformedCreator` invokes a creator and then always invokes one mutator on the created candidate batch.
+`TransformWith` always runs a mutator or a refiner on the complete result of a creator, a crossover or a mutator. The argument decides the type:
 
-`TransformedCrossover` invokes a crossover and then always invokes one mutator on the resulting candidate batch.
+| Source    | With a mutator     | With a refiner     |
+| --------- | ------------------ | ------------------ |
+| Creator   | `MutatedCreator`   | `RefinedCreator`   |
+| Crossover | `MutatedCrossover` | `RefinedCrossover` |
+| Mutator   | Use `Then`         | `RefinedMutator`   |
 
 ```csharp
-var creator = TransformedCreator.Create(baseCreator, repairMutator);
-var fluentCreator = baseCreator.TransformWith(repairMutator);
-
-var crossover = TransformedCrossover.Create(baseCrossover, repairMutator);
-var fluentCrossover = baseCrossover.TransformWith(repairMutator);
+var creator = baseCreator.TransformWith(repair);
+var crossover = RefinedCrossover.Create(baseCrossover, repair);
+var mutator = baseMutator.TransformWith(repair);
 ```
 
-The mutator is invoked once for every outer operation call, even when it performs no changes. A rate controlled or weighted mutator may be supplied deliberately, but users should normally read transformed composition as unconditional postprocessing.
+Use it for a repair that belongs to one operator. The refiner slot of an algorithm refines every offspring instead, including those that no mutation changed. For several steps, pass a pipeline, as in `baseCrossover.TransformWith(repair.Then(simplification))`.
 
-Transformed composition does not require the mutator to preserve cardinality. The owning algorithm remains responsible for accepting the resulting batch shape.
+The transformation runs once for every outer call, even when it changes nothing. A mutator at a rate or a weighted choice may be supplied deliberately, but users should normally read transformed composition as unconditional postprocessing.
+
+Transformed composition does not require the transformation to preserve cardinality. The owning algorithm remains responsible for accepting the resulting batch shape.
+
+[Validation](./invariants-and-validation#operator-invariants) accepts a source that leaves the search space when the transformation behind it is a repair.
+
+## Use an operator in another role
+
+A mutator and a refiner have the same inputs and outputs but a different purpose, so their slots do not accept each other. Convert explicitly:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/OperatorCompositionDocumentationSpecs.cs#conversion{csharp}
+
+- `mutator.AsRefiner()` and `refiner.AsMutator()` change only the role. Converting back gives the same results.
+- `creator.AsMutator()` ignores the parent and creates a new candidate in its place.
+- `crossover.AsMutator(partnerCreator)` crosses each candidate, always as the first parent, with a new partner in every call.
+- `selector.AsReplacer(previousPopulationCompetes)` lets a selector choose the survivors, from the offspring alone or together with the previous population. `BestSelector` then equals `CommaSelectionReplacer` or `PlusSelectionReplacer`. A tournament can keep the same member several times.
 
 ## Terminator composition
 
@@ -296,8 +387,8 @@ See [Termination](/reference/glossary#termination) for algorithm-owned terminati
 Some compositions express a role specific policy rather than a general choose one or pipeline pattern.
 
 1. `PredefinedCandidatesCreator` emits configured candidates before delegating remaining requests to a fallback creator.
-2. Evaluator wrappers provide caching, repeated evaluation and evaluation limits. These policies rely on objective vectors remaining aligned with their input candidates.
-3. Selector wrappers provide policies such as elite inclusion, avoiding parent pairs with equal objective vectors and selecting on one objective of several.
+2. Evaluator wrappers provide caching, repeated evaluation, evaluation limits and quality relative to a best known value. These policies rely on objective vectors remaining aligned with their input candidates.
+3. Selector wrappers provide policies such as elite inclusion, avoiding parent pairs with equal objective vectors, putting the better parent first and selecting on one objective of several.
 4. `GenderSpecificSelector` requests half of the candidates from its female selector and half from its male selector, then returns consecutive female and male pairs.
 5. Domain specific operators may provide narrower composition, such as selecting among symbolic expression tree mutations.
 
@@ -328,6 +419,18 @@ Each of these follows its own rule for the candidates it returns:
 - `GenderSpecificSelector` returns female 0, male 0, female 1, male 1 and so on. For an odd requested count, the female selector supplies the last candidate.
 - For requests of complete parent pairs, `DistinctParentPairsSelector` asks its child selector up to `maximumAttempts` times. It keeps pairs whose objective vectors differ and fills any remaining places with equal-vector pairs from the last attempt. A limit of zero or less asks once, like one.
 - `ObjectiveProjectingSelector` runs its selector on one objective of the problem, in that objective's direction, and returns the selected candidates with their complete objective vectors. A selector that needs a single objective, such as `ProportionalSelector`, then serves a problem with several objectives. Validation rejects an index of an objective the problem does not have. Its selector must not be written for a specific search space or problem type, because it runs on a single-objective view of the problem. The selector must return the population members it receives: a member it builds itself is rejected when it is selected.
+
+### Combined selectors
+
+A selector fills a whole request, and its candidates form parent pairs. Three compositions combine several selectors without breaking pairs:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/OperatorCompositionDocumentationSpecs.cs#selectors{csharp}
+
+- `MixedSelector` calls each selector with its share of the pairs. With 200 parents and a share of 0.3, exactly 60 come from the second selector. The division is rounded at random by at most one pair, so small requests keep the shares on average. When a selector returns fewer candidates than requested, as `BestSelector` can, the others are called again for the rest and may return the same members. `MixedWith` on a mixed selector adds to its list, and the selectors already there divide the rest as before. `a.MixedWith(b, 0.5).MixedWith(c, 0.2)` gives `a` and `b` 0.4 each.
+- `PreselectingSelector`, through `Among`, selects from the picks of another selector. A random selection among the best fifth is truncation selection. The pool size is a count or a share of the population.
+- `GenderSpecificSelector`, through `PairWith`, takes the first parent of each pair from one selector and the second from another.
+
+For another selector in each call, use `CycleWith` or `ChoosePerInvocationOperator`.
 
 ## Budgets on operator work
 
@@ -379,7 +482,7 @@ var constructed = new OperatorCountBudgetAlgorithm<RealVector, PopulationState<R
 
 Source counters, durations, analyzers and `Observing`, placed with `Substitute`, add `CountedOperator`, `TimedOperator` or `ObservedOperator` wrappers around the configurations they select.
 
-Measure `TransformedCrossover` to include mutation or its child crossover to exclude it. Name a child with `mutator.Named("exploration")` for easy selection.
+Measure `MutatedCrossover` to include mutation or its child crossover to exclude it. Name a child with `mutator.Named("exploration")` for easy selection.
 
 See [Analysis of algorithm runs](/guide/execution/observability-and-analysis) for observation, counter, duration and selection APIs, and [Select by name](/guide/execution/observability-and-analysis#select-by-name) for named boundaries.
 

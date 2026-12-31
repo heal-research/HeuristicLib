@@ -110,7 +110,7 @@ public class OperatorAuthoringSpecs
     public void TopologyMutators_AcceptProblemSpecificChildren()
     {
         // Topology bases forward the run's types to their problem-specific children.
-        var pipeline = PipelineMutator.Create(
+        var pipeline = PipelineOperator.Create(
             new PullTowardZeroMutator(),
             NoChangeMutator<RealVector>.Instance);
 
@@ -207,7 +207,7 @@ public class OperatorAuthoringSpecs
     {
         // Refinement is composed through operator topologies rather than through repeated lifecycle placement, so an
         // ordered pipeline such as repair, simplification and constant optimization is an ordinary configuration.
-        var pipeline = PipelineRefiner.Create(
+        var pipeline = PipelineOperator.Create(
             new HalveRefiner(),
             NoChangeRefiner<RealVector>.Instance);
 
@@ -218,7 +218,7 @@ public class OperatorAuthoringSpecs
     }
 
     [Fact]
-    public void IteratedRefiner_RepeatsOneRefinerInsteadOfPlacingItTwice()
+    public void IteratedOperator_RepeatsOneRefinerInsteadOfPlacingItTwice()
     {
         var refiner = new HalveRefiner().AsIterated(3);
 
@@ -233,7 +233,7 @@ public class OperatorAuthoringSpecs
     {
         IOperator<Refinement, RealVector> childRefiner = new HalveRefiner();
         var counting = new Counter();
-        var iterated = IteratedRefiner.Create(childRefiner, 2);
+        var iterated = IteratedOperator.Create(childRefiner, 2);
         childRefiner.Substitute(childRefiner.Invocations.Counting(counting)).ShouldNotBeSameAs(childRefiner);
         iterated.ChildOperator.ShouldBeSameAs(childRefiner);
     }

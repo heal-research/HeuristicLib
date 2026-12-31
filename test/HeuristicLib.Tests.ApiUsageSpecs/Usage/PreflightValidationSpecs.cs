@@ -31,7 +31,7 @@ public class PreflightValidationSpecs
     [Fact]
     public void ValidatingAComposedOperator_ReportsTheNestedOperatorThatCannotBeUsed()
     {
-        var pipeline = PipelineMutator.Create(new BitSwapMutator(), new FlipOneBitMutator());
+        var pipeline = PipelineOperator.Create(new BitSwapMutator(), new FlipOneBitMutator());
 
         var report = SearchConfigurationValidation.Validate(pipeline, Constrained);
 
@@ -50,7 +50,7 @@ public class PreflightValidationSpecs
     [Fact]
     public void TheSameConfiguration_IsValidOverTheWiderSpace()
     {
-        var pipeline = PipelineMutator.Create(new BitSwapMutator(), new FlipOneBitMutator());
+        var pipeline = PipelineOperator.Create(new BitSwapMutator(), new FlipOneBitMutator());
 
         SearchConfigurationValidation.Validate(pipeline, Unconstrained).IsValid.ShouldBeTrue();
     }
@@ -61,7 +61,7 @@ public class PreflightValidationSpecs
     [Fact]
     public void ValidationReportsEveryFailure_AndThrowingListsThemAll()
     {
-        var pipeline = PipelineMutator.Create(new FlipOneBitMutator(), new SwapSecondTrueMutator());
+        var pipeline = PipelineOperator.Create(new FlipOneBitMutator(), new SwapSecondTrueMutator());
 
         var report = SearchConfigurationValidation.Validate(pipeline, Unconstrained);
 

@@ -211,7 +211,7 @@ public class ImprovementCheckingRefinerTests
     // The refiner reaches a better candidate only through a worse one: 10 becomes 20, and 20 becomes 5. Accepting each
     // round never gets there, while accepting once at the end keeps 5.
     [Fact]
-    public void Refine_ComposedWithIteratedRefinerInBothOrders_SearchesDifferently()
+    public void Refine_ComposedWithAsIteratedInBothOrders_SearchesDifferently()
     {
         var acceptEachRound = new UphillRefiner().CheckedForImprovement().AsIterated(3);
         var acceptOnceAtTheEnd = new UphillRefiner().AsIterated(3).CheckedForImprovement();

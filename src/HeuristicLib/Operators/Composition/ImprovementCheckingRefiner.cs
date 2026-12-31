@@ -22,14 +22,14 @@ namespace HEAL.HeuristicLib.Composition;
 /// </para>
 /// <para>
 /// Wrapping order matters and expresses genuinely different searches. An
-/// <see cref="IteratedRefiner{TCandidate}"/> around this refiner is a memetic hill climb that
+/// <see cref="IteratedOperator{TOperation, TCandidate}"/> around this refiner is a memetic hill climb that
 /// keeps each round only if it improved, while this refiner around an iterated one runs every round and then accepts or
 /// rejects the final result once.
 /// </para>
 /// </remarks>
 [Configuration("ImprovementCheckingRefiner")]
 public sealed record ImprovementCheckingRefiner<TCandidate>
-    : Operator<Refinement, TCandidate>
+    : Operator<Refinement, TCandidate>, IOperatorContract<TCandidate>
 {
     public ImprovementCheckingRefiner(IOperator<Refinement, TCandidate> refiner)
     {
@@ -75,6 +75,11 @@ public sealed record ImprovementCheckingRefiner<TCandidate>
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
+    // It restores nothing, because it can keep the original candidate.
+    public bool? Ensures(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Ensures([Refiner], invariant);
+
+    public ValueArray<ICandidateInvariant<TCandidate>> Requires => OperatorContractComposition.Requires<TCandidate>([Refiner]);
+
     protected override IExecutor CreateExecutor<TRunSearchSpace, TRunProblem, TRunSearchState>(
         ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)
     {
@@ -88,26 +93,37 @@ public sealed record ImprovementCheckingRefiner<TCandidate>
     {
         public override IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
         {
-            if (candidates.Count == 0)
-                return candidates;
-
-            var originalObjectiveVectors = evaluator.Evaluate(candidates, random.Fork(nameof(Evaluator)).Fork(0));
-            var refined = refiner.Refine(candidates, random.Fork(nameof(Refiner)));
-            if (refined.Count != candidates.Count)
-                throw new InvalidOperationException($"The refiner returned {refined.Count} candidates for {candidates.Count} candidates. A refiner must return exactly one candidate for each candidate it receives.");
-
-            var refinedObjectiveVectors = evaluator.Evaluate(refined, random.Fork(nameof(Evaluator)).Fork(1));
-
-            var accepted = new TCandidate[candidates.Count];
-            for (var index = 0; index < accepted.Length; index++)
-            {
-                accepted[index] = criterion.IsImprovement(refinedObjectiveVectors[index], originalObjectiveVectors[index], problem.Objective)
-                    ? refined[index]
-                    : candidates[index];
-            }
-
-            return accepted;
+            return ImprovementCheckedBatch.Run(candidates, batch => refiner.Refine(batch, random.Fork(nameof(Refiner))), "refiner",
+                evaluator, criterion, problem.Objective, random.Fork(nameof(Evaluator)));
         }
+    }
+}
+
+/// <summary>What the improvement checking operators share: evaluates a batch before and after a change and keeps the improvements.</summary>
+internal static class ImprovementCheckedBatch
+{
+    public static IReadOnlyList<TCandidate> Run<TCandidate>(IReadOnlyList<TCandidate> candidates, Func<IReadOnlyList<TCandidate>, IReadOnlyList<TCandidate>> change, string role,
+        IEvaluationExecutor<TCandidate> evaluator, IImprovementCriterion criterion, ObjectiveDirections objective, IRandomNumberGenerator evaluationRandom)
+    {
+        if (candidates.Count == 0)
+            return candidates;
+
+        var originalObjectiveVectors = evaluator.Evaluate(candidates, evaluationRandom.Fork(0));
+        var changed = change(candidates);
+        if (changed.Count != candidates.Count)
+            throw new InvalidOperationException($"The {role} returned {changed.Count} candidates for {candidates.Count} candidates. A {role} must return exactly one candidate for each candidate it receives.");
+
+        var changedObjectiveVectors = evaluator.Evaluate(changed, evaluationRandom.Fork(1));
+
+        var accepted = new TCandidate[candidates.Count];
+        for (var index = 0; index < accepted.Length; index++)
+        {
+            accepted[index] = criterion.IsImprovement(changedObjectiveVectors[index], originalObjectiveVectors[index], objective)
+                ? changed[index]
+                : candidates[index];
+        }
+
+        return accepted;
     }
 }
 

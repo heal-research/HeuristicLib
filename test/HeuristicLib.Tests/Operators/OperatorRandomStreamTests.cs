@@ -22,11 +22,11 @@ public sealed class OperatorRandomStreamTests
 
     private static readonly Dictionary<string, (int Calls, Action<StreamRecorder, ResolutionScope<int, DummySearchSpace<int>, IProblem<int, DummySearchSpace<int>>, PopulationState<int>>, IRandomNumberGenerator> Call)> Compositions = new()
     {
-        ["TransformedCreator"] = (2, (recorder, scope, random) => scope.Resolve(TransformedCreator.Create(recorder.Record(new OneCreator()), recorder.Record(Mutator))).Create(8, random)),
-        ["TransformedCrossover"] = (2, (recorder, scope, random) => scope.Resolve(TransformedCrossover.Create(recorder.Record(Crossover), recorder.Record(Mutator))).Cross(ParentPairs, random)),
-        ["PipelineMutator"] = (2, (recorder, scope, random) => scope.Resolve(PipelineMutator.Create(recorder.Record(Mutator), recorder.Record(Mutator))).Mutate(Candidates, random)),
-        ["PipelineRefiner"] = (2, (recorder, scope, random) => scope.Resolve(PipelineRefiner.Create(recorder.Record(Refiner), recorder.Record(Refiner))).Refine(Candidates, random)),
-        ["IteratedRefiner"] = (3, (recorder, scope, random) => scope.Resolve(IteratedRefiner.Create(recorder.Record(Refiner), 3)).Refine(Candidates, random)),
+        ["MutatedCreator"] = (2, (recorder, scope, random) => scope.Resolve(MutatedCreator.Create(recorder.Record(new OneCreator()), recorder.Record(Mutator))).Create(8, random)),
+        ["MutatedCrossover"] = (2, (recorder, scope, random) => scope.Resolve(MutatedCrossover.Create(recorder.Record(Crossover), recorder.Record(Mutator))).Cross(ParentPairs, random)),
+        ["PipelineOperator"] = (2, (recorder, scope, random) => scope.Resolve(PipelineOperator.Create(recorder.Record(Mutator), recorder.Record(Mutator))).Mutate(Candidates, random)),
+        ["PipelineOperator"] = (2, (recorder, scope, random) => scope.Resolve(PipelineOperator.Create(recorder.Record(Refiner), recorder.Record(Refiner))).Refine(Candidates, random)),
+        ["IteratedOperator"] = (3, (recorder, scope, random) => scope.Resolve(IteratedOperator.Create(recorder.Record(Refiner), 3)).Refine(Candidates, random)),
         ["ImprovementCheckingRefiner"] = (3, (recorder, scope, random) => scope.Resolve(recorder.Record(Refiner).CheckedForImprovement(recorder.Record(Evaluator))).Refine(Candidates, random)),
         ["RefinementEvaluator"] = (2, (recorder, scope, random) => scope.Resolve(RefinementEvaluator.Create(recorder.Record(Refiner), recorder.Record(Evaluator))).Evaluate(Candidates, random)),
         ["RepeatingEvaluator"] = (3, (recorder, scope, random) => scope.Resolve(new RepeatingEvaluator<int>(recorder.Record(Evaluator), 3)).Evaluate(Candidates, random)),
@@ -34,7 +34,7 @@ public sealed class OperatorRandomStreamTests
         ["DistinctParentPairsSelector"] = (3, (recorder, scope, random) => scope.Resolve(new DistinctParentPairsSelector<int>(recorder.Record(Selector), 3)).Select(Members, 8, random)),
         ["AnyTerminator"] = (2, (recorder, scope, random) => scope.Resolve(AnyTerminator.Create(recorder.Record(Terminator), recorder.Record(Terminator))).IsTerminalState(State, random)),
         ["AllTerminator"] = (2, (recorder, scope, random) => scope.Resolve(AllTerminator.Create(recorder.Record(new AlwaysTerminator()), recorder.Record(Terminator))).IsTerminalState(State, random)),
-        ["PipelineInterceptor"] = (2, (recorder, scope, random) => scope.Resolve(PipelineInterceptor.Create(recorder.Record(Interceptor), recorder.Record(Interceptor))).Transform(State, null, random)),
+        ["PipelineOperator"] = (2, (recorder, scope, random) => scope.Resolve(PipelineOperator.Create(recorder.Record(Interceptor), recorder.Record(Interceptor))).Transform(State, null, random)),
         ["ChoosePerItemOperator creation"] = (2, (recorder, scope, random) => scope.Resolve(ChoosePerItemOperator.Create(recorder.Record(new OneCreator()), recorder.Record(new OneCreator()))).Create(8, random)),
         ["ChoosePerItemOperator crossover"] = (2, (recorder, scope, random) => scope.Resolve(ChoosePerItemOperator.Create(recorder.Record(Crossover), recorder.Record(Crossover))).Cross(ParentPairs, random)),
         ["ChoosePerItemOperator mutation"] = (2, (recorder, scope, random) => scope.Resolve(ChoosePerItemOperator.Create(recorder.Record(Mutator), recorder.Record(Mutator))).Mutate(Candidates, random)),

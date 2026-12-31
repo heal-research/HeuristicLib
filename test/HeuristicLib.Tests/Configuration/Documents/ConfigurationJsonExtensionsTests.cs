@@ -97,8 +97,8 @@ public sealed class ConfigurationJsonExtensionsTests
         var written = root["matches"]!.AsArray();
         written.Select(match => match!["id"]!.GetValue<string>()).ShouldBe(matches.Select(match => match.Description.Id));
         Match(written, "RealVector.GaussianMutator").ShouldBe("""{"id":"RealVector.GaussianMutator","compatibility":"compatible"}""");
-        Match(written, "PipelineMutator").ShouldBe(
-            """{"id":"PipelineMutator","compatibility":"conditional","reason":{"code":"children-required","message":"Execution support depends on the selected children."}}""");
+        Match(written, "PipelineOperator").ShouldBe(
+            """{"id":"PipelineOperator","compatibility":"conditional","reason":{"code":"children-required","message":"Execution support depends on the selected children."}}""");
         Match(written, "TournamentSelector").ShouldBe(
             """{"id":"TournamentSelector","compatibility":"incompatible","reason":{"code":"incompatible-type","message":"The configuration does not implement the slot contract."}}""");
     }

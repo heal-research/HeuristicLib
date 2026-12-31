@@ -48,6 +48,8 @@ The invariants a fixed cardinality space states, against what three mutators dec
 
 </InvariantCheck>
 
+An operator that breaks an invariant is accepted when a repair always follows it in the same composition, as in `new BitUniformCrossover().TransformWith(repair)`. The repair must [declare that it restores the invariant](/extend/declaring-invariants#operators-in-a-sequence). A repair in the refiner slot of an algorithm does not count, because validation does not know the order in which an algorithm calls its slots.
+
 ## Operator type compatibility {#the-other-question-was-it-written-for-this-run-at-all}
 
 Invariants answer what an operator _does_. A separate question comes first: can it run here at all? An operator
@@ -149,7 +151,7 @@ For a child running on another problem, `ChildExecution` declares its types. `Ch
 Each diagnostic has a location that leads from the validated configuration to the operator or setting. `Path` shows it as text, which is empty for the validated configuration itself:
 
 ```csharp
-var pipeline = PipelineMutator.Create(new BitSwapMutator(), new BitFlipMutator());
+var pipeline = PipelineOperator.Create(new BitSwapMutator(), new BitFlipMutator());
 var report = SearchConfigurationValidation.Validate(pipeline, constrained);
 
 Console.WriteLine(report.Diagnostics.Single().Path); // ChildOperators[1]
@@ -172,7 +174,7 @@ The walk runs once per validation and never during a run, so it costs nothing pe
 | Does my operator's output actually keep what it declares? | `OperatorContractVerification.Verify`, from `HEAL.HeuristicLib.Operators`, in a test of the operator |
 
 Validation refuses an incompatible configuration and never repairs a candidate. An operator that can leave its space
-repairs or rejects the candidate itself. A search space that states no invariants gives the output check nothing to
+repairs or rejects the candidate itself, or a repair behind it does. A search space that states no invariants gives the output check nothing to
 check. The input check still applies: an operator that `Requires` an invariant is refused over that space, because
 nothing the space states implies it.
 

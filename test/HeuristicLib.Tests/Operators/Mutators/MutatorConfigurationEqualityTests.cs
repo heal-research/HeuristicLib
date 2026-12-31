@@ -11,7 +11,7 @@ public class MutatorConfigurationEqualityTests
     [Fact]
     public void MultiMutatorTopologies_WithEqualChildMutators_AreNotEqualAcrossTypes()
     {
-        var pipeline = PipelineMutator.Create(new AddOffsetMutator(1), new AddOffsetMutator(2));
+        var pipeline = PipelineOperator.Create(new AddOffsetMutator(1), new AddOffsetMutator(2));
         var chooseOne = ChoosePerItemOperator.Create(new AddOffsetMutator(1), new AddOffsetMutator(2));
 
         pipeline.ShouldNotBe<object>(chooseOne);
@@ -43,12 +43,12 @@ public class MutatorConfigurationEqualityTests
     [Fact]
     public void NestedMutatorComposition_WithEqualParts_IsEqual()
     {
-        var left = PipelineMutator.Create(
-            PipelineMutator.Create(new AddOffsetMutator(1)),
-            PipelineMutator.Create(new AddOffsetMutator(2)));
-        var right = PipelineMutator.Create(
-            PipelineMutator.Create(new AddOffsetMutator(1)),
-            PipelineMutator.Create(new AddOffsetMutator(2)));
+        var left = PipelineOperator.Create(
+            PipelineOperator.Create(new AddOffsetMutator(1)),
+            PipelineOperator.Create(new AddOffsetMutator(2)));
+        var right = PipelineOperator.Create(
+            PipelineOperator.Create(new AddOffsetMutator(1)),
+            PipelineOperator.Create(new AddOffsetMutator(2)));
 
         left.ShouldBe(right);
         left.GetHashCode().ShouldBe(right.GetHashCode());
@@ -57,12 +57,12 @@ public class MutatorConfigurationEqualityTests
     [Fact]
     public void NestedMutatorComposition_WithDifferentNestedChildMutator_IsNotEqual()
     {
-        var left = PipelineMutator.Create(
-            PipelineMutator.Create(new AddOffsetMutator(1)),
-            PipelineMutator.Create(new AddOffsetMutator(2)));
-        var right = PipelineMutator.Create(
-            PipelineMutator.Create(new AddOffsetMutator(9)),
-            PipelineMutator.Create(new AddOffsetMutator(2)));
+        var left = PipelineOperator.Create(
+            PipelineOperator.Create(new AddOffsetMutator(1)),
+            PipelineOperator.Create(new AddOffsetMutator(2)));
+        var right = PipelineOperator.Create(
+            PipelineOperator.Create(new AddOffsetMutator(9)),
+            PipelineOperator.Create(new AddOffsetMutator(2)));
 
         left.ShouldNotBe(right);
     }

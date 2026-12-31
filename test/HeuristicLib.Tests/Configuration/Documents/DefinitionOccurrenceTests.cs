@@ -141,13 +141,13 @@ public sealed class DefinitionOccurrenceTests
         var mutator = new ConfigurationDefinition("RealVector.GaussianMutator",
             [("Positions", 1), ("MutationStrength", 0.1), ("MutationStrengthAdaptation", cooling)]);
         Value item = shared ? new Value.Reference("mutator") : mutator;
-        var document = new ConfigurationDocument(new ConfigurationDefinition("PipelineMutator",
+        var document = new ConfigurationDocument(new ConfigurationDefinition("PipelineOperator",
             [("ChildOperators", new Value.Sequence([item, item]))]));
         if (shared)
             document = document.WithDefinition("mutator", mutator);
 
         var pipeline = Catalog.WithConverter(converter).Build<IOperator<Mutation, RealVector>>(document)
-            .ShouldBeOfType<PipelineMutator<RealVector>>();
+            .ShouldBeOfType<PipelineOperator<Mutation, RealVector>>();
 
         converter.Decodes.ShouldBe(decodes);
         var expected = new CoolingOffset(new Temperature(300.5));
@@ -167,14 +167,14 @@ public sealed class DefinitionOccurrenceTests
 
         static ConfigurationDefinition Pipeline(params Value[] items)
         {
-            return new("PipelineMutator", [("ChildOperators", new Value.Sequence([.. items]))]);
+            return new("PipelineOperator", [("ChildOperators", new Value.Sequence([.. items]))]);
         }
 
         const string second = "first].ChildOperators[0";
         var document = new ConfigurationDocument(Pipeline(new Value.Reference("first"), new Value.Reference(second)),
             [("first", Pipeline(Mutator(0.1))), (second, Mutator(0.2))]);
 
-        var pipeline = Catalog.Build<PipelineMutator<RealVector>>(document);
+        var pipeline = Catalog.Build<PipelineOperator<Mutation, RealVector>>(document);
         pipeline.GetParameterValue("ChildOperators[0].ChildOperators[0].MutationStrength").ShouldBe(0.1);
         pipeline.GetParameterValue("ChildOperators[1].MutationStrength").ShouldBe(0.2);
     }

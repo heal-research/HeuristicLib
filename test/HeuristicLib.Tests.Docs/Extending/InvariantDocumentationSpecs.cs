@@ -1,4 +1,5 @@
 using HEAL.HeuristicLib.BoolVectors;
+using HEAL.HeuristicLib.Composition;
 using HEAL.HeuristicLib.Operators;
 using HEAL.HeuristicLib.Representations;
 using LibrarySpace = HEAL.HeuristicLib.BoolVectors.FixedCardinalityBoolVectorSearchSpace;
@@ -82,8 +83,80 @@ public sealed record ClearSecondSetElementMutator : SingleCandidateMutator<BoolV
     }
 }
 
+#region operator-restores
+public sealed record CardinalityRepair
+    : SingleCandidateRefiner<BoolVector, FixedCardinalityBoolVectorSearchSpace>, IOperatorContract<BoolVector>
+{
+    public bool? Ensures(ICandidateInvariant<BoolVector> invariant)
+    {
+        return invariant is BoolVectorLength or BoolVectorCardinality ? true : null;
+    }
+
+    public bool Restores(ICandidateInvariant<BoolVector> invariant)
+    {
+        return invariant is BoolVectorCardinality;
+    }
+
+    public override BoolVector RefineCandidate(
+        BoolVector candidate,
+        IRandomNumberGenerator random,
+        FixedCardinalityBoolVectorSearchSpace searchSpace)
+    {
+        // Keeps the first set elements and fills up from the front.
+        var elements = candidate.ToArray();
+        var missing = searchSpace.Cardinality - elements.Count(element => element);
+        for (var i = 0; i < elements.Length && missing > 0; i++)
+        {
+            if (!elements[i])
+            {
+                elements[i] = true;
+                missing--;
+            }
+        }
+
+        for (var i = elements.Length - 1; i >= 0 && missing < 0; i--)
+        {
+            if (elements[i])
+            {
+                elements[i] = false;
+                missing++;
+            }
+        }
+
+        return new BoolVector(elements);
+    }
+}
+#endregion operator-restores
+
 public sealed class InvariantDocumentationSpecs
 {
+    [Fact]
+    public void ARepairMakesUpForTheStepBeforeIt()
+    {
+        var searchSpace = new FixedCardinalityBoolVectorSearchSpace(Length: 4, Cardinality: 2);
+        var repair = new CardinalityRepair();
+        var random = RandomNumberGenerator.Create(seed: 1);
+        BoolVector[] samples = [new(true, true, false, false), new(true, true, true, true), new(false, false, false, false)];
+
+        OperatorContractVerification.Verify(repair, searchSpace, samples, candidate => repair.RefineCandidate(candidate, random, searchSpace)).ShouldBeEmpty();
+        // Only a sample outside the search space shows that a repair does nothing.
+        OperatorContractVerification.Verify(repair, searchSpace, samples, candidate => candidate).ShouldNotBeEmpty();
+        OperatorContractVerification.Verify(repair, searchSpace, samples[..1], candidate => candidate).ShouldBeEmpty();
+
+        SearchConfigurationValidation.Validate(new FlipFirstElement(), searchSpace).IsValid.ShouldBeFalse();
+        SearchConfigurationValidation.Validate(new FlipFirstElement().TransformWith(repair), searchSpace).IsValid.ShouldBeTrue();
+    }
+
+    private sealed record FlipFirstElement : SingleCandidateMutator<BoolVector>, IOperatorContract<BoolVector>
+    {
+        public bool? Ensures(ICandidateInvariant<BoolVector> invariant) => invariant is BoolVectorLength;
+
+        public override BoolVector MutateCandidate(BoolVector parent, IRandomNumberGenerator random)
+        {
+            return new BoolVector(parent.Select((value, index) => index == 0 ? !value : value));
+        }
+    }
+
     [Fact]
     public void AnExactCardinalityImpliesASmallerMinimum()
     {

@@ -4,7 +4,7 @@ using HEAL.HeuristicLib.Operators;
 namespace HEAL.HeuristicLib;
 
 /// <summary>Identifies mutating candidates when declaring an operator slot.</summary>
-public sealed class Mutation : IItemOperation<Mutation>
+public sealed class Mutation : ICandidateOperation<Mutation>, IChainableOperation<Mutation>
 {
     static bool IOperation<Mutation>.IsExecutor<TCandidate, TSearchState>(IExecutor executor) =>
         executor is IMutationExecutor<TCandidate>;
@@ -44,5 +44,15 @@ public sealed class Mutation : IItemOperation<Mutation>
     {
         public IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random) =>
             Children.Route(parents, random, (child, batch, batchRandom) => child.Mutate(batch, batchRandom));
+    }
+
+    static IExecutor IChainableOperation<Mutation>.Chain<TCandidate, TSearchState>(IReadOnlyList<IExecutor> steps, CancellationToken cancellationToken) =>
+        new ChainedExecutor<TCandidate>(steps, cancellationToken);
+
+    private sealed class ChainedExecutor<TCandidate>(IReadOnlyList<IExecutor> steps, CancellationToken cancellationToken)
+        : ChainingExecutor<IMutationExecutor<TCandidate>>(steps, cancellationToken), IMutationExecutor<TCandidate>
+    {
+        public IReadOnlyList<TCandidate> Mutate(IReadOnlyList<TCandidate> parents, IRandomNumberGenerator random) =>
+            Run(parents, random, static (step, batch, stepRandom) => step.Mutate(batch, stepRandom));
     }
 }

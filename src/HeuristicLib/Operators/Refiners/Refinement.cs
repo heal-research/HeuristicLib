@@ -4,7 +4,7 @@ using HEAL.HeuristicLib.Operators;
 namespace HEAL.HeuristicLib;
 
 /// <summary>Identifies refining candidates when declaring an operator slot.</summary>
-public sealed class Refinement : IItemOperation<Refinement>
+public sealed class Refinement : ICandidateOperation<Refinement>, IChainableOperation<Refinement>
 {
     static bool IOperation<Refinement>.IsExecutor<TCandidate, TSearchState>(IExecutor executor) =>
         executor is IRefinementExecutor<TCandidate>;
@@ -44,5 +44,15 @@ public sealed class Refinement : IItemOperation<Refinement>
     {
         public IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
             Children.Route(candidates, random, (child, batch, batchRandom) => child.Refine(batch, batchRandom));
+    }
+
+    static IExecutor IChainableOperation<Refinement>.Chain<TCandidate, TSearchState>(IReadOnlyList<IExecutor> steps, CancellationToken cancellationToken) =>
+        new ChainedExecutor<TCandidate>(steps, cancellationToken);
+
+    private sealed class ChainedExecutor<TCandidate>(IReadOnlyList<IExecutor> steps, CancellationToken cancellationToken)
+        : ChainingExecutor<IRefinementExecutor<TCandidate>>(steps, cancellationToken), IRefinementExecutor<TCandidate>
+    {
+        public IReadOnlyList<TCandidate> Refine(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random) =>
+            Run(candidates, random, static (step, batch, stepRandom) => step.Refine(batch, stepRandom));
     }
 }

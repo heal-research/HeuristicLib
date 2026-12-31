@@ -51,3 +51,26 @@ public interface IItemOperation<TSelf> : IOperation<TSelf> where TSelf : IItemOp
     static abstract IExecutor Route<TCandidate, TSearchState>(WeightedRouter<IExecutor> children)
         where TSearchState : class, ISearchState;
 }
+
+/// <summary>An item operation whose calls return one candidate per item, as an <c>IReadOnlyList&lt;TCandidate&gt;</c>.</summary>
+/// <remarks>
+/// The operation adds no member. It states what <see cref="Composition.BestOfOperator{TOperation, TCandidate}"/> needs to
+/// compare several results for the same item.
+/// </remarks>
+public interface ICandidateOperation<TSelf> : IItemOperation<TSelf> where TSelf : ICandidateOperation<TSelf>;
+
+/// <summary>An operation whose result is a valid input for its next call, such as mutating candidates or transforming a search state.</summary>
+/// <remarks>
+/// <see cref="Composition.PipelineOperator{TOperation, TCandidate}"/> and
+/// <see cref="Composition.IteratedOperator{TOperation, TCandidate}"/> work for every operation that implements this.
+/// </remarks>
+public interface IChainableOperation<TSelf> : IOperation<TSelf> where TSelf : IChainableOperation<TSelf>
+{
+    /// <summary>Returns an executor that runs the steps in order, each on the result of the one before.</summary>
+    /// <remarks>
+    /// Every step passes <see cref="IOperation{TSelf}.IsExecutor{TCandidate, TSearchState}"/>. Without steps the executor
+    /// returns its input unchanged. Derive it from <see cref="ChainingExecutor{TExecutor}"/>.
+    /// </remarks>
+    static abstract IExecutor Chain<TCandidate, TSearchState>(IReadOnlyList<IExecutor> steps, CancellationToken cancellationToken)
+        where TSearchState : class, ISearchState;
+}

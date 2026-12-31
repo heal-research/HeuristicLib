@@ -216,3 +216,52 @@ html {
     outline: 1px solid var(--vp-c-brand-1);
     outline-offset: -1px;
 }
+
+/* A matrix of ideas and operator roles: narrow columns of marks under upright headers. */
+.vp-doc .hl-role-matrix :is(th, td) {
+    padding: 7px 6px;
+    text-align: center;
+    vertical-align: middle;
+}
+.vp-doc .hl-role-matrix :is(th, td):first-child {
+    padding-inline: 14px;
+    text-align: left;
+    vertical-align: bottom;
+}
+.vp-doc .hl-role-matrix td:not(:first-child) {
+    border-left: 1px solid var(--vp-c-divider);
+    color: var(--vp-c-brand-1);
+    font-weight: 600;
+    white-space: nowrap;
+}
+@media (min-width: 601px) {
+    .vp-doc .hl-role-matrix th:not(:first-child) {
+        width: 44px;
+        height: 108px;
+        padding: 10px 0;
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+    }
+}
+@media (max-width: 600px) {
+    .vp-doc .hl-role-matrix td[data-column]:first-child {
+        padding: 0;
+    }
+    .vp-doc .hl-role-matrix td[data-column]:not(:first-child) {
+        display: inline-block;
+        margin: 4px 10px 0 0;
+        padding: 0;
+        border: 0;
+    }
+    .vp-doc .hl-role-matrix td[data-column]:is(:empty, :first-child)::before {
+        display: none;
+    }
+    .vp-doc .hl-role-matrix td[data-column]:empty {
+        display: none;
+    }
+    .vp-doc .hl-role-matrix td[data-column]:not(:first-child)::before {
+        display: inline;
+        margin-right: 4px;
+        font-weight: 400;
+    }
+}

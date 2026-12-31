@@ -130,7 +130,7 @@ public sealed class ProblemMatchTests
     [Fact]
     public void ASlotBelowAReferenceLeavesTheExecutionOpen()
     {
-        var pipeline = new ConfigurationDefinition("PipelineMutator", [("ChildOperators", new Value.Sequence([]))]);
+        var pipeline = new ConfigurationDefinition("PipelineOperator", [("ChildOperators", new Value.Sequence([]))]);
         var draft = Draft("SharingAlgorithm", ("ChildAlgorithm", new ConfigurationDefinition("GeneticAlgorithm")), ("Shared", new Value.Sequence([new Value.Reference("shared")])))
             .WithDefinition("shared", new ConfigurationDefinition("GeneticAlgorithm", [("Mutator", pipeline)]));
 

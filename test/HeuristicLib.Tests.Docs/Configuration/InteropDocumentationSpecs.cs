@@ -36,7 +36,7 @@ public sealed class InteropDocumentationSpecs
     private const string QuotedMatches = """
         [
           {
-            "id": "PipelineMutator",
+            "id": "PipelineOperator",
             "compatibility": "conditional",
             "reason": {
               "code": "children-required",

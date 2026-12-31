@@ -11,7 +11,7 @@ public sealed class InstanceCompatibilityTests
     [Fact]
     public void TheSignatureReportLocatesTheChildThatRejectsTheExecution()
     {
-        var pipeline = new PipelineMutator<RealVector>([new GaussianMutator(1, 0.1)]);
+        var pipeline = new PipelineOperator<Mutation, RealVector>([new GaussianMutator(1, 0.1)]);
 
         pipeline.Supports(Broad).ShouldBeTrue();
         Broad.Supports(pipeline).ShouldBeFalse();
@@ -44,7 +44,7 @@ public sealed class InstanceCompatibilityTests
         var concrete = matches.Single(m => m.Description.Id == "RealVector.GaussianMutator");
         concrete.Compatibility.ShouldBe(ConfigurationCompatibility.Conditional);
         concrete.Reason.ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.UnresolvedSlot);
-        matches.Single(m => m.Description.Id == "PipelineMutator").Reason.ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.UnresolvedType);
+        matches.Single(m => m.Description.Id == "PipelineOperator").Reason.ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.UnresolvedType);
         matches.Single(m => m.Description.Id == "TournamentSelector").Compatibility.ShouldBe(ConfigurationCompatibility.Incompatible);
     }
 
@@ -60,7 +60,7 @@ public sealed class InstanceCompatibilityTests
         var concrete = matches.Single(m => m.Description.Id == "RealVector.GaussianMutator");
         concrete.Compatibility.ShouldBe(ConfigurationCompatibility.Incompatible);
         concrete.Reason.ShouldNotBeNull().Code.ShouldBe(ValidationCodes.UnsupportedExecution);
-        matches.Single(m => m.Description.Id == "PipelineMutator").Reason.ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.UnresolvedType);
+        matches.Single(m => m.Description.Id == "PipelineOperator").Reason.ShouldNotBeNull().Code.ShouldBe(ConfigurationCodes.UnresolvedType);
     }
 
     [Configuration("Consumer.CustomMutation")]

@@ -131,6 +131,8 @@ These operators work for every candidate type.
 | `OrderedParentPairsSelector`       | Puts the better candidate of each parent pair first                                  |                                                          |
 | `GenderSpecificSelector`           | Pairs one candidate from each of two selectors                                       | Wagner and Affenzeller (2005)                            |
 | `ObjectiveProjectingSelector`      | Runs another selector on one objective of a problem with several objectives          |                                                          |
+| `MixedSelector`                    | Divides the parent pairs among several selectors by weight                           |                                                          |
+| `PreselectingSelector`             | Selects from the picks of another selector, as in truncation selection               |                                                          |
 
 ### Replacers
 
@@ -140,22 +142,24 @@ These operators work for every candidate type.
 | `PlusSelectionReplacer`  | Keeps the best of parents and offspring together                              | Schwefel (1981)   |
 | `CommaSelectionReplacer` | Keeps the best offspring only                                                 | Schwefel (1981)   |
 | `ParetoCrowdingReplacer` | Keeps candidates by Pareto rank, then crowding distance                       | Deb et al. (2002) |
+| `SelectionReplacer`      | Keeps the candidates that a selector picks                                    |                   |
 
 ### Evaluators and refiners
 
-| Operator                     | Role      | Does                                                               |
-| ---------------------------- | --------- | ------------------------------------------------------------------ |
-| `ProblemEvaluator`           | Evaluator | Evaluates through the problem                                      |
-| `CachingEvaluator`           | Evaluator | Reuses results for equal keys                                      |
-| `LimitEvaluator`             | Evaluator | Returns a fallback objective after `MaximumEvaluations`            |
-| `RepeatingEvaluator`         | Evaluator | Evaluates repeatedly and aggregates the results                    |
-| `RelativeQualityEvaluator`   | Evaluator | Normalizes against a best-known objective vector                   |
-| `RefinementEvaluator`        | Evaluator | Evaluates refined copies and discards them                         |
-| `DecodingEvaluator`          | Evaluator | Decodes genotypes and evaluates the decoded candidates             |
-| `NoChangeRefiner`            | Refiner   | Returns the candidates unchanged                                   |
-| `IteratedRefiner`            | Refiner   | Applies a refiner to its own output                                |
-| `ImprovementCheckingRefiner` | Refiner   | Keeps a refinement only if a criterion counts it as an improvement |
-| `PipelineRefiner`            | Refiner   | Applies refiners in order                                          |
+| Operator                     | Role      | Does                                                                              |
+| ---------------------------- | --------- | --------------------------------------------------------------------------------- |
+| `ProblemEvaluator`           | Evaluator | Evaluates through the problem                                                     |
+| `CachingEvaluator`           | Evaluator | Reuses results for equal keys                                                     |
+| `LimitEvaluator`             | Evaluator | Returns a fallback objective after `MaximumEvaluations`                           |
+| `RepeatingEvaluator`         | Evaluator | Evaluates repeatedly and aggregates the results                                   |
+| `RelativeQualityEvaluator`   | Evaluator | Normalizes against a best-known objective vector                                  |
+| `RefinementEvaluator`        | Evaluator | Evaluates refined copies and discards them                                        |
+| `DecodingEvaluator`          | Evaluator | Decodes genotypes and evaluates the decoded candidates                            |
+| `ConditionalEvaluator`       | Evaluator | Evaluates candidates that meet a condition, and the others with another evaluator |
+| `NoChangeRefiner`            | Refiner   | Returns the candidates unchanged                                                  |
+| `MutationRefiner`            | Refiner   | Uses a mutator as a refiner                                                       |
+| `ConditionalRefiner`         | Refiner   | Refines only candidates that meet a condition                                     |
+| `ImprovementCheckingRefiner` | Refiner   | Keeps a refinement only if a criterion counts it as an improvement                |
 
 ### Terminators
 
@@ -184,14 +188,20 @@ With several objectives, one candidate must be at least as good as the target in
 | ----------------------------- | ----------- | ------------------------------------------------------------------------------- |
 | `IdentityInterceptor`         | Interceptor | Returns the state unchanged                                                     |
 | `RemoveDuplicatesInterceptor` | Interceptor | Removes duplicate candidates from the state                                     |
-| `PipelineInterceptor`         | Interceptor | Applies interceptors in order                                                   |
 | `NoChangeMutator`             | Mutator     | Returns the candidates unchanged                                                |
-| `PipelineMutator`             | Mutator     | Applies mutators in order                                                       |
+| `ImprovementCheckingMutator`  | Mutator     | Keeps a mutation only if a criterion counts it as an improvement                |
+| `ConditionalMutator`          | Mutator     | Mutates only candidates that meet a condition                                   |
+| `RefinedMutator`              | Mutator     | Mutates, then always applies a refiner                                          |
+| `RefinementMutator`           | Mutator     | Uses a refiner as a mutator                                                     |
+| `CreationMutator`             | Mutator     | Replaces each parent with a newly created candidate                             |
+| `CrossoverMutator`            | Mutator     | Crosses each parent with a newly created candidate                              |
 | `RandomCrossover`             | Crossover   | Returns one parent unchanged, the first with probability `Bias`, 0.5 by default |
 | `SelectFirstParentCrossover`  | Crossover   | Returns the first parent                                                        |
 | `SelectSecondParentCrossover` | Crossover   | Returns the second parent                                                       |
-| `TransformedCrossover`        | Crossover   | Crosses, then always applies a mutator                                          |
-| `TransformedCreator`          | Creator     | Creates, then always applies a mutator                                          |
+| `MutatedCrossover`            | Crossover   | Crosses, then always applies a mutator                                          |
+| `RefinedCrossover`            | Crossover   | Crosses, then always applies a refiner                                          |
+| `MutatedCreator`              | Creator     | Creates, then always applies a mutator                                          |
+| `RefinedCreator`              | Creator     | Creates, then always applies a refiner                                          |
 | `PredefinedCandidatesCreator` | Creator     | Returns given candidates first, then asks another creator                       |
 
 ## References

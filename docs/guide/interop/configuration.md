@@ -43,7 +43,7 @@ For the `Mutator` slot of a draft genetic algorithm, the `matches` of the answer
 ```json
 [
   {
-    "id": "PipelineMutator",
+    "id": "PipelineOperator",
     "compatibility": "conditional",
     "reason": {
       "code": "children-required",

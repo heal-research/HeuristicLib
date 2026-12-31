@@ -18,9 +18,9 @@ public sealed class CompositeConfigurationEqualityTests
         ["ChoosePerItemOperator crossover"] = () => CheckChildren<Crossover>(children => ChoosePerItemOperator.Create(children)),
         [nameof(EvaluatorConfigurationEqualityTests.FirstOfEvaluator)] =
             () => CheckChildren<Evaluation>(children => new EvaluatorConfigurationEqualityTests.FirstOfEvaluator(children)),
-        [nameof(PipelineMutator)] = () => CheckChildren<Mutation>(children => new PipelineMutator<int>(children)),
+        [nameof(PipelineOperator)] = () => CheckChildren<Mutation>(children => new PipelineOperator<Mutation, int>(children)),
         ["ChoosePerItemOperator mutation"] = () => CheckChildren<Mutation>(children => new ChoosePerItemOperator<Mutation, int>(children)),
-        [nameof(PipelineRefiner)] = () => CheckChildren<Refinement>(children => new PipelineRefiner<int>(children)),
+        [nameof(PipelineOperator)] = () => CheckChildren<Refinement>(children => new PipelineOperator<Refinement, int>(children)),
         ["ChoosePerItemOperator refinement"] = () => CheckChildren<Refinement>(children => new ChoosePerItemOperator<Refinement, int>(children)),
         [nameof(SelectorConfigurationEqualityTests.FirstOfSelector)] =
             () => CheckChildren<Selection>(children => new SelectorConfigurationEqualityTests.FirstOfSelector(children)),
@@ -28,7 +28,7 @@ public sealed class CompositeConfigurationEqualityTests
         [nameof(ReplacerConfigurationEqualityTests.FirstOfReplacer)] =
             () => CheckChildren<Replacement>(children => new ReplacerConfigurationEqualityTests.FirstOfReplacer(children)),
         ["ChoosePerInvocationOperator replacement"] = () => CheckChildren<Replacement>(children => ChoosePerInvocationOperator.Create(children)),
-        [nameof(PipelineInterceptor)] = () => CheckChildren<Interception<SearchState>>(children => new PipelineInterceptor<int, SearchState>(children)),
+        [nameof(PipelineOperator)] = () => CheckChildren<Interception<SearchState>>(children => new PipelineOperator<Interception<SearchState>, int>(children)),
         [nameof(AnyTerminator)] = () => CheckChildren<Termination>(children => new AnyTerminator<int>(children)),
     };
 

@@ -88,7 +88,10 @@ public static class PipelineAlgorithmExtensions
     extension<TCandidate, TSearchState>(IAlgorithm<TCandidate, TSearchState> algorithm)
         where TSearchState : class, ISearchState
     {
+        /// <summary>Runs further algorithms after this one. On a pipeline they are added to its list, so chained calls make one pipeline.</summary>
         public PipelineAlgorithm<TCandidate, TSearchState> Then(params IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> followingAlgorithms) =>
-            PipelineAlgorithm.Create<TCandidate, TSearchState>([algorithm, .. followingAlgorithms]);
+            algorithm is PipelineAlgorithm<TCandidate, TSearchState> pipeline
+                ? pipeline with { Algorithms = [.. pipeline.Algorithms, .. followingAlgorithms] }
+                : PipelineAlgorithm.Create<TCandidate, TSearchState>([algorithm, .. followingAlgorithms]);
     }
 }

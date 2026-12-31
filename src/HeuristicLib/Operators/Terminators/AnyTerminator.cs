@@ -40,7 +40,10 @@ public static class AnyTerminatorExtensions
 {
     extension<TCandidate>(IOperator<Termination, TCandidate> terminator)
     {
+        /// <summary>Stops when this or any other terminator stops. On an <see cref="AnyTerminator{TCandidate}"/> the others are added to its list.</summary>
         public AnyTerminator<TCandidate> Or(params IReadOnlyList<IOperator<Termination, TCandidate>> otherTerminators) =>
-            AnyTerminator.Create([terminator, .. otherTerminators]);
+            terminator is AnyTerminator<TCandidate> combined
+                ? combined with { ChildOperators = [.. combined.ChildOperators, .. otherTerminators] }
+                : AnyTerminator.Create([terminator, .. otherTerminators]);
     }
 }
