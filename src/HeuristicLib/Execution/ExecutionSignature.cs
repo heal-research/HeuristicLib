@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace HEAL.HeuristicLib.Execution;
@@ -19,6 +20,12 @@ namespace HEAL.HeuristicLib.Execution;
 /// </remarks>
 public readonly record struct ExecutionSignature(Type SearchSpace, Type Problem, Type SearchState)
 {
+    // Equal configurations count separately, and comparing them by value would walk everything below them.
+    private static readonly IEqualityComparer<(IConfigurationNode Node, ExecutionSignature Execution)> ByReference =
+        EqualityComparer<(IConfigurationNode Node, ExecutionSignature Execution)>.Create(
+            static (left, right) => ReferenceEquals(left.Node, right.Node) && left.Execution == right.Execution,
+            static key => HashCode.Combine(RuntimeHelpers.GetHashCode(key.Node), key.Execution));
+
     public static ExecutionSignature For<TSearchSpace, TProblem, TSearchState>() =>
         new(typeof(TSearchSpace), typeof(TProblem), typeof(TSearchState));
 
@@ -34,20 +41,33 @@ public readonly record struct ExecutionSignature(Type SearchSpace, Type Problem,
     /// </remarks>
     public bool Supports(IConfigurationNode? configuration)
     {
-        if (configuration is null)
+        HashSet<(IConfigurationNode, ExecutionSignature)>? supported = null;
+        return Supports(configuration, ref supported);
+    }
+
+    // Remembers which configurations with children support which execution, so that one shared over many levels is walked
+    // once instead of once per path. Configurations without children stay out of it, so checking one allocates no set.
+    private bool Supports(IConfigurationNode? configuration, ref HashSet<(IConfigurationNode, ExecutionSignature)>? supported)
+    {
+        if (configuration is null || (supported is not null && supported.Contains((configuration, this))))
             return true;
         if (!configuration.Supports(this))
             return false;
+        var hasChildren = false;
         foreach (var parameter in configuration.GetParameters())
         {
             var children = parameter.GetChildren(configuration);
             if (children.Count == 0)
                 continue;
+            hasChildren = true;
             var childExecution = parameter.ChildExecution(configuration.ChildExecution(this));
-            if (!children.All(childExecution.Supports))
-                return false;
+            foreach (var child in children)
+                if (!childExecution.Supports(child, ref supported))
+                    return false;
         }
 
+        if (hasChildren)
+            (supported ??= new(ByReference)).Add((configuration, this));
         return true;
     }
 
