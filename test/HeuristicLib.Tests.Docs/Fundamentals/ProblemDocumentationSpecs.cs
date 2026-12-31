@@ -121,10 +121,10 @@ public sealed class ProblemDocumentationSpecs
         return (searchSpace.GetMinimum(0), searchSpace.GetMaximum(0));
     }
 
-    private static double Evaluate<TSelf, TCandidate, TSearchSpace>(SingleSolutionProblem<TSelf, TCandidate, TSearchSpace> problem, TCandidate candidate)
+    private static double Evaluate<TSelf, TCandidate, TSearchSpace>(Problem<TSelf, TCandidate, TSearchSpace> problem, TCandidate candidate)
         where TSelf : Problem<TSelf, TCandidate, TSearchSpace>
         where TSearchSpace : class, HEAL.HeuristicLib.ISearchSpace<TCandidate>
     {
-        return problem.Evaluate(candidate, RandomNumberGenerator.Create(seed: 0), TestContext.Current.CancellationToken)[0];
+        return problem.Evaluate([candidate], RandomNumberGenerator.Create(seed: 0), TestContext.Current.CancellationToken)[0][0];
     }
 }

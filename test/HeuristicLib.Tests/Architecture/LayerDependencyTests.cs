@@ -81,6 +81,7 @@ public sealed class LayerDependencyTests
             ("ExecutionStream`1", "Runs/"),
             ("RunLifecycleState", "Runs/"),
             ("Execution.BatchExecution", "Execution/Concurrency/"),
+            ("Execution.ConcurrentTasks", "Execution/Concurrency/"),
             ("ISubstitution", "Configuration/"),
             ("Execution.RunResults", "Execution/"),
             ("Execution.IRunResult", "Execution/"),
@@ -735,7 +736,7 @@ public sealed class LayerDependencyTests
         return Folder(type) switch
         {
             { Kind: "Vocabulary" } => type.Name is not "SearchSpaceCompatibility",
-            { Path: "Execution" } => type.Name is "BatchExecution",
+            { Path: "Execution" } => type.Name is "BatchExecution" or "ConcurrentTasks",
             { Path: "Problems" } => type.Name is "IProblem",
             { Path: "Problems/BaseClasses" } => type.Name is "Problem" or "SingleSolutionProblem",
             { Path: "Representations/BaseClasses" } => type.Name is "SearchSpace",

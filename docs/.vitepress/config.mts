@@ -148,6 +148,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { version: string }>(
                     text: "Interop",
                     items: [
                         { text: "Integrating external applications", link: "/guide/interop/configuration" },
+                        { text: "External evaluation", link: "/guide/interop/external-evaluation" },
                         { text: "Python", link: "/guide/interop/python" },
                     ],
                 },

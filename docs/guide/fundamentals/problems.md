@@ -22,6 +22,16 @@ Explore integer points in this continuous search space. Each slider changes one 
 
 </SphereCandidate>
 
+The function can take more than the candidate:
+
+| Parameters                                                                                   | Use                                                            |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `(RealVector candidate)`                                                                     | The value depends on the candidate only                        |
+| `(RealVector candidate, IRandomNumberGenerator random)`                                      | The evaluation draws random numbers, such as a noisy objective |
+| `(RealVector candidate, IRandomNumberGenerator random, CancellationToken cancellationToken)` | The evaluation takes long and should stop when the run does    |
+
+A function that takes an `IReadOnlyList<RealVector>` instead [scores a whole batch in one call](/guide/interop/external-evaluation#score-a-batch-in-one-call).
+
 ## What belongs in a problem
 
 Keep behavior that defines the optimization question in the problem:
@@ -81,7 +91,9 @@ The batch checks for [cancellation](/guide/execution/running-algorithms#cancel) 
 
 Pass the token on or call `ThrowIfCancellationRequested()` regularly. A problem that evaluates on another problem should pass the token on as well.
 
-When evaluation dominates the run time, set `MaxDegreeOfParallelism` on a problem derived from `SingleSolutionProblem` to evaluate the candidates of a batch in parallel. [Run batches in parallel](/guide/execution/running-algorithms#run-batches-in-parallel) explains when that pays off.
+When evaluation dominates the run time, set `MaxDegreeOfParallelism` on a problem derived from `SingleSolutionProblem`, or pass `maxDegreeOfParallelism` to `FuncProblem.Create`, to evaluate the candidates of a batch in parallel. [Run batches in parallel](/guide/execution/running-algorithms#run-batches-in-parallel) explains when that pays off.
+
+When the evaluation waits for a service, or one function scores a whole batch, see [External evaluation](/guide/interop/external-evaluation).
 
 ## Checklist
 
