@@ -158,6 +158,8 @@ The trigger is checked once per call. A genetic algorithm calls its refiner once
 
 `OutsideSearchSpaceCondition` and `InSearchSpaceCondition` ask the search space of the run. Implement `ICandidateCondition<TCandidate>` for a rule of your own.
 
+[Validation](./invariants-and-validation#operator-invariants) accepts a repair with `AppliedIf` when the condition covers every candidate outside the search space, as `OutsideSearchSpaceCondition` does, or when both operators repair. It checks the requirements of `otherwise` as if that operator could receive any candidate, so it can reject an operator there that would only get valid ones.
+
 ## Take turns
 
 `CycleWith` uses the next operator for every call and starts over after the last one. With a trigger, an operator keeps its turn until the trigger fires:
@@ -203,7 +205,7 @@ var fluentRefiner = parameterFitting.AsIterated(5);
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Fundamentals/OperatorCompositionDocumentationSpecs.cs#best-of{csharp}
 
-Every trial is evaluated, so five trials cost five evaluations per candidate, and the algorithm evaluates the kept candidate again. The shared cache above avoids the repeated evaluation.
+With two or more trials, every trial is evaluated. Five trials therefore cost five evaluations per candidate, and the algorithm evaluates the kept candidate again. The shared cache above avoids the repeated evaluation.
 
 To try several operators and keep the best result, combine it with a cycle: `a.CycleWith(b, c).BestOf(3)` runs `a`, `b` and `c` once each.
 
@@ -231,8 +233,8 @@ var refiner = parameterFitting.CheckedForImprovement();
 
 ```text
 Evaluate the original candidate
-→ Refine it
-→ Evaluate the refined candidate
+→ Mutate or refine it
+→ Evaluate the changed candidate
 → Return whichever one the criterion preferred
 ```
 
@@ -240,16 +242,15 @@ The wrapper returns an ordinary candidate. An unchanged score fails a strict imp
 
 `Criterion` decides what counts as an improvement:
 
-| Criterion                              | Keeps the refined candidate when                                     |
+| Criterion                              | Keeps the changed candidate when                                     |
 | -------------------------------------- | -------------------------------------------------------------------- |
-| `Default`                              | It is strictly better, the same rule as `StrictlyBetter`             |
 | `StrictlyBetter`                       | It is strictly better                                                |
 | `NotWorse`                             | It is better or equally good                                         |
 | `Dominance`                            | It is at least as good on every objective and better on at least one |
 | `MinimumImprovement(delta)`            | Every objective improved by at least `delta`                         |
 | `MinimumRelativeImprovement(fraction)` | Every objective improved by at least `abs(original) * fraction`      |
 
-The first three use the problem’s total order or [dominance](./objectives#without-a-total-order). Even `NotWorse` rejects incomparable tradeoffs. Accepting them requires a custom criterion.
+`StrictlyBetter` is the default. It and `NotWorse` use the problem’s total order or [dominance](./objectives#without-a-total-order). Even `NotWorse` rejects incomparable tradeoffs. Accepting them requires a custom criterion.
 
 ```csharp
 parameterFitting.CheckedForImprovement(ImprovementChecking.MinimumImprovement(0.01))

@@ -45,7 +45,7 @@ The core assembly exposes these entries:
 - **Analysis:** `BestSoFarAnalyzer`, `EveryObservationRetention`, `EveryNthRetention`, `OnChangeRetention`, `LatestOnlyRetention`.
 - **Triggers and adaptations:** `EveryNthIterationTrigger`, `OnChangeTrigger`, `ScaleAdaptation`, `OffsetAdaptation`.
 - **Aggregators for repeated evaluations:** `MeanObjectiveVectorAggregator`, `MedianObjectiveVectorAggregator`, `BestObjectiveVectorAggregator`, `WorstObjectiveVectorAggregator`.
-- **Improvement criteria:** `DefaultImprovementCriterion`, `StrictlyBetterCriterion`, `NotWorseCriterion`, `DominanceCriterion`, `MinimumImprovementCriterion`, `MinimumRelativeImprovementCriterion`.
+- **Improvement criteria:** `StrictlyBetterCriterion`, `NotWorseCriterion`, `DominanceCriterion`, `MinimumImprovementCriterion`, `MinimumRelativeImprovementCriterion`.
 - **Comparison factors for offspring selection:** `FixedComparisonFactor`, `LinearComparisonFactor`.
 - **Aging schemes for age layers:** `LinearAgingScheme`, `FibonacciAgingScheme`, `PolynomialAgingScheme`, `ExponentialAgingScheme`.
 - **Migration topologies for islands:** `RingMigrationTopology`, `FullyConnectedMigrationTopology`.

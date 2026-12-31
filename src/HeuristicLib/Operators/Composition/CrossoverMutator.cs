@@ -24,7 +24,9 @@ public sealed record CrossoverMutator<TCandidate>(
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    public bool? Ensures(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Ensures([Crossover, PartnerCreator], invariant);
+    public bool? Ensures(ICandidateInvariant<TCandidate> invariant) => Restores(invariant) ? true : OperatorContractComposition.Ensures([Crossover, PartnerCreator], invariant);
+
+    public bool Restores(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Restores([Crossover], invariant);
 
     public ValueArray<ICandidateInvariant<TCandidate>> Requires => OperatorContractComposition.Requires<TCandidate>([Crossover, PartnerCreator]);
 

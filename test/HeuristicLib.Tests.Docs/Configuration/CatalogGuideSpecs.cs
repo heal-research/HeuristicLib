@@ -93,7 +93,7 @@ public sealed class CatalogGuideSpecs
             "Duration", "CounterClock", "DurationClock", "ElapsedClock", "EveryNthIterationTrigger", "OnChangeTrigger",
             "ScaleAdaptation", "OffsetAdaptation", "RepeatingEvaluator", "CachingEvaluator", "KeyedCachingEvaluator",
             "MeanObjectiveVectorAggregator", "MedianObjectiveVectorAggregator",
-            "BestObjectiveVectorAggregator", "WorstObjectiveVectorAggregator", "DefaultImprovementCriterion",
+            "BestObjectiveVectorAggregator", "WorstObjectiveVectorAggregator",
             "StrictlyBetterCriterion", "NotWorseCriterion", "DominanceCriterion", "MinimumImprovementCriterion",
             "MinimumRelativeImprovementCriterion", "FixedComparisonFactor", "LinearComparisonFactor", "LinearAgingScheme", "FibonacciAgingScheme",
             "PolynomialAgingScheme", "ExponentialAgingScheme", "RingMigrationTopology", "FullyConnectedMigrationTopology",

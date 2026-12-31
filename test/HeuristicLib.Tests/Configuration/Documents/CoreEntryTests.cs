@@ -197,7 +197,7 @@ public sealed class CoreEntryTests
         ]),
         (typeof(IImprovementCriterion),
         [
-            ("DefaultImprovementCriterion", ""), ("StrictlyBetterCriterion", ""), ("NotWorseCriterion", ""), ("DominanceCriterion", ""),
+            ("StrictlyBetterCriterion", ""), ("NotWorseCriterion", ""), ("DominanceCriterion", ""),
             ("MinimumImprovementCriterion", """ "Delta":0.25 """), ("MinimumRelativeImprovementCriterion", """ "Fraction":0.25 """)
         ]),
         (typeof(ComparisonFactor),

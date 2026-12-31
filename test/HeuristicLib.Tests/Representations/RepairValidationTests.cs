@@ -106,6 +106,7 @@ public sealed class RepairValidationTests
         var replace = new RandomFixed().AsMutator();
 
         Check(flip.Then(replace, new NeedsTwo())).ShouldBe("");
+        Check(flip.Then(new BitUniformCrossover().TransformWith(new RestoreCardinality()).AsMutator(new RandomFixed()))).ShouldBe("");
         Check(flip.Then(replace.AppliedIf(new OutsideSearchSpaceCondition<BoolVector>()))).ShouldBe("");
         Check(flip.Then(replace.AppliedAtRate(0.5))).ShouldBe("ChildOperators[0]");
         Check(flip.Then(new RandomBoolVectorCreator().AsMutator())).ShouldNotBe("");
@@ -122,19 +123,25 @@ public sealed class RepairValidationTests
         Check(flip.Then(asMutator.AppliedIf(outside, otherwise: swap))).ShouldBe("");
         Check(flip.Then(asMutator.AppliedIf(outside, otherwise: flip))).ShouldBe("ChildOperators[0],ChildOperators[1].Otherwise");
         Check(swap.AppliedIf(outside, otherwise: flip)).ShouldBe("Otherwise");
+        // Two repairs restore the invariant whatever the condition says.
+        Check(flip.Then(asMutator.AppliedIf(new InSearchSpaceCondition<BoolVector>(), otherwise: asMutator))).ShouldBe("");
+        // Validation does not use that the other operator gets only candidates in the search space here.
+        Check(flip.Then(asMutator.AppliedIf(outside, otherwise: new NeedsTwo()))).ShouldBe("ChildOperators[1].Otherwise");
         Check(flip.AppliedIf(outside)).ShouldBe("ChildOperator");
     }
 
     [Fact]
-    public void AnOperatorThatChangesNothing_KeepsWhatARepairRestored()
+    public void AnOperatorThatChangesNothing_KeepsEveryInvariant()
     {
-        IOperatorContract<BoolVector> repairs = new BitFlipMutator().Then(new RestoreCardinality().AsMutator(), new NoChangeMutator<BoolVector>());
-        var cardinality = new RestoreCardinality();
+        IOperatorContract<BoolVector>[] unchanged =
+        [
+            NoChangeMutator<BoolVector>.Instance, NoChangeRefiner<BoolVector>.Instance, SelectFirstParentCrossover<BoolVector>.Instance,
+            SelectSecondParentCrossover<BoolVector>.Instance, new RandomCrossover<BoolVector>()
+        ];
+        var cardinality = new BoolVectorCardinality(3);
 
-        foreach (var invariant in new FixedCardinalityBoolVectorSearchSpace(6, 3).Invariants.Where(cardinality.Restores))
-        {
-            repairs.Restores(invariant).ShouldBeTrue();
-        }
+        unchanged.ShouldAllBe(contract => contract.Ensures(cardinality) == true && !contract.Restores(cardinality));
+        new BitFlipMutator().Then(new RestoreCardinality().AsMutator(), new NoChangeMutator<BoolVector>()).Restores(cardinality).ShouldBeTrue();
     }
 
     [Fact]

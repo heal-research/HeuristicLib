@@ -153,13 +153,23 @@ public class ImprovementCheckingOperatorTests
         Should.Throw<InvalidOperationException>(() => Refine(executor, 10, 20));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void Refine_WhenTheEvaluatorReturnsAnotherCount_Throws(int count)
+    {
+        var executor = ResolutionScope.Create(TestContext.Current.CancellationToken).Resolve<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>(new AddOffsetRefiner(-5).CheckedForImprovement(new FixedCountEvaluator(count)), CreateProblem());
+
+        Should.Throw<InvalidOperationException>(() => Refine(executor, 10, 20)).Message.ShouldContain("evaluator");
+    }
+
     [Fact]
-    public void CheckedForImprovement_DefaultsToAProblemEvaluatorAndTheDefaultCriterion()
+    public void CheckedForImprovement_DefaultsToAProblemEvaluatorAndAStrictlyBetterResult()
     {
         var refiner = new AddOffsetRefiner(-5).CheckedForImprovement();
 
         refiner.Evaluator.ShouldBe(new ProblemEvaluator<int>());
-        refiner.Criterion.ShouldBe(ImprovementChecking.Default);
+        refiner.Criterion.ShouldBe(ImprovementChecking.StrictlyBetter);
     }
 
     // Every combination of the two optional settings is reachable in one call, so no with expression is needed after it.
@@ -172,13 +182,13 @@ public class ImprovementCheckingOperatorTests
         var expected = new ProblemEvaluator<int>();
 
         child.CheckedForImprovement().Evaluator.ShouldBe(expected);
-        child.CheckedForImprovement().Criterion.ShouldBe(ImprovementChecking.Default);
+        child.CheckedForImprovement().Criterion.ShouldBe(ImprovementChecking.StrictlyBetter);
 
         child.CheckedForImprovement(criterion).Evaluator.ShouldBe(expected);
         child.CheckedForImprovement(criterion).Criterion.ShouldBe(criterion);
 
         child.CheckedForImprovement(evaluator).Evaluator.ShouldBeSameAs(evaluator);
-        child.CheckedForImprovement(evaluator).Criterion.ShouldBe(ImprovementChecking.Default);
+        child.CheckedForImprovement(evaluator).Criterion.ShouldBe(ImprovementChecking.StrictlyBetter);
 
         child.CheckedForImprovement(evaluator, criterion).Evaluator.ShouldBeSameAs(evaluator);
         child.CheckedForImprovement(evaluator, criterion).Criterion.ShouldBe(criterion);
@@ -242,6 +252,11 @@ public class ImprovementCheckingOperatorTests
     {
         public override ObjectiveVector EvaluateCandidate(int candidate, IRandomNumberGenerator random, DummySearchSpace<int> searchSpace, FuncProblem<int, DummySearchSpace<int>> problem) =>
             problem.Evaluate(candidate, random);
+    }
+
+    private sealed record FixedCountEvaluator(int Count) : StatelessEvaluator<int>
+    {
+        public override IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<int> candidates, IRandomNumberGenerator random) => [.. Enumerable.Repeat(new ObjectiveVector(0), Count)];
     }
 
     private sealed record AddOffsetRefiner(int Offset) : SingleCandidateRefiner<int, DummySearchSpace<int>, FuncProblem<int, DummySearchSpace<int>>>

@@ -37,40 +37,47 @@ public sealed record ConditionalOperator<TOperation, TCandidate> : WrappingOpera
 
     public override bool? Ensures(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Ensures([ChildOperator, Otherwise], invariant);
 
-    // A candidate left to the other operator is in the search space, so it has every invariant already and only has to keep it.
+    // Either both operators restore the invariant, or the child gets every candidate outside the search space. The candidates
+    // left to the other operator then have every invariant already, and it only has to keep them.
     public override bool Restores(ICandidateInvariant<TCandidate> invariant) =>
-        Condition.HoldsOutsideTheSearchSpace && base.Restores(invariant) && Ensures(invariant) == true;
+        OperatorContractComposition.Restores([ChildOperator, Otherwise], invariant)
+        || (Condition.HoldsOutsideTheSearchSpace && base.Restores(invariant) && Ensures(invariant) == true);
 
     public override ValueArray<ICandidateInvariant<TCandidate>> Requires => OperatorContractComposition.Requires<TCandidate>([ChildOperator, Otherwise]);
 
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope) =>
-        TOperation.WrapCandidates<TCandidate, TSearchState>(scope.ResolveOperator(ChildOperator),
-            new ConditionWrapper(Condition, scope.Problem, scope.ResolveOperator(Otherwise)));
+        TOperation.WrapCandidates<TCandidate, TSearchState, ConditionWrapper>(scope.ResolveOperator(ChildOperator),
+            new ConditionWrapper(Condition, scope.Problem, scope.ResolveOperator(Otherwise), scope.CancellationToken));
 
-    private sealed class ConditionWrapper(ICandidateCondition<TCandidate> condition, IProblem<TCandidate, ISearchSpace<TCandidate>> problem, IExecutor otherwise)
+    private readonly struct ConditionWrapper(ICandidateCondition<TCandidate> condition, IProblem<TCandidate, ISearchSpace<TCandidate>> problem, IExecutor otherwise, CancellationToken cancellationToken)
         : ICandidateInvocationWrapper<TCandidate>
     {
-        public IReadOnlyList<TResult> Invoke<TExecutor, TResult>(TExecutor executor, IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random,
-            Func<TExecutor, IReadOnlyList<TCandidate>, IRandomNumberGenerator, IReadOnlyList<TResult>> call)
-            where TExecutor : class, IExecutor
+        public IReadOnlyList<TResult> Invoke<TInvocation, TResult>(TInvocation invocation) where TInvocation : struct, ICandidateInvocation<TCandidate, TResult>
         {
-            var holds = candidates.Select(candidate => condition.Holds(candidate, problem)).ToArray();
-            var results = new TResult[candidates.Count];
-            RunPart(true, executor, random.Fork(nameof(ChildOperator)));
-            RunPart(false, (TExecutor)otherwise, random.Fork(nameof(Otherwise)));
-            return results;
+            cancellationToken.ThrowIfCancellationRequested();
+            var candidates = invocation.Candidates;
+            List<int> matching = [];
+            List<int> others = [];
+            for (var i = 0; i < candidates.Count; i++)
+                (condition.Holds(candidates[i], problem) ? matching : others).Add(i);
 
-            void RunPart(bool part, TExecutor partExecutor, IRandomNumberGenerator partRandom)
-            {
-                var positions = Enumerable.Range(0, candidates.Count).Where(i => holds[i] == part).ToArray();
-                if (positions.Length == 0)
-                    return;
-                var partResults = call(partExecutor, [.. positions.Select(i => candidates[i])], partRandom);
-                if (partResults.Count != positions.Length)
-                    throw new InvalidOperationException($"The operator returned {partResults.Count} results for {positions.Length} candidates. A condition needs one result per candidate.");
-                foreach (var (index, position) in positions.Index())
-                    results[position] = partResults[index];
-            }
+            var results = new TResult[candidates.Count];
+            RunPart(invocation, matching, null, invocation.Random.Fork(nameof(ChildOperator)), results);
+            RunPart(invocation, others, otherwise, invocation.Random.Fork(nameof(Otherwise)), results);
+            return results;
+        }
+
+        private void RunPart<TInvocation, TResult>(TInvocation invocation, List<int> positions, IExecutor? executor, IRandomNumberGenerator random, TResult[] results)
+            where TInvocation : struct, ICandidateInvocation<TCandidate, TResult>
+        {
+            if (positions.Count == 0)
+                return;
+            cancellationToken.ThrowIfCancellationRequested();
+            var partResults = invocation.Proceed([.. positions.Select(position => invocation.Candidates[position])], executor, random);
+            if (partResults.Count != positions.Count)
+                throw new InvalidOperationException($"The operator returned {partResults.Count} results for {positions.Count} candidates. A condition needs one result per candidate.");
+            foreach (var (index, position) in positions.Index())
+                results[position] = partResults[index];
         }
     }
 }

@@ -26,7 +26,7 @@ When one call runs several children, give each child its own random stream with 
 
 A generic wrapper of your own returns `TOperation.Wrap<TCandidate, TSearchState, TWrapper>(scope.ResolveOperator(ChildOperator), wrapper)` with a struct `IInvocationWrapper`, which works for every operation, including ones you [define](/extend/defining-operations). The wrapper can read the call's random number generator and proceed with another one or on another executor of the same operation. `MutatedOperator` also changes the result this way.
 
-When the wrapper needs the candidates of a call, implement `ICandidateInvocationWrapper<TCandidate>` instead and pass it to `TOperation.WrapCandidates`. Constrain the operation to `ICandidateInputOperation<TOperation>`, which mutation, refinement and evaluation implement. `ConditionalOperator` splits the candidates this way, and `ImprovementCheckingOperator` compares them with the results.
+When the wrapper needs the candidates of a call, implement `ICandidateInvocationWrapper<TCandidate>` instead and pass it to `TOperation.WrapCandidates`. It receives an `ICandidateInvocation<TCandidate, TResult>`, which holds the candidates and can proceed with some of them. Constrain the operation to `ICandidateInputOperation<TOperation>`, which mutation, refinement and evaluation implement. `ConditionalOperator` splits the candidates this way, and `ImprovementCheckingOperator` compares them with the results.
 
 ## Declare children with a specific part
 

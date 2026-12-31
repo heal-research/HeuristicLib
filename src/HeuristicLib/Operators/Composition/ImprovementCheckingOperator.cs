@@ -16,9 +16,8 @@ namespace HEAL.HeuristicLib.Composition;
 /// cache hit.
 /// </para>
 /// <para>
-/// A child that cannot improve a candidate returns it unchanged, so the candidate stays the same whatever the criterion
-/// decides. A failed change is therefore never turned into a worse candidate. Both comparison evaluations draw from
-/// their own random stream, so a noisy problem measures the two candidates with independent noise.
+/// The criterion alone decides, so one that tolerates a worsening keeps a worse candidate. The two comparison evaluations
+/// draw from separate random streams, so a noisy problem measures the two candidates with independent noise.
 /// </para>
 /// <para>
 /// Wrapping order matters and expresses genuinely different searches. An
@@ -49,12 +48,12 @@ public sealed record ImprovementCheckingOperator<TOperation, TCandidate> : Wrapp
     /// Gets the criterion deciding whether a changed candidate is kept.
     /// </summary>
     /// <remarks>
-    /// The default is <see cref="ImprovementChecking.Default"/>, which requires a strictly better objective vector where
+    /// The default is <see cref="ImprovementChecking.StrictlyBetter"/>, which requires a strictly better objective vector where
     /// the problem defines a total objective order and dominance where it does not. Supplying a criterion lets
     /// acceptance be driven by one dimension of a multi-objective problem, or by a threshold, while selection continues
     /// to use the full objective vector.
     /// </remarks>
-    public IImprovementCriterion Criterion { get; init; } = ImprovementChecking.Default;
+    public IImprovementCriterion Criterion { get; init; } = ImprovementChecking.StrictlyBetter;
 
     public static Parameter<ImprovementCheckingOperator<TOperation, TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
         new(nameof(Evaluator), static owner => owner.Evaluator, static (owner, value) => owner with { Evaluator = value });
@@ -70,27 +69,27 @@ public sealed record ImprovementCheckingOperator<TOperation, TCandidate> : Wrapp
     public override bool Restores(ICandidateInvariant<TCandidate> invariant) => false;
 
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope) =>
-        TOperation.WrapCandidates<TCandidate, TSearchState>(scope.ResolveOperator(ChildOperator),
-            new ImprovementWrapper(scope.Resolve(Evaluator), Criterion, scope.Problem));
+        TOperation.WrapCandidates<TCandidate, TSearchState, ImprovementWrapper>(scope.ResolveOperator(ChildOperator),
+            new ImprovementWrapper(scope.Resolve(Evaluator), Criterion, scope.Problem, scope.CancellationToken));
 
-    private sealed class ImprovementWrapper(IEvaluationExecutor<TCandidate> evaluator, IImprovementCriterion criterion, IProblem problem)
+    private readonly struct ImprovementWrapper(IEvaluationExecutor<TCandidate> evaluator, IImprovementCriterion criterion, IProblem problem, CancellationToken cancellationToken)
         : ICandidateInvocationWrapper<TCandidate>
     {
-        public IReadOnlyList<TResult> Invoke<TExecutor, TResult>(TExecutor executor, IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random,
-            Func<TExecutor, IReadOnlyList<TCandidate>, IRandomNumberGenerator, IReadOnlyList<TResult>> call)
-            where TExecutor : class, IExecutor
+        public IReadOnlyList<TResult> Invoke<TInvocation, TResult>(TInvocation invocation) where TInvocation : struct, ICandidateInvocation<TCandidate, TResult>
         {
-            // The result of a candidate operation is a list of candidates, so TResult is TCandidate.
+            var candidates = invocation.Candidates;
             if (candidates.Count == 0)
-                return (IReadOnlyList<TResult>)candidates;
+                return [];
 
-            var evaluationRandom = random.Fork(nameof(Evaluator));
-            var originalObjectiveVectors = evaluator.Evaluate(candidates, evaluationRandom.Fork(0));
-            var changed = (IReadOnlyList<TCandidate>)call(executor, candidates, random.Fork(nameof(ChildOperator)));
+            var evaluationRandom = invocation.Random.Fork(nameof(Evaluator));
+            var originalObjectiveVectors = Evaluate(candidates, evaluationRandom.Fork(0));
+            cancellationToken.ThrowIfCancellationRequested();
+            // The result of a candidate operation is a list of candidates, so TResult is TCandidate.
+            var changed = (IReadOnlyList<TCandidate>)invocation.Proceed(random: invocation.Random.Fork(nameof(ChildOperator)));
             if (changed.Count != candidates.Count)
                 throw new InvalidOperationException($"The operator returned {changed.Count} candidates for {candidates.Count} candidates. Checking for improvement needs exactly one candidate for each candidate.");
 
-            var changedObjectiveVectors = evaluator.Evaluate(changed, evaluationRandom.Fork(1));
+            var changedObjectiveVectors = Evaluate(changed, evaluationRandom.Fork(1));
 
             var accepted = new TCandidate[candidates.Count];
             for (var index = 0; index < accepted.Length; index++)
@@ -101,6 +100,15 @@ public sealed record ImprovementCheckingOperator<TOperation, TCandidate> : Wrapp
             }
 
             return (IReadOnlyList<TResult>)(object)accepted;
+        }
+
+        private IReadOnlyList<ObjectiveVector> Evaluate(IReadOnlyList<TCandidate> candidates, IRandomNumberGenerator random)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var objectiveVectors = evaluator.Evaluate(candidates, random);
+            return objectiveVectors.Count == candidates.Count
+                ? objectiveVectors
+                : throw new InvalidOperationException($"The evaluator returned {objectiveVectors.Count} objective vectors for {candidates.Count} candidates.");
         }
     }
 }
@@ -140,9 +148,6 @@ public interface IImprovementCriterion : IConfigurationNode
 
 public static class ImprovementChecking
 {
-    /// <inheritdoc cref="DefaultImprovementCriterion"/>
-    public static DefaultImprovementCriterion Default { get; } = new();
-
     /// <inheritdoc cref="StrictlyBetterCriterion"/>
     public static StrictlyBetterCriterion StrictlyBetter { get; } = new();
 
@@ -160,29 +165,12 @@ public static class ImprovementChecking
 }
 
 /// <summary>
-/// Requires a strictly better objective vector where the problem defines a total objective order, and dominance where
-/// it does not.
-/// </summary>
-/// <remarks>
-/// Single-objective problems and multi-objective problems configured with a weighted-sum or lexicographic order all
-/// define a total order, so a deliberately configured order decides the comparison. An ordinary Pareto multi-objective
-/// problem has no total order and falls back to dominance. <see cref="StrictlyBetterCriterion"/> applies the same rule.
-/// </remarks>
-[Configuration("DefaultImprovementCriterion")]
-public sealed record DefaultImprovementCriterion : IImprovementCriterion
-{
-    public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections)
-    {
-        return refined.IsBetterThan(original, objectiveDirections);
-    }
-}
-
-/// <summary>
 /// Requires a strictly better objective vector, so an equally good refinement is not an improvement.
 /// </summary>
 /// <remarks>
-/// The problem's total objective order decides. Where the problem defines none, the refinement must dominate the
-/// original, so one that trades one objective for another is rejected.
+/// The problem's total objective order decides. Single-objective problems and multi-objective problems configured with a
+/// weighted-sum or lexicographic order define one. An ordinary Pareto multi-objective problem defines none. The refinement
+/// must then dominate the original, so one that trades one objective for another is rejected.
 /// </remarks>
 [Configuration("StrictlyBetterCriterion")]
 public sealed record StrictlyBetterCriterion : IImprovementCriterion

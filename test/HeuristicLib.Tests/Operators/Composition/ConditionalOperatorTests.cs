@@ -36,9 +36,15 @@ public sealed class ConditionalOperatorTests
     [Fact]
     public void AppliedIf_AvoidsEvaluationsOfInvalidCandidates()
     {
-        var evaluator = Scope().Resolve(new ProblemEvaluator<RealVector>().AppliedIf(new InSearchSpaceCondition<RealVector>(), otherwise: new Penalty()));
+        var problemEvaluator = new ProblemEvaluator<RealVector>();
+        var evaluations = new Counter();
+        var scope = Scope();
+        var evaluator = scope.Resolve(problemEvaluator.AppliedIf(new InSearchSpaceCondition<RealVector>(), otherwise: new Penalty())
+            .Substitute(problemEvaluator.Invocations.CountingCandidates(evaluations)));
 
         evaluator.Evaluate(Vectors(2, 100, 3), Rng()).Select(quality => quality[0]).ShouldBe([4, 1e9, 9]);
+
+        scope.Resolve(evaluations).CurrentCount.ShouldBe(2);
     }
 
     private sealed record DropLast : StatelessMutator<RealVector>

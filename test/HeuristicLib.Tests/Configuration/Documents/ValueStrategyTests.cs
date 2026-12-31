@@ -18,7 +18,7 @@ public sealed class ValueStrategyTests
             .Select(match => match.Description.Id)
             .ShouldBe(
             [
-                "DefaultImprovementCriterion", "DominanceCriterion", "MinimumImprovementCriterion", "MinimumRelativeImprovementCriterion",
+                "DominanceCriterion", "MinimumImprovementCriterion", "MinimumRelativeImprovementCriterion",
                 "NotWorseCriterion", "Strategy.Tolerance", "StrictlyBetterCriterion"
             ], ignoreOrder: true);
     }

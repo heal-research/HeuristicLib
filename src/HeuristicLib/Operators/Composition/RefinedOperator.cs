@@ -33,14 +33,16 @@ public sealed record RefinedOperator<TOperation, TCandidate> : WrappingOperator<
     public override ValueArray<ICandidateInvariant<TCandidate>> Requires => OperatorContractComposition.RequiresInSequence<TCandidate>(Stages);
 
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope) =>
-        TOperation.Wrap<TCandidate, TSearchState, RefinementWrapper>(scope.ResolveOperator(ChildOperator), new RefinementWrapper(scope.Resolve(Refiner)));
+        TOperation.Wrap<TCandidate, TSearchState, RefinementWrapper>(scope.ResolveOperator(ChildOperator), new RefinementWrapper(scope.Resolve(Refiner), scope.CancellationToken));
 
-    private readonly struct RefinementWrapper(IRefinementExecutor<TCandidate> refiner) : IInvocationWrapper
+    private readonly struct RefinementWrapper(IRefinementExecutor<TCandidate> refiner, CancellationToken cancellationToken) : IInvocationWrapper
     {
         public TResult Invoke<TInvocation, TResult>(TInvocation invocation) where TInvocation : struct, IInvocation<TResult>
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // A candidate operation returns its candidates as a read-only list.
             var candidates = (IReadOnlyList<TCandidate>)(object)invocation.Proceed(random: invocation.Random.Fork(nameof(ChildOperator)))!;
+            cancellationToken.ThrowIfCancellationRequested();
             return (TResult)(object)refiner.Refine(candidates, invocation.Random.Fork(nameof(Refiner)));
         }
     }
