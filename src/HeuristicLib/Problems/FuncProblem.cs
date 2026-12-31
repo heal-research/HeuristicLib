@@ -202,13 +202,9 @@ public class FuncProblem<TCandidate, TSearchSpace> : Problem<FuncProblem<TCandid
             throw new InvalidOperationException(
                 $"The function returned {vectors.Count} objective vectors for {candidates.Count} candidates.");
         var objectiveCount = Objective.Directions.Length;
-        foreach (var vector in vectors)
-        {
-            if (vector.Count != objectiveCount)
-                throw new InvalidOperationException(
-                    $"The function returned an objective vector with {vector.Count} values, but the problem has {objectiveCount} objectives.");
-        }
-
+        if (vectors.FirstOrDefault(vector => vector.Count != objectiveCount) is ObjectiveVector wrong)
+            throw new InvalidOperationException(
+                $"The function returned an objective vector with {wrong.Count} values, but the problem has {objectiveCount} objectives.");
         return vectors;
     }
 
