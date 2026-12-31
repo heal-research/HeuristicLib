@@ -18,9 +18,9 @@ internal static class TensorPrimitivesEx
     internal static void Log(Operand x, Span<double> destination)
     {
         if (x.IsScalar)
-            destination.Fill(Math.Log(x.Scalar));
+            destination.Fill(ElementaryFunctions.Calculate<ElementaryFunctions.Log>(x.Scalar));
         else
-            TensorPrimitives.Log(x.Span, destination);
+            ElementaryFunctions.Calculate<ElementaryFunctions.Log>(x.Span, destination);
     }
 
     /// <summary><c>destination = 1 / x</c>.</summary>
@@ -59,15 +59,6 @@ internal static class TensorPrimitivesEx
             TensorPrimitives.Multiply(x, y.Span, destination);
     }
 
-    /// <summary><c>destination = x raised to y</c>.</summary>
-    internal static void Pow(Operand x, ReadOnlySpan<double> y, Span<double> destination)
-    {
-        if (x.IsScalar)
-            TensorPrimitives.Pow(x.Scalar, y, destination);
-        else
-            TensorPrimitives.Pow(x.Span, y, destination);
-    }
-
     /// <summary><c>destination = (x * y) + addend</c>.</summary>
     internal static void MultiplyAdd(ReadOnlySpan<double> x, Operand y, ReadOnlySpan<double> addend, Span<double> destination)
     {
@@ -78,28 +69,22 @@ internal static class TensorPrimitivesEx
     }
 
     /// <summary><c>destination = (x / y) + addend</c>.</summary>
-    /// <remarks>A single value becomes one reciprocal and a multiply; a span has to be divided element by element.</remarks>
+    /// <remarks>A single value is not replaced by its reciprocal, which rounds and can be infinite.</remarks>
     internal static void DivideAdd(ReadOnlySpan<double> x, Operand y, ReadOnlySpan<double> addend, Span<double> destination)
     {
-        if (y.IsScalar)
-        {
-            TensorPrimitives.MultiplyAdd(x, 1.0 / y.Scalar, addend, destination);
-            return;
-        }
-
         var elementIndex = 0;
         var vectorizedElementCount = VectorizedCount(x.Length);
         for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
         {
             var left = new Vector<double>(x.Slice(elementIndex));
-            var right = new Vector<double>(y.Span.Slice(elementIndex));
+            var right = y.GetVector(elementIndex);
             var current = new Vector<double>(addend.Slice(elementIndex));
             (current + (left / right)).CopyTo(destination.Slice(elementIndex));
         }
 
         for (; elementIndex < x.Length; elementIndex++)
         {
-            destination[elementIndex] = addend[elementIndex] + (x[elementIndex] / y.Span[elementIndex]);
+            destination[elementIndex] = addend[elementIndex] + (x[elementIndex] / y[elementIndex]);
         }
     }
 

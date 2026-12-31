@@ -1,12 +1,12 @@
 # Reproducible randomness
 
-Record a seed so you can replay a run. A run forks the generator it receives and does not advance it, so a second run with the same generator repeats the first one exactly, unless the run has a time limit, its evaluation is nondeterministic or it is a [symbolic regression](/guide/domains/symbolic-regression#running-a-search) with functions such as `sin` or `exp`. [Fork the generator for each run](#repeated-runs) to get different results.
+Record a seed so you can replay a run. A run forks the generator it receives and does not advance it, so a second run with the same generator on the same computer repeats the first one exactly, unless the run has a time limit or its evaluation is nondeterministic. [Fork the generator for each run](#repeated-runs) to get different results.
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Execution/RandomnessDocumentationSpecs.cs#randomness-seeded-run{csharp}
 
 Save the seed, configuration, engine, package version and problem data. Neighboring seeds work for independent trials with the default and Philox profiles. See [System profile limitations](#choose-an-engine).
 
-Processor-specific vector instructions can change the last digits of floating-point results. A close decision can then send a seeded search down another path.
+On another processor or operating system, or with another version of .NET, last digits can differ, for example because the order of the additions depends on the width of the vector instructions. A close decision can then send a seeded search down another path.
 
 For repeated trials, use [experiments](/guide/execution/experiments#repeat-a-configuration). For independent work within a trial, [fork the stream](#fork-independent-streams) by the identity of the work.
 

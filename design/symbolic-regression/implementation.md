@@ -62,8 +62,9 @@ M3 has two parts. Each part is reviewed, inspected and committed on its own.
 - [x] Add the remaining functions, comparisons, logical operations and reductions, with derivatives where they exist.
 - [x] Add external functions with their own derivatives, and conditional branches.
 - [x] Let a function written outside the library emit its own instructions, as `Symbols.Sigmoid` does, by deriving from `FunctionSymbol`. It can override its complexity score, but does not have to. The built-in functions use the same members.
+- [x] Calculate exponentials, logarithms, powers, trigonometric and hyperbolic functions in [one way for every row](execution.md#operation-contracts), so that the same seed gives the same result on the same computer. The [fixed pool](baseline.md#fixed-pool) changed in two scores.
 
-**Exit check of part b.** The spectrum in [S2](acceptance.md#s2-constrained-composition) reduces per row. After restoring the order, shuffled or split rows give the same predictions up to rounding in the last digits. Run the custom operation in S5 and a single integration step in S6. A copy of `Symbols.Sigmoid` written in a test project gives the same results, derivatives and complexity score. Compare compile and interpret costs with `main`, because [M2 used up the budget for compile](expression-core.md#starting-point-for-milestone-3). Bound the [expanded size of nested definitions](expression-core.md#limits).
+**Exit check of part b.** The spectrum in [S2](acceptance.md#s2-constrained-composition) reduces per row. After restoring the order, shuffled or split rows give the same predictions. Run the custom operation in S5 and a single integration step in S6. A copy of `Symbols.Sigmoid` written in a test project gives the same results, derivatives and complexity score. Compare compile and interpret costs with `main`, because [M2 used up the budget for compile](expression-core.md#starting-point-for-milestone-3). Bound the [expanded size of nested definitions](expression-core.md#limits).
 
 ## M4 Constrain creation and variation
 

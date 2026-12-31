@@ -342,7 +342,7 @@ public sealed class BuiltInFunctionTests
 
     private static bool[] EvaluateBooleans(string formula, DataFrame table) => InfixExpressionParser.Parse(formula).Evaluate<bool>(table).GetValues().ToArray();
 
-    // The methods for vectors and for one number may differ in the last digits. The sign of zero must be the same.
+    // The functions round, so their last digits may differ from the expected ones. The sign of zero must be the same.
     private static void ShouldBeTheSameNumbers(double[] actual, double[] expected)
     {
         actual.Length.ShouldBe(expected.Length);

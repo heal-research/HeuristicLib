@@ -181,7 +181,7 @@ var algorithm = GeneticAlgorithm.Create(
 var finalState = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(123));
 ```
 
-Formulas with functions such as `sin`, `cos` and `exp` can differ in the last digits when they are calculated again. A second search with the same seed can therefore end with another formula.
+The same seed gives the same result on the same computer, on any number of threads. On another processor or operating system, or with another version of .NET, last digits can differ, and a search can then end with another formula. A [C# method](/guide/domains/symbolic-expressions#use-a-c-method) of your own can cause the same on one computer if its last digits vary.
 
 <ExpressionFit>
 

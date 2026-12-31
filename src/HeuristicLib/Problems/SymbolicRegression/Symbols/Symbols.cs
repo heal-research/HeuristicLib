@@ -452,6 +452,10 @@ public static class Symbols
     /// at once.
     /// </para>
     /// <para>
+    /// The last digits of many vectorized methods of .NET, such as <c>TensorPrimitives.Exp</c>, depend on the memory address
+    /// and on neighboring numbers. A search with such a method can give another result for the same seed.
+    /// </para>
+    /// <para>
     /// An exception of the method leaves the evaluation unchanged, and ends a search.
     /// </para>
     /// </remarks>

@@ -123,6 +123,13 @@ All 1,000 trees are valid, but only 531 have a finite score. The other 469 score
 
 The tool exits with 1 if a tree or score differs, and with 2 for a wrong mode or argument count, a missing or malformed file, or a file without exactly 1,000 trees and 13,498 nodes. It also reports a score replaced by an infinity, by `NaN` or by a value with a relative difference of 1e-6.
 
+Two scores were updated when M3 replaced the elementary functions of .NET by the [library's own](execution.md#operation-contracts). In both trees, the predictions hardly vary, so the linear scaling amplifies their rounding errors. A calculation with 60 digits confirms this:
+
+| Line | Relative spread of the predictions | Exact score        | Before             | Since then         |
+| ---: | ---------------------------------- | ------------------ | ------------------ | ------------------ |
+|   51 | none, the formula is constant      | 0.0046346435064456 | 0.0046333030828345 | 0.0046345838435878 |
+|  551 | 1.5e-9                             | 0.0044700465746940 | 0.0044700465429436 | 0.0044700466356802 |
+
 The workload reads only the expressions. It stops on an unparsable tree, a tree outside the space or a wrong pool size, but does not notice a missing or malformed score. Only the tool validates scores.
 
 Both were run with a missing, an empty, a truncated and an extended file, with 1,000 trees of the wrong total size, and with an unparsable tree. All were rejected. A line without a score and the replaced scores were run with the tool only.

@@ -12,6 +12,11 @@ namespace HEAL.HeuristicLib.Numerics;
 /// are shared. An operation that needs faster loops of its own is a type in <c>OperationDefinitions.cs</c> instead.
 /// </para>
 /// <para>
+/// A kernel must give equal bits for equal operands, wherever they lie in a column, because a search with the same seed
+/// must give the same result. Some methods of <see cref="TensorPrimitives"/> do not. <see cref="ElementaryFunctions"/>
+/// replaces those.
+/// </para>
+/// <para>
 /// Kernels are looked up separately from information, and separately per arity, so that nothing a caller receives is
 /// optional. Asking for the kernels of the wrong arity is a mistake and throws rather than returning nothing.
 /// </para>
@@ -55,8 +60,8 @@ internal static class OperationCatalog
         Binary(Operation.Maximum, "maximum", Math.Max, TensorPrimitives.Max, static (x, y, _) => NumericFunctions.DifferentiateMinimum(-x, -y)),
 
         Unary(Operation.Expm1, "expm1", NumericFunctions.Expm1, derivative: static (x, _) => Math.Exp(x)),
-        Unary(Operation.Log2, "log2", Math.Log2, TensorPrimitives.Log2, static (x, _) => 1.0 / (x * Math.Log(2.0))),
-        Unary(Operation.Log10, "log10", Math.Log10, TensorPrimitives.Log10, static (x, _) => 1.0 / Math.Log(10.0) / x),
+        Unary<ElementaryFunctions.Log2>(Operation.Log2, "log2", static (x, _) => 1.0 / (x * Math.Log(2.0))),
+        Unary<ElementaryFunctions.Log10>(Operation.Log10, "log10", static (x, _) => 1.0 / Math.Log(10.0) / x),
         Unary(Operation.Log1p, "log1p", NumericFunctions.Log1p, derivative: static (x, _) => 1.0 / (1.0 + x)),
         Binary(Operation.LogAddExp, "logAddExp", NumericFunctions.LogAddExp, derivative: static (x, y, _) => (1.0 / (1.0 + Math.Exp(y - x)), 1.0 / (1.0 + Math.Exp(x - y)))),
         Binary(Operation.LogAddExp2, "logAddExp2", NumericFunctions.LogAddExp2, derivative: static (x, y, _) => (1.0 / (1.0 + Math.Pow(2.0, y - x)), 1.0 / (1.0 + Math.Pow(2.0, x - y)))),
@@ -66,8 +71,10 @@ internal static class OperationCatalog
         Unary(Operation.Atan, "atan", Math.Atan, TensorPrimitives.Atan, static (x, _) => 1.0 / (1.0 + (x * x))),
         Binary(Operation.Atan2, "atan2", Math.Atan2, TensorPrimitives.Atan2, NumericFunctions.DifferentiateAtan2),
         Binary(Operation.Hypot, "hypot", double.Hypot, TensorPrimitives.Hypot, NumericFunctions.DifferentiateHypot),
-        Unary(Operation.Sinh, "sinh", Math.Sinh, TensorPrimitives.Sinh, static (x, _) => Math.Cosh(x)),
-        Unary(Operation.Cosh, "cosh", Math.Cosh, TensorPrimitives.Cosh, static (x, _) => Math.Sinh(x)),
+        Unary<ElementaryFunctions.Sinh>(
+            Operation.Sinh, "sinh", static (x, _) => ElementaryFunctions.Calculate<ElementaryFunctions.Cosh>(x)),
+        Unary<ElementaryFunctions.Cosh>(
+            Operation.Cosh, "cosh", static (x, _) => ElementaryFunctions.Calculate<ElementaryFunctions.Sinh>(x)),
         Unary(Operation.Asinh, "asinh", Math.Asinh, TensorPrimitives.Asinh, static (x, _) => 1.0 / double.Hypot(1.0, x)),
         Unary(Operation.Acosh, "acosh", Math.Acosh, TensorPrimitives.Acosh, static (x, _) => 1.0 / (Math.Sqrt(x - 1.0) * Math.Sqrt(x + 1.0))),
         Unary(Operation.Atanh, "atanh", Math.Atanh, TensorPrimitives.Atanh, static (x, _) => 1.0 / ((1.0 - x) * (1.0 + x))),
@@ -281,6 +288,12 @@ internal static class OperationCatalog
             for (var i = 0; i < upstream.Length; i++)
                 adjoints[i] += upstream[i] * derivative!(operand[i], result[i]);
         }
+    }
+
+    private static Declaration Unary<TFunction>(Operation operation, string name, Func<double, double, double> derivative)
+        where TFunction : ElementaryFunctions.IFunction
+    {
+        return Unary(operation, name, ElementaryFunctions.Calculate<TFunction>, ElementaryFunctions.Calculate<TFunction>, derivative);
     }
 
     private static Declaration Binary<TOperation>()

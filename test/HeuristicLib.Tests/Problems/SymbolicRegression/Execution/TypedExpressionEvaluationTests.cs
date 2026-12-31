@@ -150,13 +150,7 @@ public sealed class TypedExpressionEvaluationTests
         var vectors = new DataFrame(
             variables.Zip(columns, (name, values) => new Series<double>(name, new NDArray<double>([rowCount, elementCount], values))));
 
-        // A jump, or a periodic function of a huge number, turns a difference in the last digit into another value.
-        FunctionSymbol[] sensitiveFunctions =
-        [
-            Symbols.Sine, Symbols.Cosine, Symbols.Tangent, Symbols.Atan2, Symbols.Sign, Symbols.FloorDivide, Symbols.Remainder, Symbols.FMod,
-            Symbols.Floor, Symbols.Ceil, Symbols.Trunc, Symbols.Round
-        ];
-        var space = new ExpressionTreeSearchSpace(30, 9, [.. Symbols.NumericOperations.Except(sensitiveFunctions)], variables);
+        var space = new ExpressionTreeSearchSpace(30, 9, Symbols.NumericOperations, variables);
         var singleFunctions = Symbols.NumericOperations
             .Select(function => function.Call([.. variables.Take(function.Arity).Select(name => Variable(name))]).Build());
         var randomFormulas = Enumerable.Range(1, 200).Select(tree => ProbabilisticTreeCreator.Create(random, space, requestedLength: 1 + (tree % 30)));
@@ -169,15 +163,7 @@ public sealed class TypedExpressionEvaluationTests
                 continue;
 
             compiled.TypedProgram.ShouldNotBeNull();
-            var actual = compiled.Evaluate<double>(vectors).Data.AsSpan().ToArray();
-            for (var i = 0; i < expected.Length; i++)
-            {
-                // Infinities and missing values have no difference to compare.
-                if (double.IsFinite(expected[i]))
-                    actual[i].ShouldBe(expected[i], 1e-9 * Math.Max(1.0, Math.Abs(expected[i])), expression.ToInfixString());
-                else
-                    actual[i].ShouldBe(expected[i], expression.ToInfixString());
-            }
+            compiled.Evaluate<double>(vectors).Data.AsSpan().ToArray().ShouldBe(expected, expression.ToInfixString());
         }
     }
 
@@ -196,7 +182,7 @@ public sealed class TypedExpressionEvaluationTests
         var results = new double[64][];
         Parallel.For(0, results.Length, i => results[i] = compiled.Evaluate<double>(table).GetValues().ToArray());
 
-        results.ShouldAllBe(result => result.Zip(expected, (actual, value) => Math.Abs(actual - value) <= 1e-12 * Math.Abs(value)).All(isClose => isClose));
+        results.ShouldAllBe(result => result.SequenceEqual(expected));
     }
 
     [Theory]

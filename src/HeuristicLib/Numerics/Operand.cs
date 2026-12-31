@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace HEAL.HeuristicLib.Numerics;
 
 /// <summary>
@@ -34,6 +36,12 @@ internal readonly ref struct Operand
     public ReadOnlySpan<double> Span => vector;
 
     public double this[int index] => IsScalar ? scalar : vector[index];
+
+    /// <summary>Returns the values of the rows from an index on, which are equal for a single value.</summary>
+    public Vector<double> GetVector(int index)
+    {
+        return IsScalar ? new Vector<double>(scalar) : new Vector<double>(vector.Slice(index));
+    }
 
     public static Operand FromScalar(double value) => new(value);
 

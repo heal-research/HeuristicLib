@@ -224,6 +224,58 @@ public sealed class OperationCatalogTests
         jacobian[0].ShouldBe(expected);
     }
 
+    // x, p and the derivative of x * f(p) by p. The numerator of the division is the last number.
+    // All of them are powers of two or small multiples, so the expected derivatives are exact.
+    public static TheoryData<Operation, double, double, double, double> DerivativesAtTheEdgeOfTheNumberRange => new()
+    {
+        { Operation.Square, Math.ScaleB(1.0, 1023), 0.25, Math.ScaleB(1.0, 1022), 0.0 },
+        { Operation.Square, Math.ScaleB(1.0, 1023), 0.0, 0.0, 0.0 },
+        { Operation.Square, 0.0, Math.ScaleB(1.0, 1023), 0.0, 0.0 },
+        { Operation.Cube, Math.ScaleB(1.0, 1023), 0.25, Math.ScaleB(3.0, 1019), 0.0 },
+        { Operation.Cube, 0.0, Math.ScaleB(1.0, 600), 0.0, 0.0 },
+        { Operation.Cube, Math.ScaleB(1.0, 900), Math.ScaleB(1.0, -600), Math.ScaleB(3.0, -300), 0.0 },
+        { Operation.Divide, Math.ScaleB(1.0, 1023), 2.0, Math.ScaleB(-1.0, 1022), 2.0 },
+        { Operation.Divide, Math.ScaleB(1.0, -700), Math.ScaleB(1.0, -500), Math.ScaleB(-1.0, -200), Math.ScaleB(1.0, -500) },
+        { Operation.Divide, Math.ScaleB(1.0, 600), Math.ScaleB(1.0, 500), Math.ScaleB(-1.0, -500), Math.ScaleB(1.0, -100) },
+        { Operation.Divide, Math.ScaleB(1.0, -560), Math.ScaleB(1.0, -500), Math.ScaleB(-1.0, 490), Math.ScaleB(1.0, 50) },
+        { Operation.Divide, Math.ScaleB(1.0, -600), Math.ScaleB(1.0, -500), Math.ScaleB(-1.0, 500), Math.ScaleB(1.0, 100) }
+    };
+
+    // Another order of the multiplications can give infinity, zero or NaN on the way, although x * f'(p) is an ordinary number.
+    [Theory]
+    [MemberData(nameof(DerivativesAtTheEdgeOfTheNumberRange))]
+    public void Adjoint_IsCorrectAtTheEdgeOfTheNumberRange(
+        Operation operation, double x, double p, double expected, double numerator)
+    {
+        // Vectors and a few rows that do not fill one
+        double[] upstream = [.. Enumerable.Repeat(x, 9)];
+        double[] column = [.. Enumerable.Repeat(p, upstream.Length)];
+        double[] expectedColumn = [.. Enumerable.Repeat(expected, upstream.Length)];
+
+        Differentiate(Operand.FromScalar(p)).ShouldBe(expectedColumn);
+        Differentiate(Operand.FromSpan(column)).ShouldBe(expectedColumn);
+
+        double[] Differentiate(Operand operand)
+        {
+            var adjoints = new double[upstream.Length];
+            var isDivision = operation == Operation.Divide;
+            var value = isDivision ? numerator / p : OperationCatalog.GetUnary(operation).Scalar(p);
+            double[] values = [.. Enumerable.Repeat(value, upstream.Length)];
+            var result = operand.IsScalar ? Operand.FromScalar(value) : Operand.FromSpan(values);
+            if (isDivision)
+            {
+                OperationCatalog.GetBinary(operation).Adjoint(
+                    upstream, Operand.FromScalar(numerator), operand, result, [], false, adjoints, true, default);
+            }
+            else
+            {
+                OperationCatalog.GetUnary(operation).Adjoint(upstream, operand, result, adjoints, default);
+            }
+
+            return adjoints;
+        }
+    }
+
     [Fact]
     public void AnalyticQuotient_AdjointMatchesAllOperandShapes()
     {

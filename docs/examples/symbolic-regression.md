@@ -56,7 +56,7 @@ Model: ((-3.2500224285250363 * (3.8527779485007865 * (-0.1996547610640507 * x)))
 
 The predictions reproduce the targets, and the mean squared error is zero to six decimals. The search recovered the underlying function.
 
-Your tree can differ from this one. The library computes with the widest vector instructions your processor offers, so fitted constants can differ in their last digits between processors, and the search then takes another path. Check the error and predictions before concluding that another run recovered the same function.
+On the same computer, the example always prints the same tree. Your tree can differ from this one, because last digits depend on the processor, the operating system and the version of .NET. Fitted constants can then differ slightly, and the search takes another path. Check the error and predictions before concluding that another run recovered the same function.
 
 ### Read the fitted tree
 

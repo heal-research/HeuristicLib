@@ -112,6 +112,8 @@ The library cannot check what the method does, so it relies on these rules:
 - Each row is calculated only from this row. The method receives blocks of any number of rows, in any order.
 - The method fills the whole result and does not keep a span after it returns.
 
+Many vectorized methods of .NET, such as `TensorPrimitives.Exp`, break the first two rules in the last digits, which can depend on the memory address and on the numbers in the neighboring rows. A search with such a method can end with another formula for the same seed. The built-in functions, such as `Symbols.Exponential`, always give the same digits.
+
 The most common mistake is to forget the first dimension. `Tensor.Dot(x, y)` adds up the products of all rows, so every row gets the same wrong number, which also depends on the size of the block. To find such a mistake, calculate all rows at once and each row alone. Both must agree except for the last digits:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExternalFunctionDocumentationSpecs.cs#function-check{csharp}

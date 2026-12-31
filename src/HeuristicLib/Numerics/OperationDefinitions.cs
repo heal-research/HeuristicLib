@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Numerics.Tensors;
+using static HEAL.HeuristicLib.Numerics.ElementaryFunctions;
 
 namespace HEAL.HeuristicLib.Numerics;
 
@@ -62,8 +63,8 @@ internal readonly struct ExpDefinition : IUnaryOperationDefinition
     public static int AdjointScratchSpanCount => 0;
     public static OperationNotation Notation => OperationNotation.Function;
 
-    public static double Apply(double value) => Math.Exp(value);
-    public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch) => TensorPrimitives.Exp(value, result);
+    public static double Apply(double value) => Calculate<Exp>(value);
+    public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch) => Calculate<Exp>(value, result);
 
     /// <remarks>The derivative of <c>exp(x)</c> is <c>exp(x)</c>, so the retained result is the factor.</remarks>
     public static void Adjoint(ReadOnlySpan<double> upstream, Operand operand, Operand result, Span<double> operandAdjoints, ScratchSpans scratch) =>
@@ -79,8 +80,8 @@ internal readonly struct LogDefinition : IUnaryOperationDefinition
     public static int AdjointScratchSpanCount => 0;
     public static OperationNotation Notation => OperationNotation.Function;
 
-    public static double Apply(double value) => Math.Log(value);
-    public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch) => TensorPrimitives.Log(value, result);
+    public static double Apply(double value) => Calculate<Log>(value);
+    public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch) => Calculate<Log>(value, result);
 
     /// <remarks>The derivative of <c>log(x)</c> is <c>1 / x</c>.</remarks>
     public static void Adjoint(ReadOnlySpan<double> upstream, Operand operand, Operand result, Span<double> operandAdjoints, ScratchSpans scratch) =>
@@ -174,29 +175,25 @@ internal readonly struct SquareDefinition : IUnaryOperationDefinition
     public static double Apply(double value) => value * value;
     public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch) => TensorPrimitives.Multiply(value, value, result);
 
-    /// <remarks>The derivative of <c>x * x</c> is <c>2x</c>.</remarks>
+    /// <remarks>
+    /// The derivative of <c>x * x</c> is <c>2x</c>. The factor 2 comes last, because <c>2x</c> alone can be infinite.
+    /// </remarks>
     public static void Adjoint(ReadOnlySpan<double> upstream, Operand operand, Operand result, Span<double> operandAdjoints, ScratchSpans scratch)
     {
-        if (operand.IsScalar)
-        {
-            TensorPrimitives.MultiplyAdd(upstream, 2.0 * operand.Scalar, operandAdjoints, operandAdjoints);
-            return;
-        }
-
         var elementIndex = 0;
         var vectorizedElementCount = TensorPrimitivesEx.VectorizedCount(upstream.Length);
         var two = new Vector<double>(2.0);
         for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
         {
             var upstreamValues = new Vector<double>(upstream.Slice(elementIndex));
-            var primal = new Vector<double>(operand.Span.Slice(elementIndex));
+            var primal = operand.GetVector(elementIndex);
             var adjoints = new Vector<double>(operandAdjoints.Slice(elementIndex));
-            (adjoints + (upstreamValues * two * primal)).CopyTo(operandAdjoints.Slice(elementIndex));
+            (adjoints + (upstreamValues * primal * two)).CopyTo(operandAdjoints.Slice(elementIndex));
         }
 
         for (; elementIndex < upstream.Length; elementIndex++)
         {
-            operandAdjoints[elementIndex] += upstream[elementIndex] * 2.0 * operand.Span[elementIndex];
+            operandAdjoints[elementIndex] += upstream[elementIndex] * operand[elementIndex] * 2.0;
         }
     }
 }
@@ -229,30 +226,27 @@ internal readonly struct CubeDefinition : IUnaryOperationDefinition
         }
     }
 
-    /// <remarks>The derivative of <c>x * x * x</c> is three times <c>x</c> squared.</remarks>
+    /// <remarks>
+    /// The derivative of <c>x * x * x</c> is three times <c>x</c> squared. Each product with <c>x</c> moves the upstream value in
+    /// the same direction, so a step in between rarely leaves the number range if the result does not.
+    /// </remarks>
     public static void Adjoint(ReadOnlySpan<double> upstream, Operand operand, Operand result, Span<double> operandAdjoints, ScratchSpans scratch)
     {
-        if (operand.IsScalar)
-        {
-            TensorPrimitives.MultiplyAdd(upstream, 3.0 * operand.Scalar * operand.Scalar, operandAdjoints, operandAdjoints);
-            return;
-        }
-
         var elementIndex = 0;
         var vectorizedElementCount = TensorPrimitivesEx.VectorizedCount(upstream.Length);
         var three = new Vector<double>(3.0);
         for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
         {
             var upstreamValues = new Vector<double>(upstream.Slice(elementIndex));
-            var primal = new Vector<double>(operand.Span.Slice(elementIndex));
+            var primal = operand.GetVector(elementIndex);
             var adjoints = new Vector<double>(operandAdjoints.Slice(elementIndex));
-            (adjoints + (upstreamValues * three * primal * primal)).CopyTo(operandAdjoints.Slice(elementIndex));
+            (adjoints + (upstreamValues * primal * primal * three)).CopyTo(operandAdjoints.Slice(elementIndex));
         }
 
         for (; elementIndex < upstream.Length; elementIndex++)
         {
-            var primal = operand.Span[elementIndex];
-            operandAdjoints[elementIndex] += upstream[elementIndex] * 3.0 * primal * primal;
+            var primal = operand[elementIndex];
+            operandAdjoints[elementIndex] += upstream[elementIndex] * primal * primal * 3.0;
         }
     }
 }
@@ -276,26 +270,20 @@ internal readonly struct CubeRootDefinition : IUnaryOperationDefinition
     /// </remarks>
     public static void Adjoint(ReadOnlySpan<double> upstream, Operand operand, Operand result, Span<double> operandAdjoints, ScratchSpans scratch)
     {
-        if (result.IsScalar)
-        {
-            TensorPrimitives.MultiplyAdd(upstream, 1.0 / (3.0 * result.Scalar * result.Scalar), operandAdjoints, operandAdjoints);
-            return;
-        }
-
         var elementIndex = 0;
         var vectorizedElementCount = TensorPrimitivesEx.VectorizedCount(upstream.Length);
         var three = new Vector<double>(3.0);
         for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
         {
             var upstreamValues = new Vector<double>(upstream.Slice(elementIndex));
-            var primal = new Vector<double>(result.Span.Slice(elementIndex));
+            var primal = result.GetVector(elementIndex);
             var adjoints = new Vector<double>(operandAdjoints.Slice(elementIndex));
             (adjoints + (upstreamValues / (three * primal * primal))).CopyTo(operandAdjoints.Slice(elementIndex));
         }
 
         for (; elementIndex < upstream.Length; elementIndex++)
         {
-            var primal = result.Span[elementIndex];
+            var primal = result[elementIndex];
             operandAdjoints[elementIndex] += upstream[elementIndex] / (3.0 * primal * primal);
         }
     }
@@ -310,15 +298,15 @@ internal readonly struct SinDefinition : IUnaryOperationDefinition
     public static int AdjointScratchSpanCount => 0;
     public static OperationNotation Notation => OperationNotation.Function;
 
-    public static double Apply(double value) => Math.Sin(value);
-    public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch) => TensorPrimitives.Sin(value, result);
+    public static double Apply(double value) => Calculate<Sin>(value);
+    public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch) => Calculate<Sin>(value, result);
 
     /// <remarks>The derivative of <c>sin(x)</c> is <c>cos(x)</c>, which the result cannot supply, so the operand is used.</remarks>
     public static void Adjoint(ReadOnlySpan<double> upstream, Operand operand, Operand result, Span<double> operandAdjoints, ScratchSpans scratch)
     {
         if (operand.IsScalar)
         {
-            TensorPrimitives.MultiplyAdd(upstream, Math.Cos(operand.Scalar), operandAdjoints, operandAdjoints);
+            TensorPrimitives.MultiplyAdd(upstream, Calculate<Cos>(operand.Scalar), operandAdjoints, operandAdjoints);
             return;
         }
 
@@ -329,12 +317,12 @@ internal readonly struct SinDefinition : IUnaryOperationDefinition
             var upstreamValues = new Vector<double>(upstream.Slice(elementIndex));
             var primal = new Vector<double>(operand.Span.Slice(elementIndex));
             var adjoints = new Vector<double>(operandAdjoints.Slice(elementIndex));
-            (adjoints + (upstreamValues * Vector.Cos(primal))).CopyTo(operandAdjoints.Slice(elementIndex));
+            (adjoints + (upstreamValues * Cos.Apply(primal))).CopyTo(operandAdjoints.Slice(elementIndex));
         }
 
         for (; elementIndex < upstream.Length; elementIndex++)
         {
-            operandAdjoints[elementIndex] += upstream[elementIndex] * Math.Cos(operand.Span[elementIndex]);
+            operandAdjoints[elementIndex] += upstream[elementIndex] * Calculate<Cos>(operand.Span[elementIndex]);
         }
     }
 }
@@ -348,15 +336,15 @@ internal readonly struct CosDefinition : IUnaryOperationDefinition
     public static int AdjointScratchSpanCount => 0;
     public static OperationNotation Notation => OperationNotation.Function;
 
-    public static double Apply(double value) => Math.Cos(value);
-    public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch) => TensorPrimitives.Cos(value, result);
+    public static double Apply(double value) => Calculate<Cos>(value);
+    public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch) => Calculate<Cos>(value, result);
 
     /// <remarks>The derivative of <c>cos(x)</c> is <c>-sin(x)</c>.</remarks>
     public static void Adjoint(ReadOnlySpan<double> upstream, Operand operand, Operand result, Span<double> operandAdjoints, ScratchSpans scratch)
     {
         if (operand.IsScalar)
         {
-            TensorPrimitives.MultiplyAdd(upstream, -Math.Sin(operand.Scalar), operandAdjoints, operandAdjoints);
+            TensorPrimitives.MultiplyAdd(upstream, -Calculate<Sin>(operand.Scalar), operandAdjoints, operandAdjoints);
             return;
         }
 
@@ -367,12 +355,12 @@ internal readonly struct CosDefinition : IUnaryOperationDefinition
             var upstreamValues = new Vector<double>(upstream.Slice(elementIndex));
             var primal = new Vector<double>(operand.Span.Slice(elementIndex));
             var adjoints = new Vector<double>(operandAdjoints.Slice(elementIndex));
-            (adjoints - (upstreamValues * Vector.Sin(primal))).CopyTo(operandAdjoints.Slice(elementIndex));
+            (adjoints - (upstreamValues * Sin.Apply(primal))).CopyTo(operandAdjoints.Slice(elementIndex));
         }
 
         for (; elementIndex < upstream.Length; elementIndex++)
         {
-            operandAdjoints[elementIndex] -= upstream[elementIndex] * Math.Sin(operand.Span[elementIndex]);
+            operandAdjoints[elementIndex] -= upstream[elementIndex] * Calculate<Sin>(operand.Span[elementIndex]);
         }
     }
 }
@@ -386,8 +374,8 @@ internal readonly struct TanDefinition : IUnaryOperationDefinition
     public static int AdjointScratchSpanCount => 0;
     public static OperationNotation Notation => OperationNotation.Function;
 
-    public static double Apply(double value) => Math.Tan(value);
-    public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch) => TensorPrimitives.Tan(value, result);
+    public static double Apply(double value) => Calculate<Tan>(value);
+    public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch) => Calculate<Tan>(value, result);
 
     /// <remarks>The derivative of <c>tan(x)</c> is one plus <c>tan(x)</c> squared, so the retained result is used.</remarks>
     public static void Adjoint(ReadOnlySpan<double> upstream, Operand operand, Operand result, Span<double> operandAdjoints, ScratchSpans scratch)
@@ -424,8 +412,8 @@ internal readonly struct TanhDefinition : IUnaryOperationDefinition
     public static int AdjointScratchSpanCount => 0;
     public static OperationNotation Notation => OperationNotation.Function;
 
-    public static double Apply(double value) => Math.Tanh(value);
-    public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch) => TensorPrimitives.Tanh(value, result);
+    public static double Apply(double value) => Calculate<Tanh>(value);
+    public static void Apply(ReadOnlySpan<double> value, Span<double> result, ScratchSpans scratch) => Calculate<Tanh>(value, result);
 
     /// <remarks>The derivative of <c>tanh(x)</c> is one minus <c>tanh(x)</c> squared, so the retained result is used.</remarks>
     public static void Adjoint(ReadOnlySpan<double> upstream, Operand operand, Operand result, Span<double> operandAdjoints, ScratchSpans scratch)
@@ -543,8 +531,8 @@ internal readonly struct DivideDefinition : IBinaryOperationDefinition
     public static void Apply(ReadOnlySpan<double> left, ReadOnlySpan<double> right, Span<double> result, ScratchSpans scratch) => TensorPrimitives.Divide(left, right, result);
 
     /// <remarks>
-    /// For <c>a / b</c> the partials are <c>1 / b</c> and <c>-a / b</c> squared. The numerator partial is a shared
-    /// shape; the denominator partial is specific enough to this operation to stay with it.
+    /// For <c>a / b</c> the partials are <c>1 / b</c> and <c>-(a / b) / b</c>. The second one reuses the retained result
+    /// instead of <c>b * b</c>, which is infinite or zero more often. Where the result itself is, this partial is lost too.
     /// </remarks>
     public static void Adjoint(ReadOnlySpan<double> upstream, Operand left, Operand right, Operand result, Span<double> leftAdjoints, bool leftIsActive, Span<double> rightAdjoints, bool rightIsActive, ScratchSpans scratch)
     {
@@ -552,71 +540,26 @@ internal readonly struct DivideDefinition : IBinaryOperationDefinition
             TensorPrimitivesEx.DivideAdd(upstream, right, leftAdjoints, leftAdjoints);
 
         if (rightIsActive)
-            AccumulateDenominator(upstream, left, right, rightAdjoints);
+            AccumulateDenominator(upstream, right, result, rightAdjoints);
     }
 
-    private static void AccumulateDenominator(ReadOnlySpan<double> upstream, Operand numerator, Operand denominator, Span<double> denominatorAdjoints)
+    private static void AccumulateDenominator(
+        ReadOnlySpan<double> upstream, Operand denominator, Operand quotient, Span<double> denominatorAdjoints)
     {
-        if (numerator.IsScalar && denominator.IsScalar)
-        {
-            var factor = -numerator.Scalar / (denominator.Scalar * denominator.Scalar);
-            TensorPrimitives.MultiplyAdd(upstream, factor, denominatorAdjoints, denominatorAdjoints);
-            return;
-        }
-
         var elementIndex = 0;
         var vectorizedElementCount = TensorPrimitivesEx.VectorizedCount(upstream.Length);
-        if (numerator.IsScalar)
-        {
-            var numeratorValue = new Vector<double>(numerator.Scalar);
-            for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
-            {
-                var upstreamValues = new Vector<double>(upstream.Slice(elementIndex));
-                var denominatorValue = new Vector<double>(denominator.Span.Slice(elementIndex));
-                var adjoints = new Vector<double>(denominatorAdjoints.Slice(elementIndex));
-                (adjoints - ((upstreamValues * numeratorValue) / (denominatorValue * denominatorValue))).CopyTo(denominatorAdjoints.Slice(elementIndex));
-            }
-
-            for (; elementIndex < upstream.Length; elementIndex++)
-            {
-                denominatorAdjoints[elementIndex] -= upstream[elementIndex] * numerator.Scalar / (denominator.Span[elementIndex] * denominator.Span[elementIndex]);
-            }
-
-            return;
-        }
-
-        if (denominator.IsScalar)
-        {
-            var inverseSquared = -1.0 / (denominator.Scalar * denominator.Scalar);
-            var scale = new Vector<double>(inverseSquared);
-            for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
-            {
-                var upstreamValues = new Vector<double>(upstream.Slice(elementIndex));
-                var numeratorValue = new Vector<double>(numerator.Span.Slice(elementIndex));
-                var adjoints = new Vector<double>(denominatorAdjoints.Slice(elementIndex));
-                (adjoints + (upstreamValues * numeratorValue * scale)).CopyTo(denominatorAdjoints.Slice(elementIndex));
-            }
-
-            for (; elementIndex < upstream.Length; elementIndex++)
-            {
-                denominatorAdjoints[elementIndex] += upstream[elementIndex] * numerator.Span[elementIndex] * inverseSquared;
-            }
-
-            return;
-        }
-
         for (; elementIndex < vectorizedElementCount; elementIndex += Vector<double>.Count)
         {
             var upstreamValues = new Vector<double>(upstream.Slice(elementIndex));
-            var numeratorValue = new Vector<double>(numerator.Span.Slice(elementIndex));
-            var denominatorValue = new Vector<double>(denominator.Span.Slice(elementIndex));
+            var quotientValue = quotient.GetVector(elementIndex);
+            var denominatorValue = denominator.GetVector(elementIndex);
             var adjoints = new Vector<double>(denominatorAdjoints.Slice(elementIndex));
-            (adjoints - ((upstreamValues * numeratorValue) / (denominatorValue * denominatorValue))).CopyTo(denominatorAdjoints.Slice(elementIndex));
+            (adjoints - (upstreamValues * quotientValue / denominatorValue)).CopyTo(denominatorAdjoints.Slice(elementIndex));
         }
 
         for (; elementIndex < upstream.Length; elementIndex++)
         {
-            denominatorAdjoints[elementIndex] -= upstream[elementIndex] * numerator.Span[elementIndex] / (denominator.Span[elementIndex] * denominator.Span[elementIndex]);
+            denominatorAdjoints[elementIndex] -= upstream[elementIndex] * quotient[elementIndex] / denominator[elementIndex];
         }
     }
 }
@@ -630,10 +573,22 @@ internal readonly struct PowerDefinition : IBinaryOperationDefinition
     public static int AdjointScratchSpanCount => 2;
     public static OperationNotation Notation => OperationNotation.Function;
 
-    public static double Apply(double left, double right) => Math.Pow(left, right);
-    public static void Apply(ReadOnlySpan<double> left, double right, Span<double> result, ScratchSpans scratch) => TensorPrimitives.Pow(left, right, result);
-    public static void Apply(double left, ReadOnlySpan<double> right, Span<double> result, ScratchSpans scratch) => TensorPrimitives.Pow(left, right, result);
-    public static void Apply(ReadOnlySpan<double> left, ReadOnlySpan<double> right, Span<double> result, ScratchSpans scratch) => TensorPrimitives.Pow(left, right, result);
+    public static double Apply(double left, double right) => Pow(left, right);
+
+    public static void Apply(ReadOnlySpan<double> left, double right, Span<double> result, ScratchSpans scratch)
+    {
+        Pow(Operand.FromSpan(left), Operand.FromScalar(right), result);
+    }
+
+    public static void Apply(double left, ReadOnlySpan<double> right, Span<double> result, ScratchSpans scratch)
+    {
+        Pow(Operand.FromScalar(left), Operand.FromSpan(right), result);
+    }
+
+    public static void Apply(ReadOnlySpan<double> left, ReadOnlySpan<double> right, Span<double> result, ScratchSpans scratch)
+    {
+        Pow(Operand.FromSpan(left), Operand.FromSpan(right), result);
+    }
 
     /// <remarks>
     /// For <c>a ^ b</c> the partials are <c>b * a^(b-1)</c> and <c>a^b * ln(a)</c>. The exponent partial is only
@@ -645,7 +600,7 @@ internal readonly struct PowerDefinition : IBinaryOperationDefinition
         if (leftIsActive)
         {
             TensorPrimitivesEx.Subtract(right, 1.0, scratch[0]);
-            TensorPrimitivesEx.Pow(left, scratch[0], scratch[1]);
+            Pow(left, Operand.FromSpan(scratch[0]), scratch[1]);
             TensorPrimitivesEx.Multiply(scratch[1], right, scratch[1]);
             TensorPrimitives.MultiplyAdd(upstream, scratch[1], leftAdjoints, leftAdjoints);
         }
@@ -669,21 +624,23 @@ internal readonly struct RootDefinition : IBinaryOperationDefinition
     public static int AdjointScratchSpanCount => 2;
     public static OperationNotation Notation => OperationNotation.Function;
 
-    public static double Apply(double left, double right) => Math.Pow(left, 1.0 / right);
+    public static double Apply(double left, double right) => Pow(left, 1.0 / right);
 
-    public static void Apply(ReadOnlySpan<double> left, double right, Span<double> result, ScratchSpans scratch) =>
-        TensorPrimitives.Pow(left, 1.0 / right, result);
+    public static void Apply(ReadOnlySpan<double> left, double right, Span<double> result, ScratchSpans scratch)
+    {
+        Pow(Operand.FromSpan(left), Operand.FromScalar(1.0 / right), result);
+    }
 
     public static void Apply(double left, ReadOnlySpan<double> right, Span<double> result, ScratchSpans scratch)
     {
         TensorPrimitives.Reciprocal(right, scratch[0]);
-        TensorPrimitives.Pow(left, scratch[0], result);
+        Pow(Operand.FromScalar(left), Operand.FromSpan(scratch[0]), result);
     }
 
     public static void Apply(ReadOnlySpan<double> left, ReadOnlySpan<double> right, Span<double> result, ScratchSpans scratch)
     {
         TensorPrimitives.Reciprocal(right, scratch[0]);
-        TensorPrimitives.Pow(left, scratch[0], result);
+        Pow(Operand.FromSpan(left), Operand.FromSpan(scratch[0]), result);
     }
 
     /// <remarks>
@@ -696,7 +653,7 @@ internal readonly struct RootDefinition : IBinaryOperationDefinition
         {
             TensorPrimitivesEx.Reciprocal(right, scratch[0]);
             TensorPrimitives.Subtract(scratch[0], 1.0, scratch[1]);
-            TensorPrimitivesEx.Pow(left, scratch[1], scratch[1]);
+            Pow(left, Operand.FromSpan(scratch[1]), scratch[1]);
             TensorPrimitives.Multiply(scratch[1], scratch[0], scratch[1]);
             TensorPrimitives.MultiplyAdd(upstream, scratch[1], leftAdjoints, leftAdjoints);
         }

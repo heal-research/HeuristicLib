@@ -48,7 +48,7 @@ log((square(param(0.86630105234468124)) - (sqrt(square((pressure * speed))) + (t
 (square(speed) + ((param(-0.4321219200124129) + (param(0.59360455668250944) + square(param(-0.40118007246818421)))) / param(0.43152955745247379)))	0.004634301572730146
 square((((param(-0.58907186452693683) / temperature) + (temperature / param(0.12507590771832899))) + pressure))	0.0009304231847649031
 exp((param(-0.6118477018868349) - speed))	0.0046329554815689915
-(exp((log(param(0.33879261086858747)) - (param(-0.49306547263148937) + sqrt(speed)))) * exp(sqrt(speed)))	0.004633303082834542
+(exp((log(param(0.33879261086858747)) - (param(-0.49306547263148937) + sqrt(speed)))) * exp(sqrt(speed)))	0.004634583843587779
 log(square((log((exp((speed / pressure)) / exp(square(speed)))) * log((param(0.89632595123686398) * sqrt((pressure - speed)))))))	NaN
 (square((log(speed) / temperature)) + ((param(-0.25151781197359746) * param(0.35869515289441556)) + sqrt(speed)))	0.004633957125163223
 (square((param(-0.79217316674683702) - (param(0.2860468334219306) / pressure))) * param(0.13486428735466593))	0.004461316475639732
@@ -548,7 +548,7 @@ sqrt(log((((speed * exp(exp(temperature))) * (param(-0.98829914985324741) / log(
 square(exp((log(exp(exp(exp(speed)))) / square((square(square(param(-0.94325754839324527))) / ((param(-0.84291904130019346) * param(0.1291303736228977)) / sqrt(temperature)))))))	NaN
 sqrt(speed)	0.004634047947340812
 sqrt(exp(sqrt(((((pressure - temperature) + param(0.57749751789037318)) * param(-0.60243756297751738)) / (pressure / (speed - speed))))))	0.004634643506445575
-exp(((sqrt(temperature) / exp(temperature)) - param(0.16890992656470583)))	0.004470046542943638
+exp(((sqrt(temperature) / exp(temperature)) - param(0.16890992656470583)))	0.004470046635680224
 ((exp(temperature) + sqrt((speed + param(0.97187757090718252)))) * (exp((log(pressure) / log(sqrt(temperature)))) - ((param(0.54418563271241127) + log(param(-0.11822120958504767))) * log(square(square(temperature))))))	NaN
 ((pressure - pressure) + param(-0.73324500526476277))	0.004634643506445575
 ((log(temperature) + log((temperature * sqrt(((param(-0.20396465880892478) * param(0.9185923272971912)) / (speed * param(-0.93422583643113244))))))) * exp(exp((temperature / pressure))))	NaN
