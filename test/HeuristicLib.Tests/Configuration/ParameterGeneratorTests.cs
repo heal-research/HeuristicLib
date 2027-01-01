@@ -102,9 +102,9 @@ public sealed class ParameterGeneratorTests
             """);
     }
 
-    // A value type states its nullability itself, and a reference without annotations may hold null.
+    // The attribute overrules the type. A reference without annotations may hold null.
     [Fact]
-    public void OnlyReferencesThatMayHoldNull_AreMarkedNullable()
+    public void Descriptors_StateTheNullabilityThatTheTypeDoesNotShow()
     {
         var output = ShouldGenerateCleanly("""
             public sealed partial record Settings : IConfigurationNode
@@ -121,6 +121,15 @@ public sealed class ParameterGeneratorTests
                 [Parameter]
                 public int? Limit { get; init; }
 
+                [Parameter(IsNullable = true)]
+                public string Normalized { get; init => field = value ?? "none"; } = "none";
+
+                [Parameter(IsNullable = false)]
+                public string? Strict { get; init; }
+
+                [Parameter(IsNullable = false)]
+                public int? StrictLimit { get; init; }
+
             #nullable disable
                 [Parameter]
                 public string Unannotated { get; init; }
@@ -130,7 +139,55 @@ public sealed class ParameterGeneratorTests
 
         var generated = output.SyntaxTrees.Select(static tree => tree.ToString()).Single(static text => text.Contains("FallbackParameter"));
         Regex.Matches(generated, @"nameof\(@(\w+)\).*IsNullable = true").Select(static match => match.Groups[1].Value)
-            .ShouldBe(["Fallback", "Callback", "Unannotated"]);
+            .ShouldBe(["Fallback", "Callback", "Normalized", "Unannotated"]);
+        Regex.Matches(generated, @"nameof\(@(\w+)\).*IsNullable = false").Select(static match => match.Groups[1].Value)
+            .ShouldBe(["StrictLimit"]);
+    }
+
+    // The record supplies the descriptors that the generator cannot write, and the list keeps the order of the properties.
+    [Fact]
+    public void HandwrittenDescriptors_ReplaceTheGeneratedOnes()
+    {
+        var output = ShouldGenerateCleanly("""
+            public partial record Settings<TValue>([property: Parameter] int Size) : IConfigurationNode
+            {
+                [Parameter]
+                public ValueArray<Leaf> Children { get; init; }
+
+                public static ListParameter<Settings<TValue>, Leaf> ChildrenParameter { get; } =
+                    new(nameof(Children), static settings => settings.Children,
+                        static (settings, value) => settings with { Children = value.ToValueArray() });
+
+                [Parameter]
+                public Leaf? Fallback { get; init; }
+
+                [Parameter]
+                public required TValue Value { get; init; }
+
+                public static DataParameter<Settings<TValue>, TValue> ValueParameter { get; } =
+                    new(nameof(Value), static settings => settings.Value,
+                        static (settings, value) => settings with { Value = value });
+            }
+
+            public sealed partial record Derived<TValue>(int Size, [property: Parameter] double Rate) : Settings<TValue>(Size);
+
+            file static class Usage
+            {
+                public static IReadOnlyList<IParameter> Declared(Derived<int> derived)
+                {
+                    Parameter<Settings<int>, int> size = Settings<int>.SizeParameter;
+                    ListParameter<Settings<int>, Leaf> children = Settings<int>.ChildrenParameter;
+                    Parameter<Settings<int>, Leaf?> fallback = Settings<int>.FallbackParameter;
+                    DataParameter<Settings<int>, int> value = Settings<int>.ValueParameter;
+                    return [size, children, fallback, value, .. Settings<int>.Parameters, .. derived.GetParameters()];
+                }
+            }
+            """);
+
+        var generated = output.SyntaxTrees.Select(static tree => tree.ToString()).Single(static text => text.Contains("FallbackParameter {"));
+        generated.ShouldNotContain("ChildrenParameter {");
+        generated.ShouldNotContain("ValueParameter {");
+        generated.ShouldContain("[SizeParameter, ChildrenParameter, FallbackParameter, ValueParameter]");
     }
 
     // The page on declaring parameters shows this output with short type names.
@@ -563,7 +620,11 @@ public sealed class ParameterGeneratorTests
     [InlineData(InvalidShape.UnmarkedInitProperty, "Label")]
     [InlineData(InvalidShape.NotPartial, "Settings")]
     [InlineData(InvalidShape.HiddenBaseProperty, "TournamentSize")]
-    [InlineData(InvalidShape.ManualDescriptor, "RateParameter")]
+    [InlineData(InvalidShape.PrivateDescriptor, "RateParameter")]
+    [InlineData(InvalidShape.ForeignDescriptor, "TournamentSizeParameter")]
+    [InlineData(InvalidShape.UnlistedDescriptor, "SpeedParameter")]
+    [InlineData(InvalidShape.NullableNumber, "'int', which cannot hold null")]
+    [InlineData(InvalidShape.NullabilityBesideDescriptor, "set IsNullable of 'Label' on 'LabelParameter'")]
     [InlineData(InvalidShape.ManualGetParameters, "GetParameters")]
     [InlineData(InvalidShape.ExplicitBaseGetParameters, "GetParameters")]
     public void InvalidShape_ReportsHLib0009WithoutGenerating(InvalidShape shape, string declaration)
@@ -647,13 +708,51 @@ public sealed class ParameterGeneratorTests
                     public new int TournamentSize { get; init; }
                 }
                 """,
-            InvalidShape.ManualDescriptor => """
+            InvalidShape.PrivateDescriptor => """
                 public sealed partial record Settings : IConfigurationNode
                 {
                     [Parameter]
                     public double Rate { get; init; }
 
-                    public static DataParameter<Settings, double> RateParameter { get; } =
+                    private static DataParameter<Settings, double> RateParameter { get; } =
+                        new(nameof(Rate), static settings => settings.Rate,
+                            static (settings, value) => settings with { Rate = value });
+                }
+                """,
+            InvalidShape.ForeignDescriptor => """
+                public sealed partial record Settings : IConfigurationNode
+                {
+                    [Parameter]
+                    public CountOrFraction TournamentSize { get; init; }
+
+                    public static Parameter<TournamentSelector<RealVector>, CountOrFraction> TournamentSizeParameter => TournamentSelector<RealVector>.TournamentSizeParameter;
+                }
+                """,
+            InvalidShape.NullableNumber => """
+                public sealed partial record Settings : IConfigurationNode
+                {
+                    [Parameter(IsNullable = true)]
+                    public int Size { get; init; }
+                }
+                """,
+            InvalidShape.NullabilityBesideDescriptor => """
+                public sealed partial record Settings : IConfigurationNode
+                {
+                    [Parameter(IsNullable = true)]
+                    public string Label { get; init; } = "";
+
+                    public static DataParameter<Settings, string> LabelParameter { get; } =
+                        new(nameof(Label), static settings => settings.Label,
+                            static (settings, value) => settings with { Label = value });
+                }
+                """,
+            InvalidShape.UnlistedDescriptor => """
+                public sealed partial record Settings : IConfigurationNode
+                {
+                    [Parameter]
+                    public double Rate { get; init; }
+
+                    public static DataParameter<Settings, double> SpeedParameter { get; } =
                         new(nameof(Rate), static settings => settings.Rate,
                             static (settings, value) => settings with { Rate = value });
                 }
@@ -683,7 +782,11 @@ public sealed class ParameterGeneratorTests
         UnmarkedInitProperty,
         NotPartial,
         HiddenBaseProperty,
-        ManualDescriptor,
+        PrivateDescriptor,
+        ForeignDescriptor,
+        UnlistedDescriptor,
+        NullableNumber,
+        NullabilityBesideDescriptor,
         ManualGetParameters,
         ExplicitBaseGetParameters
     }

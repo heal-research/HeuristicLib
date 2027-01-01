@@ -8,8 +8,7 @@ namespace HEAL.HeuristicLib;
 /// A parameter holds metadata per type and no instance data; the configuration's properties stay the source of values.
 /// Mark the properties of a partial record with <c>[Parameter]</c> to let the generator of the HeuristicLib analyzers package
 /// write a <see cref="Parameter{TOwner, TValue}"/> for each of them, in source order. Where the generator does not support a
-/// record, write its declarations by hand.
-/// For handwritten declarations, provide one static member per parameter, list them in a static <c>Parameters</c> collection and override
+/// property, write its descriptor by hand, and the generator uses it. To write all declarations of a record by hand, provide one static member per parameter, list them in a static <c>Parameters</c> collection and override
 /// <see cref="IConfigurationNode.GetParameters"/> to add the inherited ones. List the <c>Parameters</c> collection after the
 /// parameter members it holds, because static initializers run in textual order; a derived record hides its base's
 /// <c>Parameters</c> with <c>new</c>. Parameters serve walks over configurations, such as validation, substitution and
@@ -166,7 +165,7 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
 
     /// <summary>Whether this parameter can be set to <see langword="null"/>.</summary>
     /// <remarks>
-    /// Set this for an optional value of a reference type, such as an <c>ITrigger?</c>. The generator does so itself. A nullable
+    /// Set this when the property has a nullable reference type, such as an <c>ITrigger?</c>. The generator does so itself. A nullable
     /// value type, such as <c>int?</c>, is nullable without it, and another value type never is.
     /// </remarks>
     public bool IsNullable
@@ -250,7 +249,7 @@ public sealed class DataParameter<TOwner, TValue>(string name, Func<TOwner, TVal
 
     /// <summary>Whether this parameter can be set to <see langword="null"/>.</summary>
     /// <remarks>
-    /// Set this for an optional value of a reference type, such as a <c>string?</c>. A nullable value type, such as
+    /// Set this when the property has a nullable reference type, such as a <c>string?</c>. A nullable value type, such as
     /// <c>int?</c>, is nullable without it, and another value type never is.
     /// </remarks>
     public bool IsNullable

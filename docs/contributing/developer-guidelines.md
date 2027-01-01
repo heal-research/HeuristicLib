@@ -304,7 +304,7 @@ A single-candidate base seals the batch operation and exposes `int MaxDegreeOfPa
 
 Operator scaffolding remains checked in source. Do not add source generators, IDE actions or scaffolding commands for operator families. Coding agents may prepare ordinary source. Review, test and maintain it like handwritten code.
 
-Use `[Parameter]` on a partial record whenever the [parameter generator](/contributing/architecture/operator-implementation#optional-parameter-generation) supports it. Otherwise write all its parameter declarations by hand. Keep construction hooks, executors, child mappings and other execution behavior in source.
+Use `[Parameter]` on a partial record whenever the [parameter generator](/contributing/architecture/operator-implementation#optional-parameter-generation) supports at least one of its properties. Write only the other descriptors by hand. Keep construction hooks, executors, child mappings and other execution behavior in source.
 
 A second generator copies the summaries of configurations and their settings into the assembly as [help texts](/extend/configuration#explain-the-component-and-its-inputs). Parameter generation and external discovery are independent.
 

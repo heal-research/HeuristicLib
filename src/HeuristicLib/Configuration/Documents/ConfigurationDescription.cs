@@ -90,6 +90,9 @@ public sealed class ConfigurationDescription
             else if (property is not null)
                 state = nullability.Create(property).WriteState;
             var nullable = Nullable.GetUnderlyingType(inputType) is not null || (!inputType.IsValueType && state == NullabilityState.Nullable);
+            // An input without an argument is set through its descriptor, which decides what it accepts.
+            if (argument is null && declaration.Parameter is not null)
+                nullable = declaration.Parameter.IsNullable;
             if (!inputs.TryAdd(name, new ParameterDescription(type, name, valueType, declaration.Parameter, argument, required, nullable, declaration.Descriptor, settings, prototype)))
                 throw new InvalidOperationException($"{name}: duplicate parameter on '{id}'.");
         }
@@ -245,8 +248,10 @@ public sealed class ConfigurationDescription
                 continue;
             }
 
-            // Open generic static initializers cannot run. Read the conventional typed declarations by signature.
-            foreach (var member in current.GetMembers(flags))
+            // Open generic static initializers cannot run. Read the conventional typed declarations by signature, in the
+            // order of their properties, as generated and handwritten descriptors of one type are in different files.
+            var names = current.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Select(static p => p.Name + "Parameter").ToList();
+            foreach (var member in current.GetMembers(flags).OrderBy(member => names.IndexOf(member.Name) is >= 0 and var index ? index : int.MaxValue))
             {
                 var descriptor = member switch
                 {

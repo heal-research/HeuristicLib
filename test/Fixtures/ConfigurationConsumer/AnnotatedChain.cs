@@ -19,6 +19,14 @@ public sealed partial record AnnotatedOffset : IConfigurationNode<IAdaptation>
     public IAdaptation CreateExecutionNode(ResolutionScope scope) => new AdaptedOffset { Offset = Offset };
 }
 
+/// <summary>A generated leaf whose property replaces null with a default.</summary>
+[Configuration("Consumer.AnnotatedLabel")]
+public sealed partial record AnnotatedLabel : IConfigurationNode
+{
+    [Parameter(IsNullable = true)]
+    public string Text { get; init => field = value ?? "none"; } = "first";
+}
+
 /// <summary>A generated composite with an interface slot and a concrete slot, which can hold the same offset.</summary>
 /// <remarks>It covers constructor arguments, required members, initializer defaults and nullable settings.</remarks>
 [Configuration("Consumer.AnnotatedChain")]

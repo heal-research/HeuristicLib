@@ -35,7 +35,7 @@ public sealed class DescriptionBindingTests
             var bound = open.Bind(slot);
 
             bound.ConfigurationType.ShouldBe(slot);
-            bound.Parameters.Keys.Order().ShouldBe(open.Parameters.Keys.Order());
+            bound.Parameters.Keys.ShouldBe(open.Parameters.Keys);
             foreach (var (key, parameter) in bound.Parameters)
             {
                 parameter.IsRequired.ShouldBe(open.Parameters[key].IsRequired);

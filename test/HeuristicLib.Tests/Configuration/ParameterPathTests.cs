@@ -273,6 +273,9 @@ public class ParameterPathTests
         public static DataParameter<Labels<T>, T> ValueParameter { get; } =
             new(nameof(Value), static labels => labels.Value, static (labels, value) => labels with { Value = value }) { IsNullable = true };
 
+        public static DataParameter<Labels<T>, T> UnmarkedParameter { get; } =
+            new("Unmarked", static labels => labels.Value, static (labels, value) => labels with { Value = value });
+
         public IReadOnlyList<IParameter> GetParameters() => [TitleParameter, NoteParameter, ValueParameter];
     }
 
@@ -283,6 +286,9 @@ public class ParameterPathTests
 
         labels.WithParameterValue("Note", null).Note.ShouldBeNull();
         labels.WithParameterValue("Value", null).Value.ShouldBeNull();
+        Labels<int?>.UnmarkedParameter.IsNullable.ShouldBeTrue();
+        Labels<string>.UnmarkedParameter.IsNullable.ShouldBeFalse();
+        Labels<string>.ValueParameter.IsNullable.ShouldBeTrue();
         Should.Throw<ArgumentException>(() => labels.WithParameterValue("Title", null)).Message.ShouldContain("'Title'");
         Should.Throw<ArgumentException>(() => new Labels<int>("title", "note", 1).WithParameterValue("Value", null)).Message.ShouldContain("'Value'");
     }

@@ -12,7 +12,7 @@ using MetaOptimizationSearchSpace = HEAL.HeuristicLib.CompositeCandidates.Compos
 
 namespace HEAL.HeuristicLib.MetaOptimization;
 
-public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>
+public partial record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>
     : IterativeAlgorithm<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, TCandidate, TSearchSpace, TProblem, TSearchState>
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : DynamicProblem<TProblem, TCandidate, TSearchSpace>
@@ -55,18 +55,24 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
         EmptyMetaOptProblem = new EmptyMetaOptProblem(MetaSpace);
     }
 
+    [Parameter]
     public IRacingStateMerger<TCandidate, TSearchState> StateMerger { get; init; }
+    [Parameter]
     public IOperator<Creation, MetaOptimizationGenotype> Creator { get; init; }
+    [Parameter]
     public IOperator<Mutation, MetaOptimizationGenotype> Mutator { get; init; }
     // Only the constructor sets the search space, because it also builds the problem from it. So neither is a parameter.
 #pragma warning disable HLib0004
     private MetaOptimizationSearchSpace MetaSpace { get; }
     private EmptyMetaOptProblem EmptyMetaOptProblem { get; }
 #pragma warning restore HLib0004
+    [Parameter]
     public Func<MetaOptimizationGenotype, TAlgorithm?, TAlgorithm> AlgBuilder { get; init; }
+    [Parameter]
     public Func<TAlgorithm, IOperator<Evaluation, TCandidate>> EvaluatorSelector { get; init; }
     /// <summary>Gets the number of contenders in each race. The expected value is at least two.</summary>
     /// <remarks>One or less races the incumbent alone until the epoch ends, so the schedule has to end epochs.</remarks>
+    [Parameter]
     public required int NoRacers { get; init; } = 2;
     /// <summary>
     /// Gets the probability that a challenger is an earlier winner instead of a mutated incumbent. The expected value
@@ -76,6 +82,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
     /// A value at most zero or <c>NaN</c> never revives a winner. A value of at least one does so whenever another
     /// winner is known.
     /// </remarks>
+    [Parameter]
     public double HallOfFameStrength { get; init; } = 0.1;
     /// <summary>
     /// Gets the share of an epoch's evaluations the contenders must have used before a clear leader ends the race early.
@@ -85,16 +92,20 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
     /// Half of the share suffices for each contender. A value at most zero or <c>NaN</c> disables early termination, as do
     /// a single contender and a schedule that does not count evaluations.
     /// </remarks>
+    [Parameter]
     public double EarlyTerminationStrength { get; init; } = 0.1;
     /// <summary>
     /// Gets the number of observations a contender's model must exceed before it can end a race. The expected value is
     /// nonnegative.
     /// </summary>
     /// <remarks>A negative value sets no minimum.</remarks>
+    [Parameter]
     public int MinimumModelObservationCount { get; init; } = 10;
     /// <summary>Gets the number of evaluations between two observations of a contender's model. The expected value is positive.</summary>
     /// <remarks>Validation rejects zero or less, because the next observation would never lie ahead.</remarks>
+    [Parameter]
     public int ModelObservationInterval { get; init; } = 100;
+    [Parameter]
     public Func<ObjectiveVector, double> ObjectiveValueSelector { get; init; } = static objectiveVector => objectiveVector[0];
 
     /// <summary>
@@ -102,6 +113,7 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
     /// nonnegative.
     /// </summary>
     /// <remarks>A negative value acts as zero.</remarks>
+    [Parameter]
     public int BurnInEpochs { get; init; }
 
     public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, IRacingStateMerger<TCandidate, TSearchState>> StateMergerParameter { get; } =
@@ -120,37 +132,6 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
             ChildExecution = static _ => ExecutionSignature.For<MetaOptimizationSearchSpace, MetaOptimizationProblem, ISearchState>(),
             ChildSearchSpace = static (algorithm, _) => TypedSearchSpace.Of(algorithm.MetaSpace)
         };
-
-    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, Func<MetaOptimizationGenotype, TAlgorithm?, TAlgorithm>> AlgBuilderParameter { get; } =
-        new(nameof(AlgBuilder), static algorithm => algorithm.AlgBuilder, static (algorithm, value) => algorithm with { AlgBuilder = value });
-
-    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, Func<TAlgorithm, IOperator<Evaluation, TCandidate>>> EvaluatorSelectorParameter { get; } =
-        new(nameof(EvaluatorSelector), static algorithm => algorithm.EvaluatorSelector, static (algorithm, value) => algorithm with { EvaluatorSelector = value });
-
-    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, int> NoRacersParameter { get; } =
-        new(nameof(NoRacers), static algorithm => algorithm.NoRacers, static (algorithm, value) => algorithm with { NoRacers = value });
-
-    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, double> HallOfFameStrengthParameter { get; } =
-        new(nameof(HallOfFameStrength), static algorithm => algorithm.HallOfFameStrength, static (algorithm, value) => algorithm with { HallOfFameStrength = value });
-
-    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, double> EarlyTerminationStrengthParameter { get; } =
-        new(nameof(EarlyTerminationStrength), static algorithm => algorithm.EarlyTerminationStrength, static (algorithm, value) => algorithm with { EarlyTerminationStrength = value });
-
-    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, int> MinimumModelObservationCountParameter { get; } =
-        new(nameof(MinimumModelObservationCount), static algorithm => algorithm.MinimumModelObservationCount, static (algorithm, value) => algorithm with { MinimumModelObservationCount = value });
-
-    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, int> ModelObservationIntervalParameter { get; } =
-        new(nameof(ModelObservationInterval), static algorithm => algorithm.ModelObservationInterval, static (algorithm, value) => algorithm with { ModelObservationInterval = value });
-
-    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, Func<ObjectiveVector, double>> ObjectiveValueSelectorParameter { get; } =
-        new(nameof(ObjectiveValueSelector), static algorithm => algorithm.ObjectiveValueSelector, static (algorithm, value) => algorithm with { ObjectiveValueSelector = value });
-
-    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, int> BurnInEpochsParameter { get; } =
-        new(nameof(BurnInEpochs), static algorithm => algorithm.BurnInEpochs, static (algorithm, value) => algorithm with { BurnInEpochs = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [StateMergerParameter, CreatorParameter, MutatorParameter, AlgBuilderParameter, EvaluatorSelectorParameter, NoRacersParameter, HallOfFameStrengthParameter, EarlyTerminationStrengthParameter, MinimumModelObservationCountParameter, ModelObservationIntervalParameter, ObjectiveValueSelectorParameter, BurnInEpochsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     /// <summary>
     /// Requires a positive observation interval and the problem's total order, by which the racers' best objective

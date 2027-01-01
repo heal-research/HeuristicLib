@@ -13,22 +13,16 @@ namespace HEAL.HeuristicLib.Composition;
 /// each turn. Share a configuration through <c>Sharing</c> on the Cycle to keep one executor for it across turns.
 /// </remarks>
 [Configuration("CycleAlgorithm")]
-public record CycleAlgorithm<TCandidate, TSearchState>
+public partial record CycleAlgorithm<TCandidate, TSearchState>
     : Algorithm<CycleAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
     /// <summary>The algorithms of one cycle, in the order they run. At least one is required.</summary>
+    [Parameter]
     public ValueArray<IAlgorithm<TCandidate, TSearchState>> Algorithms { get; init; }
 
     public static ListParameter<CycleAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> AlgorithmsParameter { get; } =
         new(nameof(Algorithms), static cycle => cycle.Algorithms, static (cycle, value) => cycle with { Algorithms = value.ToValueArray() });
-
-    public static Parameter<CycleAlgorithm<TCandidate, TSearchState>, int?> MaximumCyclesParameter { get; } =
-        new(nameof(MaximumCycles), static cycle => cycle.MaximumCycles, static (cycle, value) => cycle with { MaximumCycles = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [AlgorithmsParameter, MaximumCyclesParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {
@@ -42,6 +36,7 @@ public record CycleAlgorithm<TCandidate, TSearchState>
     /// <remarks>
     /// A nonpositive limit runs no cycles. Without a limit, algorithms that yield no states cycle until the run is canceled.
     /// </remarks>
+    [Parameter]
     public int? MaximumCycles { get; init; }
 
     public CycleAlgorithm(IReadOnlyList<IAlgorithm<TCandidate, TSearchState>> algorithms)

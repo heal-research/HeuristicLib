@@ -45,11 +45,34 @@ public sealed partial record NudgeMutator : SingleCandidateMutator<RealVector>
 }
 #endregion nudge-mutator
 
+#region mutation-plan
+public sealed partial record MutationPlan : IConfigurationNode
+{
+    [Parameter]
+    public int Repetitions { get; init; } = 1;
+
+    [Parameter]
+    public required ValueArray<IOperator<Mutation, RealVector>> Mutators { get; init; }
+
+    public static ListParameter<MutationPlan, IOperator<Mutation, RealVector>> MutatorsParameter { get; } =
+        new(nameof(Mutators), static plan => plan.Mutators, static (plan, value) => plan with { Mutators = value.ToValueArray() });
+}
+#endregion mutation-plan
+
 // Executes the examples of the configuration authoring page.
 public sealed class AuthoringDocumentationSpecs
 {
     private static readonly ConfigurationCatalog Catalog =
         ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly, typeof(NudgeMutator).Assembly);
+
+    [Fact]
+    public void AHandwrittenDescriptorTakesItsPlaceAmongTheGeneratedOnes()
+    {
+        var plan = new MutationPlan { Mutators = [new NudgeMutator(0.5)] };
+
+        plan.GetParameters().ShouldBe<IParameter>([MutationPlan.RepetitionsParameter, MutationPlan.MutatorsParameter]);
+        plan.WithParameterValue("Mutators[0].Step", 0.25).Mutators.ShouldBe([new NudgeMutator(0.25)]);
+    }
 
     [Fact]
     public void EachMoveShiftsOneCoordinateByTheStep()

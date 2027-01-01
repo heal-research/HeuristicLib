@@ -28,7 +28,7 @@ namespace HEAL.HeuristicLib.CompositeCandidates;
 /// composite mutator per component, each of which keeps the others.
 /// </para>
 /// </remarks>
-public sealed record CompositeMutator<TCompositeCandidate, TCompositeSearchSpace>(ValueArray<ComponentSlot<Mutation, TCompositeCandidate, TCompositeSearchSpace>> Slots)
+public sealed partial record CompositeMutator<TCompositeCandidate, TCompositeSearchSpace>([property: Parameter] ValueArray<ComponentSlot<Mutation, TCompositeCandidate, TCompositeSearchSpace>> Slots)
     : Mutator<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
 {
@@ -38,17 +38,11 @@ public sealed record CompositeMutator<TCompositeCandidate, TCompositeSearchSpace
     /// problem as an <see cref="IProblem{TCandidate, TSearchSpace}"/>, so a mutator written for a concrete problem type does not
     /// fit. Validation checks it against the whole search space, including the components the slots replace.
     /// </remarks>
+    [Parameter]
     public IOperator<Mutation, TCompositeCandidate>? OthersMutator { get; init; }
 
     public static ListParameter<CompositeMutator<TCompositeCandidate, TCompositeSearchSpace>, ComponentSlot<Mutation, TCompositeCandidate, TCompositeSearchSpace>> SlotsParameter { get; } =
         new(nameof(Slots), static mutator => mutator.Slots, static (mutator, value) => mutator with { Slots = value.ToValueArray() });
-
-    public static Parameter<CompositeMutator<TCompositeCandidate, TCompositeSearchSpace>, IOperator<Mutation, TCompositeCandidate>?> OthersMutatorParameter { get; } =
-        new(nameof(OthersMutator), static mutator => mutator.OthersMutator, static (mutator, value) => mutator with { OthersMutator = value }) { IsNullable = true };
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [SlotsParameter, OthersMutatorParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     /// <summary>Takes every component without a slot from the result of <paramref name="mutator"/>.</summary>
     /// <param name="mutator">A mutator of whole candidates, usually one that works for any type, such as <see cref="NoChangeOperator{TOperation, TCandidate}"/>.</param>

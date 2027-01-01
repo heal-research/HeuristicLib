@@ -32,7 +32,11 @@ public sealed class ParameterGenerator : IIncrementalGenerator
 
                 [global::Microsoft.CodeAnalysis.EmbeddedAttribute]
                 [global::System.AttributeUsage(global::System.AttributeTargets.Property, Inherited = false)]
-                internal sealed class ParameterAttribute : global::System.Attribute;
+                internal sealed class ParameterAttribute : global::System.Attribute
+                {
+                    /// <summary>Whether the parameter can be set to null. Leave it out to follow the property's type, such as <c>string?</c>.</summary>
+                    public bool IsNullable { get; set; }
+                }
                 """);
         });
 
@@ -96,9 +100,29 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         return $"{readable}.{hash:x8}.Parameters.g.cs";
     }
 
-    private static bool IsMarked(IPropertySymbol property)
+    private static bool IsMarked(IPropertySymbol property) => Mark(property) is not null;
+
+    private static AttributeData? Mark(IPropertySymbol property)
     {
-        return property.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == LibraryNamespace + ".ParameterAttribute");
+        return property.GetAttributes().FirstOrDefault(static attribute => attribute.AttributeClass?.ToDisplayString() == LibraryNamespace + ".ParameterAttribute");
+    }
+
+    // What the attribute states about null, or null when the type decides.
+    private static bool? StatedNullability(IPropertySymbol property)
+    {
+        return Mark(property)?.NamedArguments.FirstOrDefault(static argument => argument.Key == "IsNullable").Value.Value as bool?;
+    }
+
+    private static bool IsNullableValue(ITypeSymbol type) => type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
+
+    // A descriptor sees a nullable value type, but not the annotation of a reference type. Code without annotations may hold null.
+    private static string NullabilityInitializer(IPropertySymbol property)
+    {
+        var byType = property.Type.IsReferenceType ? property.Type.NullableAnnotation != NullableAnnotation.NotAnnotated : IsNullableValue(property.Type);
+        var nullable = StatedNullability(property) ?? byType;
+        if (nullable == IsNullableValue(property.Type))
+            return "";
+        return nullable ? " { IsNullable = true }" : " { IsNullable = false }";
     }
 
     private static bool IsNode(ITypeSymbol type)
@@ -106,9 +130,21 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         return type is INamedTypeSymbol named && (IsNodeContract(named) || named.AllInterfaces.Any(IsNodeContract));
     }
 
-    private static bool IsNodeContract(INamedTypeSymbol? type)
+    private static bool IsNodeContract(INamedTypeSymbol type) => IsLibraryInterface(type, "IConfigurationNode");
+
+    private static bool IsLibraryInterface(INamedTypeSymbol type, string name)
     {
-        return type is { Name: "IConfigurationNode", Arity: 0, ContainingType: null } && type.ContainingNamespace?.ToDisplayString() == LibraryNamespace;
+        return type.Name == name && type is { Arity: 0, ContainingType: null } && type.ContainingNamespace?.ToDisplayString() == LibraryNamespace;
+    }
+
+    private static string DescriptorName(IPropertySymbol property) => property.Name + "Parameter";
+
+    // Whether the member is a descriptor as the generator would write it, which a catalog can also find on an open type.
+    private static bool IsDescriptor(ISymbol member, INamedTypeSymbol owner)
+    {
+        return member is IPropertySymbol { IsStatic: true, DeclaredAccessibility: Accessibility.Public, GetMethod: not null, Type: INamedTypeSymbol { TypeKind: TypeKind.Class } type }
+            && type.AllInterfaces.Any(static contract => IsLibraryInterface(contract, "IParameter"))
+            && SymbolEqualityComparer.Default.Equals(type.TypeArguments.FirstOrDefault(), owner);
     }
 
     private static bool IsDelegate(ITypeSymbol type)
@@ -194,24 +230,24 @@ public sealed class ParameterGenerator : IIncrementalGenerator
 
     private static string Reason(IPropertySymbol property, Concern concern, ITypeSymbol part)
     {
-        const string ByHand = "write the declarations by hand";
         var name = property.Name;
+        var byHand = $"declare '{DescriptorName(property)}' by hand";
         var inside = SymbolEqualityComparer.Default.Equals(part, property.Type) ? "" : $" in '{property.Type}'";
         return concern switch
         {
             Concern.TypeParameter =>
-                $"'{name}' depends on the type parameter '{part}', which can close over a configuration; {ByHand}, "
+                $"'{name}' depends on the type parameter '{part}', which can close over a configuration; {byHand}, "
                     + "with a DataParameter when it holds data",
             Concern.Configuration =>
-                $"'{name}' holds configurations of type '{part}'{inside}, which a setting would hide from walks; {ByHand}, "
+                $"'{name}' holds configurations of type '{part}'{inside}, which a setting would hide from walks; {byHand}, "
                     + "with a ListParameter or ReferenceListParameter for a list",
             Concern.Delegate =>
-                $"'{name}' holds the delegate type '{part}'{inside}, which can create configurations; {ByHand}",
+                $"'{name}' holds the delegate type '{part}'{inside}, which can create configurations; {byHand}",
             Concern.Open =>
                 $"'{name}' holds '{part}'{inside}, whose values can be configurations as well as data; "
-                    + $"use a concrete data type or {ByHand}",
+                    + $"use a concrete data type or {byHand}",
             Concern.UntypedElements =>
-                $"'{name}' holds '{part}'{inside}, a collection that declares no element type; {ByHand}",
+                $"'{name}' holds '{part}'{inside}, a collection that declares no element type; {byHand}",
             _ => $"unsupported parameter type '{property.Type}' on '{name}'"
         };
     }
@@ -280,18 +316,36 @@ public sealed class ParameterGenerator : IIncrementalGenerator
             if (property.IsStatic || property.IsIndexer || property.GetMethod?.DeclaredAccessibility != Accessibility.Public
                 || property.SetMethod is not { IsInitOnly: true, DeclaredAccessibility: Accessibility.Public })
                 return (property, $"'{property.Name}' needs public instance get and init accessors");
+            if (Bases(owner).Any(b => b.GetMembers(property.Name).OfType<IPropertySymbol>().Any()))
+                return (property, $"'{property.Name}' would hide an inherited property");
+            var descriptor = DescriptorName(property);
+            // A descriptor declared by hand replaces the generated one, and its author decides what the value is.
+            var declared = owner.GetMembers(descriptor).FirstOrDefault();
+            if (Bases(owner).Any(b => b.GetMembers(descriptor).Any()) || (declared is null && Conflicts(owner, descriptor)))
+                return (property, $"'{descriptor}' conflicts with an existing declaration");
+            if (declared is not null)
+            {
+                if (!IsDescriptor(declared, owner))
+                    return (property, $"'{descriptor}' must be a public static property that holds a descriptor of '{owner.Name}', such as a Parameter or ListParameter");
+                if (StatedNullability(property) is not null)
+                    return (property, $"set IsNullable of '{property.Name}' on '{descriptor}', which is declared by hand");
+                continue;
+            }
+            if (StatedNullability(property) == true && property.Type.IsValueType && !IsNullableValue(property.Type))
+                return (property, $"'{property.Name}' has the type '{property.Type}', which cannot hold null");
             // A single configuration is a child, a delegate is reported by walks, and plain data is a setting.
             var ambiguity = IsNode(property.Type) || IsDelegate(property.Type)
                 ? null
                 : Ambiguity(property.Type, new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default));
             if (ambiguity is not null)
                 return (property, Reason(property, ambiguity.Value.Concern, ambiguity.Value.Part));
-            if (Bases(owner).Any(b => b.GetMembers(property.Name).OfType<IPropertySymbol>().Any()))
-                return (property, $"'{property.Name}' would hide an inherited property");
-            var descriptor = property.Name + "Parameter";
-            if (Conflicts(owner, descriptor) || Bases(owner).Any(b => b.GetMembers(descriptor).Any()))
-                return (property, $"'{descriptor}' conflicts with an existing declaration");
         }
+
+        // The generated list would silently omit a descriptor that belongs to no marked property.
+        var names = new HashSet<string>(properties.Where(IsMarked).Select(DescriptorName));
+        var unlisted = properties.FirstOrDefault(p => p.Name.EndsWith("Parameter", StringComparison.Ordinal) && !names.Contains(p.Name) && IsDescriptor(p, owner));
+        if (unlisted is not null)
+            return (unlisted, $"'{unlisted.Name}' belongs to no property marked with [Parameter]");
         return null;
     }
 
@@ -307,23 +361,27 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         source.AppendLine("#nullable enable");
         // Generated members have no XML comments, which a consumer that publishes documentation cannot add.
         source.AppendLine("#pragma warning disable CS1591");
+        // A property with [DisallowNull] or [MaybeNull] takes or returns other nulls than its type states.
+        source.AppendLine("#pragma warning disable CS8601, CS8603");
         if (!owner.ContainingNamespace.IsGlobalNamespace)
             source.AppendLine($"namespace {owner.ContainingNamespace};");
         source.AppendLine($"partial record {owner.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}");
         source.AppendLine("{");
         var ownerType = owner.ToDisplayString(Qualified);
-        foreach (var property in parameters)
+        var generated = parameters.Where(p => !owner.GetMembers(DescriptorName(p)).Any()).ToArray();
+        foreach (var property in generated)
         {
             var name = property.Name;
             var descriptor = $"global::{LibraryNamespace}.Parameter<{ownerType}, {property.Type.ToDisplayString(Qualified)}>";
             source.AppendLine($"    public static {descriptor} {name}Parameter {{ get; }} =");
-            // The closed type of a descriptor does not show the annotation of a reference type. Code without annotations may hold null.
-            var nullable = property.Type is { IsReferenceType: true, NullableAnnotation: not NullableAnnotation.NotAnnotated } ? " { IsNullable = true }" : "";
-            source.AppendLine($"        new(nameof(@{name}), static owner => owner.@{name}, static (owner, value) => owner with {{ @{name} = value }}){nullable};");
+            source.AppendLine($"        new(nameof(@{name}), static owner => owner.@{name}, static (owner, value) => owner with {{ @{name} = value }}){NullabilityInitializer(property)};");
         }
-        var members = string.Join(", ", parameters.Select(p => p.Name + "Parameter"));
+        var members = string.Join(", ", parameters.Select(DescriptorName));
         var hides = Bases(owner).Any(b => GeneratesParameters(b) || b.GetMembers("Parameters").Any(m => m.IsStatic)) ? "new " : "";
-        source.AppendLine($"    public {hides}static {ParameterList} Parameters {{ get; }} = [{members}];");
+        // C# does not define the order of static initializers between the parts of a type, so a list that holds handwritten
+        // descriptors is built on first use.
+        var list = generated.Length == parameters.Length ? $"{{ get; }} = [{members}];" : $"=> field ??= [{members}];";
+        source.AppendLine($"    public {hides}static {ParameterList} Parameters {list}");
         var modifier = owner.IsSealed ? "" : "virtual ";
         source.AppendLine(owner.BaseType?.SpecialType == SpecialType.System_Object
             ? $"    public {modifier}{ParameterList} GetParameters() => Parameters;"

@@ -21,7 +21,7 @@ namespace HEAL.HeuristicLib.CompositeCandidates;
 /// the properties of a record are. When two components overlap, the later slot overwrites what they share.
 /// </para>
 /// </remarks>
-public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>(ValueArray<ComponentSlot<Crossover, TCompositeCandidate, TCompositeSearchSpace>> Slots)
+public sealed partial record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>([property: Parameter] ValueArray<ComponentSlot<Crossover, TCompositeCandidate, TCompositeSearchSpace>> Slots)
     : Crossover<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
 {
@@ -31,17 +31,11 @@ public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpa
     /// problem as an <see cref="IProblem{TCandidate, TSearchSpace}"/>, so a crossover written for a concrete problem type does not
     /// fit. Validation checks it against the whole search space, including the components the slots replace.
     /// </remarks>
+    [Parameter]
     public IOperator<Crossover, TCompositeCandidate>? OthersCrossover { get; init; }
 
     public static ListParameter<CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>, ComponentSlot<Crossover, TCompositeCandidate, TCompositeSearchSpace>> SlotsParameter { get; } =
         new(nameof(Slots), static crossover => crossover.Slots, static (crossover, value) => crossover with { Slots = value.ToValueArray() });
-
-    public static Parameter<CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>, IOperator<Crossover, TCompositeCandidate>?> OthersCrossoverParameter { get; } =
-        new(nameof(OthersCrossover), static crossover => crossover.OthersCrossover, static (crossover, value) => crossover with { OthersCrossover = value }) { IsNullable = true };
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [SlotsParameter, OthersCrossoverParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     /// <summary>Takes every component without a slot from the result of <paramref name="crossover"/>.</summary>
     /// <param name="crossover">A crossover of whole candidates, usually one that works for any type, such as <see cref="SelectFirstParentCrossover{TCandidate}"/>.</param>

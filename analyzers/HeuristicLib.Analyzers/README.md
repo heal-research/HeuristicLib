@@ -12,6 +12,6 @@ The tools are built against Roslyn 5.9 and need a compiler of that version or la
 
 The analyzers flag child configurations resolved outside the scope (`HLib0001`), configuration mutation (`HLib0003`), missing configuration parameters (`HLib0004`, `HLib0005`), configuration records that implement `IEnumerable` or retain a collection without value equality (`HLib0007`) and random number generators passed to several calls that may fork them (`HLib0008`). Retain a collection as `ValueArray<T>`, or implement `IEquatable<T>` on a collection type of your own. For eligible `HLib0001` violations, the IDE offers **Resolve child through the scope**.
 
-To generate parameter declarations, mark public init properties with `[Parameter]` from `HEAL.HeuristicLib` on a top-level partial configuration record. Use `[property: Parameter]` on positional record parameters. If generation fails, `HLib0009` identifies the unsupported declaration and explains why.
+To generate parameter declarations, mark public init properties with `[Parameter]` from `HEAL.HeuristicLib` on a top-level partial configuration record. Use `[property: Parameter]` on positional record parameters. The generator keeps a public static descriptor that you declare yourself, such as `ChildrenParameter` for `Children`. If generation fails, `HLib0009` identifies the unsupported declaration and explains why.
 
 In a project with `GenerateDocumentationFile`, a second generator copies the XML summaries of public configurations and their settings into the assembly. Configuration catalogs show them as help texts.

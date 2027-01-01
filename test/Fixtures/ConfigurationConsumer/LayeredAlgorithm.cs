@@ -19,6 +19,7 @@ public sealed record LayeredAlgorithm<TCandidate, TSearchState> : Algorithm<Laye
     public static Parameter<LayeredAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, Layer<TSearchState>>?> InnerParameter { get; } =
         new(nameof(Inner), static owner => owner.Inner, static (owner, value) => owner with { Inner = value })
         {
+            IsNullable = true,
             ChildExecution = static execution => execution with { SearchState = typeof(Layer<TSearchState>) }
         };
 

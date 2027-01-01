@@ -7,22 +7,17 @@ namespace HEAL.HeuristicLib.Composition;
 /// <summary>
 /// Emits predefined candidates across successive calls before delegating remaining requests to a fallback creator.
 /// </summary>
-public record PredefinedCandidatesCreator<TCandidate>
+public partial record PredefinedCandidatesCreator<TCandidate>
     : Operator<Creation, TCandidate>
 {
+    [Parameter]
     public IOperator<Creation, TCandidate> CreatorForRemainingCandidates { get; init; }
 
+    [Parameter]
     public ValueArray<TCandidate> PredefinedCandidates { get; init; }
-
-    public static Parameter<PredefinedCandidatesCreator<TCandidate>, IOperator<Creation, TCandidate>> CreatorForRemainingCandidatesParameter { get; } =
-        new(nameof(CreatorForRemainingCandidates), static creator => creator.CreatorForRemainingCandidates, static (creator, value) => creator with { CreatorForRemainingCandidates = value });
 
     public static DataParameter<PredefinedCandidatesCreator<TCandidate>, ValueArray<TCandidate>> PredefinedCandidatesParameter { get; } =
         new(nameof(PredefinedCandidates), static creator => creator.PredefinedCandidates, static (creator, value) => creator with { PredefinedCandidates = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [CreatorForRemainingCandidatesParameter, PredefinedCandidatesParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public PredefinedCandidatesCreator(IReadOnlyList<TCandidate> predefinedCandidates, IOperator<Creation, TCandidate> creatorForRemainingCandidates)
     {

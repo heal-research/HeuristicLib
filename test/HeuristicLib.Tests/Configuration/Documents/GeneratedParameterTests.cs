@@ -129,6 +129,14 @@ public sealed class GeneratedParameterTests
         Catalog.Build<AnnotatedChain>(unlimited).ShouldBe(expected with { Limit = null });
     }
 
+    [Fact]
+    public void APropertyThatReplacesNullStillReceivesIt()
+    {
+        var document = new ConfigurationDocument(new ConfigurationDefinition("Consumer.AnnotatedLabel", [("Text", Value.Null)]));
+
+        Catalog.Build<AnnotatedLabel>(document).Text.ShouldBe("none");
+    }
+
     // Each row breaks one slot of the draft. The reader reports its path.
     [Theory]
     [InlineData(Edit.Remove, "Rounds")] // constructor argument

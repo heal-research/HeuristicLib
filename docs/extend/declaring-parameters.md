@@ -41,7 +41,12 @@ The generator writes a second part of the same record. For `NudgeMutator` it add
 
 The property's declared type tells `Parameter` how to treat the value. A single configuration, such as an `IOperator<Mutation, RealVector>`, is a child. Validation and substitution visit it. Plain data, such as a number, a string, an enumeration, a `RealVector` or a record of data, is a setting. Walks stop there. A delegate, such as a `Func<double>`, can create configurations that no walk can see. When a substitution does not find its target, its error therefore names the delegate. For the same reason, a run cannot tell that an analyzer was never placed, so reading its result gives an empty result instead of an error.
 
-For a nullable reference type, such as `ITrigger?`, the generator also sets `IsNullable = true` on the descriptor. Without it, setting the parameter to null [by path](/guide/fundamentals/configurations#settings-by-path) is an error. A nullable value type, such as `int?`, accepts null without the mark.
+For a nullable reference type, such as `ITrigger?`, the generator also sets `IsNullable = true` on the descriptor. Without it, setting the parameter to null [by path](/guide/fundamentals/configurations#settings-by-path) is an error. A nullable value type, such as `int?`, accepts null without the mark. Set `IsNullable` on the attribute to overrule the type, for example when a property accepts null but replaces it with a default:
+
+```csharp
+[Parameter(IsNullable = true)]
+public string Text { get; init => field = value ?? "none"; } = "none";
+```
 
 The descriptors are ordinary members that your code can use. `NudgeMutator.StepParameter.With(mutator, 0.5)` returns a copy with another step. A [check of your own](/extend/writing-operators#check-your-own-settings) passes a descriptor to `Require` to name the setting at fault.
 
@@ -49,21 +54,30 @@ The generated file is part of your compilation. In Visual Studio and Rider, **Go
 
 ## Write the declarations by hand
 
-The generated code uses only public API, so you can write it yourself. Do this when you do not use the analyzer package, or when a record has a property that the generator does not support:
+The generator cannot write the declaration of every property. Write the descriptor yourself for:
 
 - A list of child configurations. Declare it with `ListParameter`.
 - References to existing nodes. Declare them with `ReferenceListParameter`.
 - A value typed by a type parameter. Declare it with `DataParameter` when it holds data.
 - An interface, abstract type or `object` that is not a configuration. Declare it with `Parameter`.
 - A collection of delegates, or another type with a delegate as type argument. Declare it with `Parameter`. A substitution does not report these delegates.
+- A child that runs under another execution or search space than its owner, as in [Resolve an operator under another objective](/extend/writing-operators#resolve-an-operator-under-another-objective).
 
-Write them by hand also when a child runs under another execution or search space than its owner, as in [Resolve an operator under another objective](/extend/writing-operators#resolve-an-operator-under-another-objective), or when a parameter has another name than its property. A delegate that never creates configurations can be declared by hand with `DataParameter`. Substitution errors then do not name it, and a run still detects an analyzer that was never placed. Export reports the delegate either way, because a document cannot hold it.
+A delegate that never creates configurations can also be declared by hand, with `DataParameter`. Substitution errors then do not name it, and a run still detects an analyzer that was never placed. Export reports the delegate either way, because a document cannot hold it.
 
-One record uses one of the two ways. The generator does not add to a record that declares `Parameters` or `GetParameters()` itself. Follow the pattern of the generated code:
+### Declare single properties by hand
+
+Mark every property with `[Parameter]`, also those with a handwritten descriptor. The generator uses each public static descriptor that is named after its property with the suffix `Parameter`, and writes the others. Here it writes `RepetitionsParameter`, the `Parameters` list and `GetParameters()`:
+
+<<< ../../test/HeuristicLib.Tests.Docs/Configuration/AuthoringDocumentationSpecs.cs#mutation-plan{csharp}
+
+### Declare the whole record by hand
+
+The generated code uses only public API, so you can write all of it yourself. Do this when you do not use the analyzer package, or when a parameter has another name than its property. The generator does not add to a record that declares `Parameters` or `GetParameters()` itself. Follow the pattern of the generated code:
 
 - **Name each descriptor after its parameter with the suffix `Parameter`.** A catalog cannot run the static initializers of an open generic type, so it finds a generic configuration's parameters by these names and the descriptors' types.
 - **Use `nameof` for the parameter's name**, because paths address the parameter by it.
-- **Set `IsNullable = true` for an optional value of a reference type**, as in `new(nameof(Refiner), …) { IsNullable = true }`. Otherwise the parameter rejects null when it is set by path or loaded from a document through its property.
+- **Set `IsNullable = true` when the property has a nullable reference type**, as in `new(nameof(Refiner), …) { IsNullable = true }`. Otherwise the parameter rejects null when it is set by path or loaded from a document through its property.
 - **Declare the static `Parameters` list after its descriptors.** Static initializers run in textual order, so a list declared earlier holds null.
 - **Return the inherited parameters first** from `GetParameters()`.
 - **Keep the static list and `GetParameters()` in agreement.** Construction from a document reads the static lists, while export reads `GetParameters()`. `catalog.CheckExport(configuration)` reports a parameter that only one of them holds.

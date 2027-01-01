@@ -116,6 +116,9 @@ public sealed class ParameterCompletenessAnalyzer : DiagnosticAnalyzer
     {
         if (expression is InvocationExpressionSyntax call)
             return IsBaseCall(call);
+        // The generator builds a list on first use when it holds handwritten descriptors.
+        if (expression is AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.CoalesceAssignmentExpression } lazy)
+            return Read(lazy.Right, context, names, visited);
         if (expression is CollectionExpressionSyntax collection)
             return collection.Elements.All(item => item switch
             {
