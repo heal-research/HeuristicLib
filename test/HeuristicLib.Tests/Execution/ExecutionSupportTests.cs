@@ -384,7 +384,7 @@ public class ExecutionSupportTests
 
     private sealed record StoppingAt<TCandidate>(TCandidate Target) : IConfigurationNode
     {
-        public static SettingParameter<StoppingAt<TCandidate>, TCandidate> TargetParameter { get; } =
+        public static DataParameter<StoppingAt<TCandidate>, TCandidate> TargetParameter { get; } =
             new(nameof(Target), static stopping => stopping.Target, static (stopping, value) => stopping with { Target = value });
 
         public IReadOnlyList<IParameter> GetParameters() => [TargetParameter];

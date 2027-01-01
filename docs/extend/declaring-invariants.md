@@ -87,7 +87,7 @@ settings of the child and everything below it are then checked against the deriv
 
 The walk reaches a child only through its declaration. A composition that leaves a child undeclared loses the check
 for that child. It does not get a wrong answer. An entry of a `ReferenceListParameter` names a configuration that lives
-elsewhere in the graph and is checked there. A value declared with a `SettingParameter` is data, even when its type
+elsewhere in the graph and is checked there. A value declared with a `DataParameter` is data, even when its type
 closes over a configuration, so it is not checked.
 
 To declare children in your own composition, see

@@ -106,7 +106,7 @@ public sealed record ParameterPath<TRoot, TValue> : ParameterPath
     public static implicit operator ParameterPath<TRoot, TValue>(Parameter<TRoot, TValue> parameter) => new((IParameter<TRoot, TValue>)parameter);
 
     /// <inheritdoc cref="op_Implicit(Parameter{TRoot, TValue})"/>
-    public static implicit operator ParameterPath<TRoot, TValue>(SettingParameter<TRoot, TValue> parameter) => new((IParameter<TRoot, TValue>)parameter);
+    public static implicit operator ParameterPath<TRoot, TValue>(DataParameter<TRoot, TValue> parameter) => new((IParameter<TRoot, TValue>)parameter);
 }
 
 // One step of a path: a parameter name, the descriptor it must be unless any of that name fits, and an optional list index.

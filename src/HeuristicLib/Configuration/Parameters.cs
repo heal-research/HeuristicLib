@@ -138,7 +138,7 @@ internal static class ParameterNames
 /// configurations is a <see cref="ListParameter{TOwner, TChild}"/> or a <see cref="ReferenceListParameter{TOwner}"/>.
 /// <para>
 /// This is decided on the closed type. A value typed by a type parameter, such as a candidate, can close over a
-/// configuration and is still data, so declare it with a <see cref="SettingParameter{TOwner, TValue}"/>.
+/// configuration and is still data, so declare it with a <see cref="DataParameter{TOwner, TValue}"/>.
 /// </para>
 /// </remarks>
 public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
@@ -155,7 +155,7 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
         Name = ParameterNames.Require(name);
         // A list of configurations would otherwise pass as a setting, and a walk would silently skip what it holds.
         if (typeof(TValue).IsAssignableTo(typeof(IReadOnlyList<IConfigurationNode>)))
-            throw new ArgumentException($"{name} holds a list of configurations, so declare it with ListParameter, with ReferenceListParameter when it names configurations that live elsewhere, or with SettingParameter when they are data, such as candidates.", nameof(name));
+            throw new ArgumentException($"{name} holds a list of configurations, so declare it with ListParameter, with ReferenceListParameter when it names configurations that live elsewhere, or with DataParameter when they are data, such as candidates.", nameof(name));
         this.get = get;
         this.with = with;
     }
@@ -241,7 +241,7 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
 /// only a <see cref="Parameter{TOwner, TValue}"/>, and a delegate that creates configurations should stay one, so that a
 /// substitution can report it.
 /// </remarks>
-public sealed class SettingParameter<TOwner, TValue>(string name, Func<TOwner, TValue> get, Func<TOwner, TValue, TOwner> with) : IParameter<TOwner, TValue>
+public sealed class DataParameter<TOwner, TValue>(string name, Func<TOwner, TValue> get, Func<TOwner, TValue, TOwner> with) : IParameter<TOwner, TValue>
     where TOwner : class, IConfigurationNode
 {
     public string Name { get; } = ParameterNames.Require(name);

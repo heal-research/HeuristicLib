@@ -142,7 +142,7 @@ public sealed class ParameterDescription
     {
         if (kind == typeof(ReferenceListParameter<>))
             return ParameterParticipation.Reference;
-        if (kind == typeof(SettingParameter<,>))
+        if (kind == typeof(DataParameter<,>))
             return ParameterParticipation.Setting;
         if (kind == typeof(ListParameter<,>) || typeof(IConfigurationNode).IsAssignableFrom(valueType)
             || valueType.GetInterfaces().Contains(typeof(IConfigurationNode)))

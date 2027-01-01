@@ -59,34 +59,34 @@ public class SubstitutionTests
     public void Parameter_ForAListOfConfigurations_NamesTheParameterForData()
     {
         Should.Throw<ArgumentException>(() => new Parameter<Holder, IReadOnlyList<IOperator<Mutation, int>>>("List", static _ => [], static (holder, _) => holder))
-            .Message.ShouldContain(nameof(SettingParameter<,>));
+            .Message.ShouldContain(nameof(DataParameter<,>));
     }
 
     // A candidate can be a configuration, and it is still data to whatever holds it.
     [Fact]
-    public void SettingParameter_ANodeItHoldsIsNotEntered()
+    public void DataParameter_ANodeItHoldsIsNotEntered()
     {
-        var holder = new SettingHolder<IOperator<Mutation, int>>(Mutator);
+        var holder = new DataHolder<IOperator<Mutation, int>>(Mutator);
 
-        SettingHolder<IOperator<Mutation, int>>.TargetParameter.GetChildren(holder).ShouldBeEmpty();
+        DataHolder<IOperator<Mutation, int>>.TargetParameter.GetChildren(holder).ShouldBeEmpty();
         Should.Throw<InvalidOperationException>(() => holder.Substitute(Mutator, mutator => mutator.Named("a")));
     }
 
     [Fact]
-    public void SettingParameter_ADelegateItHoldsIsNotReportedAsABoundary()
+    public void DataParameter_ADelegateItHoldsIsNotReportedAsABoundary()
     {
         var hidden = new Stub<Evaluation>("elsewhere");
-        var holder = new SettingHolder<Func<int>>(static () => 1);
+        var holder = new DataHolder<Func<int>>(static () => 1);
 
         Should.Throw<InvalidOperationException>(() => holder.Substitute(hidden, evaluator => evaluator.Named("a")))
-            .Message.ShouldNotContain($">.{nameof(SettingHolder<>.Target)}");
+            .Message.ShouldNotContain($">.{nameof(DataHolder<>.Target)}");
     }
 
     [Fact]
-    public void SettingParameter_ReadsAndVariesItsValue()
+    public void DataParameter_ReadsAndVariesItsValue()
     {
-        var holder = new SettingHolder<int>(1);
-        var parameter = SettingHolder<int>.TargetParameter;
+        var holder = new DataHolder<int>(1);
+        var parameter = DataHolder<int>.TargetParameter;
 
         parameter.Get(holder).ShouldBe(1);
         parameter.GetValue(holder).ShouldBe(1);
@@ -94,9 +94,9 @@ public class SubstitutionTests
         parameter.ValueType.ShouldBe(typeof(int));
     }
 
-    private sealed record SettingHolder<TValue>(TValue Target) : IConfigurationNode
+    private sealed record DataHolder<TValue>(TValue Target) : IConfigurationNode
     {
-        public static SettingParameter<SettingHolder<TValue>, TValue> TargetParameter { get; } =
+        public static DataParameter<DataHolder<TValue>, TValue> TargetParameter { get; } =
             new(nameof(Target), static holder => holder.Target, static (holder, value) => holder with { Target = value });
 
         public IReadOnlyList<IParameter> GetParameters() => [TargetParameter];

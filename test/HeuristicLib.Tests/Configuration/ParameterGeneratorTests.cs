@@ -407,7 +407,7 @@ public sealed class ParameterGeneratorTests
             {
                 public int Size { get; init; }
 
-                public static SettingParameter<Manual, int> SizeParameter { get; } =
+                public static DataParameter<Manual, int> SizeParameter { get; } =
                     new(nameof(Size), static manual => manual.Size,
                         static (manual, value) => manual with { Size = value });
 
@@ -653,7 +653,7 @@ public sealed class ParameterGeneratorTests
                     [Parameter]
                     public double Rate { get; init; }
 
-                    public static SettingParameter<Settings, double> RateParameter { get; } =
+                    public static DataParameter<Settings, double> RateParameter { get; } =
                         new(nameof(Rate), static settings => settings.Rate,
                             static (settings, value) => settings with { Rate = value });
                 }

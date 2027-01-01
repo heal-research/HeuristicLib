@@ -144,7 +144,7 @@ public sealed class ConstructorMappingTests
     [Configuration("Mapping.OneForList")]
     public sealed record OneForList(IReadOnlyList<int> Count) : IConfigurationNode
     {
-        public static SettingParameter<OneForList, int> CountParameter { get; } =
+        public static DataParameter<OneForList, int> CountParameter { get; } =
             new(nameof(Count), static owner => owner.Count[0], static (owner, value) => owner with { Count = [value] });
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [CountParameter];
@@ -165,10 +165,10 @@ public sealed class ConstructorMappingTests
 
         public string? Rejecting { get; init; }
 
-        public static SettingParameter<Labels, string> AcceptingParameter { get; } =
+        public static DataParameter<Labels, string> AcceptingParameter { get; } =
             new(nameof(Accepting), static labels => labels.Accepting, static (labels, value) => labels with { Accepting = value });
 
-        public static SettingParameter<Labels, string?> RejectingParameter { get; } =
+        public static DataParameter<Labels, string?> RejectingParameter { get; } =
             new(nameof(Rejecting), static labels => labels.Rejecting, static (labels, value) => labels with { Rejecting = value }) { IsNullable = true };
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [AcceptingParameter, RejectingParameter];

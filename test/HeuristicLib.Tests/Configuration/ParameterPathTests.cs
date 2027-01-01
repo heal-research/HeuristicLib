@@ -266,11 +266,11 @@ public class ParameterPathTests
         public static Parameter<Labels<T>, string> TitleParameter { get; } =
             new(nameof(Title), static labels => labels.Title, static (labels, value) => labels with { Title = value });
 
-        public static SettingParameter<Labels<T>, string?> NoteParameter { get; } =
+        public static DataParameter<Labels<T>, string?> NoteParameter { get; } =
             new(nameof(Note), static labels => labels.Note, static (labels, value) => labels with { Note = value }) { IsNullable = true };
 
         // A type argument that cannot hold null overrules the declaration.
-        public static SettingParameter<Labels<T>, T> ValueParameter { get; } =
+        public static DataParameter<Labels<T>, T> ValueParameter { get; } =
             new(nameof(Value), static labels => labels.Value, static (labels, value) => labels with { Value = value }) { IsNullable = true };
 
         public IReadOnlyList<IParameter> GetParameters() => [TitleParameter, NoteParameter, ValueParameter];
@@ -416,7 +416,7 @@ public class ParameterPathTests
     [InlineData("left‿right")]
     public void Descriptor_TakesANameACSharpIdentifierCanHave(string name)
     {
-        new SettingParameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }).Name.ShouldBe(name);
+        new DataParameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }).Name.ShouldBe(name);
     }
 
     [Theory]
@@ -430,7 +430,7 @@ public class ParameterPathTests
     public void Descriptors_RejectANameNoCSharpIdentifierCanHave(string name)
     {
         Should.Throw<ArgumentException>(() => new Parameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }));
-        Should.Throw<ArgumentException>(() => new SettingParameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }));
+        Should.Throw<ArgumentException>(() => new DataParameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }));
         Should.Throw<ArgumentException>(() => new ListParameter<Bundle, GaussianMutator>(name, static bundle => bundle.Mutators, static (bundle, value) => bundle with { Mutators = [.. value] }));
         Should.Throw<ArgumentException>(() => new ReferenceListParameter<Bundle>(name, static _ => [], static (bundle, _) => bundle))
             .Message.ShouldContain("is not a parameter name");

@@ -53,11 +53,11 @@ The generated code uses only public API, so you can write it yourself. Do this w
 
 - A list of child configurations. Declare it with `ListParameter`.
 - References to existing nodes. Declare them with `ReferenceListParameter`.
-- A value typed by a type parameter. Declare it with `SettingParameter` when it holds data.
+- A value typed by a type parameter. Declare it with `DataParameter` when it holds data.
 - An interface, abstract type or `object` that is not a configuration. Declare it with `Parameter`.
 - A collection of delegates, or another type with a delegate as type argument. Declare it with `Parameter`. A substitution does not report these delegates.
 
-Write them by hand also when a child runs under another execution or search space than its owner, as in [Resolve an operator under another objective](/extend/writing-operators#resolve-an-operator-under-another-objective), or when a parameter has another name than its property. A delegate that never creates configurations can be declared by hand with `SettingParameter`. Substitution errors then do not name it, and a run still detects an analyzer that was never placed. Export reports the delegate either way, because a document cannot hold it.
+Write them by hand also when a child runs under another execution or search space than its owner, as in [Resolve an operator under another objective](/extend/writing-operators#resolve-an-operator-under-another-objective), or when a parameter has another name than its property. A delegate that never creates configurations can be declared by hand with `DataParameter`. Substitution errors then do not name it, and a run still detects an analyzer that was never placed. Export reports the delegate either way, because a document cannot hold it.
 
 One record uses one of the two ways. The generator does not add to a record that declares `Parameters` or `GetParameters()` itself. Follow the pattern of the generated code:
 

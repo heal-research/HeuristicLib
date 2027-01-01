@@ -201,7 +201,7 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         {
             Concern.TypeParameter =>
                 $"'{name}' depends on the type parameter '{part}', which can close over a configuration; {ByHand}, "
-                    + "with a SettingParameter when it holds data",
+                    + "with a DataParameter when it holds data",
             Concern.Configuration =>
                 $"'{name}' holds configurations of type '{part}'{inside}, which a setting would hide from walks; {ByHand}, "
                     + "with a ListParameter or ReferenceListParameter for a list",

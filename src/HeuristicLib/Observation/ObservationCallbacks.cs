@@ -28,7 +28,7 @@ public static class ObservationCallbacks
     {
         private static readonly IReadOnlyList<IParameter> Declared =
         [
-            new SettingParameter<CallbackAnalyzer<TObservation>, Action<TObservation>>("Callback", static analyzer => analyzer.Callback,
+            new DataParameter<CallbackAnalyzer<TObservation>, Action<TObservation>>("Callback", static analyzer => analyzer.Callback,
                 static (analyzer, value) => new(analyzer.Source, value))
         ];
 

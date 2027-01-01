@@ -50,9 +50,9 @@ public sealed record Schedule(
 {
     public static IReadOnlyList<IParameter> Parameters { get; } =
     [
-        new SettingParameter<Schedule, ValueArray<int>>(nameof(Rounds),
+        new DataParameter<Schedule, ValueArray<int>>(nameof(Rounds),
             static owner => owner.Rounds, static (owner, value) => owner with { Rounds = value }),
-        new SettingParameter<Schedule, IReadOnlyList<int>>(nameof(Sizes),
+        new DataParameter<Schedule, IReadOnlyList<int>>(nameof(Sizes),
             static owner => owner.Sizes, static (owner, value) => owner with { Sizes = value })
     ];
 

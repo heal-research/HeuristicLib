@@ -59,7 +59,7 @@ An analyzer declares what creates its result and never what it observes. The wra
 
 A substitution that replaces a counter below a clock also rebuilds the analyzer that holds the clock. Read the result with the rebuilt analyzer, which the substituted configuration holds.
 
-`TraceAnalyzer`, `AggregateAnalyzer` and the analyzer that `Observing` creates declare their functions as `SettingParameter`. Exporting then reports `runtime-only` at the function. A run also does not treat such a function as a place that could hide a configuration, unlike any other delegate.
+`TraceAnalyzer`, `AggregateAnalyzer` and the analyzer that `Observing` creates declare their functions as `DataParameter`. Exporting then reports `runtime-only` at the function. A run also does not treat such a function as a place that could hide a configuration, unlike any other delegate.
 
 The observation is a semantic choice. `ObservedOperator` and `ObservedAlgorithm` mark their `TObservation` with `[ConfigurationChoice("Observation")]`, and each observation record is a `[ConfigurationOption]`. The core has no analyzer of an algorithm that can be saved, so only analyzers of other assemblies fill the receiver of an `ObservedAlgorithm` in a document.
 

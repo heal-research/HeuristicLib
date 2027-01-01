@@ -226,7 +226,7 @@ public sealed record LabeledNode : IConfigurationNode
 
     public string? Label { get; init; }
 
-    public static SettingParameter<LabeledNode, string?> LabelParameter { get; } =
+    public static DataParameter<LabeledNode, string?> LabelParameter { get; } =
         new(nameof(Label), static node => node.Label, static (node, value) => node with { Label = value }) { IsNullable = true };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [LabelParameter];

@@ -26,9 +26,9 @@ public sealed class AggregateAnalyzer<TObservation, TState> : Analyzer<Aggregate
     // A walk does not enter the functions, and a document cannot store them.
     private static readonly IReadOnlyList<IParameter> Declared =
     [
-        new SettingParameter<AggregateAnalyzer<TObservation, TState>, Func<TState>>(nameof(Create),
+        new DataParameter<AggregateAnalyzer<TObservation, TState>, Func<TState>>(nameof(Create),
             static aggregate => aggregate.Create, static (aggregate, value) => new(aggregate.sources, value, aggregate.Update)),
-        new SettingParameter<AggregateAnalyzer<TObservation, TState>, Action<TState, TObservation>>(nameof(Update),
+        new DataParameter<AggregateAnalyzer<TObservation, TState>, Action<TState, TObservation>>(nameof(Update),
             static aggregate => aggregate.Update, static (aggregate, value) => new(aggregate.sources, aggregate.Create, value))
     ];
 
