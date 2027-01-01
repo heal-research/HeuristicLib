@@ -101,7 +101,7 @@ The rule has these limits:
 - It does not check collections stored by a base record that is no configuration.
 - It does not check members typed as `object`, a type parameter or an interface that is no collection.
 - It does not check computed members, configuration classes, or records that are no configurations, such as search spaces. Developer guidelines § 5.4 also covers computed members and other records, so review those manually.
-- It does not run on Experimental and PythonInterop, whose projects do not reference the diagnostic analyzers. It applies once code moves to the main package.
+- It does not run on PythonInterop, whose project does not reference the analyzers.
 
 ### Reused generators
 
@@ -134,7 +134,7 @@ The rule has these limits:
 - It reports a property that returns a new generator on each read, and a variable that holds `NoRandom`.
 - It does not know whether a call forks, so it also reports a generator reused for a deterministic problem.
 - It reports a call in a loop or a LINQ delegate even when a condition, `First()` or the result selector of `Aggregate` limits it to one run.
-- In this repository it runs only on the core library. The other projects, tests and samples do not enable it.
+- In this repository it runs only on the core library and Experimental. The other projects, tests and samples do not enable it.
 
 ## Optional parameter generation
 

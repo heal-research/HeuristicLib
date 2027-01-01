@@ -58,8 +58,11 @@ public record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearch
     public IRacingStateMerger<TCandidate, TSearchState> StateMerger { get; init; }
     public IOperator<Creation, MetaOptimizationGenotype> Creator { get; init; }
     public IOperator<Mutation, MetaOptimizationGenotype> Mutator { get; init; }
+    // Only the constructor sets the search space, because it also builds the problem from it. So neither is a parameter.
+#pragma warning disable HLib0004
     private MetaOptimizationSearchSpace MetaSpace { get; }
     private EmptyMetaOptProblem EmptyMetaOptProblem { get; }
+#pragma warning restore HLib0004
     public Func<MetaOptimizationGenotype, TAlgorithm?, TAlgorithm> AlgBuilder { get; init; }
     public Func<TAlgorithm, IOperator<Evaluation, TCandidate>> EvaluatorSelector { get; init; }
     /// <summary>Gets the number of contenders in each race. The expected value is at least two.</summary>
