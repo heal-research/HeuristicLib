@@ -144,27 +144,6 @@ public sealed class ParameterGeneratorTests
             .ShouldBe(["StrictLimit"]);
     }
 
-    // The base owns the declaration of an overridden property.
-    [Fact]
-    public void AnOverriddenProperty_NeedsNoMark()
-    {
-        ShouldGenerateCleanly("""
-            public abstract partial record Shape : IConfigurationNode
-            {
-                [Parameter]
-                public abstract double Rate { get; init; }
-            }
-
-            public sealed partial record Settings : Shape
-            {
-                public override double Rate { get; init; }
-
-                [Parameter]
-                public int Size { get; init; }
-            }
-            """);
-    }
-
     // A consumer cannot change the generated file, so it must not warn there about what the source declares.
     [Theory]
     [InlineData("private static int Parameters => 1;", "[Parameter]")] // no member to hide

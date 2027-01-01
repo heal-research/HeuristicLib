@@ -338,8 +338,7 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         {
             if (!IsMarked(property))
             {
-                // The base owns the declaration of a property that is overridden here.
-                if (!property.IsStatic && !property.IsOverride && property.DeclaredAccessibility == Accessibility.Public && property.SetMethod?.IsInitOnly == true)
+                if (!property.IsStatic && property.DeclaredAccessibility == Accessibility.Public && property.SetMethod?.IsInitOnly == true)
                     return (property, $"public init property '{property.Name}' needs [Parameter]");
                 continue;
             }
