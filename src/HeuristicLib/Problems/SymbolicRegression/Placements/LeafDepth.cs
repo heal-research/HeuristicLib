@@ -20,6 +20,6 @@ public readonly record struct LeafDepth
     public static LeafDepth AtMost(int depth) => new(depth, isExact: false);
 
     /// <summary>Puts every leaf at the same depth, as <see cref="FullTreeCreator"/> does.</summary>
-    /// <remarks><see cref="ExpressionPlacement.GetCandidateFullDepths"/> lists the depths that are possible.</remarks>
+    /// <remarks><see cref="ExpressionPlacement.GetCandidateFullDepths()"/> lists the depths that are possible.</remarks>
     public static LeafDepth Exactly(int depth) => new(depth, isExact: true);
 }

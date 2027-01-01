@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
@@ -25,6 +26,25 @@ internal sealed class ExpressionDraftBuilder : DraftBuilder
             .Select(shared => new SharedParameter(shared.Declaration, shared.Start ?? shared.Declaration.CreateInitialNumber(random)))
             .ToValueArray();
         return new ExpressionTree(root, new SharedParameters(values));
+    }
+
+    /// <summary>Does the same as <see cref="Build"/>, but returns what is wrong with the draft instead of throwing.</summary>
+    internal static bool TryBuild(
+        ExpressionDraft draft, IReadOnlyList<Symbol>? symbols, IRandomNumberGenerator? random, [NotNullWhen(true)] out ExpressionTree? expression,
+        [NotNullWhen(false)] out string? mistake)
+    {
+        try
+        {
+            expression = Build(draft, symbols, random);
+            mistake = null;
+            return true;
+        }
+        catch (InvalidOperationException exception)
+        {
+            expression = null;
+            mistake = exception.Message;
+            return false;
+        }
     }
 
     internal override ExpressionNode BuildVariable(VariableDraft draft)
@@ -69,7 +89,7 @@ internal sealed class ExpressionDraftBuilder : DraftBuilder
     {
         var kind = draft.Symbol.IsInteger ? "integer parameter" : "parameter";
         var term = draft.Symbol.ParameterName is string name ? $"{kind} '{name}'" : kind;
-        var declaration = Resolve(draft.Symbol, candidate => IsWanted(candidate, draft), term);
+        var declaration = Resolve(draft.Symbol, draft.Accepts, term);
         if (draft.Start is double start && !declaration.IsValidNumber(start))
         {
             var text = start.ToString(CultureInfo.InvariantCulture);
@@ -77,16 +97,6 @@ internal sealed class ExpressionDraftBuilder : DraftBuilder
         }
 
         return declaration;
-    }
-
-    private static bool IsWanted(ParameterSymbol candidate, ParameterDraft draft)
-    {
-        if (draft.IsExplicit)
-            return candidate.Equals(draft.Symbol);
-
-        return candidate.IsInteger == draft.Symbol.IsInteger
-            && string.Equals(candidate.ParameterName, draft.Symbol.ParameterName, StringComparison.Ordinal)
-            && (!draft.HasBounds || candidate.HasSameBounds(draft.Symbol));
     }
 
     /// <summary>Returns the symbol to use for a declaration that is wanted exactly.</summary>

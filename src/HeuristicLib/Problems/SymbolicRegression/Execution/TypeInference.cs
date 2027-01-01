@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using HEAL.HeuristicLib.MachineLearning;
 using HEAL.HeuristicLib.Numerics;
@@ -26,9 +27,9 @@ internal readonly record struct InferredValue(ExpressionType? Type, long Instruc
 
 /// <summary>Finds the type of a calculation from what its symbols emit, without compiling it.</summary>
 /// <remarks>
-/// It asks <see cref="TypeRules"/>, as <see cref="ExpressionCompiler"/> does, but answers instead of throwing. Only a
-/// symbol that emits no complete calculation throws, because this is a mistake of its author. One object must not be
-/// used by several threads.
+/// It asks <see cref="TypeRules"/>, as <see cref="ExpressionCompiler"/> does, but answers instead of throwing. It is
+/// stricter, because every part must be able to calculate, also if its value is not used. Only a symbol that emits no
+/// complete calculation throws, because this is a mistake of its author. One object must not be used by several threads.
 /// </remarks>
 /// <param name="variableTypes">The types of the readable columns, or <see langword="null"/> if each is one <see cref="double"/> per row.</param>
 internal sealed class TypeInference(IReadOnlyDictionary<string, ExpressionType>? variableTypes) : IExpressionEmitter
@@ -49,8 +50,34 @@ internal sealed class TypeInference(IReadOnlyDictionary<string, ExpressionType>?
         return variableTypes.TryGetValue(name, out var type) ? type : null;
     }
 
-    /// <summary>Finds the type of a complete expression, unless a function cannot calculate with its inputs.</summary>
-    internal bool TryInfer(ExpressionNode root, out InferredValue result) => TryInfer(new Frame(root, call: null), out result);
+    /// <summary>Finds the type of a complete expression, unless a part of it cannot calculate.</summary>
+    internal bool TryInfer(ExpressionNode root, out InferredValue result)
+    {
+        if (root.Depth <= ExpressionNode.MaximumRecursionDepth)
+            return TryInfer(new Frame(root, call: null), out result);
+
+        // A deeper formula goes upwards from the leaves.
+        var nodes = root.ListPreOrder();
+        var known = new InferredValue[nodes.Length];
+        result = default;
+        for (var position = nodes.Length - 1; position >= 0; position--)
+        {
+            var nodeFrame = new Frame(nodes[position], call: null);
+            var child = position + 1;
+            for (var i = 0; i < nodeFrame.Children.Length; i++)
+            {
+                nodeFrame.Children[i] = known[child];
+                child += nodes[child].Length;
+            }
+
+            if (!TryInfer(nodeFrame, out result))
+                return false;
+
+            known[position] = result;
+        }
+
+        return true;
+    }
 
     /// <summary>Finds the type of one node from the types of its children.</summary>
     /// <param name="node">The node. Its own children do not matter.</param>
@@ -78,14 +105,23 @@ internal sealed class TypeInference(IReadOnlyDictionary<string, ExpressionType>?
 
     private InferredValue Evaluate(Frame evaluated)
     {
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw ExpressionCompiler.CreateDepthException(evaluated.Call?.Node.Symbol);
+
         var (outer, start) = (frame, values.Count);
         evaluated.FirstValue = start;
         frame = evaluated;
+
+        // The children come first, because every part must be able to calculate. So the formula of a function finds its
+        // arguments finished, and they do not need the stack on top of it.
+        for (var i = 0; i < evaluated.Children.Length; i++)
+            GetChild(evaluated, i);
+
         evaluated.Node.Symbol.EmitNode(evaluated.Node, this);
-        frame = outer;
         if (values.Count != start + 1)
             throw ExpressionCompiler.CreateValueCountException(evaluated.Node.Symbol, values.Count - start);
 
+        frame = outer;
         var result = values[start];
         values.RemoveAt(start);
         return result;

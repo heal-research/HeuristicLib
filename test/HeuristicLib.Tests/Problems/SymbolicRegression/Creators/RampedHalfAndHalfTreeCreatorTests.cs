@@ -1,4 +1,6 @@
+using HEAL.HeuristicLib.Configuration;
 using HEAL.HeuristicLib.Tests.TestSupport.Random;
+using static HEAL.HeuristicLib.SymbolicRegression.ExpressionDraft;
 
 namespace HEAL.HeuristicLib.Tests.SymbolicRegression.Creators;
 
@@ -70,5 +72,40 @@ public sealed class RampedHalfAndHalfTreeCreatorTests
         expressions.Count.ShouldBe(4);
         expressions.All(expression => expression.Length == 1 && expression.Depth == 1).ShouldBeTrue();
         expressions.All(searchSpace.Contains).ShouldBeTrue();
+    }
+
+    // The largest number also stands for an impossible length.
+    [Theory]
+    [InlineData(15)]
+    [InlineData(int.MaxValue)]
+    public void Validate_RejectsARampWithoutOperations(int maximumLength)
+    {
+        var searchSpace = new ExpressionTreeSearchSpace(maximumLength, 4, [Symbols.Variable(["x0"])]);
+
+        FullTreeCreator.GetMaximumFeasibleDepth(searchSpace).ShouldBe(1);
+        SearchConfigurationValidation.Validate(new RampedHalfAndHalfTreeCreator { MinimumDepth = 1, MaximumDepth = 4 }, searchSpace).Diagnostics
+            .ShouldHaveSingleItem().Message.ShouldContain("must not exceed 1");
+    }
+
+    // The start has no full tree at any depth, but the other category has one at each. Only the depths of the ramp matter.
+    [Fact]
+    public void Validate_LooksAtNoDepthBelowTheRamp()
+    {
+        var (model, other) = (new Nonterminal("model"), new Nonterminal("other"));
+        var grammar = new ExpressionGrammar(model, [model.Produces(Variable("x") + Sin(other)), .. other.ProducesAny(Variable("x"), Sin(other))]);
+        var creator = new RampedHalfAndHalfTreeCreator { MinimumDepth = 1, MaximumDepth = 4 };
+        SearchConfigurationValidation.Validate(creator, new ExpressionTreeSearchSpace(20, 20, grammar: grammar)).Diagnostics
+            .ShouldHaveSingleItem().Message.ShouldContain("finds no depth in its range");
+        Measure(20);
+
+        ((double)Measure(10_000) / Measure(20)).ShouldBeInRange(0.5, 2.0);
+
+        long Measure(int limit)
+        {
+            var searchSpace = new ExpressionTreeSearchSpace(limit, limit, grammar: grammar);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            SearchConfigurationValidation.Validate(creator, searchSpace).IsValid.ShouldBeFalse();
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
     }
 }

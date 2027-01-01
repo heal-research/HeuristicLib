@@ -59,7 +59,7 @@ public class PythonGenealogyAnalysis
         parameters = new SymRegExperimentParameters(parameters)
         {
             Creator = parameters.Creator ?? new ProbabilisticTreeCreator(),
-            Crossover = parameters.Crossover ?? new SubtreeCrossover { InternalNodeProbability = 0.9 },
+            Crossover = parameters.Crossover ?? new SubtreeCrossover { DestinationSelection = PointSelection.PreferInternalNodes(0.9), DonorSelection = PointSelection.PreferInternalNodes(0.9) },
             Mutator = parameters.Mutator ??
                 new ChoosePerItemOperator<Mutation, ExpressionTree>([.. SymbolicExpressionMutators.Default])
         };

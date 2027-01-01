@@ -56,6 +56,80 @@ public sealed class NodeReplacementMutatorTests
         space.Contains(offspring).ShouldBeTrue();
     }
 
+    // An operator from outside gets the same chances as the fast path, and a whole new formula has no node to replace.
+    [Fact]
+    public void ThePublicStep_HasTheChancesOfTheMutator()
+    {
+        const int count = 20_000;
+        var space = new ExpressionTreeSearchSpace(
+            5, 3, [(Symbols.Subtraction, 1.0), (Symbols.Addition, 3.0), (new VariableSymbol(["x", "y"], [1.0, 4.0]), 2.0), (Symbols.Constant(2.0), 1.0)]);
+        var parent = (Variable("x") + Variable("y")).Build();
+        var random = RandomNumberGenerator.Create(1);
+
+        var expected = GetShares(() => NodeReplacementMutator.Mutate(parent, random, space));
+        var shares = GetShares(() => space.GetPlacement(parent.GetPoint(random.NextInt(parent.Length))).TryReplaceNode(random, out var child) ? child : parent);
+
+        shares.Keys.ShouldBe(expected.Keys, ignoreOrder: true);
+        foreach (var (formula, share) in expected)
+            shares[formula].ShouldBe(share, 0.015, formula);
+        space.GetRootPlacement().TryReplaceNode(random, out _).ShouldBeFalse();
+
+        static Dictionary<string, double> GetShares(Func<ExpressionTree> create)
+        {
+            return Enumerable.Range(0, count).CountBy(_ => create().ToInfixString()).ToDictionary(entry => entry.Key, entry => (double)entry.Value / count);
+        }
+    }
+
+    // Two of the large function need too many instructions, which is the only thing that an ordinary search space can reject.
+    [Fact]
+    public void AFormulaWithTooManyInstructions_IsNoReasonToDrawAgain()
+    {
+        var large = Symbols.Define("f", t => t + t);
+        for (var i = 1; i < 10; i++)
+        {
+            var inner = large;
+            large = Symbols.Define($"f{i}", t => Apply(inner, t) + Apply(inner, t));
+        }
+
+        var space = new ExpressionTreeSearchSpace(3, 3, [large, Symbols.Sine, Symbols.Cosine, Symbols.Variable(["x"])]);
+        var parent = Sin(Apply(large, Variable("x"))).Build();
+        space.HasPlacementRestrictions.ShouldBeFalse();
+
+        var results = Enumerable.Range(0, 300).Select(seed =>
+        {
+            var random = RandomNumberGenerator.Create(seed);
+            var point = parent.GetPoint(random.NextInt(parent.Length));
+            return space.GetPlacement(point).TryReplaceNode(random, out var child) ? child : parent;
+        });
+
+        results.Select(tree => tree.ToInfixString()).ShouldBe(Enumerable.Range(0, 300).Select(seed => NodeReplacementMutator.Mutate(parent, RandomNumberGenerator.Create(seed), space).ToInfixString()));
+        space.Contains(Apply(large, Apply(large, Variable("x"))).Build()).ShouldBeFalse();
+    }
+
+    // The rule only judges finished formulas, so a node that it forbids only shows at the end.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARejectedFormula_LeavesTheOtherNodes(bool hasGrammar)
+    {
+        var model = new Nonterminal("model");
+        var space = new ExpressionTreeSearchSpace(
+            3, 3, [Symbols.Sine, Symbols.Cosine, Symbols.Tangent, Symbols.Exponential, Symbols.Variable(["x"])], rules: [new NoWave()],
+            grammar: hasGrammar ? new ExpressionGrammar(model, model.ProducesAny(Sin(Variable("x")), Cos(Variable("x")), Tan(Variable("x")), Exp(Variable("x")))) : null);
+        var placement = space.GetPlacement(Exp(Variable("x")).Build().RootPoint);
+
+        var children = Enumerable.Range(0, 100).Select(seed => placement.TryReplaceNode(RandomNumberGenerator.Create(seed), out var child) ? child.ToInfixString() : "nothing");
+
+        children.Distinct().ShouldBe(["tan(x)", "exp(x)"], ignoreOrder: true);
+    }
+
+    private sealed record NoWave : ExpressionRule
+    {
+        public override string Description => "neither a sine nor a cosine";
+
+        public override bool IsSatisfiedBy(ExpressionTree tree) => tree.TraversePreOrder().All(node => node.Symbol != Symbols.Sine && node.Symbol != Symbols.Cosine);
+    }
+
     [Fact]
     public void MutateCandidate_ReplacesOnlyTheSelectedNestedOperation()
     {

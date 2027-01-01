@@ -13,6 +13,9 @@ public abstract record ExpressionNode
     // that ordinary nodes do not pay for it.
     private const int SharedParameterFlag = int.MinValue;
 
+    /// <summary>The depth up to which a method may call itself for each level. A stack overflow would end the process.</summary>
+    internal const int MaximumRecursionDepth = 500;
+
     private readonly int depthAndFlag;
 
     private protected ExpressionNode(Symbol symbol, bool isSharedParameter = false)
@@ -83,25 +86,79 @@ public abstract record ExpressionNode
 
     public IEnumerable<ExpressionNode> TraversePreOrder()
     {
-        yield return this;
-        for (var i = 0; i < Arity; i++)
+        var open = new Stack<ExpressionNode>([this]);
+        while (open.TryPop(out var node))
         {
-            var child = GetChild(i);
-            foreach (var descendant in child.TraversePreOrder())
-                yield return descendant;
+            yield return node;
+            for (var i = node.Arity - 1; i >= 0; i--)
+                open.Push(node.GetChild(i));
         }
+    }
+
+    /// <summary>Lists this node and all below it, each before its children.</summary>
+    internal ExpressionNode[] ListPreOrder()
+    {
+        // The open nodes wait at the end of the same array. There is always room, because each of them still needs a place.
+        var nodes = new ExpressionNode[Length];
+        var firstOpen = nodes.Length - 1;
+        nodes[firstOpen] = this;
+        for (var position = 0; position < nodes.Length; position++)
+        {
+            var node = nodes[firstOpen];
+            firstOpen++;
+            nodes[position] = node;
+            for (var i = node.Arity - 1; i >= 0; i--)
+            {
+                firstOpen--;
+                nodes[firstOpen] = node.GetChild(i);
+            }
+        }
+
+        return nodes;
     }
 
     public IEnumerable<ExpressionNode> TraversePostOrder()
     {
-        for (var i = 0; i < Arity; i++)
+        var open = new Stack<(ExpressionNode Node, int NextChild)>([(this, 0)]);
+        while (open.TryPop(out var entry))
         {
-            var child = GetChild(i);
-            foreach (var descendant in child.TraversePostOrder())
-                yield return descendant;
+            var (node, nextChild) = entry;
+            if (nextChild == node.Arity)
+            {
+                yield return node;
+                continue;
+            }
+
+            open.Push((node, nextChild + 1));
+            open.Push((node.GetChild(nextChild), 0));
+        }
+    }
+
+    /// <summary>Does the same as <see cref="Equals(ExpressionNode)"/>, but also for a formula that is too deep for a recursion.</summary>
+    internal bool IsSameFormula(ExpressionNode other)
+    {
+        if (Depth <= MaximumRecursionDepth || Depth != other.Depth || Length != other.Length)
+            return Equals(other);
+
+        var open = new Stack<(ExpressionNode First, ExpressionNode Second)>([(this, other)]);
+        while (open.TryPop(out var pair))
+        {
+            var (first, second) = pair;
+            if (ReferenceEquals(first, second))
+                continue;
+            if (first.Arity != second.Arity)
+                return false;
+
+            // With the same placeholders as children, only the nodes themselves can differ.
+            var placeholders = TypeTable.CreatePlaceholders(first.Arity).AsSpan();
+            if (first.Arity == 0 ? !first.Equals(second) : !first.WithChildren(placeholders).Equals(second.WithChildren(placeholders)))
+                return false;
+
+            for (var i = 0; i < first.Arity; i++)
+                open.Push((first.GetChild(i), second.GetChild(i)));
         }
 
-        yield return this;
+        return true;
     }
 
     public IEnumerable<ExpressionNode> TraverseBreadthFirst()

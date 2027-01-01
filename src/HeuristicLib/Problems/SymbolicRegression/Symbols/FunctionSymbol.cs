@@ -78,7 +78,7 @@ public abstract record FunctionSymbol : Symbol
         };
     }
 
-    internal ValueArray<double> CreateLocalValues(IRandomNumberGenerator? random)
+    internal ValueArray<double> CreateLocalValues(IRandomNumberGenerator? random, bool isQuestion = false)
     {
         if (LocalParameters.IsEmpty)
             return [];
@@ -86,7 +86,7 @@ public abstract record FunctionSymbol : Symbol
         // A lambda that uses the generator would allocate for every created function node, even without parameters.
         var values = new double[LocalParameters.Count];
         for (var slot = 0; slot < values.Length; slot++)
-            values[slot] = LocalParameters[slot].CreateValue(random);
+            values[slot] = isQuestion ? LocalParameters[slot].Placeholder : LocalParameters[slot].CreateValue(random);
 
         return ValueArray.FromOwnedArray(values);
     }

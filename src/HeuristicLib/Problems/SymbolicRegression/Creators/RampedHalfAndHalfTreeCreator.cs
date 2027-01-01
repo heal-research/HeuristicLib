@@ -17,13 +17,14 @@ public sealed record RampedHalfAndHalfTreeCreator
     /// </summary>
     /// <remarks>
     /// Validation rejects other values. The default of two gives way to one in a search space that only holds single nodes. If
-    /// not every depth is possible, the ramp only has the possible ones.
+    /// not every depth is possible, the ramp only has the possible ones. If rules forbid one of them, the next one takes its place.
     /// </remarks>
     public int MinimumDepth { get; init; } = 2;
 
     /// <summary>
     /// Gets the last requested depth, or <see langword="null"/> to use the deepest Full-compatible search-space depth.
-    /// An explicit depth range must be positive, ordered and feasible within the search-space depth and length limits.
+    /// An explicit depth range must be positive, ordered and feasible within the search-space depth and length limits. In a
+    /// search space with <see cref="ExpressionTreeSearchSpace.HasPlacementRestrictions"/>, one possible depth in the range is enough.
     /// </summary>
     public int? MaximumDepth { get; init; }
 
@@ -40,7 +41,7 @@ public sealed record RampedHalfAndHalfTreeCreator
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);
-        var isPossible = FormulaCreation.RequireFullFormula(context);
+        var isPossible = FormulaCreation.RequireFormula(context);
         context.Require(MinimumDepth > 0, MinimumDepthParameter, "must be positive");
         context.Require(MaximumDepth is null or > 0, MaximumDepthParameter, "must be positive");
         context.Require(MaximumDepth is null or <= 0 || MaximumDepth >= MinimumDepth, MaximumDepthParameter, $"must not be below the minimum depth {MinimumDepth}");
@@ -53,8 +54,8 @@ public sealed record RampedHalfAndHalfTreeCreator
         else if (MinimumDepth != 2)
             FormulaCreation.RequireFullDepth(context, MinimumDepthParameter, MinimumDepth, searchSpace);
 
-        if (searchSpace is { HasPlacementRestrictions: true, KnowsAllTypes: true })
-            context.Require(FindPossibleDepths(searchSpace).Length > 0, "needs a depth in its range at which all leaves can be");
+        if (searchSpace.HasPlacementRestrictions)
+            context.Require(FindPossibleDepths(searchSpace).Length > 0, "finds no depth in its range at which it can put all leaves");
     }
 
     public override IReadOnlyList<ExpressionTree> Create(int count, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
@@ -84,15 +85,49 @@ public sealed record RampedHalfAndHalfTreeCreator
         if (ramp.Length == 0)
             throw new RetryableOperationException("No formula was found in which all leaves have the same depth and this depth lies in the range of the ramp.");
 
-        return [.. Enumerable.Range(0, count).Select(i => Create(i, random.Fork(i), searchSpace, ramp[i / 2 % ramp.Length]))];
+        // Nobody knows before which depths the rules forbid. One that never gave a formula is not worth another hundred attempts.
+        var successful = new HashSet<(bool IsFull, int Depth)>();
+        var useless = new HashSet<(bool IsFull, int Depth)>();
+        var result = new ExpressionTree[count];
+        for (var i = 0; i < count; i++)
+        {
+            var isFull = i % 2 == 0;
+            var depths = Enumerable.Range(i / 2, ramp.Length).Select(step => ramp[step % ramp.Length]).Where(depth => !useless.Contains((isFull, depth)));
+            result[i] = TryCreateAtFirst(depths, isFull, random.Fork(i)) ?? throw FormulaCreation.CreateFailure(searchSpace);
+        }
+
+        return result;
+
+        ExpressionTree? TryCreateAtFirst(IEnumerable<int> depths, bool isFull, IRandomNumberGenerator ownRandom)
+        {
+            foreach (var depth in depths)
+            {
+                if (TryCreateRestricted(isFull, ownRandom, searchSpace, depth) is ExpressionTree tree)
+                {
+                    successful.Add((isFull, depth));
+                    return tree;
+                }
+
+                if (!successful.Contains((isFull, depth)))
+                    useless.Add((isFull, depth));
+            }
+
+            return null;
+        }
     }
 
     /// <summary>Returns the depths of the ramp at which all leaves can be.</summary>
     private int[] FindPossibleDepths(ExpressionTreeSearchSpace searchSpace)
     {
-        var possible = searchSpace.GetRootPlacement().GetCandidateFullDepths().ToArray();
-        var ramp = possible.Where(depth => depth >= MinimumDepth && depth <= (MaximumDepth ?? int.MaxValue)).ToArray();
+        var possible = searchSpace.GetRootPlacement().GetCandidateFullDepths(MaximumDepth ?? int.MaxValue).ToArray();
+        var ramp = possible.Where(depth => depth >= MinimumDepth).ToArray();
         return ramp.Length == 0 && MinimumDepth == 2 && MaximumDepth is null ? possible : ramp;
+    }
+
+    private static ExpressionTree? TryCreateRestricted(bool isFull, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int depth)
+    {
+        ISubtreeCreator creator = isFull ? new FullTreeCreator { Depth = depth } : new GrowTreeCreator { MaximumDepth = depth };
+        return FormulaCreation.TryCreate(searchSpace, placement => creator.TryCreateSubtree(random, placement, out var tree) ? tree : null);
     }
 
     private static ExpressionTree Create(int index, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, int depth)

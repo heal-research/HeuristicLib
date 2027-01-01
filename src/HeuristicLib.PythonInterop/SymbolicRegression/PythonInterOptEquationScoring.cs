@@ -96,7 +96,7 @@ public class PythonInterOptEquationScoring(
         var algorithm = new GeneticAlgorithm<ExpressionTree>
         {
             Creator = new ProbabilisticTreeCreator(),
-            Crossover = new SubtreeCrossover { InternalNodeProbability = 0.9 },
+            Crossover = new SubtreeCrossover { DestinationSelection = PointSelection.PreferInternalNodes(0.9), DonorSelection = PointSelection.PreferInternalNodes(0.9) },
             Mutator = new ChoosePerItemOperator<Mutation, ExpressionTree>(
                 [.. SymbolicExpressionMutators.Default]),
             MutationRate = 0.1,

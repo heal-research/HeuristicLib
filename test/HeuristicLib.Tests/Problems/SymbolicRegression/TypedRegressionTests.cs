@@ -55,6 +55,41 @@ public sealed class TypedRegressionTests
         Should.Throw<ArgumentException>(() => new SymbolicRegressionProblem(Spectra, new ExpressionTreeSearchSpace(inputs: inputs))).Message.ShouldContain("spectrum");
     }
 
+    // The grammar and the rules hold for everything between creation and the best formula. Two runs with one seed agree.
+    [Fact]
+    public async Task ASearchWithAGrammarAndRules_FindsTheFormulaTwice()
+    {
+        var (model, input) = (new Nonterminal("model"), new Nonterminal("input"));
+        var grammar = new ExpressionGrammar(model,
+        [
+            model.Produces(model + model), model.Produces(model * model), model.Produces(Mean(Variable("spectrum"))), model.Produces(Parameter(1.0)),
+            model.Produces(input, weight: 3), .. input.ProducesAny(Variable("temperature"), Variable("count"))
+        ]);
+        var space = new ExpressionTreeSearchSpace(
+            maximumLength: 12, maximumDepth: 6, inputs: Spectra.Inputs.Schema, grammar: grammar, rules: [Symbols.Mean.Exactly(1), ExpressionRule.RequireVariable("temperature")]);
+        var problem = new SymbolicRegressionProblem(Spectra, space, useLinearScaling: true);
+        var algorithm = GeneticAlgorithm.Create(
+            new RampedHalfAndHalfTreeCreator(),
+            new SubtreeCrossover { DonorSelection = PointSelection.PreferInternalNodes(0.9) },
+            ChoosePerItemOperator.Create([.. SymbolicExpressionMutators.Default, new SubtreeInsertionMutator(), new ChildPromotionMutator()]),
+            selector: TournamentSelector.For(problem, tournamentSize: 3),
+            populationSize: 100,
+            maximumGenerations: 15,
+            mutationRate: 0.25);
+
+        var results = new List<(string Formula, double Error)[]>();
+        for (var run = 0; run < 2; run++)
+        {
+            var result = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
+            var formulas = result.Population.EvaluatedCandidates.Select(candidate => candidate.Candidate);
+            formulas.ShouldAllBe(formula => WrittenStructure.Count(formula.Root, node => node.Symbol.Equals(Symbols.Mean)) == 1 && problem.SearchSpace.Contains(formula));
+            results.Add([.. result.Population.EvaluatedCandidates.Select(candidate => (candidate.Candidate.ToInfixString(), candidate.ObjectiveVector[0]))]);
+        }
+
+        results[0].Min(entry => entry.Error).ShouldBe(0.0, tolerance: 1e-12);
+        results[1].ShouldBe(results[0]);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]

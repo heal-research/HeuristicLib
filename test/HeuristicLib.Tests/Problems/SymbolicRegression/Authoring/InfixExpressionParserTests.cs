@@ -227,6 +227,7 @@ public sealed class InfixExpressionParserTests
 
         InfixExpressionParser.TryParse("x + x", searchSpace, out var expression).ShouldBeFalse();
         expression.ShouldBeNull();
+        Should.Throw<FormatException>(() => InfixExpressionParser.Parse("x + x", searchSpace)).Message.ShouldContain("at most 2");
     }
 
     [Fact]
@@ -416,5 +417,19 @@ public sealed class InfixExpressionParserTests
 
         Should.Throw<ArgumentOutOfRangeException>(() => InfixExpressionParser.Parse("x", invalid));
         Should.Throw<ArgumentOutOfRangeException>(() => InfixExpressionParser.TryParse("x", out _, invalid));
+    }
+
+    // A mistake of a rule or of the configuration is no text that fails to fit.
+    [Fact]
+    public void TryParse_LetsTheMistakesOfOthersThrough()
+    {
+        var space = new ExpressionTreeSearchSpace(10, 5, [Symbols.Addition, Symbols.Variable(["x"])]);
+        var model = new Nonterminal("model");
+
+        Should.Throw<InvalidOperationException>(() => InfixExpressionParser.TryParse("x", space with { Rules = [new ExpressionDraftTests.WrongRule()] }, out _))
+            .Message.ShouldBe(ExpressionDraftTests.WrongRule.Mistake);
+        Should.Throw<InvalidOperationException>(() => InfixExpressionParser.TryParse("x", space with { Grammar = new ExpressionGrammar(model, [model.Produces(ExpressionDraft.Variable("y"))]) }, out _))
+            .Message.ShouldContain("'y'");
+        InfixExpressionParser.TryParse("x + x", space with { MaximumLength = 2 }, out _).ShouldBeFalse();
     }
 }

@@ -162,7 +162,7 @@ Use `TryParse` for expected user-input failures. `Parse` throws `FormatException
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#try-parse{csharp}
 
-Supplying an `ExpressionTreeSearchSpace` binds parsed nodes to its symbols and rejects unavailable variables, operations, ambiguous matches, and expressions that do not belong to it because of their length, depth or types:
+Supplying an `ExpressionTreeSearchSpace` binds parsed nodes to its symbols and rejects unavailable variables, operations, ambiguous matches, and expressions that do not belong to it because of their length, depth, types or [structure](/guide/domains/symbolic-regression#restrict-the-structure):
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#parse-in-search-space{csharp}
 

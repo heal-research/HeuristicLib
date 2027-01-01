@@ -11,8 +11,11 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 public sealed record FullTreeCreator
     : SingleCandidateCreator<ExpressionTree, ExpressionTreeSearchSpace>, ISubtreeCreator
 {
+    private const int AttemptsPerDepth = 10;
+
     /// <summary>
-    /// Gets the exact tree depth, or <see langword="null"/> to use the deepest one that is possible.
+    /// Gets the exact tree depth, or <see langword="null"/> to use the deepest one that is possible. With rules, this is the
+    /// deepest one at which one of ten attempts succeeds.
     /// An explicit depth must be positive and feasible within the search-space depth and length limits.
     /// </summary>
     public int? Depth { get; init; }
@@ -27,15 +30,20 @@ public sealed record FullTreeCreator
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);
-        context.Require(Depth is null or > 0, DepthParameter, "must be positive");
-        if (Depth is int depth and > 0 && context.SearchSpace is ExpressionTreeSearchSpace searchSpace
-            && FormulaCreation.RequireFullDepth(context, DepthParameter, depth, searchSpace)
-            && searchSpace is { HasPlacementRestrictions: true, KnowsAllTypes: true })
+        if (Depth is not int depth)
         {
-            context.Require(searchSpace.GetRootPlacement().GetCandidateFullDepths().Contains(depth), DepthParameter, "must be a depth at which all leaves can be");
+            FormulaCreation.RequireFullFormula(context);
+            return;
         }
 
-        FormulaCreation.RequireFullFormula(context);
+        context.Require(depth > 0, DepthParameter, "must be positive");
+        if (!FormulaCreation.RequireFormula(context) || depth <= 0 || context.SearchSpace is not ExpressionTreeSearchSpace searchSpace)
+            return;
+
+        if (!searchSpace.HasPlacementRestrictions)
+            FormulaCreation.RequireFullDepth(context, DepthParameter, depth, searchSpace);
+        else if (FormulaCreation.RequireDepth(context, DepthParameter, depth, searchSpace))
+            context.Require(searchSpace.GetRootPlacement().CanHaveAllLeavesAt(depth), DepthParameter, "must be a depth at which the creator can put all leaves");
     }
 
     public override ExpressionTree CreateCandidate(IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
@@ -74,12 +82,20 @@ public sealed record FullTreeCreator
             return true;
         }
 
-        var possibleDepth = placement.GetCandidateFullDepths().LastOrDefault(depth => Depth is null || depth == Depth);
-        if (possibleDepth == 0)
-            return false;
+        // Only rules can forbid the deepest formulas without anyone knowing it before, so the next depth gets its chance.
+        var hasRules = !placement.SearchSpace.Rules.IsEmpty;
+        var possibleDepths = Depth is int wanted ? new[] { wanted }.Where(placement.CanHaveAllLeavesAt) : placement.GetCandidateFullDepths().Reverse();
+        foreach (var possibleDepth in hasRules ? possibleDepths : possibleDepths.Take(1))
+        {
+            for (var attempt = 0; attempt < (hasRules && Depth is null ? AttemptsPerDepth : 1); attempt++)
+            {
+                var builder = placement.CreateBuilder(LeafDepth.Exactly(possibleDepth));
+                if (FormulaCreation.TryExpandInOrder(builder, builder.Root, random, placement.MaximumLength) && builder.TryBuild(out subtree))
+                    return true;
+            }
+        }
 
-        var builder = placement.CreateBuilder(LeafDepth.Exactly(possibleDepth));
-        return FormulaCreation.TryExpandInOrder(builder, builder.Root, random, placement.MaximumLength) && builder.TryBuild(out subtree);
+        return false;
     }
 
     /// <exception cref="ArgumentException">
@@ -119,8 +135,9 @@ public sealed record FullTreeCreator
 
     private static int GetMaximumFeasibleDepth(ExpressionTreeSearchSpace searchSpace, int maximumLength, int maximumDepth)
     {
+        // The largest number stands for an impossible length, also if the search space has no limit.
         var depth = 1;
-        while (depth < maximumDepth && GetMinimumLength(searchSpace, depth + 1) <= maximumLength)
+        while (depth < maximumDepth && GetMinimumLength(searchSpace, depth + 1) is var length && length <= maximumLength && length != int.MaxValue)
             depth++;
 
         return depth;

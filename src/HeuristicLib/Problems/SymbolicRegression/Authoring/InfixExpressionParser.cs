@@ -157,24 +157,17 @@ public static class InfixExpressionParser
             return false;
         }
 
-        try
+        if (ExpressionDraftBuilder.TryBuild(draft, searchSpace?.Symbols, random: null, out expression, out var mistake))
         {
-            expression = searchSpace is null ? draft.Build() : draft.Build(searchSpace);
-            if (searchSpace is not null && !searchSpace.Contains(expression))
-            {
-                expression = null;
-                failure = "The infix expression exceeds the supplied search-space constraints.";
-                return false;
-            }
+            if (searchSpace?.Contains(expression) != false)
+                return true;
 
-            return true;
-        }
-        catch (InvalidOperationException exception)
-        {
+            mistake = searchSpace.DescribeMisfit(expression);
             expression = null;
-            failure = $"The infix expression could not be bound: {exception.Message}";
-            return false;
         }
+
+        failure = $"The infix expression could not be bound: {mistake}";
+        return false;
     }
 
     private static bool TryParseDraft(string text, IReadOnlyList<Symbol>? symbols, [NotNullWhen(true)] out ExpressionDraft? draft, out string failure, NumericLiteralInterpretation numericLiterals)

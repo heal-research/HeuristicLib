@@ -44,23 +44,30 @@ public sealed class ExpressionPoint
 
     public IEnumerable<ExpressionPoint> TraversePreOrder()
     {
-        yield return this;
-        for (var i = 0; i < Node.Arity; i++)
+        var open = new Stack<ExpressionPoint>([this]);
+        while (open.TryPop(out var point))
         {
-            foreach (var descendant in Child(i).TraversePreOrder())
-                yield return descendant;
+            yield return point;
+            for (var i = point.Node.Arity - 1; i >= 0; i--)
+                open.Push(point.Child(i));
         }
     }
 
     public IEnumerable<ExpressionPoint> TraversePostOrder()
     {
-        for (var i = 0; i < Node.Arity; i++)
+        var open = new Stack<(ExpressionPoint Point, int NextChild)>([(this, 0)]);
+        while (open.TryPop(out var entry))
         {
-            foreach (var descendant in Child(i).TraversePostOrder())
-                yield return descendant;
-        }
+            var (point, nextChild) = entry;
+            if (nextChild == point.Node.Arity)
+            {
+                yield return point;
+                continue;
+            }
 
-        yield return this;
+            open.Push((point, nextChild + 1));
+            open.Push((point.Child(nextChild), 0));
+        }
     }
 
     public IEnumerable<ExpressionPoint> TraverseBreadthFirst()

@@ -28,7 +28,10 @@ internal sealed class DefinitionDraftBuilder : DraftBuilder
         }
     }
 
-    internal override ExpressionNode BuildVariable(VariableDraft draft) => throw CreateVariableException(draft.Name);
+    internal override ExpressionNode BuildVariable(VariableDraft draft)
+    {
+        throw new InvalidOperationException($"It reads the variable '{draft.Name}'. Pass the variable as an argument instead.");
+    }
 
     internal override ExpressionNode BuildConstant(ConstantDraft draft) => new TerminalNode(draft.Symbol);
 
@@ -52,9 +55,6 @@ internal sealed class DefinitionDraftBuilder : DraftBuilder
 
     internal override ExpressionNode BuildValue<TNodeValue>(ValueDraft<TNodeValue> draft)
     {
-        if (draft.Symbol is VariableSymbol)
-            throw CreateVariableException($"{draft.Value}");
-
         return draft.Symbol.CreateNode(draft.Value, BuildInputs(draft.Inputs));
     }
 
@@ -64,10 +64,5 @@ internal sealed class DefinitionDraftBuilder : DraftBuilder
             throw new InvalidOperationException("The formula uses an argument of another definition.");
 
         return new TerminalNode(new ArgumentSymbol(draft.Index));
-    }
-
-    private static InvalidOperationException CreateVariableException(string name)
-    {
-        return new($"It reads the variable '{name}'. Pass the variable as an argument instead.");
     }
 }

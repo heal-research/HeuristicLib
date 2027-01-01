@@ -57,6 +57,13 @@ public abstract record ParameterSymbol : Symbol
 
     private string TypeName => IsInteger ? "Int32" : "Float64";
 
+    internal override bool IsSameDeclaration(Symbol other)
+    {
+        return ParameterName is null
+            ? other is ParameterSymbol { ParameterName: null } parameter && IsInteger == parameter.IsInteger && HasSameBounds(parameter)
+            : Equals(other);
+    }
+
     internal bool HasSameBounds(ParameterSymbol other)
     {
         return Nullable.Equals(LowerBound, other.LowerBound) && Nullable.Equals(UpperBound, other.UpperBound);
@@ -76,8 +83,14 @@ public abstract record ParameterSymbol : Symbol
     /// <summary>Whether every occurrence starts at the same value.</summary>
     internal abstract bool HasFixedStart { get; }
 
+    /// <summary>Gets a valid number without a draw, for a question that does not depend on the value.</summary>
+    internal double Placeholder => HasFixedStart ? CreateInitialNumber(random: null) : LowerBound ?? UpperBound ?? 0.0;
+
     /// <summary>Returns a start. Only a declaration with a fixed start works without a random number generator.</summary>
     internal abstract double CreateInitialNumber(IRandomNumberGenerator? random);
+
+    /// <summary>Does the same, but returns <see langword="false"/> if the declaration never draws a valid start.</summary>
+    internal abstract bool TryCreateInitialNumber(IRandomNumberGenerator random, out double value);
 
     /// <summary>Creates an occurrence of an unnamed parameter.</summary>
     internal abstract ExpressionNode CreateOccurrence(double value);
@@ -267,6 +280,13 @@ public sealed record ParameterSymbol<T> : ParameterSymbol
         return double.CreateChecked(SampleInitialValue(random));
     }
 
+    internal override bool TryCreateInitialNumber(IRandomNumberGenerator random, out double value)
+    {
+        var isFound = TrySampleInitialValue(random, out var start);
+        value = double.CreateChecked(start);
+        return isFound;
+    }
+
     internal override ExpressionParameter CreateEntry(ExpressionTree expression, int index, double value)
     {
         return new ExpressionParameter<T>(expression, index, this, T.CreateChecked(value));
@@ -300,14 +320,22 @@ public sealed record ParameterSymbol<T> : ParameterSymbol
 
     private T SampleInitialValue(IRandomNumberGenerator random)
     {
+        return TrySampleInitialValue(random, out var value)
+            ? value
+            : throw new InvalidOperationException($"{Description} drew no valid start in {MaximumInitialDraws} attempts. {ValidValues}");
+    }
+
+    private bool TrySampleInitialValue(IRandomNumberGenerator random, out T value)
+    {
         for (var draw = 0; draw < MaximumInitialDraws; draw++)
         {
-            var value = InitialDistribution.Sample(random);
+            value = InitialDistribution.Sample(random);
             if (IsValidValue(value))
-                return value;
+                return true;
         }
 
-        throw new InvalidOperationException($"{Description} drew no valid start in {MaximumInitialDraws} attempts. {ValidValues}");
+        value = T.Zero;
+        return false;
     }
 }
 

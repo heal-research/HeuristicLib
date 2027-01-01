@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
@@ -60,6 +61,9 @@ internal sealed class TypedProgram
         /// <param name="place">Where the result must be, or <see langword="null"/> for any place.</param>
         private TypedValue Plan(int index, TypedValue? place = null)
         {
+            if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+                throw ExpressionCompiler.CreateDepthException(function: null);
+
             var instruction = instructions[index];
             switch (instruction.Operation)
             {

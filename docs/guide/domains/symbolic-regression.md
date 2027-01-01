@@ -5,7 +5,7 @@ Search for an expression that predicts a target from input features. Start with 
 | Part                             | Responsibility                                                                            |
 | -------------------------------- | ----------------------------------------------------------------------------------------- |
 | `ExpressionTree`                 | The immutable candidate. See [symbolic expressions](/guide/domains/symbolic-expressions). |
-| `ExpressionTreeSearchSpace`      | Which expressions are valid: symbols, length, depth, types.                               |
+| `ExpressionTreeSearchSpace`      | Which expressions are valid: symbols, length, depth, types, structure.                    |
 | Creators, crossover, mutators    | How new candidates are produced within that search space.                                 |
 | `SymbolicRegressionProblem`      | Binds training data and metrics, and evaluates candidates.                                |
 | `NumericParameterFittingRefiner` | Fits numeric parameters before evaluation.                                                |
@@ -86,6 +86,83 @@ For a problem of your own, `ForResult` requires another type of result:
 
 A search space in which no expression is possible, for example without a function that reduces an array, is reported before the run starts. The message names the type or the limit that prevents it. The library cannot prove this with `Symbols.Element`, `Symbols.Segment` or a symbol of your own that stores data. It also cannot prove it if a function has thousands of possible combinations of input types. Nine array columns with different shapes can be enough for that, together with `Symbols.Where` and a comparison. The creator then reports during the run that it found no expression.
 
+### Restrict the structure
+
+The symbols say what an expression may use, but not how. If you know more, for example that only an input has a logarithm, state it with a grammar or with single rules. Both together are possible as well. Every creator, crossover and mutator then only produces expressions that follow them, including [your own operators](#write-your-own-creator-or-mutator).
+
+#### Describe all expressions with a grammar
+
+A grammar lists the patterns from which an expression can be written. A `Nonterminal` names a kind of part, and each production gives it one pattern:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionStructureDocumentationSpecs.cs#grammar{csharp}
+
+Here a `model` is a sum of two models, a model with a factor, the logarithm of an input, or an input. `ProducesAny` adds several patterns at once. A pattern can have several nodes, such as `Exp(input * Parameter(1.0))`, and a kind of part can contain itself.
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionStructureDocumentationSpecs.cs#grammar-contains{csharp}
+
+The weight of a production only says how often a search chooses it. It never decides what is allowed. The weights of symbols and variables cannot be used beside a grammar.
+
+Without `symbols`, the search space uses the symbols of the grammar. The [length, depth and types](#search-over-arrays-and-boolean-values) still apply.
+
+#### Forbid or require single things
+
+Rules suit a search that may use everything with a few exceptions:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionStructureDocumentationSpecs.cs#rules{csharp}
+
+| Rule                           | Meaning                                                                                                                            |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `OnlyOver`                     | The children of a symbol are certain variables or symbols. For a symbol with several children, `argument` says which one is meant. |
+| `NoNesting`                    | A symbol does not stand inside itself, at any distance. `MaximumNesting` allows some levels.                                       |
+| `NotInside`                    | A symbol does not stand inside another one, at any distance.                                                                       |
+| `AtMost`, `AtLeast`, `Exactly` | How many occurrences a whole expression has. `RequireVariable` is `AtLeast(1)` for a variable.                                     |
+
+Each of them except `OnlyOver` also exists for a group from `ExpressionRule.AnyOf`, `Variables`, `AnyVariable`, `AnyConstant` or `AnyTerminal`. A rule treats the group like one symbol, so the example allows two functions `sin` or `cos` together.
+
+`GetRuleViolations` names the rules that an expression breaks and the places:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionStructureDocumentationSpecs.cs#rule-violations{csharp}
+
+```
+log only over 'pressure' or 'speed': temperature
+exp not inside itself: exp(speed)
+at least 1 of 'pressure':
+```
+
+A missing variable has no place.
+
+Derive from `ExpressionRule` for a rule of your own:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionStructureDocumentationSpecs.cs#own-rule{csharp}
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionStructureDocumentationSpecs.cs#use-own-rule{csharp}
+
+`IsSatisfiedBy` is enough. The other members are optional:
+
+| Member           | Purpose                                                                                                   |
+| ---------------- | --------------------------------------------------------------------------------------------------------- |
+| `FindViolations` | Tells `GetRuleViolations` the places.                                                                     |
+| `RejectsPartial` | Stops an expression while it grows. Without it, an operator only notices the broken rule at the end.      |
+| `FindMistake`    | Describes a mistake in the rule itself, such as a misspelled name, so that it is reported before the run. |
+
+`Matches` of a selector such as `ExpressionRule.Variables("speed")` works for finished expressions and for those that still grow. A rule that combines other rules can only ask `IsSatisfiedBy` of them.
+
+Rules can lead a search into a dead end. A creator then tries again. A crossover or mutation may instead return the parent unchanged, which happens more often with a rule that only notices at the end.
+
+A grammar that does not fit to the symbols is reported before the run starts, and so is a built-in rule with an unknown variable or with more required occurrences than the search space allows. `searchSpace.FindProblems()` lists the same problems, so you can check a grammar or a rule as soon as you have written it. The library does not find every search space without an expression. For example, a grammar can need a logarithm of `speed` while a rule only allows that of `pressure`. Then the creator reports during the run that it found no expression.
+
+#### Use an expression from elsewhere
+
+An expression from a paper or an earlier run may not belong to the search space. `TryRepair` changes it until it does:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionStructureDocumentationSpecs.cs#repair{csharp}
+
+```
+(exp((speed + pressure)) * temperature)
+```
+
+It replaces symbols and removes operations, and prefers to keep as much as possible. It does not look for an expression with a similar meaning, as the example shows, so check the result. The same expression always gives the same result, because the new parts come from a fixed seed. If it finds nothing, it returns `false`.
+
 ## Operators
 
 All symbolic-expression operators are typed over `ExpressionTree` and
@@ -99,7 +176,7 @@ Grow, full and ramped half-and-half are the creation methods of Koza (1992).
 | Creator                        | Behavior                                                                                                                                  |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `GrowTreeCreator`              | Samples any symbol that is structurally viable within the remaining length and depth budget, giving irregular shapes.                     |
-| `FullTreeCreator`              | Keeps every leaf at one selected depth. Arities are constrained during creation, so no retries are needed.                                |
+| `FullTreeCreator`              | Keeps every leaf at one selected depth. Arities are constrained during creation. Only types and rules can require a new attempt.          |
 | `RampedHalfAndHalfTreeCreator` | Alternates full and grow creation across an inclusive depth range. The usual choice for initializing a population.                        |
 | `BalancedTreeCreator`          | Expands randomly selected positions level by level toward a target length. `Irregularity` controls whether terminals may be chosen early. |
 | `ProbabilisticTreeCreator`     | PTC2 (Luke, 2000). Targets a requested length, drawn uniformly from the search-space range unless a distribution is supplied.             |
@@ -108,21 +185,22 @@ Depth settings are nullable and inherit the search-space limits when left unset.
 explicit setting must stay feasible within those limits. A larger candidate domain
 needs a larger search space, not a larger operator setting.
 
-A creator tries again if [types](#search-over-arrays-and-boolean-values) prevent an expression. After 100
+A creator tries again if [types](#search-over-arrays-and-boolean-values) or [rules](#restrict-the-structure) prevent an expression. After 100
 attempts it throws a `RetryableOperationException`, which a
 `RetryOperator` can handle.
 
 ### Crossover and mutation
 
 `SubtreeCrossover` selects one destination point and one valid donor without retry
-loops. Its `InternalNodeProbability` defaults to uniform selection over all nodes.
-Setting `0.9` gives the conventional bias toward internal nodes (Koza, 1992).
+loops. By default, all nodes have the same chance. You can [prefer some places](#prefer-some-places).
 
 | Mutator                    | Behavior                                                                                                                                                                                              |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NodeReplacementMutator`   | Replaces a symbol while keeping the children, when arity allows.                                                                                                                                      |
 | `SubtreeMutator`           | Replaces one occurrence with a new subtree that fits the exact remaining budget. `Creator` creates it, by default a `GrowTreeCreator`.                                                                |
 | `ShrinkSubtreeMutator`     | Replaces an operation occurrence with a terminal, so length strictly decreases.                                                                                                                       |
+| `SubtreeInsertionMutator`  | Puts an occurrence below a new operation, whose other children are new. The length strictly increases.                                                                                                |
+| `ChildPromotionMutator`    | Replaces an operation by one of its children, so length strictly decreases.                                                                                                                           |
 | `LocalPerturbationMutator` | Changes adjustable numbers, variable names and the positions of elements and segments. `One`, `All`, and `Each(probability)` select how many points are touched. The symbol decides about the change. |
 
 Node replacement and shrinking are the point and shrink mutations of Poli et al. (2008).
@@ -138,23 +216,49 @@ Mutator = new ChoosePerItemOperator<Mutation, ExpressionTree>(
 }
 ```
 
-If types leave no fitting change, crossover and mutation return the parent.
+If types, a grammar or rules leave no fitting change, crossover and mutation return the parent.
+
+### Prefer some places
+
+`PointSelection` says which places an operator prefers. `PreferInternalNodes(0.9)` gives the conventional bias toward operations (Koza, 1992):
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionStructureDocumentationSpecs.cs#point-selection{csharp}
+
+`SubtreeMutator`, `SubtreeInsertionMutator` and `ChildPromotionMutator` have a `PointSelection`. The crossover has one for the place in the first parent and one for the part of the second parent.
+
+Implement `IExpressionPointPreference` for a preference of your own. It gives each candidate a number, and those with the highest number remain:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/ExpressionStructureDocumentationSpecs.cs#own-preference{csharp}
+
+If all candidates have the same number, all remain. So this crossover still works if no part has the pressure. `ThenPrefer` adds a preference that decides among the remaining candidates, and `ThenSelectWith` replaces the uniform choice at the end. An operator only offers places and parts that are allowed, so a preference cannot break the grammar or a rule.
 
 ### Write your own creator or mutator
 
-An operator that changes an expression by hand has to respect the length, the depth, the symbols and the types. An `ExpressionPlacement` does this for one place in an expression. `searchSpace.GetPlacement(point)` returns it. This mutator inserts a formula that you already know:
+An operator that changes an expression by hand has to respect the length, the depth, the symbols, the types and the [structure](#restrict-the-structure). An `ExpressionPlacement` does this for one place in an expression. `searchSpace.GetPlacement(point)` returns it. This mutator inserts a formula that you already know:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/TypedSearchDocumentationSpecs.cs#own-mutator{csharp}
 
 `TryReplace` returns the changed expression only if it belongs to the search space.
 
-A creator of new parts implements `ISubtreeCreator`. The builder of the placement offers only symbols with which the part can still be completed:
+A creator of new parts implements `ISubtreeCreator`. The builder of the placement offers only symbols with which the part can still be completed by length, depth, types and grammar:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/TypedSearchDocumentationSpecs.cs#own-creator{csharp}
 
 `Pending` lists the open positions from left to right. You may expand them in any order. `TryExpand` draws a symbol, or takes the one you choose. `GetAllowedSymbols` lists the possible ones, and `TryUndo` takes the last step back.
 
-Both work like the operators of the library:
+An offered symbol can still lead to a dead end because of a rule. The builder only leaves out symbols that a rule rejects at once. So your creator must expect that a later `TryExpand` or `TryBuild` returns `false`. If a pattern of the grammar takes any parameter, the list has the parameter of the pattern, but not one with bounds, although that one is allowed too.
+
+With `tryContinue`, a step depends on what follows it. This mutator makes the whole expression an input of a new operation:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/TypedSearchDocumentationSpecs.cs#own-insertion{csharp}
+
+The builder calls `tryContinue` after it has drawn an operation. If the result is `false`, it takes the operation and everything after it back and draws another one. `TryExpand` returns `false` once none is left.
+
+To exchange only the symbol at a place and keep its children, use `TryReplaceNode` of the placement. In the `Validate` method of your creator, `searchSpace.FindProblems()` returns what makes the search space impossible, so that you can report it before a run.
+
+An `ISubtreeCreator`, a preference and a selector can check their own settings in `Validate` too. It runs before the search if the operator that uses them declares them as [parameters](/extend/declaring-parameters). Only draw numbers from the `random` that they receive, and do not fork it, because the operator and its other parts use it too.
+
+Your operators work like those of the library:
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/TypedSearchDocumentationSpecs.cs#use-own-operators{csharp}
 
@@ -420,7 +524,9 @@ Every declared column needs its numbers, also if the formula does not read it. A
 symbols, so the resulting nodes carry the origins that search-space-aware operators
 expect. Resolution succeeds only when every unbound term has exactly one viable
 symbol. Zero or multiple matches are an error rather than an arbitrary choice.
-`TryBuild` gives the same resolution without throwing.
+The search space must also contain the finished formula. Otherwise the error says what does not fit,
+for example `The formula has 7 nodes, but the search space allows at most 5.`
+`TryBuild` returns `false` in all these cases.
 
 Pass an explicit symbol when several would match with `Variable(name, variableSymbol)`.
 

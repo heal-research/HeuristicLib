@@ -106,6 +106,8 @@ Candidate `ExpressionTree`, search space `ExpressionTreeSearchSpace`. [Symbolic 
 | `SubtreeCrossover`               | Crossover | Replaces a subtree of one parent with a subtree of the other | Koza (1992)            |
 | `SubtreeMutator`                 | Mutator   | Replaces a random subtree with a new one from its `Creator`  | Koza (1992)            |
 | `ShrinkSubtreeMutator`           | Mutator   | Replaces an operation with a terminal                        | Poli et al. (2008)     |
+| `SubtreeInsertionMutator`        | Mutator   | Puts a subtree below a new operation                         |                        |
+| `ChildPromotionMutator`          | Mutator   | Replaces an operation by one of its children                 |                        |
 | `NodeReplacementMutator`         | Mutator   | Replaces one symbol with another of the same arity           | Poli et al. (2008)     |
 | `LocalPerturbationMutator`       | Mutator   | Changes numbers, variables and positions in arrays           |                        |
 | `NumericParameterFittingRefiner` | Refiner   | Fits the numeric parameters of a symbolic regression model   | Kommenda et al. (2013) |

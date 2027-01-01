@@ -17,7 +17,7 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// Building without a search space uses the declarations of the draft. Building with a search space or a list of symbols
 /// takes the matching declarations from there: a variable matches by name, a constant and a function by value, and a
 /// parameter by its name and number type. Exactly one symbol must match. If several do, name the wanted declaration in
-/// the draft.
+/// the draft. A search space must also contain the finished formula.
 /// </para>
 /// </remarks>
 public abstract record ExpressionDraft
@@ -32,45 +32,41 @@ public abstract record ExpressionDraft
     /// </exception>
     public ExpressionTree Build(IRandomNumberGenerator? random = null) => ExpressionDraftBuilder.Build(this, symbols: null, random);
 
-    /// <inheritdoc cref="Build(IRandomNumberGenerator?)"/>
+    /// <summary>Builds a formula of a search space.</summary>
+    /// <param name="searchSpace">Supplies the declarations and restricts the formula.</param>
+    /// <param name="random"><inheritdoc cref="Build(IRandomNumberGenerator?)" path="/param[@name='random']"/></param>
+    /// <exception cref="InvalidOperationException">
+    /// The draft cannot be built, or the search space does not contain the formula. The message says what does not fit.
+    /// </exception>
     public ExpressionTree Build(ExpressionTreeSearchSpace searchSpace, IRandomNumberGenerator? random = null)
     {
-        return ExpressionDraftBuilder.Build(this, searchSpace.Symbols, random);
+        var expression = ExpressionDraftBuilder.Build(this, searchSpace.Symbols, random);
+        return searchSpace.Contains(expression) ? expression : throw new InvalidOperationException(searchSpace.DescribeMisfit(expression));
     }
 
     /// <inheritdoc cref="Build(IRandomNumberGenerator?)"/>
     public ExpressionTree Build(IReadOnlyList<Symbol> symbols, IRandomNumberGenerator? random = null)
     {
-        return Build(new ExpressionTreeSearchSpace(int.MaxValue, int.MaxValue, symbols), random);
+        return ExpressionDraftBuilder.Build(this, CheckSymbols(symbols), random);
     }
 
+    /// <summary>Builds a formula of a search space, if the draft can be built and the search space contains the formula.</summary>
     public bool TryBuild(ExpressionTreeSearchSpace searchSpace, [NotNullWhen(true)] out ExpressionTree? expression, IRandomNumberGenerator? random = null)
     {
-        try
-        {
-            expression = Build(searchSpace, random);
+        if (ExpressionDraftBuilder.TryBuild(this, searchSpace.Symbols, random, out expression, out _) && searchSpace.Contains(expression))
             return true;
-        }
-        catch (InvalidOperationException)
-        {
-            expression = null;
-            return false;
-        }
+
+        expression = null;
+        return false;
     }
 
     public bool TryBuild(IReadOnlyList<Symbol> symbols, [NotNullWhen(true)] out ExpressionTree? expression, IRandomNumberGenerator? random = null)
     {
-        try
-        {
-            expression = Build(symbols, random);
-            return true;
-        }
-        catch (InvalidOperationException)
-        {
-            expression = null;
-            return false;
-        }
+        return ExpressionDraftBuilder.TryBuild(this, CheckSymbols(symbols), random, out expression, out _);
     }
+
+    // The search space only checks the list. Symbols alone do not restrict how they are combined.
+    private static ValueArray<Symbol> CheckSymbols(IReadOnlyList<Symbol> symbols) => new ExpressionTreeSearchSpace(int.MaxValue, int.MaxValue, symbols).Symbols;
 
     internal abstract ExpressionNode BuildNode(DraftBuilder builder);
 
@@ -164,6 +160,11 @@ public abstract record ExpressionDraft
     {
         ThrowIfWrongChildCount(symbol, children);
         symbol.ThrowIfInvalidValue(value);
+
+        // Both ways to write a variable are the same draft.
+        if (symbol is VariableSymbol variables && value is string name)
+            return Variable(name, variables);
+
         return new ValueDraft<TNodeValue>(symbol, value, ValueArray.Create(children));
     }
 
@@ -429,6 +430,17 @@ internal sealed record ParameterDraft(ParameterSymbol Symbol, double? Start, boo
 {
     internal bool HasBounds => Symbol.LowerBound is not null || Symbol.UpperBound is not null;
 
+    /// <summary>Whether a declaration is one that the draft describes.</summary>
+    internal bool Accepts(ParameterSymbol declaration)
+    {
+        if (IsExplicit)
+            return declaration.Equals(Symbol);
+
+        return declaration.IsInteger == Symbol.IsInteger
+            && string.Equals(declaration.ParameterName, Symbol.ParameterName, StringComparison.Ordinal)
+            && (!HasBounds || declaration.HasSameBounds(Symbol));
+    }
+
     internal static ParameterDraft Create(ParameterSymbol symbol, double? start, bool isExplicit = false)
     {
         if (start is double value && !symbol.IsValidNumber(value))
@@ -469,9 +481,18 @@ internal sealed record FunctionDraft(FunctionSymbol Symbol, ValueArray<Expressio
     internal override ExpressionNode BuildNode(DraftBuilder builder) => builder.BuildFunction(this);
 }
 
-internal sealed record ValueDraft<TNodeValue>(Symbol<TNodeValue> Symbol, TNodeValue Value, ValueArray<ExpressionDraft> Inputs) : ExpressionDraft
+/// <summary>A symbol that stores a value at each occurrence, whose type does not matter here.</summary>
+internal abstract record ValueDraft(ValueArray<ExpressionDraft> Inputs) : ExpressionDraft
+{
+    /// <summary>Creates an occurrence with other children than the inputs.</summary>
+    internal abstract ExpressionNode CreateOccurrence(ImmutableArray<ExpressionNode> children);
+}
+
+internal sealed record ValueDraft<TNodeValue>(Symbol<TNodeValue> Symbol, TNodeValue Value, ValueArray<ExpressionDraft> Inputs) : ValueDraft(Inputs)
     where TNodeValue : IEquatable<TNodeValue>
 {
+    internal override ExpressionNode CreateOccurrence(ImmutableArray<ExpressionNode> children) => Symbol.CreateNode(Value, children);
+
     internal override ExpressionNode BuildNode(DraftBuilder builder) => builder.BuildValue(this);
 }
 

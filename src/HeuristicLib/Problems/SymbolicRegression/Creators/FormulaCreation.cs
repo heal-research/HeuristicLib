@@ -11,6 +11,12 @@ internal static class FormulaCreation
     /// <summary>Creates a whole formula, and tries again if one does not fit.</summary>
     internal static ExpressionTree Create(ExpressionTreeSearchSpace searchSpace, Func<ExpressionPlacement, ExpressionTree?> create)
     {
+        return TryCreate(searchSpace, create) ?? throw CreateFailure(searchSpace);
+    }
+
+    /// <summary>Does the same as <see cref="Create"/>, but returns <see langword="null"/> after the last attempt.</summary>
+    internal static ExpressionTree? TryCreate(ExpressionTreeSearchSpace searchSpace, Func<ExpressionPlacement, ExpressionTree?> create)
+    {
         var placement = searchSpace.GetRootPlacement();
         for (var attempt = 0; attempt < MaximumAttempts; attempt++)
         {
@@ -18,28 +24,40 @@ internal static class FormulaCreation
                 return tree;
         }
 
+        return null;
+    }
+
+    internal static RetryableOperationException CreateFailure(ExpressionTreeSearchSpace searchSpace)
+    {
         var kind = searchSpace.RequiredResult is ExpressionType required ? $"formula that returns {required}" : "formula";
         var reason = searchSpace.FindMissingFormulaReason(searchSpace.MaximumDepth);
-        throw new RetryableOperationException(
+        return new RetryableOperationException(
             $"No {kind} was found in {MaximumAttempts} attempts, with a length of at most {searchSpace.MaximumLength} and a depth of at most "
-            + $"{searchSpace.MaximumDepth}.{(reason is null ? "" : $" There is none, because {reason}.")}");
+            + $"{searchSpace.MaximumDepth}.{(reason is null ? "" : $" There is none. {reason}")}");
     }
 
     /// <summary>Expands a position and everything below it, each part before the next, and gives every part a random share of the length.</summary>
     internal static bool TryExpandInOrder(ExpressionTreeBuilder builder, ExpressionTreeBuilder.Position position, IRandomNumberGenerator random, int maximumLength)
     {
-        if (!builder.TryExpand(position, random, maximumSubtreeLength: maximumLength))
-            return false;
-
-        foreach (var child in position.TraverseChildren())
+        var open = new Stack<ExpressionTreeBuilder.Position>([position]);
+        while (open.TryPop(out var next))
         {
-            var (shortest, longest) = (child.MinimumLength, child.MaximumLength);
-            var childLength = shortest == longest ? shortest : random.NextInt(shortest, longest, inclusiveHigh: true);
-            if (!TryExpandInOrder(builder, child, random, childLength))
+            // What is left for a part depends on everything before it, so this asks only now.
+            if (!builder.TryExpand(next, random, maximumSubtreeLength: next == position ? maximumLength : DrawLength(next, random)))
                 return false;
+
+            foreach (var child in next.TraverseChildren().Reverse())
+                open.Push(child);
         }
 
         return true;
+    }
+
+    /// <summary>Draws a length among those that a part can have.</summary>
+    internal static int DrawLength(ExpressionTreeBuilder.Position position, IRandomNumberGenerator random)
+    {
+        var (shortest, longest) = position.GetLengthRange();
+        return shortest == longest ? shortest : random.NextInt(shortest, longest, inclusiveHigh: true);
     }
 
     /// <summary>Removes a random position from a list whose order does not matter.</summary>
@@ -55,28 +73,30 @@ internal static class FormulaCreation
     /// <summary>Reports a search space that certainly has no formula.</summary>
     /// <param name="context">The validation.</param>
     /// <param name="maximumDepth">The largest depth that the creator uses, or <see langword="null"/> for that of the search space.</param>
-    /// <returns>Whether there can be one.</returns>
+    /// <returns>Whether there can be one and nothing else is wrong.</returns>
     internal static bool RequireFormula(ValidationContext context, int? maximumDepth = null)
     {
         if (context.SearchSpace is not ExpressionTreeSearchSpace searchSpace)
             return true;
 
-        var reason = searchSpace.FindMissingFormulaReason(maximumDepth ?? searchSpace.MaximumDepth);
-        context.Require(reason is null, $"needs a search space with at least one formula, but {reason}");
-        return reason is null;
+        var problems = searchSpace.FindProblems(maximumDepth);
+        foreach (var problem in problems)
+            context.Require(false, $"cannot use this search space. {problem}");
+
+        return problems.IsEmpty;
     }
 
-    /// <summary>Reports a search space that certainly has no formula in which all leaves have the same depth.</summary>
+    /// <summary>Reports a search space in which no creator finds a formula whose leaves all have the same depth.</summary>
     /// <returns>Whether there can be one.</returns>
     internal static bool RequireFullFormula(ValidationContext context)
     {
         if (!RequireFormula(context))
             return false;
-        if (context.SearchSpace is not ExpressionTreeSearchSpace { HasPlacementRestrictions: true, KnowsAllTypes: true } searchSpace)
+        if (context.SearchSpace is not ExpressionTreeSearchSpace { HasPlacementRestrictions: true } searchSpace)
             return true;
 
         var isPossible = searchSpace.GetRootPlacement().GetCandidateFullDepths().Any();
-        context.Require(isPossible, "needs a search space with a formula whose leaves all have the same depth");
+        context.Require(isPossible, "finds no formula in this search space whose leaves all have the same depth");
         return isPossible;
     }
 
@@ -87,15 +107,14 @@ internal static class FormulaCreation
         return depth <= searchSpace.MaximumDepth;
     }
 
-    /// <summary>Reports a depth above that of the deepest formula in which all leaves have the same depth, if it is known.</summary>
-    internal static bool RequireFullDepth(ValidationContext context, IParameter parameter, int depth, ExpressionTreeSearchSpace searchSpace)
+    /// <summary>Reports a depth above that of the search space or, without restrictions, above that of its deepest full tree.</summary>
+    internal static void RequireFullDepth(ValidationContext context, IParameter parameter, int depth, ExpressionTreeSearchSpace searchSpace)
     {
-        if (!searchSpace.KnowsAllTypes)
-            return RequireDepth(context, parameter, depth, searchSpace);
+        if (!RequireDepth(context, parameter, depth, searchSpace) || searchSpace.HasPlacementRestrictions)
+            return;
 
         var feasible = FullTreeCreator.GetMaximumFeasibleDepth(searchSpace);
         context.Require(depth <= feasible, parameter, $"must not exceed {feasible}, the depth of the deepest full tree in the search space");
-        return depth <= feasible;
     }
 
     internal static void ThrowIfInvalidLength(int? requestedLength, int maximumLength)

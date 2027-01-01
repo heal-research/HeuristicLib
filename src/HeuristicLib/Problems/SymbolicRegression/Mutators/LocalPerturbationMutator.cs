@@ -137,7 +137,7 @@ public sealed record LocalPerturbationMutator
                 changed = child;
         }
 
-        return searchSpace?.CanCalculate(changed.Root) == false ? parent : changed;
+        return searchSpace is null || (searchSpace.CanCalculate(changed.Root) && searchSpace.HasAllowedStructure(changed)) ? changed : parent;
     }
 
     // All occurrences of a shared parameter are one target. Any other target is a position in the expression.

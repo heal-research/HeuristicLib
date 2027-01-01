@@ -43,6 +43,73 @@ public sealed class ExpressionDraftTests
         Variable("x0").TryBuild(searchSpace, out _).ShouldBeFalse();
     }
 
+    // length: at most 5, depth: at most 3, where x + x * x has 5 and 3
+    [Fact]
+    public void Build_RejectsAFormulaThatTheSearchSpaceDoesNotContain()
+    {
+        var inputs = new DataSchema([new("x"), new("count", DType.Int32), new("isHot", DType.Boolean)]);
+        var space = new ExpressionTreeSearchSpace(
+            5, 3, [Symbols.Addition, Symbols.Multiplication, Symbols.Negation, Symbols.Variable(["x", "count", "isHot"])], inputs).ForResult(new ExpressionType());
+        var (x, isHot) = (Variable("x"), Variable("isHot"));
+
+        ShouldBuild(x + x * x);
+        ShouldBuild(Variable("count"));
+        ShouldReject(Negate(x + x * x), "6 nodes", "at most 5");
+        ShouldReject(Negate(Negate(Negate(x))), "depth of 4", "at most 3");
+        ShouldReject(x + Negate(isHot), "'negate'", "Boolean");
+        ShouldReject(isHot, "Boolean", "Float64");
+        ShouldReject(Sin(x), "sin");
+
+        void ShouldBuild(ExpressionDraft draft)
+        {
+            draft.TryBuild(space, out var expression).ShouldBeTrue();
+            space.Contains(expression).ShouldBeTrue();
+            draft.Build(space).ShouldBe(expression);
+        }
+
+        void ShouldReject(ExpressionDraft draft, params string[] reasons)
+        {
+            draft.TryBuild(space, out var expression).ShouldBeFalse();
+            expression.ShouldBeNull();
+            var message = Should.Throw<InvalidOperationException>(() => draft.Build(space)).Message;
+            foreach (var reason in reasons)
+                message.ShouldContain(reason);
+        }
+    }
+
+    [Fact]
+    public void Build_RejectsAFormulaThatHasToCalculateTooMuch()
+    {
+        var twice = Symbols.Define("twice", x => x + x);
+        var space = new ExpressionTreeSearchSpace(40, 40, [twice, new VariableSymbol(["x"])]);
+
+        Nest(5).TryBuild(space, out _).ShouldBeTrue();
+        Nest(30).TryBuild(space, out _).ShouldBeFalse();
+        Should.Throw<InvalidOperationException>(() => Nest(30).Build(space)).Message.ShouldContain("instructions");
+
+        ExpressionDraft Nest(int count) => Enumerable.Range(0, count).Aggregate(Variable("x"), (draft, _) => twice.Call(draft));
+    }
+
+    [Fact]
+    public void Build_AcceptsEveryRandomStartOfADeclaredParameter()
+    {
+        var symbol = Symbols.Parameter(new UniformDoubleDistribution(-1.0, 2.0), minimum: 0.0, maximum: 1.0);
+        var space = new ExpressionTreeSearchSpace(3, 2, [Symbols.Addition, symbol]);
+        var random = RandomNumberGenerator.Create(1);
+
+        for (var i = 0; i < 100; i++)
+            (Parameter(symbol) + Parameter(symbol)).TryBuild(space, out _, random).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void BuildWithSymbols_HasNoLimits()
+    {
+        var sum = Enumerable.Repeat(Variable("x"), 100).Aggregate((left, right) => left + right);
+
+        sum.TryBuild([Symbols.Addition, new VariableSymbol(["x"])], out var expression).ShouldBeTrue();
+        expression.Length.ShouldBe(199);
+    }
+
     [Fact]
     public void AVeryDeepDraft_IsRejectedInsteadOfEndingTheProcess()
     {
@@ -197,5 +264,27 @@ public sealed class ExpressionDraftTests
         Should.Throw<ArgumentException>(() => Parameter(2.0, maximum: 1.0));
         Should.Throw<ArgumentException>(() => Parameter("k", double.PositiveInfinity));
         Should.Throw<ArgumentException>(() => Parameter(0, minimum: 1));
+    }
+
+    // A mistake of a rule or of the configuration is no formula that fails to fit.
+    [Fact]
+    public void TryBuild_LetsTheMistakesOfOthersThrough()
+    {
+        var space = new ExpressionTreeSearchSpace(10, 5, [Symbols.Addition, Symbols.Variable(["x"])]);
+        var model = new Nonterminal("model");
+        var wrong = space with { Grammar = new ExpressionGrammar(model, [model.Produces(Variable("y"))]) };
+
+        Should.Throw<InvalidOperationException>(() => Variable("x").TryBuild(space with { Rules = [new WrongRule()] }, out _)).Message.ShouldBe(WrongRule.Mistake);
+        Should.Throw<InvalidOperationException>(() => Variable("x").TryBuild(wrong, out _)).Message.ShouldContain("'y'");
+        Variable("z").TryBuild(wrong, out _).ShouldBeFalse("the formula has an unknown variable, so nobody needs the grammar");
+    }
+
+    internal sealed record WrongRule : ExpressionRule
+    {
+        internal const string Mistake = "bug in my rule";
+
+        public override string Description => "always fails";
+
+        public override bool IsSatisfiedBy(ExpressionTree tree) => throw new InvalidOperationException(Mistake);
     }
 }

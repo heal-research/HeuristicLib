@@ -39,7 +39,7 @@ public sealed class SubtreeCrossoverTests
         const double nextDraw = 0.625;
         var random = new SequenceRandomNumberGenerator(0.0, 0.0, nextDraw);
 
-        var offspring = new SubtreeCrossover { InternalNodeProbability = 1.0 }.CrossParents(parents, random, space);
+        var offspring = CreateCrossover(1.0).CrossParents(parents, random, space);
 
         offspring.Root.ShouldBeSameAs(parents.Parent2.Root);
         random.NextDouble().ShouldBe(nextDraw);
@@ -53,7 +53,7 @@ public sealed class SubtreeCrossoverTests
         const double nextDraw = 0.625;
         var random = new SequenceRandomNumberGenerator(0.5, 0.0, nextDraw); // Choose a terminal destination and prefer an internal donor.
 
-        var offspring = new SubtreeCrossover { InternalNodeProbability = 0.5 }.CrossParents(parents, random, space);
+        var offspring = CreateCrossover(0.5).CrossParents(parents, random, space);
 
         offspring.ToInfixString().ShouldBe("negate(x1)");
         offspring.Root.GetChild(0).ShouldBeSameAs(parents.Parent2.Root.GetChild(0));
@@ -71,7 +71,7 @@ public sealed class SubtreeCrossoverTests
         const double nextDraw = 0.625;
         var random = new SequenceRandomNumberGenerator(0.0, destinationDraw, 0.0, nextDraw);
 
-        var offspring = new SubtreeCrossover { InternalNodeProbability = 0.0 }.CrossParents(parents, random, space);
+        var offspring = CreateCrossover(0.0).CrossParents(parents, random, space);
 
         offspring.ToInfixString().ShouldBe(expectedTree);
         random.NextDouble().ShouldBe(nextDraw);
@@ -168,14 +168,14 @@ public sealed class SubtreeCrossoverTests
     [InlineData(1.0, Boundaries.JustBelowOne, Boundaries.JustBelowOne, "sqrt(x1)")]
     [InlineData(Boundaries.JustAboveOne, Boundaries.JustBelowOne, Boundaries.JustBelowOne, "sqrt(x1)")]
     [InlineData(double.PositiveInfinity, Boundaries.JustBelowOne, Boundaries.JustBelowOne, "sqrt(x1)")]
-    public void InternalNodeProbability_ChoosesDestinationAndDonorIndependently(
+    public void PreferInternalNodes_ChoosesDestinationAndDonorIndependently(
         double probability, double destinationDraw, double donorDraw, string expected)
     {
         var searchSpace = new ExpressionTreeSearchSpace(
             maximumLength: 3, maximumDepth: 3,
             symbols: [Symbols.Negation, Symbols.SquareRoot, Symbols.Variable(["x0", "x1"]), Symbols.Parameter()]);
         var parents = Parents.From(Negate(Variable("x0")).Build(searchSpace), Sqrt(Variable("x1")).Build(searchSpace));
-        var crossover = new SubtreeCrossover { InternalNodeProbability = probability };
+        var crossover = CreateCrossover(probability);
 
         var offspring = crossover.CrossParents(parents, new SequenceRandomNumberGenerator(destinationDraw, donorDraw), searchSpace);
 
@@ -201,5 +201,43 @@ public sealed class SubtreeCrossoverTests
         space.Contains(offspring).ShouldBeTrue();
         recipient.ToInfixString().ShouldBe("(2 * 3)");
         donor.ToInfixString().ShouldBe("(5 * 7)");
+    }
+
+    private static SubtreeCrossover CreateCrossover(double internalNodeProbability)
+    {
+        var selection = PointSelection.PreferInternalNodes(internalNodeProbability);
+        return new SubtreeCrossover { DestinationSelection = selection, DonorSelection = selection };
+    }
+
+    // The children come from the version in which the crossover had the probability as a number of its own.
+    [Fact]
+    public void PreferInternalNodes_GivesTheSameChildrenAsTheEarlierSetting()
+    {
+        var searchSpace = new ExpressionTreeSearchSpace(12, 5, [Symbols.Addition, Symbols.Multiplication, Symbols.Logarithm, Symbols.Variable(["x", "y", "z"])]);
+
+        CrossWithSixSeeds(searchSpace, "x * y + log(z)", "log(x + z) * y").ShouldBe(
+        [
+            "x", "((z * y) + log(z))", "((x * y) + (x + z))", "(log((x + z)) * y)", "(log((x + z)) + log(z))", "((x * log((x + z))) + log(z))"
+        ]);
+    }
+
+    // The draw depends on the order of the possible parts, which is that of the donor from its root.
+    [Fact]
+    public void ACrossoverWithTypes_GivesTheSameChildrenForTheSameSeed()
+    {
+        var inputs = new DataSchema([new("x"), new("y"), new("b", DType.Boolean)]);
+        var searchSpace = new ExpressionTreeSearchSpace(12, 5, [Symbols.Addition, Symbols.Less, Symbols.If, Symbols.Logarithm, Symbols.Variable(["x", "y", "b"])], inputs);
+
+        CrossWithSixSeeds(searchSpace, "if(less(x, y), x, log(y))", "log(x) + if(b, y, x + y)").ShouldBe(
+        [
+            "y", "if(less(log(x), y), x, log(y))", "if(less(x, y), x, if(b, y, (x + y)))", "(log(x) + if(b, y, (x + y)))", "if(b, x, log(y))", "if(less(x, (x + y)), x, log(y))"
+        ]);
+    }
+
+    private static IEnumerable<string> CrossWithSixSeeds(ExpressionTreeSearchSpace searchSpace, string first, string second)
+    {
+        var selection = PointSelection.PreferInternalNodes(0.7);
+        return Enumerable.Range(1, 6).Select(seed => SubtreeCrossover.Cross(
+            InfixExpressionParser.Parse(first), InfixExpressionParser.Parse(second), RandomNumberGenerator.Create(seed), searchSpace, selection, selection).ToInfixString());
     }
 }

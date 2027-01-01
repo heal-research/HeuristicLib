@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using HEAL.HeuristicLib.MachineLearning;
 using HEAL.HeuristicLib.Numerics;
@@ -65,7 +66,7 @@ internal static class ExpressionCompiler
     /// <summary>Whether an expression needs more instructions than the compiler allows. Without a function that can repeat an input, it never does.</summary>
     internal static bool IsTooLong(ExpressionNode root, long instructionCount)
     {
-        return instructionCount > MaximumInstructionCount && root.TraversePreOrder().Any(node => CanRepeatInputs(node.Symbol));
+        return instructionCount > MaximumInstructionCount && Array.Exists(root.ListPreOrder(), node => CanRepeatInputs(node.Symbol));
     }
 
     private static bool CanRepeatInputs(Symbol symbol)
@@ -80,6 +81,12 @@ internal static class ExpressionCompiler
     internal static ArgumentOutOfRangeException CreateChildIndexException(Symbol symbol, int childIndex)
     {
         return new ArgumentOutOfRangeException(nameof(childIndex), childIndex, $"Symbol '{symbol.Name}' has {symbol.Arity} children.");
+    }
+
+    internal static InsufficientExecutionStackException CreateDepthException(Symbol? function)
+    {
+        var subject = function is null ? "The formula" : $"The function '{function.Name}'";
+        return new InsufficientExecutionStackException($"{subject} is nested too deeply. Together with the functions that it calls, it needs more stack than the thread has.");
     }
 
     internal static NotSupportedException CreateUnsupportedOperationException(Operation operation)
@@ -658,6 +665,10 @@ internal static class ExpressionCompiler
 
         private void CompileExpressionNode(ExpressionNode node, int position)
         {
+            // A stack overflow would end the process. A short formula can be deep as well, with the formulas of its functions.
+            if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+                throw CreateDepthException(call?.Node.Symbol);
+
             var previous = current;
             var previousPosition = currentPosition;
             var previousStackStart = currentStackStart;

@@ -70,17 +70,18 @@ internal readonly record struct SharedParameters(ValueArray<SharedParameter> Ite
     }
 
     /// <summary>Returns the declaration of every occurrence of a named parameter, from left to right.</summary>
-    private static IEnumerable<ParameterSymbol> GetUses(ExpressionNode node)
+    private static IEnumerable<ParameterSymbol> GetUses(ExpressionNode root)
     {
-        if (!node.HasSharedParameters)
-            yield break;
-        if (node.Symbol is ParameterSymbol { ParameterName: not null } declaration)
-            yield return declaration;
-
-        for (var i = 0; i < node.Arity; i++)
+        var open = new Stack<ExpressionNode>([root]);
+        while (open.TryPop(out var node))
         {
-            foreach (var use in GetUses(node.GetChild(i)))
-                yield return use;
+            if (!node.HasSharedParameters)
+                continue;
+            if (node.Symbol is ParameterSymbol { ParameterName: not null } declaration)
+                yield return declaration;
+
+            for (var i = node.Arity - 1; i >= 0; i--)
+                open.Push(node.GetChild(i));
         }
     }
 }

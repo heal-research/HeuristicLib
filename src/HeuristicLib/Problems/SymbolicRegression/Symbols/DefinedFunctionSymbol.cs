@@ -65,6 +65,8 @@ internal readonly record struct LocalParameter(ParameterSymbol Declaration, doub
 {
     internal bool HasFixedStart => Start is not null || Declaration.HasFixedStart;
 
+    internal double Placeholder => Start ?? Declaration.Placeholder;
+
     internal double CreateValue(IRandomNumberGenerator? random) => Start ?? Declaration.CreateInitialNumber(random);
 
     public bool Equals(LocalParameter other)

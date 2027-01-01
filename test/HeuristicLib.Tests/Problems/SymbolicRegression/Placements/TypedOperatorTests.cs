@@ -13,10 +13,10 @@ public sealed class TypedOperatorTests
 
     private static readonly SingleCandidateMutator<ExpressionTree, ExpressionTreeSearchSpace>[] Mutators =
     [
-        .. SymbolicExpressionMutators.Default, .. Creators.Select(creator => new SubtreeMutator { Creator = creator })
+        .. SymbolicExpressionMutators.Default, .. Creators.Select(creator => new SubtreeMutator { Creator = creator }), new SubtreeInsertionMutator(), new ChildPromotionMutator()
     ];
 
-    private static readonly SubtreeCrossover[] Crossovers = [new(), new() { InternalNodeProbability = 0.9 }];
+    private static readonly SubtreeCrossover[] Crossovers = [new(), new() { DestinationSelection = PointSelection.PreferInternalNodes(0.9), DonorSelection = PointSelection.PreferInternalNodes(0.9) }];
 
     [Theory]
     [InlineData(false, 250)]

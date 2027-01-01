@@ -6,8 +6,8 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// <remarks>
 /// <para>
 /// <see cref="ExpressionTreeSearchSpace.GetRootPlacement"/> and <see cref="ExpressionTreeSearchSpace.GetPlacement"/> create
-/// it. It works in every search space. Every formula that it returns belongs to the search space, also if the part comes
-/// from a creator or a formula that does not know the rules.
+/// it. It works in every search space. Every formula that it returns belongs to the search space with its types, grammar and
+/// rules, also if the part comes from a creator or a formula that does not know them.
 /// </para>
 /// <para>It is a tool for a single operation on one thread. Get a new one for every changed formula.</para>
 /// </remarks>
@@ -19,6 +19,7 @@ public sealed class ExpressionPlacement
     private readonly TypeInference inference;
     private readonly Dictionary<ExpressionType, bool> acceptedTypes = [];
     private readonly Lazy<ImmutableArray<Ancestor>?> ancestors;
+    private readonly Lazy<bool[]> wantedCategories;
 
     // Callers usually ask first whether a part fits and then for the formula with it.
     private (ExpressionTree Subtree, ExpressionTree Child)? lastAccepted;
@@ -37,6 +38,7 @@ public sealed class ExpressionPlacement
 
         inference = new TypeInference(searchSpace.Types.VariableTypes);
         ancestors = new Lazy<ImmutableArray<Ancestor>?>(FindAncestors);
+        wantedCategories = new Lazy<bool[]>(FindWantedCategories);
     }
 
     /// <summary>Gets the occurrence to be replaced, or <see langword="null"/> for a whole new formula.</summary>
@@ -55,26 +57,35 @@ public sealed class ExpressionPlacement
 
     /// <summary>Returns the depths in ascending order for which all leaves of a part can have the same depth.</summary>
     /// <remarks>
-    /// It takes the types, the length and the depth into account. It has the limits that <see cref="ExpressionTreeBuilder"/>
-    /// describes.
+    /// It takes the types, the length, the depth and the grammar into account, with the limits that
+    /// <see cref="ExpressionTreeBuilder"/> describes. A rule can still forbid one of these depths.
     /// </remarks>
-    public IEnumerable<int> GetCandidateFullDepths()
-    {
-        var table = SearchSpace.Types.Table;
-        var accepted = Enumerable.Range(0, table.Types.Count).Where(type => Accepts(table.Types[type])).ToArray();
+    public IEnumerable<int> GetCandidateFullDepths() => GetCandidateFullDepths(int.MaxValue);
 
-        // A formula has at least as many nodes as its depth.
-        for (var depth = 1; depth <= Math.Min(MaximumDepth, MaximumLength); depth++)
+    /// <summary>Does the same up to a depth, because looking at a depth takes time.</summary>
+    internal IEnumerable<int> GetCandidateFullDepths(int maximumDepth)
+    {
+        for (var depth = 1; depth <= Math.Min(maximumDepth, MaximumFullDepth); depth++)
         {
-            var lengths = table.GetLengths(depth, isExact: true).ByType;
-            if (accepted.Any(type => IsPossible(lengths[type])))
+            if (CanHaveAllLeavesAt(depth))
                 yield return depth;
-            else if (!lengths.Any(IsPossible))
+            else if (!SearchSpace.Table.GetLengths(depth, isExact: true).ByState.Any(length => length <= MaximumLength && length != TypeTable.Impossible))
                 yield break;
         }
-
-        bool IsPossible(int length) => length != TypeTable.Impossible && length <= MaximumLength;
     }
+
+    /// <summary>Returns whether <see cref="GetCandidateFullDepths()"/> has this depth, without looking at deeper ones.</summary>
+    internal bool CanHaveAllLeavesAt(int depth)
+    {
+        if (depth > MaximumFullDepth)
+            return false;
+
+        var lengths = SearchSpace.Table.GetLengths(depth, isExact: true).ByState;
+        return Enumerable.Range(0, lengths.Length).Any(state => lengths[state] <= MaximumLength && lengths[state] != TypeTable.Impossible && AcceptsState(state));
+    }
+
+    // A formula has at least as many nodes as its depth.
+    private int MaximumFullDepth => Math.Min(MaximumDepth, MaximumLength);
 
     /// <summary>Lists the occurrences that stay, each before its children. A whole new formula has none.</summary>
     public IEnumerable<ExpressionPoint> TraverseRetainedPoints()
@@ -82,23 +93,25 @@ public sealed class ExpressionPlacement
         if (Destination is null)
             return [];
 
-        var path = new List<int>();
-        for (var current = Destination; current.Parent is not null; current = current.Parent)
-            path.Insert(0, current.ChildIndexValue);
+        return TraverseExcept(Destination);
 
-        return path.Count == 0 ? [] : Traverse(Destination.Tree.RootPoint, level: 0);
-
-        IEnumerable<ExpressionPoint> Traverse(ExpressionPoint point, int level)
+        static IEnumerable<ExpressionPoint> TraverseExcept(ExpressionPoint excluded)
         {
-            yield return point;
-            for (var i = 0; i < point.Node.Arity; i++)
+            var excludedPosition = excluded.GetPosition();
+            var position = 0;
+            var open = new Stack<ExpressionPoint>([excluded.Tree.RootPoint]);
+            while (open.TryPop(out var point))
             {
-                var isOnPath = i == path[level];
-                if (isOnPath && level == path.Count - 1)
+                if (position == excludedPosition)
+                {
+                    position += point.Node.Length;
                     continue;
+                }
 
-                foreach (var retained in isOnPath ? Traverse(point.Child(i), level + 1) : point.Child(i).TraversePreOrder())
-                    yield return retained;
+                yield return point;
+                position++;
+                for (var i = point.Node.Arity - 1; i >= 0; i--)
+                    open.Push(point.Child(i));
             }
         }
     }
@@ -158,29 +171,99 @@ public sealed class ExpressionPlacement
     }
 
     /// <summary>Lists the parts of a formula that <see cref="TryReplace(ExpressionPoint, out ExpressionTree?)"/> usually accepts.</summary>
-    /// <remarks>Only the number of instructions and named parameters can still prevent it.</remarks>
+    /// <returns>The parts in the order from the root, in which each comes before its children.</returns>
+    /// <remarks>Only rules, the number of instructions and named parameters can still prevent it.</remarks>
     internal IReadOnlyList<ExpressionPoint> FindFittingParts(ExpressionTree source)
     {
+        var matches = SearchSpace.ResolvedGrammar?.Match(source.Root);
+        var types = SearchSpace.HasTypeRestrictions ? FindTypes(source.Root) : null;
         var found = new List<ExpressionPoint>();
-        TryVisit(source.RootPoint, out _);
-        return found;
-
-        // A part with a child that cannot calculate has no type either.
-        bool TryVisit(ExpressionPoint point, out InferredValue value)
+        var position = 0;
+        foreach (var point in source.RootPoint.TraversePreOrder())
         {
-            var children = new InferredValue[point.Node.Arity];
-            var canCalculate = true;
-            for (var i = 0; i < children.Length; i++)
-                canCalculate &= TryVisit(point.Child(i), out children[i]);
-
-            value = default;
-            if (!canCalculate || !inference.TryInfer(point.Node, children, out value))
-                return false;
-            if (point.Node.Length <= MaximumLength && point.Node.Depth <= MaximumDepth && Accepts(value.Type!.Value))
+            if (HasFittingSize(point.Node) && (types is null || (types[position] is ExpressionType type && Accepts(type))) && AcceptsCategory(matches, position))
                 found.Add(point);
 
-            return true;
+            position++;
         }
+
+        return found;
+    }
+
+    /// <summary>Puts one of the <see cref="FindFittingParts"/> at this place. It already follows the grammar, so nobody has to look again.</summary>
+    internal bool TryReplaceByFittingPart(ExpressionPoint part, [NotNullWhen(true)] out ExpressionTree? child)
+    {
+        return TryReplace(part.Node, part.Tree, out child, followsGrammar: true);
+    }
+
+    /// <summary>Finds the type of every node in the order from the root. It is <see langword="null"/> for a part that cannot calculate.</summary>
+    private ExpressionType?[] FindTypes(ExpressionNode root)
+    {
+        var nodes = root.ListPreOrder();
+        var types = new ExpressionType?[nodes.Length];
+        for (var position = nodes.Length - 1; position >= 0; position--)
+        {
+            var children = new InferredValue[nodes[position].Arity];
+            var childPosition = position + 1;
+            for (var i = 0; i < children.Length; i++)
+            {
+                children[i] = new InferredValue(types[childPosition]);
+                childPosition += nodes[childPosition].Length;
+            }
+
+            var canCalculate = Array.TrueForAll(children, child => child.Type is not null);
+            types[position] = canCalculate && inference.TryInfer(nodes[position], children, out var value) ? value.Type : null;
+        }
+
+        return types;
+    }
+
+    private bool HasFittingSize(ExpressionNode part) => part.Length <= MaximumLength && part.Depth <= MaximumDepth;
+
+    /// <summary>Puts a random node with the same number of children at this place and keeps the children.</summary>
+    /// <param name="random">Draws the symbol by the weights of the search space or its grammar, and the data of the node.</param>
+    /// <param name="child">The whole new formula. It can be equal to the old one.</param>
+    /// <returns>
+    /// Whether it found a node that fits. It never does for a whole new formula, which has no node yet. Without types, a grammar
+    /// and rules, it draws only once, so a formula that needs too many instructions ends the search.
+    /// </returns>
+    public bool TryReplaceNode(IRandomNumberGenerator random, [NotNullWhen(true)] out ExpressionTree? child)
+    {
+        child = null;
+        if (Destination is null)
+            return false;
+
+        // The productions say together which node and which children fit, so the builder chooses.
+        if (SearchSpace.Grammar is not null)
+        {
+            var builder = CreateBuilder();
+            var children = Destination.TraverseChildren().Select(point => point.ToExpression()).ToArray();
+            Symbol[] symbols = [.. SearchSpace.Symbols.Where(symbol => symbol.Arity == children.Length)];
+            ExpressionTree? found = null;
+            builder.TryExpand(builder.Root, random, allowedSymbols: symbols, tryContinue: () =>
+                children.Index().All(entry => builder.TryAttach(builder.Root.Child(entry.Index), entry.Item)) && builder.TryBuild(out var part) && TryReplace(part, out found));
+            child = found;
+            return child is not null;
+        }
+
+        var weights = SearchSpace.SelectionWeights;
+        var candidates = SearchSpace.Symbols.Index().Where(entry => entry.Item.Arity == Destination.Node.Arity).ToList();
+        while (candidates.Count > 0)
+        {
+            var sampler = new WeightedIndexSampler(candidates.Count, weights.IsEmpty ? null : [.. candidates.Select(entry => weights[entry.Index])]);
+            var selected = sampler.Sample(random);
+            var symbol = candidates[selected].Item;
+            if (TryReplaceSymbol(symbol, random, out child))
+                return true;
+
+            // Without restrictions, only a formula with too many instructions fails. NodeReplacementMutator does not draw again either.
+            if (!SearchSpace.HasPlacementRestrictions)
+                return false;
+
+            candidates.RemoveAll(entry => entry.Item.Equals(symbol));
+        }
+
+        return false;
     }
 
     /// <summary>Puts another symbol with random data at this place and keeps the children.</summary>
@@ -192,13 +275,13 @@ public sealed class ExpressionPlacement
 
         ImmutableArray<ExpressionNode> children = [.. Destination.TraverseChildren().Select(point => point.Node)];
         if (symbol is VariableSymbol variable)
-            return variable.TryDraw(random, IsAccepted, out var name) && TryReplace(variable.CreateNode(name), random, out child);
+            return TryReplaceVariable(variable, random, IsAccepted, out child);
 
         if (!TypeTable.HasOccurrenceData(symbol))
             return TryReplace(symbol.CreateNode(random, children), random, out child);
 
         ExpressionTree? found = null;
-        TryDraw(random, [.. SearchSpace.Types.Table.Types.Where(Accepts)], result =>
+        TryDraw(random, [.. SearchSpace.Table.DistinctTypes.Where(Accepts)], result =>
             symbol.TryCreateNode(random, children, inputs, result, out var node) && Accepts(node, inputs) && TryReplace(node, random, out found));
         child = found;
         return child is not null;
@@ -230,21 +313,37 @@ public sealed class ExpressionPlacement
         var node = Destination.Node;
         if (node is ExpressionNode<string> { Symbol: VariableSymbol symbol } variable)
         {
-            return symbol.TryDraw(random, name => name != variable.Value && IsAccepted(name), out var name)
-                && TryReplace(symbol.CreateNode(name), Destination.Tree, out child);
+            return TryReplaceVariable(symbol, random, name => name != variable.Value && IsAccepted(name) && AcceptsCategory(symbol.CreateNode(name)), out child);
         }
 
         if (!TryGetChildTypes(node, out var inputs) || !inference.TryInfer(node, [.. inputs.Select(input => new InferredValue(input))], out var current))
             return false;
 
         ExpressionTree? found = null;
-        TryDraw(random, [current.Type!.Value, .. SearchSpace.Types.Table.Types.Where(type => type != current.Type && Accepts(type))], result =>
+        TryDraw(random, [current.Type!.Value, .. SearchSpace.Table.DistinctTypes.Where(type => type != current.Type && Accepts(type))], result =>
             node.Symbol.TryPerturb(node, random, inputs, result, out var perturbed)
             && !node.Equals(perturbed)
             && Accepts(perturbed, inputs)
+            && AcceptsCategory(perturbed)
             && TryReplace(perturbed, Destination.Tree, out found));
         child = found;
         return child is not null;
+    }
+
+    /// <summary>Draws one of the names, and another one if a rule forbids it.</summary>
+    private bool TryReplaceVariable(VariableSymbol symbol, IRandomNumberGenerator random, Predicate<string> isAllowed, [NotNullWhen(true)] out ExpressionTree? child)
+    {
+        List<string> rejected = [];
+        while (symbol.TryDraw(random, name => isAllowed(name) && !rejected.Contains(name), out var name))
+        {
+            if (TryReplace(symbol.CreateNode(name), random, out child))
+                return true;
+
+            rejected.Add(name);
+        }
+
+        child = null;
+        return false;
     }
 
     private bool TryGetChildTypes(ExpressionNode node, out ExpressionType[] types)
@@ -269,9 +368,78 @@ public sealed class ExpressionPlacement
         return inference.TryInfer(node, [.. inputs.Select(input => new InferredValue(input))], out var value) && Accepts(value.Type!.Value);
     }
 
+    /// <summary>Whether a part with this state fits to the rest of the formula.</summary>
+    internal bool AcceptsState(int state)
+    {
+        var table = SearchSpace.Table;
+        return Accepts(table.Types[state]) && (table is not GrammarTable grammar || wantedCategories.Value[grammar.GetCategory(state)]);
+    }
+
+    /// <summary>Whether a finished part has a category that fits to the rest of the formula.</summary>
+    private bool AcceptsCategory(ExpressionNode node) => AcceptsCategory(SearchSpace.ResolvedGrammar?.Match(node), position: 0);
+
+    private bool AcceptsCategory(CategoryMatches? matches, int position)
+    {
+        if (matches is null)
+            return true;
+
+        // A crossover asks this for every part of a formula.
+        var wanted = wantedCategories.Value;
+        for (var category = 0; category < wanted.Length; category++)
+        {
+            if (wanted[category] && matches.Contains(position, category))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Finds the categories with which the rest of the formula follows the grammar. It does not include those that they name.</summary>
+    private bool[] FindWantedCategories()
+    {
+        var grammar = SearchSpace.ResolvedGrammar!;
+        var wanted = new bool[grammar.CategoryCount];
+        wanted[CompiledGrammar.StartCategory] = true;
+        if (Destination is null)
+            return wanted;
+
+        var path = new Stack<ExpressionPoint>();
+        for (var current = Destination; current.Parent is not null; current = current.Parent)
+            path.Push(current);
+
+        var matches = grammar.Match(Destination.Tree.Root);
+        var parentPosition = 0;
+        foreach (var child in path)
+        {
+            grammar.AddNamedCategories(wanted);
+            var node = child.Parent!.Node;
+            int[] childPositions = new int[node.Arity];
+            for (var (i, position) = (0, parentPosition + 1); i < node.Arity; i++)
+            {
+                childPositions[i] = position;
+                position += node.GetChild(i).Length;
+            }
+
+            var wantedOfChild = new bool[grammar.CategoryCount];
+            foreach (var children in grammar.FindSteps(node).Select(index => grammar.Steps[index]).Where(step => wanted[step.Category]).Select(step => step.Children))
+            {
+                // Only the part itself may change, so the other children must already be what the step needs.
+                var fits = children.Index().All(entry => entry.Index == child.ChildIndexValue || matches.Contains(childPositions[entry.Index], entry.Item));
+                wantedOfChild[children[child.ChildIndexValue]] |= fits;
+            }
+
+            wanted = wantedOfChild;
+            parentPosition = childPositions[child.ChildIndexValue];
+        }
+
+        return wanted;
+    }
+
     /// <summary>Whether the rest of the formula can calculate with a value of this type, and gives an allowed result.</summary>
     internal bool Accepts(ExpressionType type)
     {
+        if (!SearchSpace.HasTypeRestrictions)
+            return true;
         if (acceptedTypes.TryGetValue(type, out var isAccepted))
             return isAccepted;
 
@@ -321,10 +489,10 @@ public sealed class ExpressionPlacement
         return TryReplace(ExpressionTree.FromNode(node, random, Destination?.Tree), out child);
     }
 
-    private bool TryReplace(ExpressionNode node, ExpressionTree source, [NotNullWhen(true)] out ExpressionTree? child)
+    private bool TryReplace(ExpressionNode node, ExpressionTree source, [NotNullWhen(true)] out ExpressionTree? child, bool followsGrammar = false)
     {
         child = null;
-        if (node.Length > MaximumLength || node.Depth > MaximumDepth || !SearchSpace.ContainsNodes(node))
+        if (!HasFittingSize(node) || !SearchSpace.ContainsNodes(node))
             return false;
 
         if (Destination is null)
@@ -341,7 +509,7 @@ public sealed class ExpressionPlacement
             child = Destination.Tree.Replace(Destination, node, source);
         }
 
-        if (SearchSpace.Contains(child))
+        if (SearchSpace.ContainsFormula(child, followsGrammar))
             return true;
 
         child = null;

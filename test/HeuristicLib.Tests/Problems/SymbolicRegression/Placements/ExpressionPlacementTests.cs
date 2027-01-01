@@ -137,10 +137,10 @@ public sealed class ExpressionPlacementTests
 
     public static TheoryData<string, ExpressionTreeSearchSpace> ImpossibleSpaces { get; } = new()
     {
-        { "no formula of its symbols returns Boolean", Restrict([Symbols.Addition, Symbols.Variable(["x"])], new ExpressionType(DType.Boolean)) },
-        { "no formula of its symbols returns Boolean", Restrict([Symbols.Any, Symbols.Not, Symbols.Variable(["x"])], new ExpressionType(DType.Boolean)) },
-        { "a formula that returns Float64 needs a depth of more than 1", Restrict([Symbols.Mean, Symbols.Variable(["v"])], new ExpressionType()) with { MaximumDepth = 1 } },
-        { "a formula that returns Boolean needs at least 3 nodes within the maximum depth, but the maximum length is 2", Restrict([Symbols.Greater, Symbols.Variable(["x"])], new ExpressionType(DType.Boolean)) with { MaximumLength = 2 } }
+        { "No formula with these symbols returns Boolean.", Restrict([Symbols.Addition, Symbols.Variable(["x"])], new ExpressionType(DType.Boolean)) },
+        { "No formula with these symbols returns Boolean.", Restrict([Symbols.Any, Symbols.Not, Symbols.Variable(["x"])], new ExpressionType(DType.Boolean)) },
+        { "A formula that returns Float64 needs a depth of more than 1.", Restrict([Symbols.Mean, Symbols.Variable(["v"])], new ExpressionType()) with { MaximumDepth = 1 } },
+        { "A formula that returns Boolean needs at least 3 nodes within a depth of 4, but the maximum length is 2.", Restrict([Symbols.Greater, Symbols.Variable(["x"])], new ExpressionType(DType.Boolean)) with { MaximumLength = 2 } }
     };
 
     [Theory]
@@ -150,9 +150,10 @@ public sealed class ExpressionPlacementTests
         StatelessCreator<ExpressionTree, ExpressionTreeSearchSpace>[] creators =
             [new GrowTreeCreator(), new FullTreeCreator(), new BalancedTreeCreator(), new ProbabilisticTreeCreator(), new RampedHalfAndHalfTreeCreator()];
 
+        space.FindProblems().ShouldBe([reason]);
         foreach (var creator in creators)
         {
-            SearchConfigurationValidation.Validate(creator, space).Diagnostics.ShouldHaveSingleItem().Message.ShouldEndWith($"needs a search space with at least one formula, but {reason}");
+            SearchConfigurationValidation.Validate(creator, space).Diagnostics.ShouldHaveSingleItem().Message.ShouldEndWith($"cannot use this search space. {reason}");
             Should.Throw<RetryableOperationException>(() => creator.Create(1, RandomNumberGenerator.Create(1), space));
         }
     }
@@ -248,8 +249,9 @@ public sealed class ExpressionPlacementTests
     [Fact]
     public void AMutator_ChecksTheSettingsOfItsCreator()
     {
-        SearchConfigurationValidation.Validate(new SubtreeMutator { Creator = new FullTreeCreator { Depth = 0 } }, Space).Diagnostics.ShouldHaveSingleItem()
-            .Message.ShouldContain("must be positive");
+        var diagnostic = SearchConfigurationValidation.Validate(new SubtreeMutator { Creator = new FullTreeCreator { Depth = 0 } }, Space).Diagnostics.ShouldHaveSingleItem();
+        diagnostic.Path.ShouldBe("Creator.Depth");
+        diagnostic.Message.ShouldContain("must be positive");
         // The depth is impossible for a whole formula, but not for a part.
         SearchConfigurationValidation.Validate(new SubtreeMutator { Creator = new FullTreeCreator { Depth = 1 } }, Space).IsValid.ShouldBeTrue();
         SearchConfigurationValidation.Validate(new SubtreeMutator { Creator = new FixedCreator("x") }, Space).IsValid.ShouldBeTrue();

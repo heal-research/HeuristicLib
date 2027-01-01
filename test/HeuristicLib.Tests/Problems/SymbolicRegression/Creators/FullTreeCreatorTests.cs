@@ -153,4 +153,42 @@ public sealed class FullTreeCreatorTests
         for (var i = 0; i < node.Arity; i++)
             AssertFullAtDepth(node.GetChild(i), remainingDepth - 1);
     }
+
+    // Only the chosen depth matters. The table must not calculate all others up to the limit.
+    [Fact]
+    public void AnExplicitDepth_DoesNotLookAtAllOthers()
+    {
+        var model = new Nonterminal("model");
+        var grammar = new ExpressionGrammar(model, model.ProducesAny(ExpressionDraft.Variable("x"), ExpressionDraft.Sin(model)));
+        var creator = new FullTreeCreator { Depth = 2 };
+        Measure(20);
+
+        ((double)Measure(10_000) / Measure(20)).ShouldBeInRange(0.5, 2.0);
+
+        // Without any limit, only the explicit depth is possible at all.
+        Measure(int.MaxValue);
+
+        long Measure(int limit)
+        {
+            var searchSpace = new ExpressionTreeSearchSpace(limit, limit, grammar: grammar);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            SearchConfigurationValidation.Validate(creator, searchSpace).IsValid.ShouldBeTrue();
+            creator.CreateCandidate(RandomNumberGenerator.Create(1), searchSpace).Depth.ShouldBe(2);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+    }
+
+    // No formula has more than one level, so nobody has to look at the two billion depths below the wanted one.
+    [Fact(Timeout = 20_000)]
+    public async Task AnImpossibleDepth_IsReportedAtOnce()
+    {
+        var model = new Nonterminal("model");
+        var searchSpace = new ExpressionTreeSearchSpace(int.MaxValue, int.MaxValue, grammar: new ExpressionGrammar(model, [model.Produces(ExpressionDraft.Variable("x"))]));
+        var creator = new FullTreeCreator { Depth = int.MaxValue };
+
+        var validation = await Task.Run(() => SearchConfigurationValidation.Validate(creator, searchSpace), TestContext.Current.CancellationToken);
+
+        validation.Diagnostics.ShouldHaveSingleItem().Message.ShouldContain("must be a depth at which the creator can put all leaves");
+        creator.TryCreateSubtree(RandomNumberGenerator.Create(1), searchSpace.GetRootPlacement(), out _).ShouldBeFalse();
+    }
 }

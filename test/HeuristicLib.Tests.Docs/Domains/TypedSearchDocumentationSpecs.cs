@@ -95,6 +95,22 @@ public sealed class TypedSearchDocumentationSpecs
     }
 
     [Fact]
+    public void AnOwnMutatorPutsAFormulaBelowANewOperation()
+    {
+        var spectrum = Variable("spectrum");
+        var searchSpace = new ExpressionTreeSearchSpace(
+            inputs: new([new("spectrum", DType.Float64, [8]), new("temperature")]),
+            symbols: [Symbols.Addition, Symbols.Mean, Symbols.Variable(["spectrum", "temperature"])]).ForResult(new ExpressionType());
+        var random = RandomNumberGenerator.Create(seed: 5);
+        var parent = Mean(spectrum).Build();
+
+        var children = Enumerable.Range(0, 100).Select(_ => new WrapMutator().MutateCandidate(parent, random, searchSpace).ToInfixString()).Distinct();
+
+        // A mean needs an array, so the builder always goes on to the sum.
+        children.ShouldBe(["(mean(spectrum) + temperature)"]);
+    }
+
+    [Fact]
     public void ElementsAndSegmentsUseTheSyntaxOfCSharp()
     {
         #region select-elements
@@ -149,3 +165,25 @@ public sealed record KnownPartMutator : SingleCandidateMutator<ExpressionTree, E
     }
 }
 #endregion own-mutator
+
+#region own-insertion
+/// <summary>Replaces a formula by a new operation that has the old formula as one of its inputs.</summary>
+public sealed record WrapMutator : SingleCandidateMutator<ExpressionTree, ExpressionTreeSearchSpace>
+{
+    public override ExpressionTree MutateCandidate(
+        ExpressionTree parent, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
+    {
+        var placement = searchSpace.GetPlacement(parent.RootPoint);
+        var builder = placement.CreateBuilder();
+
+        // The builder draws another operation as long as the parent fits to none of its inputs.
+        Symbol[] operations = [.. searchSpace.Symbols.Where(symbol => symbol.Arity > 0)];
+        var isPossible = builder.TryExpand(builder.Root, random, allowedSymbols: operations, tryContinue: () =>
+            builder.Root.TraverseChildren().Any(input => builder.TryAttach(input, parent)));
+        while (isPossible && builder.Pending.Count > 0)
+            isPossible = builder.TryExpand(builder.Pending[0], random, ExpansionPreference.Shortest);
+
+        return isPossible && builder.TryBuild(out var part) && placement.TryReplace(part, out var child) ? child : parent;
+    }
+}
+#endregion own-insertion

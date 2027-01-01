@@ -193,6 +193,31 @@ public sealed class TypedSearchSpaceTests
         space.ShouldFit(GrowTreeCreator.Create(RandomNumberGenerator.Create(1), space));
     }
 
+    // A stack overflow would end the process, so the types of a deep formula are found without recursion.
+    [Fact]
+    public void ADeepFormula_IsCheckedWithALittleStack()
+    {
+        var first = Symbols.Define("first", (x, _) => x);
+        var space = new ExpressionTreeSearchSpace(
+            int.MaxValue, int.MaxValue, [Symbols.Negation, first, Symbols.Variable(["x", "isHot"])],
+            new DataSchema([new("x"), new("isHot", DType.Boolean)]));
+        var (x, isHot) = (Variable("x"), Variable("isHot"));
+        // The last one does not use the part that cannot calculate, but every part must be able to.
+        ExpressionTree[] formulas = [.. new[] { x, isHot, first.Call(x, Negate(isHot)) }.Select(start => Nest(start.Build()))];
+        bool[] results = [];
+        var thread = new Thread(() => results = [.. formulas.Select(space.Contains)], maxStackSize: 1024 * 1024);
+
+        thread.Start();
+        thread.Join();
+
+        results.ShouldBe([true, false, false]);
+
+        static ExpressionTree Nest(ExpressionTree start)
+        {
+            return new ExpressionTree(Enumerable.Range(0, 2_500).Aggregate(start.Root, (node, _) => Symbols.Negation.CreateNode(node)));
+        }
+    }
+
     // Another place can be long, so also a shorter formula can need too many instructions.
     [Fact]
     public void AShrunkFormula_IsCheckedToo()

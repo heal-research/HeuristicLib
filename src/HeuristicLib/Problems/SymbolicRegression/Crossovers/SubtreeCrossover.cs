@@ -9,31 +9,43 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 public sealed record SubtreeCrossover
     : SingleCandidateCrossover<ExpressionTree, ExpressionTreeSearchSpace>
 {
-    /// <summary>
-    /// Gets the probability of selecting an internal node before selecting uniformly within that category.
-    /// A value of <see langword="null"/> selects uniformly among all eligible nodes. The expected value is in
-    /// <c>[0, 1]</c>.
-    /// </summary>
-    /// <remarks>
-    /// A non-null value is used as a threshold against a random draw in <c>[0, 1)</c> and is retained as configured.
-    /// A value at or below zero, negative infinity and <see cref="double.NaN"/> never select an internal node; a value
-    /// at or above one and positive infinity always do.
-    /// </remarks>
-    public double? InternalNodeProbability { get; init; }
+    /// <summary>Gets how the crossover chooses the place in the first parent.</summary>
+    public IExpressionPointSelector DestinationSelection { get; init; } = PointSelection.Uniform;
 
-    public static Parameter<SubtreeCrossover, double?> InternalNodeProbabilityParameter { get; } =
-        new(nameof(InternalNodeProbability), static crossover => crossover.InternalNodeProbability, static (crossover, value) => crossover with { InternalNodeProbability = value });
+    /// <summary>Gets how the crossover chooses the part of the second parent. It only sees the parts that fit to the place.</summary>
+    public IExpressionPointSelector DonorSelection { get; init; } = PointSelection.Uniform;
 
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [InternalNodeProbabilityParameter];
+    public static Parameter<SubtreeCrossover, IExpressionPointSelector> DestinationSelectionParameter { get; } =
+        new(nameof(DestinationSelection), static crossover => crossover.DestinationSelection, static (crossover, value) => crossover with { DestinationSelection = value });
+
+    public static Parameter<SubtreeCrossover, IExpressionPointSelector> DonorSelectionParameter { get; } =
+        new(nameof(DonorSelection), static crossover => crossover.DonorSelection, static (crossover, value) => crossover with { DonorSelection = value });
+
+    public new static IReadOnlyList<IParameter> Parameters { get; } = [DestinationSelectionParameter, DonorSelectionParameter];
 
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
-    public override ExpressionTree CrossParents(Parents<ExpressionTree> parents, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace) =>
-        Cross(parents.Parent1, parents.Parent2, random, searchSpace, InternalNodeProbability);
-
-    public static ExpressionTree Cross(ExpressionTree parent1, ExpressionTree parent2, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, double? internalNodeProbability = null)
+    public override ExpressionTree CrossParents(Parents<ExpressionTree> parents, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
     {
-        var destination = SelectDestination(parent1, random, internalNodeProbability);
+        return Cross(parents.Parent1, parents.Parent2, random, searchSpace, DestinationSelection, DonorSelection);
+    }
+
+    /// <summary>Replaces a part of the first parent by one of the second.</summary>
+    /// <param name="parent1">The formula to change.</param>
+    /// <param name="parent2">The formula that gives the new part.</param>
+    /// <param name="random">Draws the places.</param>
+    /// <param name="searchSpace">The search space, to which the result belongs.</param>
+    /// <param name="destinationSelection">Chooses the place in <paramref name="parent1"/>, or <see langword="null"/> for a uniform choice.</param>
+    /// <param name="donorSelection">Chooses among the fitting parts of <paramref name="parent2"/>, or <see langword="null"/> for a uniform choice.</param>
+    /// <returns>The changed formula, or <paramref name="parent1"/> if no part fits to the chosen place.</returns>
+    public static ExpressionTree Cross(
+        ExpressionTree parent1, ExpressionTree parent2, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace,
+        IExpressionPointSelector? destinationSelection = null, IExpressionPointSelector? donorSelection = null)
+    {
+        var destination = PointSelection.SelectPoint(destinationSelection ?? PointSelection.Uniform, random, parent1);
+        donorSelection ??= PointSelection.Uniform;
+        if (!PointSelection.IsSimple(donorSelection, out var internalNodeProbability))
+            return CrossFittingParts(parent1, parent2, destination, random, searchSpace, donorSelection);
         if (searchSpace.HasPlacementRestrictions)
             return CrossRestricted(parent1, parent2, destination, random, searchSpace, internalNodeProbability);
 
@@ -44,6 +56,19 @@ public sealed record SubtreeCrossover
 
         var child = parent1.Replace(destination, selectedDonor, parent2);
         return searchSpace.CanCalculate(child.Root) ? child : parent1;
+    }
+
+    private static ExpressionTree CrossFittingParts(
+        ExpressionTree parent1, ExpressionTree parent2, ExpressionPoint destination, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace,
+        IExpressionPointSelector donorSelection)
+    {
+        var placement = searchSpace.GetPlacement(destination);
+        ExpressionPoint[] donors = [.. placement.FindFittingParts(parent2).Where(placement.Allows)];
+        if (donors.Length == 0)
+            return parent1;
+
+        var donor = PointSelection.SelectPoint(donorSelection, random, donors, destination);
+        return placement.TryReplace(donor, out var child) ? child : parent1;
     }
 
     private static ExpressionTree CrossRestricted(
@@ -58,22 +83,11 @@ public sealed record SubtreeCrossover
         // The first one almost always fits.
         foreach (var donor in donors)
         {
-            if (placement.TryReplace(donor, out var child))
+            if (placement.TryReplaceByFittingPart(donor, out var child))
                 return child;
         }
 
         return parent1;
-    }
-
-    private static ExpressionPoint SelectDestination(ExpressionTree parent, IRandomNumberGenerator random, double? internalNodeProbability)
-    {
-        if (internalNodeProbability is null)
-            return parent.GetPoint(random.NextInt(parent.Length));
-
-        var selectInternalNode = random.NextDouble() < internalNodeProbability.Value;
-        return SelectPoint(parent.RootPoint.TraversePreOrder(), selectInternalNode, random)
-            ?? SelectPoint(parent.RootPoint.TraversePreOrder(), !selectInternalNode, random)
-            ?? throw new InvalidOperationException("The parent expression does not contain a selectable point.");
     }
 
     private static ExpressionNode? SelectDonor(ExpressionTree parent1, ExpressionTree parent2, ExpressionPoint destination, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace, double? internalNodeProbability)
@@ -93,6 +107,12 @@ public sealed record SubtreeCrossover
         var destinationDepth = destination.Depth;
         var maximumLength = searchSpace.MaximumLength;
         var maximumDepth = searchSpace.MaximumDepth;
+
+        if (parent2.Depth > ExpressionNode.MaximumRecursionDepth)
+        {
+            var eligible = Array.FindAll(parent2.Root.ListPreOrder(), IsEligible);
+            return eligible.Length <= 1 ? eligible.FirstOrDefault() : eligible[random.NextInt(eligible.Length)];
+        }
 
         var eligibleCount = CountEligible(parent2.Root);
         if (eligibleCount == 0)
@@ -134,25 +154,5 @@ public sealed record SubtreeCrossover
             return lengthWithoutDestination + donor.Length <= maximumLength
                    && destinationDepth + donor.Depth <= maximumDepth;
         }
-    }
-
-    private static ExpressionPoint? SelectPoint(IEnumerable<ExpressionPoint> points, bool internalNode, IRandomNumberGenerator random)
-    {
-        ExpressionPoint? selectedPoint = null;
-        var candidateCount = 0;
-
-        foreach (var point in points)
-        {
-            if ((point.Node.Arity > 0) != internalNode)
-                continue;
-
-            candidateCount++;
-            if (candidateCount > 1 && random.NextInt(candidateCount) != 0)
-                continue;
-
-            selectedPoint = point;
-        }
-
-        return selectedPoint;
     }
 }

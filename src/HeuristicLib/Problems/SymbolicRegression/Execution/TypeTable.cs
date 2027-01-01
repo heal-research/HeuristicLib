@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Runtime.InteropServices;
 using HEAL.HeuristicLib.Numerics;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
@@ -15,10 +14,8 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// operations. A formula may still use others. They are only not found here.
 /// </para>
 /// </remarks>
-internal sealed class TypeTable
+internal sealed class TypeTable : StateTable
 {
-    internal const int Impossible = int.MaxValue;
-
     private const int MaximumTypeCount = 256;
 
     // A long array would have more lengths of segments than there are types, so they are spread evenly.
@@ -35,15 +32,9 @@ internal sealed class TypeTable
     private readonly Dictionary<ExpressionType, int> indices = [];
 
     // Types that always get a place, also if many others come first. The list has those that no formula has yet.
-    private readonly List<ExpressionType> reserved = [new(), new(DType.Int32), new(DType.Boolean)];
+    private readonly List<ExpressionType> reserved;
     private readonly HashSet<TypeCombination>[] found;
     private readonly bool[] isCut;
-
-    // The table belongs to all copies of a search space, which several threads may use.
-    private readonly Lock levelLock = new();
-    private readonly LengthLevel noLengths;
-    private readonly List<LengthLevel> levels = [];
-    private readonly List<LengthLevel> exactLevels = [];
 
     /// <param name="symbols">The symbols of the search space.</param>
     /// <param name="variableTypes">The types of the readable columns, or <see langword="null"/> if each is one <see cref="double"/> per row.</param>
@@ -54,26 +45,23 @@ internal sealed class TypeTable
         inference = new TypeInference(variableTypes);
         found = [.. symbols.Select(_ => new HashSet<TypeCombination>())];
         isCut = new bool[symbols.Count];
-        if (requiredType is ExpressionType required && !reserved.Contains(required))
-            reserved.AddRange(required.DType == DType.Float64 ? [required, required with { DType = DType.Int32 }] : [required]);
+        reserved = [.. FindReservedTypes(requiredType)];
         FindTypes();
 
         // Equal children follow each other.
         Combinations = [.. found.Select(combinations => combinations.GroupBy(combination => combination.Children).SelectMany(group => group).ToImmutableArray())];
         IsComplete = !isCut.Contains(true) && !symbols.Any(HasOccurrenceData);
-        noLengths = LengthLevel.CreateEmpty(this);
-        levels.Add(LengthLevel.Create(this, previous: null, isExact: false));
-        exactLevels.Add(LengthLevel.Create(this, previous: null, isExact: true));
     }
 
     /// <summary>Gets the types for which there is a formula.</summary>
-    internal IReadOnlyList<ExpressionType> Types => types;
+    internal override IReadOnlyList<ExpressionType> Types => types;
 
     /// <summary>Gets the combinations for each symbol of the search space. Those with equal children follow each other.</summary>
-    internal ImmutableArray<ImmutableArray<TypeCombination>> Combinations { get; }
+    internal override ImmutableArray<ImmutableArray<TypeCombination>> Combinations { get; }
 
-    /// <summary>Whether the table has everything, so that nothing else is possible.</summary>
-    internal bool IsComplete { get; }
+    internal override bool IsComplete { get; }
+
+    internal override Symbol GetSymbol(int choice) => symbols[choice];
 
     /// <summary>Whether a symbol can have combinations that the table lacks because of its limits.</summary>
     internal bool IsCut(int symbolIndex) => isCut[symbolIndex];
@@ -81,25 +69,15 @@ internal sealed class TypeTable
     /// <summary>Returns the position of a type, or <see langword="null"/> if the table lacks it.</summary>
     internal int? FindType(ExpressionType type) => indices.TryGetValue(type, out var index) ? index : null;
 
-    /// <summary>Returns the length of the shortest formula for every type and symbol within a depth.</summary>
-    /// <param name="depth">The largest allowed depth, where a single terminal has depth 1. Zero allows nothing.</param>
-    /// <param name="isExact">Whether every leaf must have exactly this depth.</param>
-    internal LengthLevel GetLengths(int depth, bool isExact)
+    /// <summary>Returns the types without which a search space could look empty: the numbers, truth values and the required result.</summary>
+    internal static IEnumerable<ExpressionType> FindReservedTypes(ExpressionType? requiredType)
     {
-        lock (levelLock)
-        {
-            var known = isExact ? exactLevels : levels;
-            while (known.Count < depth && !(HasSameLengths(known) && !isExact))
-                known.Add(LengthLevel.Create(this, known[^1], isExact));
+        ExpressionType[] scalars = [new(), new(DType.Int32), new(DType.Boolean)];
+        if (requiredType is not ExpressionType required)
+            return scalars;
 
-            return depth <= 0 ? noLengths : known[Math.Min(depth, known.Count) - 1];
-        }
-    }
-
-    // A larger depth only helps as long as it makes a formula shorter that can be a child.
-    private static bool HasSameLengths(List<LengthLevel> known)
-    {
-        return known.Count > 1 && known[^1].ByType.AsSpan().SequenceEqual(known[^2].ByType.AsSpan());
+        // An integer result becomes Float64 by itself.
+        return scalars.Union(required.DType == DType.Float64 ? [required, required with { DType = DType.Int32 }] : [required]);
     }
 
     private void FindTypes()
@@ -341,46 +319,4 @@ internal sealed class TypeTable
     private static readonly ExpressionNode Placeholder = new TerminalNode(new ArgumentSymbol(0));
     private static readonly ImmutableArray<ImmutableArray<ExpressionNode>> Placeholders =
         [.. Enumerable.Range(0, 4).Select(arity => Enumerable.Repeat(Placeholder, arity).ToImmutableArray())];
-}
-
-/// <summary>The lengths of the shortest formulas within one depth. <see cref="TypeTable.Impossible"/> means that there is none.</summary>
-/// <param name="ByType">The length for each type.</param>
-/// <param name="BySymbol">For each symbol, the length for each type if the symbol stands at the root.</param>
-internal sealed record LengthLevel(ImmutableArray<int> ByType, ImmutableArray<ImmutableArray<int>> BySymbol)
-{
-    internal static LengthLevel CreateEmpty(TypeTable table)
-    {
-        var none = Enumerable.Repeat(TypeTable.Impossible, table.Types.Count).ToImmutableArray();
-        return new LengthLevel(none, [.. table.Combinations.Select(_ => none)]);
-    }
-
-    /// <param name="table">The types and their combinations.</param>
-    /// <param name="previous">The level for the children, or <see langword="null"/> for a single terminal.</param>
-    /// <param name="isExact">Whether every leaf must have exactly the depth of the level.</param>
-    internal static LengthLevel Create(TypeTable table, LengthLevel? previous, bool isExact)
-    {
-        var bySymbol = table.Combinations.Select(combinations =>
-        {
-            var lengths = new int[table.Types.Count];
-            Array.Fill(lengths, TypeTable.Impossible);
-            foreach (var (result, children) in combinations)
-            {
-                var isLeaf = children.IsEmpty;
-                if (isLeaf ? isExact && previous is not null : previous is null)
-                    continue;
-
-                var length = 1L;
-                foreach (var child in children)
-                    length += previous!.ByType[child];
-
-                lengths[result] = (int)Math.Min(lengths[result], length);
-            }
-
-            return ImmutableCollectionsMarshal.AsImmutableArray(lengths);
-        }).ToImmutableArray();
-
-        var byType = Enumerable.Range(0, table.Types.Count)
-            .Select(type => bySymbol.Select(lengths => lengths[type]).DefaultIfEmpty(TypeTable.Impossible).Min());
-        return new LengthLevel([.. byType], bySymbol);
-    }
 }

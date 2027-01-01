@@ -81,10 +81,24 @@ M4 has two parts. Each part is reviewed, inspected and committed on its own.
 
 **Part b, structure**
 
-- [ ] Add grammar membership and structural rules to the space, placement and builder. Test correlated alternatives.
-- [ ] Add insertion, child promotion, repair and stacked point preferences.
+- [x] Add grammar membership and structural rules to the space, placement and builder. Test correlated alternatives.
+- [x] Add insertion, child promotion, repair and stacked point preferences.
 
 **Exit check of part b.** The log grammar in S2 accepts only variable arguments. No illegal point re-enters selection in S5. Compare ordinary creation, mutation and crossover with `main` once more. Run the separate legacy grammar comparison for [#24](https://github.com/heal-research/HeuristicLib/issues/24) without editing legacy code.
+
+**Result of part b.** A whole search takes as long as on `main` (−1 %). Against the end of part a, it takes 0.3 % longer, single operations take at most 3 % longer, and `Contains` and shrink are 46 and 30 % faster. The ten-round comparison of the repository's benchmarks with `main` shows creation +10 %, compile +11 %, evaluation of a single formula +8 %, fitting +7 % and crossover −9 %. In 1.9 million formulas from 800 small random spaces, `Contains` agrees with a separate checker that reads the grammar and the rules as written. Creators and the builder reach every formula of the complete lists and no other. All operators only return formulas of the space.
+
+The comparison for #24 uses the log grammar from S2 as a grammar of the space and as a list of allowed children in the old code, with 1,000 parents of 25 nodes on average. Times in microseconds per call:
+
+| Operation        | No grammar | Grammar | Old grammar |
+| ---------------- | ---------: | ------: | ----------: |
+| Creation         |       1.00 |    14.0 |        30.7 |
+| Subtree mutation |       0.44 |     6.1 |        13.7 |
+| Node replacement |       0.16 |     4.4 |         4.0 |
+| Crossover        |       0.39 |     4.3 |         6.6 |
+| `Contains`       |       0.27 |     1.2 |         1.0 |
+
+Creation is the probabilistic creator. Its new formulas have 15 nodes with the grammar and 25 in the old code. A grammar or rule makes the operators the larger part of a cheap search. At 500 rows without fitting, they take 63 % of the time with the grammar and 57 % with one rule, against 21 % in an ordinary search. With ten fitting iterations it is at most 12 %.
 
 ## M5 Bind templates and outputs
 

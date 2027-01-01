@@ -58,18 +58,24 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
     public static ExpressionTree FromNode(ExpressionNode root, IRandomNumberGenerator random, ExpressionTree? source = null)
     {
         return root.HasSharedParameters
-            ? new ExpressionTree(root, StartSharedParameters(root, random, source))
+            ? StartSharedParameters(root, random, source)
             : new ExpressionTree(root);
     }
 
     // A method of its own, because the lambda expression costs an allocation even where it is not used.
-    private static SharedParameters StartSharedParameters(ExpressionNode root, IRandomNumberGenerator random, ExpressionTree? source)
+    private static ExpressionTree StartSharedParameters(ExpressionNode root, IRandomNumberGenerator random, ExpressionTree? source)
+    {
+        return FromNode(root, declaration => declaration.CreateInitialNumber(random), source);
+    }
+
+    /// <param name="root">The nodes.</param>
+    /// <param name="getStart">Returns the value of a named parameter that the source does not declare in the same way.</param>
+    /// <param name="source">The expression whose values to reuse.</param>
+    internal static ExpressionTree FromNode(ExpressionNode root, Func<ParameterSymbol, double> getStart, ExpressionTree? source)
     {
         var known = source is null ? default : source.SharedParameters;
-        return SharedParameters.Create(root, declaration =>
-            known.TryGet(declaration.ParameterName, out var parameter) && parameter.Declaration.Equals(declaration)
-                ? parameter.Value
-                : declaration.CreateInitialNumber(random));
+        return new ExpressionTree(root, SharedParameters.Create(root, declaration =>
+            known.TryGet(declaration.ParameterName, out var parameter) && parameter.Declaration.Equals(declaration) ? parameter.Value : getStart(declaration)));
     }
 
     public ExpressionNode Root { get; }
@@ -277,7 +283,7 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
         ThrowIfForeign(point, nameof(point));
         if (Root.HasSharedParameters || replacement.HasSharedParameters)
             return WithReplacedParts(ReplaceNode(point, replacement), GetRemainingParts(point), [source.SharedParameters]);
-        if (point.Node.Equals(replacement))
+        if (point.Node.IsSameFormula(replacement))
             return this;
 
         return new ExpressionTree(ReplaceNode(point, replacement));
@@ -315,7 +321,7 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
 
         var root = ApplyPatch(Root, patch);
         if (!Root.HasSharedParameters && !root.HasSharedParameters)
-            return Root.Equals(root) ? this : new ExpressionTree(root);
+            return Root.IsSameFormula(root) ? this : new ExpressionTree(root);
 
         var donors = replacements.Select(replacement => replacement.Replacement.SharedParameters).ToArray();
         return WithReplacedParts(root, GetRemainingParts(Root, patch), donors);
@@ -363,15 +369,22 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
         }
     }
 
-    /// <summary>Returns the subtrees of <paramref name="node"/> that hold no replacement.</summary>
-    private static IEnumerable<ExpressionNode> GetRemainingParts(ExpressionNode node, PatchNode? patch)
+    /// <summary>Returns the subtrees below <paramref name="root"/> that hold no replacement.</summary>
+    private static IEnumerable<ExpressionNode> GetRemainingParts(ExpressionNode root, PatchNode rootPatch)
     {
-        if (patch is null)
-            return [node];
-        if (patch.Replacement is not null)
-            return [];
+        var open = new Stack<(ExpressionNode Node, PatchNode? Patch)>([(root, rootPatch)]);
+        while (open.TryPop(out var entry))
+        {
+            var (node, patch) = entry;
+            if (patch is null)
+            {
+                yield return node;
+                continue;
+            }
 
-        return Enumerable.Range(0, node.Arity).SelectMany(i => GetRemainingParts(node.GetChild(i), patch.Children?.GetValueOrDefault(i)));
+            for (var i = 0; i < node.Arity && patch.Replacement is null; i++)
+                open.Push((node.GetChild(i), patch.Children?.GetValueOrDefault(i)));
+        }
     }
 
     private static ExpressionNode ReplaceNode(ExpressionPoint point, ExpressionNode replacement)
@@ -398,7 +411,27 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
         if (index < 0 || index >= Length)
             throw new ArgumentOutOfRangeException(nameof(index));
 
-        return FindPoint(RootPoint, index);
+        var point = RootPoint;
+        while (index > 0)
+            point = FindChild(point, ref index);
+
+        return point;
+    }
+
+    /// <summary>Finds the child that contains a later position, which then counts from this child.</summary>
+    private static ExpressionPoint FindChild(ExpressionPoint point, ref int index)
+    {
+        index--;
+        for (var i = 0; i < point.Node.Arity; i++)
+        {
+            var length = point.Node.GetChild(i).Length;
+            if (index < length)
+                return point.Child(i);
+
+            index -= length;
+        }
+
+        throw new InvalidOperationException("The expression node metadata is inconsistent with its children.");
     }
 
     public bool Equals(ExpressionTree? other)
@@ -407,7 +440,7 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
             return false;
 
         return ReferenceEquals(this, other)
-            || ((ReferenceEquals(Root, other.Root) || Root.Equals(other.Root)) && SharedParameters.Equals(other.SharedParameters));
+            || ((ReferenceEquals(Root, other.Root) || Root.IsSameFormula(other.Root)) && SharedParameters.Equals(other.SharedParameters));
     }
 
     public override bool Equals(object? obj) => obj is ExpressionTree other && Equals(other);
@@ -430,24 +463,6 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
     public static bool operator ==(ExpressionTree? left, ExpressionTree? right) => Equals(left, right);
 
     public static bool operator !=(ExpressionTree? left, ExpressionTree? right) => !Equals(left, right);
-
-    private static ExpressionPoint FindPoint(ExpressionPoint point, int index)
-    {
-        if (index == 0)
-            return point;
-
-        index--;
-        for (var i = 0; i < point.Node.Arity; i++)
-        {
-            var child = point.Node.GetChild(i);
-            if (index < child.Length)
-                return FindPoint(point.Child(i), index);
-
-            index -= child.Length;
-        }
-
-        throw new InvalidOperationException("The expression node metadata is inconsistent with its children.");
-    }
 
     private static void AddPatch(PatchNode root, ExpressionPoint point, ExpressionNode replacement, string parameterName)
     {
@@ -491,27 +506,45 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
         return patch;
     }
 
-    private static ExpressionNode ApplyPatch(ExpressionNode original, PatchNode patch)
+    private static ExpressionNode ApplyPatch(ExpressionNode root, PatchNode rootPatch)
     {
-        // A replacement with changes below it has the children of the original.
-        var node = patch.Replacement ?? original;
-        if (patch.Children is null)
-            return node;
-
-        var updatedChildren = new ExpressionNode[original.Arity];
-        for (var i = 0; i < updatedChildren.Length; i++)
+        // Every patch comes after the one above it, so the way back finds the children finished.
+        var visited = new List<(ExpressionNode Original, PatchNode Patch)> { (root, rootPatch) };
+        for (var i = 0; i < visited.Count; i++)
         {
-            var child = original.GetChild(i);
-            var updatedChild = patch.Children.TryGetValue(i, out var childPatch) ? ApplyPatch(child, childPatch) : child;
-            updatedChildren[i] = child.Equals(updatedChild) ? child : updatedChild;
+            var (original, patch) = visited[i];
+            if (patch.Children is null)
+                continue;
+
+            foreach (var (child, childPatch) in patch.Children)
+                visited.Add((original.GetChild(child), childPatch));
         }
 
-        return node.WithChildren(updatedChildren);
+        for (var i = visited.Count - 1; i >= 0; i--)
+        {
+            var (original, patch) = visited[i];
+            var node = patch.Replacement is ExpressionNode replacement && !replacement.IsSameFormula(original) ? replacement : original;
+            if (patch.Children is not null)
+            {
+                // A replacement with changes below it has the children of the original.
+                var children = new ExpressionNode[original.Arity];
+                for (var child = 0; child < children.Length; child++)
+                    children[child] = patch.Children.TryGetValue(child, out var childPatch) ? childPatch.Result! : original.GetChild(child);
+                node = node.WithChildren(children);
+            }
+
+            patch.Result = node;
+        }
+
+        return rootPatch.Result!;
     }
 
     private sealed class PatchNode
     {
         internal ExpressionNode? Replacement { get; set; }
         internal Dictionary<int, PatchNode>? Children { get; set; }
+
+        /// <summary>The node with all changes at and below it.</summary>
+        internal ExpressionNode? Result { get; set; }
     }
 }

@@ -55,6 +55,12 @@ public abstract record Symbol
         return true;
     }
 
+    /// <summary>
+    /// Returns whether a formula can exchange the occurrences of both symbols. That of an unnamed parameter depends on the
+    /// number type and the bounds, and not on how a search chooses or changes the value.
+    /// </summary>
+    internal virtual bool IsSameDeclaration(Symbol other) => Equals(other);
+
     internal abstract void EmitNode(ExpressionNode node, IExpressionEmitter emitter);
 
     private protected void ThrowIfWrongChildCount(ImmutableArray<ExpressionNode> children)

@@ -551,9 +551,20 @@ Related terms:
 
 See [Data and machine learning](/guide/domains/data-and-machine-learning#check-that-a-table-fits).
 
+### Expression grammar
+
+An expression grammar describes all allowed expressions by the patterns from which they can be written. `ExpressionGrammar` holds it, and a search space can require it. An expression belongs to the grammar if its start can become this expression by replacing nonterminals with their patterns.
+
+Related terms:
+
+- `Nonterminal`: names one kind of part, such as an input or a whole model. It stands in a pattern for any part of this kind.
+- `Production`: gives a nonterminal one pattern and a weight. The weight only influences random choices.
+
+See [Restrict the structure](/guide/domains/symbolic-regression#restrict-the-structure), [Expression rule](#expression-rule).
+
 ### Expression placement
 
-An expression placement is a place in an expression, or that of a whole new expression, together with everything that restricts what may stand there: the remaining length and depth, the types and the symbols of the search space. `ExpressionPlacement` checks and performs a replacement at this place. Operators use one during a single call.
+An expression placement is a place in an expression, or that of a whole new expression, together with everything that restricts what may stand there: the remaining length and depth, the types, the grammar, the rules and the symbols of the search space. `ExpressionPlacement` checks and performs a replacement at this place. Operators use one during a single call.
 
 Related terms:
 
@@ -561,6 +572,17 @@ Related terms:
 - `Subtree creator`: decides how to build such a part. `ISubtreeCreator` is not an operator role of its own. An operator such as `SubtreeMutator` uses it, and most [creators](#creator) of expression trees are subtree creators too.
 
 See [Write your own creator or mutator](/guide/domains/symbolic-regression#write-your-own-creator-or-mutator).
+
+### Expression rule
+
+An expression rule forbids or requires one thing in an expression, such as a logarithm of anything but an input. `ExpressionRule` is the base of the built-in rules and of those that users write. All rules of a search space must hold, besides its [grammar](#expression-grammar).
+
+Related terms:
+
+- `Expression selector`: selects the occurrences for which a rule applies, such as all variables. `ExpressionSelector` has the methods that create the rules. It is unrelated to a [selector](#selector), which selects candidates.
+- `Point selection`: decides which place in an expression an operator changes. `PointSelection` only chooses among allowed places.
+
+See [Restrict the structure](/guide/domains/symbolic-regression#restrict-the-structure), [Prefer some places](/guide/domains/symbolic-regression#prefer-some-places).
 
 ### External function
 

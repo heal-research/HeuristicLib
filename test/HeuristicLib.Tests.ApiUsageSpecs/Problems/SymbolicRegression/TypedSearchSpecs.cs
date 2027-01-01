@@ -30,7 +30,7 @@ public class TypedSearchSpecs
 
         var result = await algorithm.RunToCompletionAsync(problem, RandomNumberGenerator.Create(1), cancellationToken: TestContext.Current.CancellationToken);
 
-        result.Population.EvaluatedCandidates.Min(candidate => candidate.ObjectiveVector[0]).ShouldBe(0.0, tolerance: 1e-12);
+        result.Population.EvaluatedCandidates.BestMedianWorst(problem.Objective).Best.ObjectiveVector[0].ShouldBe(0.0, tolerance: 1e-12);
     }
 
     [Fact]

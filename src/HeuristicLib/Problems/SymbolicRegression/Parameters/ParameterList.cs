@@ -18,7 +18,9 @@ internal sealed class ParameterList
     {
         Expression = expression;
         firstIndexByPosition = new int[expression.Length];
-        Collect(expression.Root, position: 0);
+        var nodes = expression.Root.ListPreOrder();
+        for (var position = 0; position < nodes.Length; position++)
+            Collect(nodes[position], position);
     }
 
     internal ExpressionTree Expression { get; }
@@ -39,7 +41,12 @@ internal sealed class ParameterList
         if (entries.All(entry => IsUnchanged(entry, values)))
             return Expression;
 
-        var root = Rebuild(Expression.Root, position: 0, values);
+        // From the last node to the first, so the children of each are finished before.
+        var nodes = Expression.Root.ListPreOrder();
+        for (var position = nodes.Length - 1; position >= 0; position--)
+            nodes[position] = Rebuild(nodes, position, values);
+
+        var root = nodes[0];
         return root.HasSharedParameters ? new ExpressionTree(root, GetSharedParameters(root, values)) : new ExpressionTree(root);
     }
 
@@ -62,20 +69,13 @@ internal sealed class ParameterList
                 Add(unnamed, value);
                 break;
         }
-
-        position++;
-        for (var i = 0; i < node.Arity; i++)
-        {
-            var child = node.GetChild(i);
-            Collect(child, position);
-            position += child.Length;
-        }
     }
 
     private void Add(ParameterSymbol declaration, double value) => entries.Add(declaration.CreateEntry(Expression, entries.Count, value));
 
-    private ExpressionNode Rebuild(ExpressionNode node, int position, double[] values)
+    private ExpressionNode Rebuild(ExpressionNode[] nodes, int position, double[] values)
     {
+        var node = nodes[position];
         var index = firstIndexByPosition[position];
         if (node is TerminalNode)
             return node;
@@ -88,9 +88,8 @@ internal sealed class ParameterList
         position++;
         for (var i = 0; i < children.Length; i++)
         {
-            var child = node.GetChild(i);
-            children[i] = Rebuild(child, position, values);
-            position += child.Length;
+            children[i] = nodes[position];
+            position += children[i].Length;
         }
 
         var rebuilt = node.WithChildren(children);
