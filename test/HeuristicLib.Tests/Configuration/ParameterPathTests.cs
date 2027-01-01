@@ -305,6 +305,16 @@ public class ParameterPathTests
     }
 
     [Fact]
+    public void WithParameterValue_ReportsTheListTypeAReferenceParameterHolds()
+    {
+        var ga = Ga();
+        var sharing = ga.Sharing(ga.Mutator);
+
+        Should.Throw<ArgumentException>(() => sharing.WithParameterValue("Shared", ga.Mutator))
+            .Message.ShouldContain("declared as a ValueArray<IConfigurationNode>");
+    }
+
+    [Fact]
     public void WithParameterValue_ReportsANumberOfAnotherRuntimeThatDoesNotFit()
     {
         Ga().WithParameterValue("PopulationSize", new ForeignInteger(20)).PopulationSize.ShouldBe(20);

@@ -46,6 +46,15 @@ public sealed class HandwrittenDeclarationTests
         (parameters["Children"].Participation, parameters["Children"].IsList).ShouldBe((ParameterParticipation.Child, true));
     }
 
+    // A list of structs holds no children, which the open declaration shows as well as the closed one.
+    [Fact]
+    public void AListOfStructConfigurationsIsASettingOfAnOpenType()
+    {
+        var pebbles = Catalog.Describe("Handwritten.Pebbles").Parameters["Items"];
+
+        (pebbles.Participation, pebbles.IsList).ShouldBe((ParameterParticipation.Setting, false));
+    }
+
     // Only a property can mark a required input, so a required field is rejected whether or not a parameter declares it.
     [Theory]
     [InlineData("Handwritten.UndeclaredField")]
@@ -160,6 +169,27 @@ public sealed class HandwrittenDeclarationTests
         public static IReadOnlyList<IParameter> Parameters { get; } = [SingleParameter, SeveralParameter, ChildrenParameter];
 
         public IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    public readonly record struct Pebble : IConfigurationNode;
+
+    [Configuration("Handwritten.Pebbles")]
+    public sealed record Pebbles<T> : IConfigurationNode<T>
+        where T : class, IExecutionNode
+    {
+        public ValueArray<Pebble> Items { get; init; }
+
+        public static Parameter<Pebbles<T>, ValueArray<Pebble>> ItemsParameter { get; } =
+            new(nameof(Items), static pebbles => pebbles.Items, static (pebbles, value) => pebbles with { Items = value }) { IsData = true };
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [ItemsParameter];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
+
+        public T CreateExecutionNode(ResolutionScope scope)
+        {
+            throw new NotSupportedException("Only its description is under test.");
+        }
     }
 
     [Configuration("Handwritten.Roster")]

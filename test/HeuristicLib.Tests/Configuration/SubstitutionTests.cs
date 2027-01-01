@@ -63,6 +63,17 @@ public class SubstitutionTests
         message.ShouldContain(nameof(IParameter.IsData));
     }
 
+    // A list that can be missing is no ValueArray to a walk, which would skip its elements.
+    [Fact]
+    public void Parameter_ForANullableListOfConfigurations_IsRejected()
+    {
+        var holder = new DataHolder<ValueArray<IOperator<Mutation, int>>?>([Mutator]);
+        var list = new Parameter<DataHolder<ValueArray<IOperator<Mutation, int>>?>, ValueArray<IOperator<Mutation, int>>?>(
+            "List", static node => node.Target, static (node, value) => node with { Target = value });
+
+        Should.Throw<InvalidOperationException>(() => list.GetChildren(holder));
+    }
+
     // A list of structs is no list of nodes, so a walk could not enter it either.
     [Fact]
     public void Parameter_ForAListOfStructConfigurations_IsRejected()

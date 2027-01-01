@@ -75,6 +75,7 @@ The generator cannot write the declaration of every property. Write the descript
 
 - References to configurations that live elsewhere in the graph, such as the ones a `SharingAlgorithm` shares. Declare them with `ReferenceParameter`. A walk does not visit them as children, and a substitution keeps each one naming the same configuration.
 - Children in a `ValueArray<IConfigurationNode>`. The element type does not show whether the list holds children or references, so declare it with `Parameter` or `ReferenceParameter`.
+- Children typed by a type parameter, such as a `TChild` or a `ValueArray<TChild>` with a constraint on `TChild`.
 - A child that runs under another execution or search space than its owner, as in [Resolve an operator under another objective](/extend/writing-operators#resolve-an-operator-under-another-objective).
 
 ### Declare single properties by hand

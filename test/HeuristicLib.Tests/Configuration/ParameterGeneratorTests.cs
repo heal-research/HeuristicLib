@@ -144,6 +144,49 @@ public sealed class ParameterGeneratorTests
             .ShouldBe(["StrictLimit"]);
     }
 
+    // The base owns the declaration of an overridden property.
+    [Fact]
+    public void AnOverriddenProperty_NeedsNoMark()
+    {
+        ShouldGenerateCleanly("""
+            public abstract partial record Shape : IConfigurationNode
+            {
+                [Parameter]
+                public abstract double Rate { get; init; }
+            }
+
+            public sealed partial record Settings : Shape
+            {
+                public override double Rate { get; init; }
+
+                [Parameter]
+                public int Size { get; init; }
+            }
+            """);
+    }
+
+    // A consumer cannot change the generated file, so it must not warn there about what the source declares.
+    [Theory]
+    [InlineData("private static int Parameters => 1;", "[Parameter]")] // no member to hide
+    [InlineData("public int Parameters => 1;", "[Parameter]")] // an instance member to hide
+    [InlineData("", "[Parameter, Obsolete]")]
+    public void GeneratedSource_DoesNotWarn(string member, string attributes)
+    {
+        ShouldGenerateCleanly($$"""
+            public record Shape : IConfigurationNode
+            {
+                {{member}}
+                public virtual IReadOnlyList<IParameter> GetParameters() => [];
+            }
+
+            public sealed partial record Settings : Shape
+            {
+                {{attributes}}
+                public double Rate { get; init; }
+            }
+            """);
+    }
+
     // A type argument can be a reference, which the descriptor of the closed type does not know to be nullable, or a nullable
     // value, which it takes for nullable unless the attribute says otherwise.
     [Fact]
@@ -734,6 +777,7 @@ public sealed class ParameterGeneratorTests
     [InlineData(InvalidShape.NullableNumber, "'int', which cannot hold null")]
     [InlineData(InvalidShape.NullabilityBesideDescriptor, "set IsNullable of 'Label' on 'LabelParameter'")]
     [InlineData(InvalidShape.DataBesideDescriptor, "set IsData of 'Label' on 'LabelParameter'")]
+    [InlineData(InvalidShape.SpanProperty, "unsupported parameter type 'System.ReadOnlySpan<int>'")]
     [InlineData(InvalidShape.ManualGetParameters, "GetParameters")]
     [InlineData(InvalidShape.ExplicitBaseGetParameters, "GetParameters")]
     public void InvalidShape_ReportsHLib0009WithoutGenerating(InvalidShape shape, string declaration)
@@ -757,6 +801,7 @@ public sealed class ParameterGeneratorTests
     [InlineData("ValueArray<IConfigurationNode>", "configurations of type 'HEAL.HeuristicLib.IConfigurationNode'")]
     [InlineData("ValueArray<Leaf?>", "configurations of type 'Consumer.Leaf")] // a walk needs every element
     [InlineData("ValueArray<Pebble>", "configurations of type 'Consumer.Pebble'")] // no list of structs is a list of nodes
+    [InlineData("ValueArray<Leaf>?", "configurations of type 'Consumer.Leaf'")]
     [InlineData("Leaf[]", "configurations of type 'Consumer.Leaf'")]
     [InlineData("Dictionary<string, Leaf>", "configurations of type 'Consumer.Leaf'")]
     [InlineData("ValueArray<Func<double>>", "delegate type 'System.Func<double>' in")]
@@ -882,6 +927,13 @@ public sealed class ParameterGeneratorTests
                     public int Size { get; init; }
                 }
                 """,
+            InvalidShape.SpanProperty => """
+                public sealed partial record Settings : IConfigurationNode
+                {
+                    [Parameter(IsData = true)]
+                    public ReadOnlySpan<int> Window { get => []; init { } }
+                }
+                """,
             InvalidShape.DataBesideDescriptor => """
                 public sealed partial record Settings : IConfigurationNode
                 {
@@ -949,6 +1001,7 @@ public sealed class ParameterGeneratorTests
         NullableNumber,
         NullabilityBesideDescriptor,
         DataBesideDescriptor,
+        SpanProperty,
         ManualGetParameters,
         ExplicitBaseGetParameters
     }

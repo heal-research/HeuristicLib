@@ -273,8 +273,13 @@ public sealed class ConfigurationDescription
         if (descriptor.GetGenericTypeDefinition() == typeof(ReferenceParameter<>))
             return new Declaration(name, typeof(IConfigurationNode), null, ParameterParticipation.Reference, IsList: true);
         var valueType = descriptor.GetGenericArguments()[^1];
-        if (valueType.IsGenericType && valueType.GetGenericTypeDefinition() == typeof(ValueArray<>) && ParameterDescription.IsConfiguration(valueType.GetGenericArguments()[0]))
-            return new Declaration(name, valueType.GetGenericArguments()[0], null, ParameterParticipation.Child, IsList: true);
+        if (valueType.IsGenericType && valueType.GetGenericTypeDefinition() == typeof(ValueArray<>))
+        {
+            var element = valueType.GetGenericArguments()[0];
+            // A list of structs is never a list of children.
+            if (!element.IsValueType && ParameterDescription.IsConfiguration(element))
+                return new Declaration(name, element, null, ParameterParticipation.Child, IsList: true);
+        }
         var participation = ParameterDescription.IsConfiguration(valueType) ? ParameterParticipation.Child : ParameterParticipation.Setting;
         return new Declaration(name, valueType, null, participation, IsList: false);
     }

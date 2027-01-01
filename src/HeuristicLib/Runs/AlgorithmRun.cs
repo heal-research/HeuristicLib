@@ -98,7 +98,7 @@ public abstract class AlgorithmRun
                 "and check that the configuration holds what it observes, such as an evaluator of its candidate type.");
     }
 
-    // Whether a declared parameter reachable from the root holds the value, or a delegate could have placed it unseen.
+    // Whether the graph below the root holds the value, or a delegate could have placed it unseen. Data holds nothing.
     private static bool MayHold(IConfigurationNode root, object value)
     {
         var seen = new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance);
@@ -107,10 +107,13 @@ public abstract class AlgorithmRun
         {
             if (!seen.Add(node))
                 continue;
-            foreach (var parameter in node.GetParameters())
+            // A list holds its elements without being one itself.
+            if (ReferenceEquals(node, value))
+                return true;
+            foreach (var parameter in node.GetParameters().Where(static parameter => !parameter.IsData))
             {
                 var held = parameter.GetValue(node);
-                if (ReferenceEquals(held, value) || (held is Delegate && !parameter.IsData))
+                if (ReferenceEquals(held, value) || held is Delegate)
                     return true;
                 foreach (var child in parameter.GetChildren(node))
                     pending.Push(child);

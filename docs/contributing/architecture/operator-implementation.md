@@ -167,7 +167,7 @@ Use a public or internal top-level partial record implementing `IConfigurationNo
 
 Generation never looks for converters. Whether a host can save and rebuild a generated setting depends on the converters of its catalog, as [advanced configuration authoring](/extend/configuration-advanced) describes.
 
-Declare a descriptor by hand for a custom child execution or search space mapping, for a list of references as a `ReferenceParameter`, and for a `ValueArray<IConfigurationNode>`, whose type does not show whether it holds children or references. Other collections of configurations, such as arrays and `IReadOnlyList<T>`, cannot hold children. Use a `ValueArray`.
+Declare a descriptor by hand for a custom child execution or search space mapping, for a list of references as a `ReferenceParameter`, and for a `ValueArray<IConfigurationNode>`, whose type does not show whether it holds children or references. Children typed by a type parameter need one too, even when a constraint names a configuration. Other collections of configurations, such as arrays and `IReadOnlyList<T>`, cannot hold children. Use a `ValueArray`.
 
 On an open generic type, a catalog reads only the types of the descriptors and not `IsData`. This matters only for a property whose own type is a configuration or a `ValueArray` of configurations. The catalog describes it as a child or a list of children until the type is closed.
 

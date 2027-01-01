@@ -197,7 +197,7 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         Open,
         // A collection that declares no element type can hold anything.
         UntypedElements,
-        // A pointer or an unresolved type cannot be a type argument.
+        // A pointer, a ref struct or an unresolved type cannot be a type argument.
         Unsupported
     }
 
@@ -214,7 +214,7 @@ public sealed class ParameterGenerator : IIncrementalGenerator
             ITypeParameterSymbol => (Concern.TypeParameter, type),
             IArrayTypeSymbol array => Ambiguity(array.ElementType, visited),
             IDynamicTypeSymbol => (Concern.Open, type),
-            INamedTypeSymbol { TypeKind: not TypeKind.Error } named => NamedAmbiguity(named, visited),
+            INamedTypeSymbol { TypeKind: not TypeKind.Error, IsRefLikeType: false } named => NamedAmbiguity(named, visited),
             _ => (Concern.Unsupported, type)
         };
     }
@@ -338,7 +338,8 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         {
             if (!IsMarked(property))
             {
-                if (!property.IsStatic && property.DeclaredAccessibility == Accessibility.Public && property.SetMethod?.IsInitOnly == true)
+                // The base owns the declaration of a property that is overridden here.
+                if (!property.IsStatic && !property.IsOverride && property.DeclaredAccessibility == Accessibility.Public && property.SetMethod?.IsInitOnly == true)
                     return (property, $"public init property '{property.Name}' needs [Parameter]");
                 continue;
             }
@@ -393,6 +394,8 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         source.AppendLine("#pragma warning disable CS1591");
         // A property with [DisallowNull] or [MaybeNull] takes or returns other nulls than its type states.
         source.AppendLine("#pragma warning disable CS8601, CS8603");
+        // A property can be obsolete, and a base can declare another or a private member named Parameters.
+        source.AppendLine("#pragma warning disable CS0108, CS0109, CS0612, CS0618");
         if (!owner.ContainingNamespace.IsGlobalNamespace)
             source.AppendLine($"namespace {owner.ContainingNamespace};");
         source.AppendLine($"partial record {owner.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}");

@@ -151,7 +151,8 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
     private readonly Func<TOwner, TValue> get;
     private readonly Func<TOwner, TValue, TOwner> with;
     private readonly bool holdsConfiguration = typeof(TValue).IsAssignableTo(typeof(IConfigurationNode));
-    private readonly bool listsConfigurations = typeof(TValue).IsAssignableTo(typeof(IReadOnlyList<IConfigurationNode>));
+    private readonly bool listsConfigurations =
+        (Nullable.GetUnderlyingType(typeof(TValue)) ?? typeof(TValue)).IsAssignableTo(typeof(IReadOnlyList<IConfigurationNode>));
     private readonly Type? elementType = (default(TValue) as IValueArray)?.ElementType;
     private readonly bool holdsDelegate = typeof(TValue).IsAssignableTo(typeof(Delegate));
 
