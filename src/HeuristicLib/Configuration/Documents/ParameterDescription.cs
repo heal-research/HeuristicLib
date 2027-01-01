@@ -131,7 +131,7 @@ public sealed class ParameterDescription
     {
         if (parameter.HoldsReferences)
             return ParameterParticipation.Reference;
-        return !parameter.IsData && IsConfiguration(parameter.ValueType) ? ParameterParticipation.Child : ParameterParticipation.Setting;
+        return !parameter.StopsWalk && IsConfiguration(parameter.ValueType) ? ParameterParticipation.Child : ParameterParticipation.Setting;
     }
 
     // A type parameter is a configuration when its constraints say so.

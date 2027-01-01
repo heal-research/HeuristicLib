@@ -55,7 +55,7 @@ public partial record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem,
         EmptyMetaOptProblem = new EmptyMetaOptProblem(MetaSpace);
     }
 
-    [Parameter(IsData = true)]
+    [Parameter]
     public IRacingStateMerger<TCandidate, TSearchState> StateMerger { get; init; }
     [Parameter]
     public IOperator<Creation, MetaOptimizationGenotype> Creator { get; init; }

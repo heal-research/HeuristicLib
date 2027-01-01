@@ -34,11 +34,6 @@ public sealed class ParameterGenerator : IIncrementalGenerator
                 [global::System.AttributeUsage(global::System.AttributeTargets.Property, Inherited = false)]
                 internal sealed class ParameterAttribute : global::System.Attribute
                 {
-                    /// <summary>Whether the parameter can be set to null. Leave it out to follow the property's type, such as <c>string?</c>.</summary>
-                    public bool IsNullable { get; set; }
-
-                    /// <summary>Whether the value is data although its type could hold a configuration or create one, such as a candidate.</summary>
-                    public bool IsData { get; set; }
                 }
                 """);
         });
@@ -103,35 +98,35 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         return $"{readable}.{hash:x8}.Parameters.g.cs";
     }
 
-    private static bool IsMarked(IPropertySymbol property) => Mark(property) is not null;
-
-    private static AttributeData? Mark(IPropertySymbol property)
+    private static bool IsMarked(IPropertySymbol property)
     {
-        return property.GetAttributes().FirstOrDefault(static attribute => attribute.AttributeClass?.ToDisplayString() == LibraryNamespace + ".ParameterAttribute");
+        return property.GetAttributes().Any(static attribute => attribute.AttributeClass?.ToDisplayString() == LibraryNamespace + ".ParameterAttribute");
     }
 
-    // What the attribute states, or null when the type decides.
-    private static bool? Stated(IPropertySymbol property, string setting)
+    // A child, a list of children or a delegate, which walks enter or report. Everything else is a setting.
+    private static bool IsVisibleToWalks(ITypeSymbol type) => IsNode(type) || IsDelegate(type) || IsChildList(type);
+
+    private static bool UsesTypeParameter(ITypeSymbol type)
     {
-        return Mark(property)?.NamedArguments.FirstOrDefault(argument => argument.Key == setting).Value.Value as bool?;
+        return type switch
+        {
+            ITypeParameterSymbol => true,
+            IArrayTypeSymbol array => UsesTypeParameter(array.ElementType),
+            INamedTypeSymbol named => named.TypeArguments.Any(UsesTypeParameter) || (named.ContainingType is not null && UsesTypeParameter(named.ContainingType)),
+            _ => false
+        };
     }
 
-    private static bool IsNullableValue(ITypeSymbol type) => type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
-
-    // The settings that differ from what a descriptor derives itself. It sees a nullable value type, but not the annotation
-    // of a reference type. Code without annotations may hold null. The type argument of a type parameter decides what the
-    // descriptor sees, so a statement about null is always passed on, and the descriptor ignores it where null is impossible.
+    // The settings that a descriptor cannot derive itself. It sees only the closed type, where a candidate can be a
+    // configuration or a delegate. It does not see the annotation of a reference type or a type parameter, and ignores it
+    // for a type argument that cannot be null. Code without annotations may hold null.
     private static string Initializer(IPropertySymbol property)
     {
-        var byType = property.Type.IsValueType ? IsNullableValue(property.Type) : property.Type.NullableAnnotation != NullableAnnotation.NotAnnotated;
-        var stated = Stated(property, "IsNullable");
-        var nullable = stated ?? byType;
-        var isOpen = property.Type is { IsValueType: false, IsReferenceType: false };
         var settings = new List<string>();
-        if (Stated(property, "IsData") == true)
-            settings.Add("IsData = true");
-        if (nullable != IsNullableValue(property.Type) || (isOpen && stated is not null))
-            settings.Add(nullable ? "IsNullable = true" : "IsNullable = false");
+        if (!IsVisibleToWalks(property.Type) && UsesTypeParameter(property.Type))
+            settings.Add("StopsWalk = true");
+        if (!property.Type.IsValueType && property.Type.NullableAnnotation != NullableAnnotation.NotAnnotated)
+            settings.Add("IsNullable = true");
         return settings.Count == 0 ? "" : $" {{ {string.Join(", ", settings)} }}";
     }
 
@@ -186,15 +181,11 @@ public sealed class ParameterGenerator : IIncrementalGenerator
     // Why a marked property whose type is neither a configuration nor a delegate cannot become a setting.
     private enum Concern
     {
-        // A type parameter can close over a configuration.
-        TypeParameter,
         // A configuration inside the value, as in a list, would be hidden from walks.
         Configuration,
         // A delegate inside the value can create configurations, which a substitution reports only for a delegate that is
         // the value itself.
         Delegate,
-        // An interface, an abstract type or object admits configurations as well as data.
-        Open,
         // A collection that declares no element type can hold anything.
         UntypedElements,
         // A pointer, a ref struct or an unresolved type cannot be a type argument.
@@ -202,18 +193,20 @@ public sealed class ParameterGenerator : IIncrementalGenerator
     }
 
     // Returns the part of a type that could hold a configuration a setting would hide from walks, or null when the type
-    // is plain data: concrete and built only from plain data. Type arguments, array elements and collection elements
-    // count. Members do not, as a handwritten Parameter also decides on the declared type alone. Converters play no part,
-    // because whether a host can save a setting depends on the converters its catalog has.
+    // is plain data. Type arguments, array elements and collection elements count. The type arguments of an interface or
+    // abstract type count only when it is a collection, as a comparer of configurations holds none. Members do not count,
+    // as a handwritten Parameter also decides on the declared type alone. A type parameter counts by its constraints: without
+    // a constraint to a configuration, its owner cannot resolve the value as a child. The same holds for object. Converters
+    // play no part, because whether a host can save a setting depends on the converters its catalog has.
     private static (Concern Concern, ITypeSymbol Part)? Ambiguity(ITypeSymbol type, HashSet<ITypeSymbol> visited)
     {
         if (!visited.Add(type))
             return null;
         return type switch
         {
-            ITypeParameterSymbol => (Concern.TypeParameter, type),
+            ITypeParameterSymbol parameter => parameter.ConstraintTypes.Select(constraint => Ambiguity(constraint, visited)).FirstOrDefault(static found => found is not null),
             IArrayTypeSymbol array => Ambiguity(array.ElementType, visited),
-            IDynamicTypeSymbol => (Concern.Open, type),
+            IDynamicTypeSymbol => null,
             INamedTypeSymbol { TypeKind: not TypeKind.Error, IsRefLikeType: false } named => NamedAmbiguity(named, visited),
             _ => (Concern.Unsupported, type)
         };
@@ -226,6 +219,11 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         if (IsDelegate(type))
             return (Concern.Delegate, type);
 
+        var contracts = type.AllInterfaces.Insert(0, type);
+        var isCollection = contracts.Any(static i => i.SpecialType == SpecialType.System_Collections_IEnumerable);
+        if ((type.TypeKind == TypeKind.Interface || type.IsAbstract) && !isCollection)
+            return null;
+
         // Type arguments come first, so that a list of configurations reports them also behind an interface.
         for (var current = type; current is not null; current = current.ContainingType)
         {
@@ -236,18 +234,16 @@ public sealed class ParameterGenerator : IIncrementalGenerator
                     return found;
             }
         }
-        if (type.TypeKind == TypeKind.Interface || type.IsAbstract || type.SpecialType == SpecialType.System_Object)
-            return (Concern.Open, type);
 
         // A collection can enumerate another instantiation of itself, such as Chain<T> yielding Chain<T[]>.
         // Check each construction's arguments above, but expand the element declarations only once.
         if (type.IsGenericType && !visited.Add(type.OriginalDefinition))
             return null;
 
-        var sequences = type.AllInterfaces
+        var sequences = contracts
             .Where(static i => i.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T)
             .ToArray();
-        if (sequences.Length == 0 && type.AllInterfaces.Any(static i => i.SpecialType == SpecialType.System_Collections_IEnumerable))
+        if (sequences.Length == 0 && isCollection)
             return (Concern.UntypedElements, type);
         foreach (var sequence in sequences)
         {
@@ -262,21 +258,16 @@ public sealed class ParameterGenerator : IIncrementalGenerator
     {
         var name = property.Name;
         var byHand = $"declare '{DescriptorName(property)}' by hand";
-        const string IsData = "use [Parameter(IsData = true)] when it holds data";
         var inside = SymbolEqualityComparer.Default.Equals(part, property.Type) ? "" : $" in '{property.Type}'";
         return concern switch
         {
-            Concern.TypeParameter =>
-                $"'{name}' depends on the type parameter '{part}', which can close over a configuration; {IsData}, or {byHand}",
             Concern.Configuration =>
                 $"'{name}' holds configurations of type '{part}'{inside}, which a setting would hide from walks; "
-                    + $"use a ValueArray of a specific class or interface without null for children, {IsData}, or {byHand}, with a ReferenceParameter for references",
+                    + $"use a ValueArray of a specific class or interface without null for a list of children, or {byHand}, with a ReferenceParameter for references",
             Concern.Delegate =>
-                $"'{name}' holds the delegate type '{part}'{inside}, which can create configurations; {IsData}, or {byHand}",
-            Concern.Open =>
-                $"'{name}' holds '{part}'{inside}, whose values can be configurations as well as data; {IsData}, or {byHand}",
+                $"'{name}' holds the delegate type '{part}'{inside}, which can create configurations; {byHand}",
             Concern.UntypedElements =>
-                $"'{name}' holds '{part}'{inside}, a collection that declares no element type; {IsData}, or {byHand}",
+                $"'{name}' holds '{part}'{inside}, a collection that declares no element type; {byHand}",
             _ => $"unsupported parameter type '{property.Type}' on '{name}'"
         };
     }
@@ -356,18 +347,12 @@ public sealed class ParameterGenerator : IIncrementalGenerator
             {
                 if (!IsDescriptor(declared, owner))
                     return (property, $"'{descriptor}' must be a public static property that holds a descriptor of '{owner.Name}', such as a Parameter or ReferenceParameter");
-                var stated = new[] { "IsNullable", "IsData" }.FirstOrDefault(setting => Stated(property, setting) is not null);
-                if (stated is not null)
-                    return (property, $"set {stated} of '{property.Name}' on '{descriptor}', which is declared by hand");
                 continue;
             }
-            if (Stated(property, "IsNullable") == true && property.Type.IsValueType && !IsNullableValue(property.Type))
-                return (property, $"'{property.Name}' has the type '{property.Type}', which cannot hold null");
-            // Configurations are children, a delegate is reported by walks, and plain data is a setting.
-            var ambiguity = IsNode(property.Type) || IsDelegate(property.Type) || IsChildList(property.Type)
+            var ambiguity = IsVisibleToWalks(property.Type)
                 ? null
                 : Ambiguity(property.Type, new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default));
-            if (ambiguity is not null && (ambiguity.Value.Concern == Concern.Unsupported || Stated(property, "IsData") != true))
+            if (ambiguity is not null)
                 return (property, Reason(property, ambiguity.Value.Concern, ambiguity.Value.Part));
         }
 

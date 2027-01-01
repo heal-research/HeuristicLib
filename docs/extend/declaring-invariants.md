@@ -87,8 +87,8 @@ settings of the child and everything below it are then checked against the deriv
 
 The walk reaches a child only through its declaration. A composition that leaves a child undeclared loses the check
 for that child. It does not get a wrong answer. An entry of a `ReferenceParameter` names a configuration that lives
-elsewhere in the graph and is checked there. A value whose parameter sets `IsData` is data, even when its type closes
-over a configuration, so it is not checked.
+elsewhere in the graph and is checked there. The walk also stops at a value whose parameter sets
+`StopsWalk`, so a configuration in it is not checked.
 
 To declare children in your own composition, see
 [Writing compositions](/extend/writing-compositions#declare-children-with-a-specific-part). To resolve a child under

@@ -267,7 +267,7 @@ public sealed class ConfigurationDescription
         }
     }
 
-    // Reads the signature alone. It does not show IsData, which matters only for a value whose type says that it holds configurations.
+    // Reads the signature alone. It does not show StopsWalk, which matters only for a value whose type says that it holds configurations.
     private static Declaration OpenDeclaration(string name, Type descriptor)
     {
         if (descriptor.GetGenericTypeDefinition() == typeof(ReferenceParameter<>))

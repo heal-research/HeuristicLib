@@ -32,7 +32,7 @@ namespace HEAL.HeuristicLib.Decoding;
 /// </para>
 /// </remarks>
 public sealed partial record DecodingAlgorithm<TCandidate, TSearchSpace, TProblem, TGenotype, TGenotypeSearchSpace, TSearchState>(
-    [property: Parameter(IsData = true)] IDecoder<TGenotype, TGenotypeSearchSpace, TCandidate, TSearchSpace, TProblem> Decoder,
+    [property: Parameter] IDecoder<TGenotype, TGenotypeSearchSpace, TCandidate, TSearchSpace, TProblem> Decoder,
     [property: Parameter] IAlgorithm<TGenotype, TSearchState> Algorithm)
     : Algorithm<DecodingAlgorithm<TCandidate, TSearchSpace, TProblem, TGenotype, TGenotypeSearchSpace, TSearchState>, TCandidate, TSearchSpace, TProblem, TSearchState>
     where TSearchSpace : class, ISearchSpace<TCandidate>

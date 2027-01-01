@@ -93,7 +93,7 @@ public sealed partial record EveryNthRetention : TraceRetention
 public sealed partial record OnChangeRetention : TraceRetention
 {
     /// <summary>Decides which observed values count as the same. Null uses the value type's default equality. A document cannot store it.</summary>
-    [Parameter(IsData = true)]
+    [Parameter]
     public IEqualityComparer? Equality { get; init; }
 
     public override RetentionDecider<TValue> CreateDecider<TValue>() => new Decider<TValue>(Equality);

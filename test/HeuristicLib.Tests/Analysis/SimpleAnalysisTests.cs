@@ -605,7 +605,7 @@ public sealed class SimpleAnalysisTests
     private sealed record HiddenEvaluator(IOperator<Evaluation, int> Setting, Func<IOperator<Evaluation, int>> Factory) : Evaluator<int>
     {
         private static readonly Parameter<HiddenEvaluator, IOperator<Evaluation, int>> SettingParameter =
-            new(nameof(Setting), node => node.Setting, (node, value) => node with { Setting = value }) { IsData = true };
+            new(nameof(Setting), node => node.Setting, (node, value) => node with { Setting = value }) { StopsWalk = true };
         private static readonly Parameter<HiddenEvaluator, Func<IOperator<Evaluation, int>>> FactoryParameter =
             new(nameof(Factory), node => node.Factory, (node, value) => node with { Factory = value });
         public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), SettingParameter, FactoryParameter];

@@ -29,7 +29,7 @@ public static class ObservationCallbacks
         private static readonly IReadOnlyList<IParameter> Declared =
         [
             new Parameter<CallbackAnalyzer<TObservation>, Action<TObservation>>("Callback", static analyzer => analyzer.Callback,
-                static (analyzer, value) => new(analyzer.Source, value)) { IsData = true }
+                static (analyzer, value) => new(analyzer.Source, value)) { StopsWalk = true }
         ];
 
         // The wrapper that holds a placed analyzer says what it observes, so this is not a parameter.

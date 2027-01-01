@@ -27,9 +27,9 @@ public sealed class AggregateAnalyzer<TObservation, TState> : Analyzer<Aggregate
     private static readonly IReadOnlyList<IParameter> Declared =
     [
         new Parameter<AggregateAnalyzer<TObservation, TState>, Func<TState>>(nameof(Create),
-            static aggregate => aggregate.Create, static (aggregate, value) => new(aggregate.sources, value, aggregate.Update)) { IsData = true },
+            static aggregate => aggregate.Create, static (aggregate, value) => new(aggregate.sources, value, aggregate.Update)) { StopsWalk = true },
         new Parameter<AggregateAnalyzer<TObservation, TState>, Action<TState, TObservation>>(nameof(Update),
-            static aggregate => aggregate.Update, static (aggregate, value) => new(aggregate.sources, aggregate.Create, value)) { IsData = true }
+            static aggregate => aggregate.Update, static (aggregate, value) => new(aggregate.sources, aggregate.Create, value)) { StopsWalk = true }
     ];
 
     // The wrapper that holds a placed analyzer says what it observes, so this is not a parameter.

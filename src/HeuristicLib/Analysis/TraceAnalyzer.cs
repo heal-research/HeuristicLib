@@ -27,7 +27,7 @@ public sealed class TraceAnalyzer<TObservation, TValue> : Analyzer<Trace<TValue>
     private static readonly IReadOnlyList<IParameter> Declared =
     [
         new Parameter<TraceAnalyzer<TObservation, TValue>, Func<Func<TObservation, TValue>>>(nameof(Value),
-            static trace => trace.Value, static (trace, value) => new(trace.sources, value, trace.Clocks, trace.Retention)) { IsData = true },
+            static trace => trace.Value, static (trace, value) => new(trace.sources, value, trace.Clocks, trace.Retention)) { StopsWalk = true },
         new Parameter<TraceAnalyzer<TObservation, TValue>, ValueArray<IClock>>(nameof(Clocks),
             static trace => trace.Clocks, static (trace, value) => new(trace.sources, trace.Value, value, trace.Retention)),
         new Parameter<TraceAnalyzer<TObservation, TValue>, TraceRetention>(nameof(Retention),

@@ -170,7 +170,7 @@ public sealed class AnalyzerPlacementTests
             new(nameof(Receivers), static node => node.Receivers, static (node, value) => node with { Receivers = value });
 
         public static Parameter<WithAnalyzers, IConfigurationNode?> TargetParameter { get; } =
-            new(nameof(Target), static node => node.Target, static (node, value) => node with { Target = value }) { IsData = true, IsNullable = true };
+            new(nameof(Target), static node => node.Target, static (node, value) => node with { Target = value }) { StopsWalk = true, IsNullable = true };
 
         public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), ReceiversParameter, TargetParameter];
 

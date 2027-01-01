@@ -60,7 +60,7 @@ public class SubstitutionTests
 
         message.ShouldContain("ValueArray");
         message.ShouldContain(nameof(ReferenceParameter<>));
-        message.ShouldContain(nameof(IParameter.IsData));
+        message.ShouldContain(nameof(IParameter.StopsWalk));
     }
 
     // A list that can be missing is no ValueArray to a walk, which would skip its elements.
@@ -135,7 +135,7 @@ public class SubstitutionTests
     private sealed record DataHolder<TValue>(TValue Target) : IConfigurationNode
     {
         public static Parameter<DataHolder<TValue>, TValue> TargetParameter { get; } =
-            new(nameof(Target), static holder => holder.Target, static (holder, value) => holder with { Target = value }) { IsData = true };
+            new(nameof(Target), static holder => holder.Target, static (holder, value) => holder with { Target = value }) { StopsWalk = true };
 
         public IReadOnlyList<IParameter> GetParameters() => [TargetParameter];
     }

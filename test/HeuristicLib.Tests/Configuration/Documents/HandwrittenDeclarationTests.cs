@@ -158,10 +158,10 @@ public sealed class HandwrittenDeclarationTests
         public ValueArray<IConfigurationNode> Children { get; init; }
 
         public static Parameter<Target, IConfigurationNode?> SingleParameter { get; } =
-            new(nameof(Single), static target => target.Single, static (target, value) => target with { Single = value }) { IsData = true, IsNullable = true };
+            new(nameof(Single), static target => target.Single, static (target, value) => target with { Single = value }) { StopsWalk = true, IsNullable = true };
 
         public static Parameter<Target, ValueArray<IConfigurationNode>> SeveralParameter { get; } =
-            new(nameof(Several), static target => target.Several, static (target, value) => target with { Several = value }) { IsData = true };
+            new(nameof(Several), static target => target.Several, static (target, value) => target with { Several = value }) { StopsWalk = true };
 
         public static Parameter<Target, ValueArray<IConfigurationNode>> ChildrenParameter { get; } =
             new(nameof(Children), static target => target.Children, static (target, value) => target with { Children = value });
@@ -180,7 +180,7 @@ public sealed class HandwrittenDeclarationTests
         public ValueArray<Pebble> Items { get; init; }
 
         public static Parameter<Pebbles<T>, ValueArray<Pebble>> ItemsParameter { get; } =
-            new(nameof(Items), static pebbles => pebbles.Items, static (pebbles, value) => pebbles with { Items = value }) { IsData = true };
+            new(nameof(Items), static pebbles => pebbles.Items, static (pebbles, value) => pebbles with { Items = value }) { StopsWalk = true };
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [ItemsParameter];
 

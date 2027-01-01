@@ -271,10 +271,10 @@ public class ParameterPathTests
 
         // A type argument that cannot hold null overrules the declaration.
         public static Parameter<Labels<T>, T> ValueParameter { get; } =
-            new(nameof(Value), static labels => labels.Value, static (labels, value) => labels with { Value = value }) { IsData = true, IsNullable = true };
+            new(nameof(Value), static labels => labels.Value, static (labels, value) => labels with { Value = value }) { StopsWalk = true, IsNullable = true };
 
         public static Parameter<Labels<T>, T> UnmarkedParameter { get; } =
-            new("Unmarked", static labels => labels.Value, static (labels, value) => labels with { Value = value }) { IsData = true };
+            new("Unmarked", static labels => labels.Value, static (labels, value) => labels with { Value = value }) { StopsWalk = true };
 
         public IReadOnlyList<IParameter> GetParameters() => [TitleParameter, NoteParameter, ValueParameter];
     }

@@ -6,7 +6,7 @@ public sealed partial record RemoveDuplicatesInterceptor<TCandidate, TSearchStat
     : StatelessInterceptor<TCandidate, TSearchState>
     where TSearchState : PopulationState<TCandidate>
 {
-    [Parameter(IsData = true)]
+    [Parameter]
     public IEqualityComparer<TCandidate> Comparer { get; init; }
 
     public RemoveDuplicatesInterceptor(IEqualityComparer<TCandidate> comparer)

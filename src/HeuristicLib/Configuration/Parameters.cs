@@ -30,8 +30,8 @@ public interface IParameter
     /// </remarks>
     bool IsNullable => false;
 
-    /// <summary>Whether the value is data whatever its type is, so that walks neither enter nor report it.</summary>
-    bool IsData => false;
+    /// <summary>Whether walks stop at the value whatever its type is, so that they neither enter nor report it.</summary>
+    bool StopsWalk => false;
 
     /// <summary>Reads this parameter's current value from a configuration of the declaring type.</summary>
     object? GetValue(IConfigurationNode owner);
@@ -142,7 +142,7 @@ internal static class ParameterNames
 /// the graph is a <see cref="ReferenceParameter{TOwner}"/>.
 /// <para>
 /// This is decided on the closed type. A value typed by a type parameter, such as a candidate, can close over a
-/// configuration and is still data, so set <see cref="IsData"/> for it.
+/// configuration that is no part of the graph, so set <see cref="StopsWalk"/> for it. The generator does so itself.
 /// </para>
 /// </remarks>
 public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
@@ -179,14 +179,14 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
         init;
     } = typeof(TValue).IsValueType;
 
-    /// <summary>Whether the value is data whatever its type is.</summary>
+    /// <summary>Whether walks stop at the value whatever its type is.</summary>
     /// <remarks>
-    /// A walk then neither enters it nor reports it, even when <typeparamref name="TValue"/> closes over a configuration or a
-    /// delegate. Set it for a value typed by a type parameter, such as a candidate, and for a delegate that never creates
-    /// configurations. A delegate that creates some should stay visible, so that a substitution can report it. Another
-    /// setting, such as a number, is data without it.
+    /// A walk then neither enters the value nor reports it, and a catalog describes it as a setting, even when
+    /// <typeparamref name="TValue"/> closes over a configuration or a delegate. Set it for a value typed by a type
+    /// parameter, such as a candidate, and for a delegate that never creates configurations. A delegate that creates some
+    /// should stay visible, so that a substitution can report it. Walks stop at another setting, such as a number, without it.
     /// </remarks>
-    public bool IsData { get; init; }
+    public bool StopsWalk { get; init; }
 
     /// <summary>
     /// Maps the owner's execution to the one a child in this slot runs under, for a composite that resolves the child over
@@ -223,7 +223,7 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
     {
         if (HoldsList)
             return get((TOwner)owner) is IReadOnlyList<IConfigurationNode> children ? children : [];
-        return holdsConfiguration && !IsData && get((TOwner)owner) is IConfigurationNode child ? [child] : [];
+        return holdsConfiguration && !StopsWalk && get((TOwner)owner) is IConfigurationNode child ? [child] : [];
     }
 
     // Another list of configurations would otherwise pass as a setting, and a walk would silently skip what it holds.
@@ -233,10 +233,10 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
         {
             // A list of structs is no list of nodes, because covariance does not apply to them.
             var listsStructs = elementType is { IsValueType: true } && elementType.IsAssignableTo(typeof(IConfigurationNode));
-            if (IsData || !(listsConfigurations || listsStructs))
+            if (StopsWalk || !(listsConfigurations || listsStructs))
                 return false;
             return elementType is not null && !listsStructs ? true : throw new InvalidOperationException(
-                $"{Name} holds a list of configurations that a walk cannot enter. Declare children as a Parameter with a ValueArray of a configuration class or interface, use a ReferenceParameter when the list names configurations that live elsewhere, or set IsData when they are data, such as candidates.");
+                $"{Name} holds a list of configurations that a walk cannot enter. Declare children as a Parameter with a ValueArray of a configuration class or interface, use a ReferenceParameter when the list names configurations that live elsewhere, or set StopsWalk when they are no part of the graph, such as candidates.");
         }
     }
 
@@ -255,7 +255,7 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
 
     IConfigurationNode IParameter.Rewrite(IConfigurationNode owner, ISlotRewriter rewriter)
     {
-        if (IsData)
+        if (StopsWalk)
             return owner;
         if (holdsDelegate)
             rewriter.Boundary(owner, Name);

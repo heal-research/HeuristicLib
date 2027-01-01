@@ -43,7 +43,7 @@ public sealed partial record DynamicRelativeQualityEvaluator<TCandidate, TSearch
     /// <summary>
     /// Gets the provider that supplies the best-known objective vector for the current epoch.
     /// </summary>
-    [Parameter(IsData = true)]
+    [Parameter]
     public IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem> BestKnownProvider { get; init; }
 
     [Parameter]

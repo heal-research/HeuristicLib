@@ -81,8 +81,8 @@ public abstract class AlgorithmRun
     /// <exception cref="InvalidOperationException">
     /// The configuration holds substitutions that place it, and the run's
     /// algorithm provably does not hold it, so it would read empty; or result construction recursively requests itself.
-    /// A reachable declared delegate prevents proving absence, so the placement check permits it, unless its parameter is
-    /// declared as data, see <see cref="IParameter.IsData"/>.
+    /// A reachable declared delegate prevents proving absence, so the placement check permits it, unless its parameter
+    /// sets <see cref="IParameter.StopsWalk"/>.
     /// </exception>
     public TResult Result<TResult>(IConfigurationNode<TResult> configuration) where TResult : class, IRunResult
     {
@@ -98,7 +98,7 @@ public abstract class AlgorithmRun
                 "and check that the configuration holds what it observes, such as an evaluator of its candidate type.");
     }
 
-    // Whether the graph below the root holds the value, or a delegate could have placed it unseen. Data holds nothing.
+    // Whether the graph below the root holds the value, or a delegate could have placed it unseen. Nothing counts where walks stop.
     private static bool MayHold(IConfigurationNode root, object value)
     {
         var seen = new HashSet<IConfigurationNode>(ReferenceEqualityComparer.Instance);
@@ -110,7 +110,7 @@ public abstract class AlgorithmRun
             // A list holds its elements without being one itself.
             if (ReferenceEquals(node, value))
                 return true;
-            foreach (var parameter in node.GetParameters().Where(static parameter => !parameter.IsData))
+            foreach (var parameter in node.GetParameters().Where(static parameter => !parameter.StopsWalk))
             {
                 var held = parameter.GetValue(node);
                 if (ReferenceEquals(held, value) || held is Delegate)

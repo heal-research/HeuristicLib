@@ -19,12 +19,15 @@ public sealed partial record AnnotatedOffset : IConfigurationNode<IAdaptation>
     public IAdaptation CreateExecutionNode(ResolutionScope scope) => new AdaptedOffset { Offset = Offset };
 }
 
-/// <summary>A generated leaf whose property replaces null with a default.</summary>
+/// <summary>A leaf whose property replaces null with a default, which only its own descriptor can state.</summary>
 [Configuration("Consumer.AnnotatedLabel")]
 public sealed partial record AnnotatedLabel : IConfigurationNode
 {
-    [Parameter(IsNullable = true)]
+    [Parameter]
     public string Text { get; init => field = value ?? "none"; } = "first";
+
+    public static Parameter<AnnotatedLabel, string> TextParameter { get; } =
+        new(nameof(Text), static label => label.Text, static (label, value) => label with { Text = value }) { IsNullable = true };
 }
 
 /// <summary>Reads its parameters in a static initializer, before the generated descriptor exists.</summary>

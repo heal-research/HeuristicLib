@@ -42,28 +42,13 @@ The generator writes a second part of the same record. For `NudgeMutator` it add
 The property's declared type tells `Parameter` how to treat the value:
 
 - **A child** is a single configuration, such as an `IOperator<Mutation, RealVector>`, or each element of a `ValueArray` of configurations. Validation and substitution visit it.
-- **A setting** is plain data, such as a number, a string, an enumeration, a `RealVector` or a record of data. Walks stop there.
+- **A setting** is any other value, such as a number, a string, an enumeration, a `RealVector`, a record of data or an `IEqualityComparer<T>`. Walks stop there.
+- **A value typed by a type parameter**, such as a `TCandidate` or a `ValueArray<TCandidate>`, is a setting too, even when `TCandidate` is a configuration. The generator sets `StopsWalk = true` on its descriptor. `HLib0009` reports a type parameter constrained to a configuration, whose [descriptor you write yourself](#write-the-declarations-by-hand).
 - **A delegate**, such as a `Func<double>`, can create configurations that no walk can see. When a substitution does not find its target, its error therefore names the delegate. For the same reason, a run cannot tell that an analyzer was never placed, so reading its result gives an empty result instead of an error.
-
-### Mark a value as data
-
-Some types do not show whether a value is data. A type parameter, an interface such as `IEqualityComparer<T>` or a list of an unknown type can hold a configuration, which a setting would hide from walks. `HLib0009` reports such a property. Set `IsData` when the value is data:
-
-```csharp
-[Parameter(IsData = true)]
-public ValueArray<TCandidate> PredefinedCandidates { get; init; }
-```
-
-Walks then treat the value as a setting, even when `TCandidate` is a configuration or a delegate. Also set `IsData` for a delegate that never creates configurations. Substitution errors then do not name it, and a run detects an analyzer that was never placed. Export reports the delegate either way, because a document cannot hold it.
 
 ### Accept null
 
-For a nullable reference type, such as `ITrigger?`, the generator also sets `IsNullable = true` on the descriptor. Without it, setting the parameter to null [by path](/guide/fundamentals/configurations#settings-by-path) is an error. A nullable value type, such as `int?`, accepts null without the mark. Set `IsNullable` on the attribute to overrule the type, for example when a property accepts null but replaces it with a default:
-
-```csharp
-[Parameter(IsNullable = true)]
-public string Text { get; init => field = value ?? "none"; } = "none";
-```
+For a nullable reference type, such as `ITrigger?`, the generator also sets `IsNullable = true` on the descriptor. Without it, setting the parameter to null [by path](/guide/fundamentals/configurations#settings-by-path) is an error. A nullable value type, such as `int?`, accepts null without it. The type of the property alone decides, so declare the property nullable when it accepts null.
 
 The descriptors are ordinary members that your code can use. `NudgeMutator.StepParameter.With(mutator, 0.5)` returns a copy with another step. A [check of your own](/extend/writing-operators#check-your-own-settings) passes a descriptor to `Require` to name the setting at fault.
 
@@ -76,6 +61,8 @@ The generator cannot write the declaration of every property. Write the descript
 - References to configurations that live elsewhere in the graph, such as the ones a `SharingAlgorithm` shares. Declare them with `ReferenceParameter`. A walk does not visit them as children, and a substitution keeps each one naming the same configuration.
 - Children in a `ValueArray<IConfigurationNode>`. The element type does not show whether the list holds children or references, so declare it with `Parameter` or `ReferenceParameter`.
 - Children typed by a type parameter, such as a `TChild` or a `ValueArray<TChild>` with a constraint on `TChild`.
+- Other collections that hold configurations or delegates, or that have no element type, such as an `ArrayList`. Set `StopsWalk = true` when the configurations in it are not part of the graph.
+- A delegate that never creates configurations, when walks should not report it. Set `StopsWalk = true`. Substitution errors then do not name the delegate, and a run detects an analyzer that was never placed. Export reports the delegate either way, because a document cannot hold it.
 - A child that runs under another execution or search space than its owner, as in [Resolve an operator under another objective](/extend/writing-operators#resolve-an-operator-under-another-objective).
 
 ### Declare single properties by hand
@@ -91,7 +78,7 @@ The generated code uses only public API, so you can write all of it yourself. Do
 - **Name each descriptor after its parameter with the suffix `Parameter`.** A catalog cannot run the static initializers of an open generic type, so it finds a generic configuration's parameters by these names and the descriptors' types.
 - **Use `nameof` for the parameter's name**, because paths address the parameter by it.
 - **Set `IsNullable = true` when the property has a nullable reference type**, as in `new(nameof(Refiner), …) { IsNullable = true }`. Otherwise the parameter rejects null when it is set by path or loaded from a document through its property.
-- **Set `IsData = true` when the value is data but its type could hold a configuration or a delegate.** Otherwise walks enter or report it.
+- **Set `StopsWalk = true` for a value typed by a type parameter, such as a candidate, and wherever else walks should stop at a configuration or a delegate.** Otherwise walks enter or report it.
 - **Declare a list of children as a `ValueArray`.** A descriptor for another list of configurations throws when it is first used.
 - **Declare the static `Parameters` list after its descriptors.** Static initializers run in textual order, so a list declared earlier holds null.
 - **Return the inherited parameters first** from `GetParameters()`.
