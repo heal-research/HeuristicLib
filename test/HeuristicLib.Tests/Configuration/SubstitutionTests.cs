@@ -111,7 +111,7 @@ public class SubstitutionTests
             new(nameof(Child), static holder => holder.Child, static (holder, value) => holder with { Child = value });
 
         public static Parameter<Holder, IOperator<Mutation, int>?> OptionalParameter { get; } =
-            new(nameof(Optional), static holder => holder.Optional, static (holder, value) => holder with { Optional = value });
+            new(nameof(Optional), static holder => holder.Optional, static (holder, value) => holder with { Optional = value }) { IsNullable = true };
 
         public static Parameter<Holder, Func<int>> BuildParameter { get; } =
             new(nameof(Build), static holder => holder.Build, static (holder, value) => holder with { Build = value });

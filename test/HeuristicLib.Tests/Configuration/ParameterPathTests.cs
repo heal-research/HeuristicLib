@@ -240,6 +240,53 @@ public class ParameterPathTests
         Should.Throw<ArgumentException>(() => Ga().WithParameterValue(path, value)).Message.ShouldContain($"'{path}'");
     }
 
+    [Theory]
+    [InlineData("Refiner")] // generated, optional child
+    [InlineData("MaximumGenerations")] // generated, nullable value type
+    public void WithParameterValue_ClearsAnOptionalParameter(string path)
+    {
+        var configured = Ga() with { Refiner = NoChangeOperator<Refinement, RealVector>.Instance, MaximumGenerations = 5 };
+
+        configured.WithParameterValue(path, null).GetParameterValue(path).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("Algorithms[0].Mutator")]
+    [InlineData("Algorithms[0]")]
+    [InlineData("Algorithms")]
+    public void WithParameterValue_RejectsNullForARequiredConfiguration(string path)
+    {
+        var cycle = CycleAlgorithm.Create(Ga(), Ga());
+
+        Should.Throw<ArgumentException>(() => cycle.WithParameterValue(path, null)).Message.ShouldContain($"'{path}'");
+    }
+
+    private sealed record Labels<T>(string Title, string? Note, T Value) : IConfigurationNode
+    {
+        public static Parameter<Labels<T>, string> TitleParameter { get; } =
+            new(nameof(Title), static labels => labels.Title, static (labels, value) => labels with { Title = value });
+
+        public static SettingParameter<Labels<T>, string?> NoteParameter { get; } =
+            new(nameof(Note), static labels => labels.Note, static (labels, value) => labels with { Note = value }) { IsNullable = true };
+
+        // A type argument that cannot hold null overrules the declaration.
+        public static SettingParameter<Labels<T>, T> ValueParameter { get; } =
+            new(nameof(Value), static labels => labels.Value, static (labels, value) => labels with { Value = value }) { IsNullable = true };
+
+        public IReadOnlyList<IParameter> GetParameters() => [TitleParameter, NoteParameter, ValueParameter];
+    }
+
+    [Fact]
+    public void AHandwrittenDescriptor_TakesNullOnlyWhenItSaysSo()
+    {
+        var labels = new Labels<int?>("title", "note", 1);
+
+        labels.WithParameterValue("Note", null).Note.ShouldBeNull();
+        labels.WithParameterValue("Value", null).Value.ShouldBeNull();
+        Should.Throw<ArgumentException>(() => labels.WithParameterValue("Title", null)).Message.ShouldContain("'Title'");
+        Should.Throw<ArgumentException>(() => new Labels<int>("title", "note", 1).WithParameterValue("Value", null)).Message.ShouldContain("'Value'");
+    }
+
     [Fact]
     public void WithParameterValue_ReportsTheListTypeAListParameterHolds()
     {

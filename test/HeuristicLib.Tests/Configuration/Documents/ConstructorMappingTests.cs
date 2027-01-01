@@ -169,7 +169,7 @@ public sealed class ConstructorMappingTests
             new(nameof(Accepting), static labels => labels.Accepting, static (labels, value) => labels with { Accepting = value });
 
         public static SettingParameter<Labels, string?> RejectingParameter { get; } =
-            new(nameof(Rejecting), static labels => labels.Rejecting, static (labels, value) => labels with { Rejecting = value });
+            new(nameof(Rejecting), static labels => labels.Rejecting, static (labels, value) => labels with { Rejecting = value }) { IsNullable = true };
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [AcceptingParameter, RejectingParameter];
 

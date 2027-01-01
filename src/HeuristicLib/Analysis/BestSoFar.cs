@@ -131,7 +131,8 @@ public sealed class BestSoFarAnalyzer<TCandidate> : Analyzer<BestSoFarCurve<TCan
 
     public static Parameter<BestSoFarAnalyzer<TCandidate>, IComparer<ObjectiveVector>?> ObjectiveComparerParameter { get; } =
         new(nameof(ObjectiveComparer), static analyzer => analyzer.ObjectiveComparer,
-            static (analyzer, value) => new(analyzer) { ObjectiveComparer = value });
+            static (analyzer, value) => new(analyzer) { ObjectiveComparer = value })
+        { IsNullable = true };
 
     public static Parameter<BestSoFarAnalyzer<TCandidate>, Counter> EvaluationsParameter { get; } =
         new(nameof(Evaluations), static analyzer => analyzer.Evaluations,

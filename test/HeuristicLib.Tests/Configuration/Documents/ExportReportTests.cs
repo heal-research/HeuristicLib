@@ -192,10 +192,10 @@ public sealed class ExportReportTests
 public sealed record WidthOwner(IVariant<object>? Wide = null, IVariant<string>? Exact = null) : IConfigurationNode
 {
     public static Parameter<WidthOwner, IVariant<object>?> WideParameter { get; } =
-        new(nameof(Wide), static owner => owner.Wide, static (owner, value) => owner with { Wide = value });
+        new(nameof(Wide), static owner => owner.Wide, static (owner, value) => owner with { Wide = value }) { IsNullable = true };
 
     public static Parameter<WidthOwner, IVariant<string>?> ExactParameter { get; } =
-        new(nameof(Exact), static owner => owner.Exact, static (owner, value) => owner with { Exact = value });
+        new(nameof(Exact), static owner => owner.Exact, static (owner, value) => owner with { Exact = value }) { IsNullable = true };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [WideParameter, ExactParameter];
 
@@ -209,7 +209,7 @@ public sealed class SelfReferringNode : IConfigurationNode
     public IConfigurationNode? Child { get; set; }
 
     public static Parameter<SelfReferringNode, IConfigurationNode?> ChildParameter { get; } =
-        new(nameof(Child), static node => node.Child, static (_, value) => new SelfReferringNode { Child = value });
+        new(nameof(Child), static node => node.Child, static (_, value) => new SelfReferringNode { Child = value }) { IsNullable = true };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [ChildParameter];
 
@@ -227,7 +227,7 @@ public sealed record LabeledNode : IConfigurationNode
     public string? Label { get; init; }
 
     public static SettingParameter<LabeledNode, string?> LabelParameter { get; } =
-        new(nameof(Label), static node => node.Label, static (node, value) => node with { Label = value });
+        new(nameof(Label), static node => node.Label, static (node, value) => node with { Label = value }) { IsNullable = true };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [LabelParameter];
 

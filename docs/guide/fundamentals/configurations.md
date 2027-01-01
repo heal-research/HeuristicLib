@@ -52,6 +52,8 @@ Continue with a name instead of a descriptor when any configuration with a param
 
 `VaryBy` accepts all three forms. Read and write a parsed path with `GetValue` and `WithValue`. A missing name throws `ArgumentException` and lists the parameters available at that point.
 
+Set an optional parameter, such as `Refiner` or `MaximumGenerations`, to null to clear it. Null for a required parameter, such as `Mutator`, throws `ArgumentException`.
+
 ### Inspect shared settings
 
 `GetParameterValues()` returns the path, descriptor and value of each reachable parameter. A shared configuration appears under the first path that reaches it. `WithParameterValue` updates **every reference** to that configuration in the returned graph, just like a [substitution](#rewriting-a-graph-with-substitute).

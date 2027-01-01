@@ -238,7 +238,7 @@ public sealed class DraftSlotTests
             new(nameof(Main), static holder => holder.Main, static (holder, value) => holder with { Main = value });
 
         public static Parameter<Holder<T>, IRole<T>?> HintParameter { get; } =
-            new(nameof(Hint), static holder => holder.Hint, static (holder, value) => holder with { Hint = value });
+            new(nameof(Hint), static holder => holder.Hint, static (holder, value) => holder with { Hint = value }) { IsNullable = true };
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [MainParameter, HintParameter];
 

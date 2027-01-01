@@ -30,7 +30,7 @@ public sealed record BalancedTreeCreator
         new(nameof(Irregularity), static creator => creator.Irregularity, static (creator, value) => creator with { Irregularity = value });
 
     public static Parameter<BalancedTreeCreator, IDistribution<int>?> RequestedLengthDistributionParameter { get; } =
-        new(nameof(RequestedLengthDistribution), static creator => creator.RequestedLengthDistribution, static (creator, value) => creator with { RequestedLengthDistribution = value });
+        new(nameof(RequestedLengthDistribution), static creator => creator.RequestedLengthDistribution, static (creator, value) => creator with { RequestedLengthDistribution = value }) { IsNullable = true };
 
     public new static IReadOnlyList<IParameter> Parameters { get; } = [IrregularityParameter, RequestedLengthDistributionParameter];
 

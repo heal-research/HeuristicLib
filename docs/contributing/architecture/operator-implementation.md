@@ -161,6 +161,7 @@ Use a public or internal top-level partial record implementing `IConfigurationNo
 
 - A single configuration is a child, even when the property type is an interface or an abstract configuration.
 - Plain data is a setting. Its type must be concrete. Its type arguments and collection elements must also be plain data. Numbers, strings, enums, `CountOrFraction`, `RealVector`, `TimeSpan` and a consumer's `Waypoint` record qualify, as do their nullable forms.
+- A nullable reference type sets `IsNullable = true` on its descriptor, as does a reference type in code without nullable annotations. Setting any other reference parameter to null by path is an error. Handwritten descriptors must set the property themselves.
 - A delegate can create configurations that walks do not see. A substitution that does not find its target therefore names the delegate, and a run does not report an analyzer that was never placed.
 
 Generation never looks for converters. Whether a host can save and rebuild a generated setting depends on the converters of its catalog, as [advanced configuration authoring](/extend/configuration-advanced) describes.

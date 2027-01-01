@@ -44,7 +44,7 @@ public sealed record CompositeMutator<TCompositeCandidate, TCompositeSearchSpace
         new(nameof(Slots), static mutator => mutator.Slots, static (mutator, value) => mutator with { Slots = value.ToValueArray() });
 
     public static Parameter<CompositeMutator<TCompositeCandidate, TCompositeSearchSpace>, IOperator<Mutation, TCompositeCandidate>?> OthersMutatorParameter { get; } =
-        new(nameof(OthersMutator), static mutator => mutator.OthersMutator, static (mutator, value) => mutator with { OthersMutator = value });
+        new(nameof(OthersMutator), static mutator => mutator.OthersMutator, static (mutator, value) => mutator with { OthersMutator = value }) { IsNullable = true };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [SlotsParameter, OthersMutatorParameter];
 

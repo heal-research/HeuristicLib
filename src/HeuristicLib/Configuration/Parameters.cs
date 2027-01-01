@@ -23,6 +23,13 @@ public interface IParameter
     /// <summary>The declared type of the slot, or of one element for a list.</summary>
     Type ValueType { get; }
 
+    /// <summary>Whether this parameter can be set to <see langword="null"/>, which a list cannot.</summary>
+    /// <remarks>
+    /// Setting a parameter by path rejects <see langword="null"/> when this is <see langword="false"/>. The nullable annotation of a
+    /// reference type, such as <c>ITrigger?</c>, is not part of <see cref="ValueType"/>, so the descriptor states it here.
+    /// </remarks>
+    bool IsNullable => false;
+
     /// <summary>Reads this parameter's current value from a configuration of the declaring type.</summary>
     object? GetValue(IConfigurationNode owner);
 
@@ -68,7 +75,7 @@ public interface IParameter<TOwner, TValue> : IParameter
     /// <summary>Returns the supplied configuration with this parameter set to the given value.</summary>
     TOwner With(TOwner owner, TValue value);
 
-    bool IParameter.AcceptsValue<T>(T value) => value is TValue || (value is null && default(TValue) is null);
+    bool IParameter.AcceptsValue<T>(T value) => value is TValue || (value is null && IsNullable);
 
     T IParameter.GetValue<T>(IConfigurationNode owner) => (T)(object?)Get((TOwner)owner)!;
 
@@ -157,6 +164,17 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
 
     public Type ValueType => typeof(TValue);
 
+    /// <summary>Whether this parameter can be set to <see langword="null"/>.</summary>
+    /// <remarks>
+    /// Set this for an optional value of a reference type, such as an <c>ITrigger?</c>. The generator does so itself. A nullable
+    /// value type, such as <c>int?</c>, is nullable without it, and another value type never is.
+    /// </remarks>
+    public bool IsNullable
+    {
+        get => field && default(TValue) is null;
+        init;
+    } = typeof(TValue).IsValueType;
+
     /// <summary>
     /// Maps the owner's execution to the one a child in this slot runs under, for a composite that resolves the child over
     /// other types. Leave it out for a child that runs under the owner's execution, which is the usual case.
@@ -229,6 +247,17 @@ public sealed class SettingParameter<TOwner, TValue>(string name, Func<TOwner, T
     public string Name { get; } = ParameterNames.Require(name);
 
     public Type ValueType => typeof(TValue);
+
+    /// <summary>Whether this parameter can be set to <see langword="null"/>.</summary>
+    /// <remarks>
+    /// Set this for an optional value of a reference type, such as a <c>string?</c>. A nullable value type, such as
+    /// <c>int?</c>, is nullable without it, and another value type never is.
+    /// </remarks>
+    public bool IsNullable
+    {
+        get => field && default(TValue) is null;
+        init;
+    } = typeof(TValue).IsValueType;
 
     public TValue Get(TOwner owner) => get(owner);
 

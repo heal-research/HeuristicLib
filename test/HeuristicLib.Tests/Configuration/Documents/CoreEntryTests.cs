@@ -257,6 +257,18 @@ public sealed class CoreEntryTests
             (input.Name, input.HasKnownDefault, input.DefaultValue).ShouldBe((input.Name, true, built.GetParameterValue(input.Name)));
     }
 
+    // A handwritten declaration that forgets IsNullable would make a saved null fail to load.
+    [Theory]
+    [MemberData(nameof(Entries), DisableDiscoveryEnumeration = true)]
+    public void AParameterThatHoldsNullIsNullable(string id, Type slot, string parameters)
+    {
+        var document = ConfigurationJson.Read($$"""{"version":1,"root":{"type":"{{id}}","parameters":{ {{parameters}} } } }""");
+
+        var empty = Catalog.Build(document, slot).GetParameterValues().Where(value => value.Value is null).ToList();
+
+        empty.Where(value => !value.Parameter.IsNullable).Select(value => value.Path).ShouldBeEmpty();
+    }
+
     // The query and the schema decide from types alone, so the check of the built instance shows whether they are right.
     [Theory]
     [InlineData(typeof(RealVector), typeof(BoundedRealVectorSearchSpace))]

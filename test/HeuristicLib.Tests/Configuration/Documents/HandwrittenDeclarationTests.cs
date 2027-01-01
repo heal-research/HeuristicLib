@@ -257,7 +257,7 @@ public sealed class HandwrittenDeclarationTests
         public Action? Callback { get; init; }
 
         public static Parameter<RuntimeOnly, Action?> CallbackParameter { get; } =
-            new(nameof(Callback), static node => node.Callback, static (node, value) => node with { Callback = value });
+            new(nameof(Callback), static node => node.Callback, static (node, value) => node with { Callback = value }) { IsNullable = true };
 
         public override IReadOnlyList<IParameter> GetParameters() => [CallbackParameter];
     }

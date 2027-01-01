@@ -81,7 +81,7 @@ internal static class SubstitutionFixture
             new(nameof(Mutator), static caller => caller.Mutator, static (caller, value) => caller with { Mutator = value });
 
         public static Parameter<Caller, IOperator<Evaluation, int>?> SecondParameter { get; } =
-            new(nameof(Second), static caller => caller.Second, static (caller, value) => caller with { Second = value });
+            new(nameof(Second), static caller => caller.Second, static (caller, value) => caller with { Second = value }) { IsNullable = true };
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [MutatorParameter, SecondParameter];
 

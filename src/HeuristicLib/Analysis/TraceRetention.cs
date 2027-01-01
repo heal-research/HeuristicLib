@@ -96,7 +96,7 @@ public sealed record OnChangeRetention : TraceRetention
     public IEqualityComparer? Equality { get; init; }
 
     public static Parameter<OnChangeRetention, IEqualityComparer?> EqualityParameter { get; } =
-        new(nameof(Equality), static retention => retention.Equality, static (retention, value) => retention with { Equality = value });
+        new(nameof(Equality), static retention => retention.Equality, static (retention, value) => retention with { Equality = value }) { IsNullable = true };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [EqualityParameter];
 

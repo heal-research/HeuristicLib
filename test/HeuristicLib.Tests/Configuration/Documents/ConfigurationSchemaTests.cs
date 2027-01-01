@@ -424,7 +424,7 @@ public sealed class ConfigurationSchemaTests
     public sealed record TakesCallback(Action? Callback = null) : IConfigurationNode<IAdaptation>
     {
         public static Parameter<TakesCallback, Action?> CallbackParameter { get; } =
-            new(nameof(Callback), static node => node.Callback, static (node, value) => node with { Callback = value });
+            new(nameof(Callback), static node => node.Callback, static (node, value) => node with { Callback = value }) { IsNullable = true };
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [CallbackParameter];
 
@@ -480,7 +480,7 @@ public sealed class ConfigurationSchemaTests
     public sealed record ListNest<T>(INest<List<T>>? Inner = null) : INest<T>
     {
         public static Parameter<ListNest<T>, INest<List<T>>?> InnerParameter { get; } =
-            new(nameof(Inner), static nest => nest.Inner, static (nest, value) => nest with { Inner = value });
+            new(nameof(Inner), static nest => nest.Inner, static (nest, value) => nest with { Inner = value }) { IsNullable = true };
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [InnerParameter];
 
@@ -491,7 +491,7 @@ public sealed class ConfigurationSchemaTests
     public sealed record ArrayNest<T>(INest<T[]>? Inner = null) : INest<T>
     {
         public static Parameter<ArrayNest<T>, INest<T[]>?> InnerParameter { get; } =
-            new(nameof(Inner), static nest => nest.Inner, static (nest, value) => nest with { Inner = value });
+            new(nameof(Inner), static nest => nest.Inner, static (nest, value) => nest with { Inner = value }) { IsNullable = true };
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [InnerParameter];
 

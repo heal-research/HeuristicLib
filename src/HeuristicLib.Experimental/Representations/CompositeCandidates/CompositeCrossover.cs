@@ -37,7 +37,7 @@ public sealed record CompositeCrossover<TCompositeCandidate, TCompositeSearchSpa
         new(nameof(Slots), static crossover => crossover.Slots, static (crossover, value) => crossover with { Slots = value.ToValueArray() });
 
     public static Parameter<CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>, IOperator<Crossover, TCompositeCandidate>?> OthersCrossoverParameter { get; } =
-        new(nameof(OthersCrossover), static crossover => crossover.OthersCrossover, static (crossover, value) => crossover with { OthersCrossover = value });
+        new(nameof(OthersCrossover), static crossover => crossover.OthersCrossover, static (crossover, value) => crossover with { OthersCrossover = value }) { IsNullable = true };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [SlotsParameter, OthersCrossoverParameter];
 

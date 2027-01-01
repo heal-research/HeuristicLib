@@ -102,6 +102,37 @@ public sealed class ParameterGeneratorTests
             """);
     }
 
+    // A value type states its nullability itself, and a reference without annotations may hold null.
+    [Fact]
+    public void OnlyReferencesThatMayHoldNull_AreMarkedNullable()
+    {
+        var output = ShouldGenerateCleanly("""
+            public sealed partial record Settings : IConfigurationNode
+            {
+                [Parameter]
+                public required Leaf Child { get; init; }
+
+                [Parameter]
+                public Leaf? Fallback { get; init; }
+
+                [Parameter]
+                public Func<double>? Callback { get; init; }
+
+                [Parameter]
+                public int? Limit { get; init; }
+
+            #nullable disable
+                [Parameter]
+                public string Unannotated { get; init; }
+            #nullable restore
+            }
+            """);
+
+        var generated = output.SyntaxTrees.Select(static tree => tree.ToString()).Single(static text => text.Contains("FallbackParameter"));
+        Regex.Matches(generated, @"nameof\(@(\w+)\).*IsNullable = true").Select(static match => match.Groups[1].Value)
+            .ShouldBe(["Fallback", "Callback", "Unannotated"]);
+    }
+
     // The page on declaring parameters shows this output with short type names.
     [Fact]
     public void TheDocumentedDeclarations_AreTheGeneratedOnes()

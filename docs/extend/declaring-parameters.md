@@ -41,6 +41,8 @@ The generator writes a second part of the same record. For `NudgeMutator` it add
 
 The property's declared type tells `Parameter` how to treat the value. A single configuration, such as an `IOperator<Mutation, RealVector>`, is a child. Validation and substitution visit it. Plain data, such as a number, a string, an enumeration, a `RealVector` or a record of data, is a setting. Walks stop there. A delegate, such as a `Func<double>`, can create configurations that no walk can see. When a substitution does not find its target, its error therefore names the delegate. For the same reason, a run cannot tell that an analyzer was never placed, so reading its result gives an empty result instead of an error.
 
+For a nullable reference type, such as `ITrigger?`, the generator also sets `IsNullable = true` on the descriptor. Without it, setting the parameter to null [by path](/guide/fundamentals/configurations#settings-by-path) is an error. A nullable value type, such as `int?`, accepts null without the mark.
+
 The descriptors are ordinary members that your code can use. `NudgeMutator.StepParameter.With(mutator, 0.5)` returns a copy with another step. A [check of your own](/extend/writing-operators#check-your-own-settings) passes a descriptor to `Require` to name the setting at fault.
 
 The generated file is part of your compilation. In Visual Studio and Rider, **Go to Definition** on `NudgeMutator.StepParameter` opens it. To write it to disk, set `EmitCompilerGeneratedFiles` to `true` in the project file and build. The file is then below `obj`, in the `generated` folder.
@@ -61,6 +63,7 @@ One record uses one of the two ways. The generator does not add to a record that
 
 - **Name each descriptor after its parameter with the suffix `Parameter`.** A catalog cannot run the static initializers of an open generic type, so it finds a generic configuration's parameters by these names and the descriptors' types.
 - **Use `nameof` for the parameter's name**, because paths address the parameter by it.
+- **Set `IsNullable = true` for an optional value of a reference type**, as in `new(nameof(Refiner), …) { IsNullable = true }`. Otherwise the parameter rejects null when it is set by path or loaded from a document through its property.
 - **Declare the static `Parameters` list after its descriptors.** Static initializers run in textual order, so a list declared earlier holds null.
 - **Return the inherited parameters first** from `GetParameters()`.
 - **Keep the static list and `GetParameters()` in agreement.** Construction from a document reads the static lists, while export reads `GetParameters()`. `catalog.CheckExport(configuration)` reports a parameter that only one of them holds.

@@ -317,7 +317,9 @@ public sealed class ParameterGenerator : IIncrementalGenerator
             var name = property.Name;
             var descriptor = $"global::{LibraryNamespace}.Parameter<{ownerType}, {property.Type.ToDisplayString(Qualified)}>";
             source.AppendLine($"    public static {descriptor} {name}Parameter {{ get; }} =");
-            source.AppendLine($"        new(nameof(@{name}), static owner => owner.@{name}, static (owner, value) => owner with {{ @{name} = value }});");
+            // The closed type of a descriptor does not show the annotation of a reference type. Code without annotations may hold null.
+            var nullable = property.Type is { IsReferenceType: true, NullableAnnotation: not NullableAnnotation.NotAnnotated } ? " { IsNullable = true }" : "";
+            source.AppendLine($"        new(nameof(@{name}), static owner => owner.@{name}, static (owner, value) => owner with {{ @{name} = value }}){nullable};");
         }
         var members = string.Join(", ", parameters.Select(p => p.Name + "Parameter"));
         var hides = Bases(owner).Any(b => GeneratesParameters(b) || b.GetMembers("Parameters").Any(m => m.IsStatic)) ? "new " : "";
