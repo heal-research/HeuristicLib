@@ -75,6 +75,10 @@ A zero-dimensional grid yields just its prototype. For a script-generated list, 
 
 Inspect `Grids`, then `Prototype` and `Dimensions`. Dimensions retain declaration order, including repeated paths. Lambda dimensions have null paths and parameters.
 
+## Load a grid from a file
+
+A JSON file can hold the grids, the repetitions and the seed of an experiment. [Loading experiment grids](/guide/configuration/grids) shows the file and the program that runs it.
+
 ## Search settings with an algorithm {#tune-a-configuration}
 
 <span id="tune-an-operator"></span>

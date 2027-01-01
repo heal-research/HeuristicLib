@@ -308,6 +308,71 @@ public sealed class ConfigurationCatalog
         return root;
     }
 
+    /// <summary>Checks all candidates of a grid document for a root slot without invoking configuration constructors.</summary>
+    /// <remarks>
+    /// <para>
+    /// Each finding is located in the grid document, such as <c>grids[0].vary["Selector.TournamentSize"][1]</c>, and is listed
+    /// once although it concerns several candidates. Findings about the dimensions themselves come first: a report with one of
+    /// them says nothing yet about the candidates. The grids of a document can give at most 10,000 candidates together, which
+    /// is checked before any is created.
+    /// </para>
+    /// <para>
+    /// A definition or a value that no candidate uses is not checked. The candidates must still be checked for a problem, as
+    /// <c>CheckRun</c> does.
+    /// </para>
+    /// </remarks>
+    public ValidationReport CheckGrid<T>(ConfigurationGridDocument document) where T : class, IConfigurationNode
+    {
+        return CheckExpansion<T>(ConfigurationGridExpansion.Of(document));
+    }
+
+    private ValidationReport CheckExpansion<T>(ConfigurationGridExpansion expansion) where T : class, IConfigurationNode
+    {
+        return ValidationReport.OfDistinct(expansion.Findings.IsEmpty
+            ? expansion.Candidates().SelectMany(FindingsOf)
+            : expansion.Findings);
+
+        IEnumerable<ValidationDiagnostic> FindingsOf(GridCandidate candidate)
+        {
+            if (candidate.Findings.IsEmpty && !candidate.ContainsOwnDefinition)
+                return CheckBuild<T>(candidate.Document).Diagnostics.Select(candidate.Locate);
+            // A path that stops at a missing definition is not at fault itself.
+            var references = candidate.ValidateReferences();
+            return references.IsValid ? candidate.Findings : references.Diagnostics.Select(candidate.Locate);
+        }
+    }
+
+    /// <summary>Constructs the candidates of a grid document in order.</summary>
+    /// <remarks>
+    /// <para>
+    /// Grids and lists expand in their given order. The paths of a map are sorted by their characters, and the values of the
+    /// last path change fastest. The order is thus independent of the order of JSON properties. The position of a candidate
+    /// is its <c>ParameterCandidateIndex</c> in an experiment with one grid per candidate.
+    /// </para>
+    /// <para>The candidates share no configuration with each other, also where the document shares a definition.</para>
+    /// <para>
+    /// To check the candidates with <c>CheckRun</c>, build them as <see cref="IAlgorithm{TCandidate, TSearchState}"/> and not
+    /// as a specific algorithm type.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="InvalidOperationException"><see cref="CheckGrid{T}"/> reports a finding, or a constructor fails.</exception>
+    public ImmutableArray<ParameterCandidate<T>> BuildGrid<T>(ConfigurationGridDocument document) where T : class, IConfigurationNode
+    {
+        var expansion = ConfigurationGridExpansion.Of(document);
+        CheckExpansion<T>(expansion).ThrowIfInvalid();
+        return [.. expansion.Candidates().Select((candidate, i) =>
+        {
+            try
+            {
+                return new ParameterCandidate<T>(Build<T>(candidate.Document), candidate);
+            }
+            catch (InvalidOperationException error)
+            {
+                throw new InvalidOperationException($"Parameter candidate {i} ({candidate}): {error.Message}", error);
+            }
+        })];
+    }
+
     // A constructor can supply a child that the document omitted, such as the GA's default selector. This includes reference
     // lists such as Sharing.Shared, although execution does not traverse them, because their entries can hold such a child too.
     private void RequireExposed(IConfigurationNode node, string path, HashSet<IConfigurationNode> visited)

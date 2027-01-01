@@ -62,7 +62,7 @@ The core catalog exposes the best-so-far analyzer and the four retention policie
 
 A document holds the search and not the problem that it solves. The program that loads a document creates the problem, its search space and its data, as the last example does with the Sphere function. If a file has to say which problem a search belongs to, store a name of your own next to the document and create the problem from it.
 
-This keeps data sets out of configuration files, and one saved search can run on several problems. Random seeds, results and experiments are not part of a document either.
+This keeps data sets out of configuration files, and one saved search can run on several problems. Random seeds and results are not part of a document either. An [experiment grid](./grids) is a document of its own, which holds a seed and varies the settings of a search.
 
 ## Save a draft
 
@@ -119,5 +119,6 @@ A substitution is never stored. Save the configuration that it produced instead.
 
 ## Next step
 
+- [Loading experiment grids](./grids) varies the settings of a search in a file.
 - [Build and save a search](/examples/configuration) follows the whole route in one program, from the catalog to a run on the Sphere problem.
 - [Integrating external applications](/guide/interop/configuration) connects an editor or a client in another language.

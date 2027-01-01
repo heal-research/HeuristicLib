@@ -1,8 +1,8 @@
 # Configuration document format
 
-Look up how configuration documents, descriptions, reports and compatibility answers are written as JSON, and what the JSON Schema of documents covers. Use this page when you write a client, such as an editor or a script in another language, that works with configurations without loading HeuristicLib.
+Look up how configuration documents, experiment grids, descriptions, reports and compatibility answers are written as JSON, and what the JSON Schema of documents covers. Use this page when you write a client, such as an editor or a script in another language, that works with configurations without loading HeuristicLib.
 
-`ConfigurationJson.Write` and `ConfigurationJson.Read` convert between a `ConfigurationDocument` and this JSON. `ToJson` writes a description, a validation report or the matches of a compatibility query, and nothing reads these back. The formats are experimental. Keep the library version next to saved documents, because [a later version may not read them](#versions). [Configuration documents](/guide/configuration/documents) shows how to edit a document in C#.
+`ConfigurationJson.Write` and `ConfigurationJson.Read` convert between a `ConfigurationDocument` and this JSON. `ConfigurationGridJson` does the same for an [experiment grid](#experiment-grids). `ToJson` writes a description, a validation report or the matches of a compatibility query, and nothing reads these back. The formats are experimental. Keep the library version next to saved documents, because [a later version may not read them](#versions). [Configuration documents](/guide/configuration/documents) shows how to edit a document in C#.
 
 ## The envelope
 
@@ -94,7 +94,7 @@ If a reference in the draft is missing or cyclic, the query counts only the conf
 
 An exported document contains the defaults that a hand-written one leaves out, and they count too. A document just below the limit can therefore build a configuration that is too large to save.
 
-A report lists at most 1,000 findings. If there are more, its last entry has the code `omitted-findings` and the empty location, and its message states how many are left out.
+A report lists at most 1,000 findings. If there are more, its last entry has the code `omitted-findings` and the empty location, and its message says so.
 
 ## Values
 
@@ -139,6 +139,60 @@ The keys `type`, `$ref`, `$integer`, `$real`, `$decimal` and `$data` are reserve
 ### Text
 
 Text and keys are Unicode strings. The writer rejects text or a key that holds an unpaired UTF-16 surrogate, because a JSON encoder would replace it with U+FFFD and could make two keys equal. The reader rejects such text and keys as well, also when JSON escapes the surrogate. A character setting takes a string of one UTF-16 code unit outside the surrogate range, such as `"ä"`. Use a string setting for text that needs more code units.
+
+## Experiment grids
+
+A grid document describes an [experiment](/guide/configuration/grids). It has its own envelope:
+
+| Field                | Required | Holds                                                                                          |
+| -------------------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `version`            | Yes      | A positive integer. The current format is `1`.                                                 |
+| `grids`              | Yes      | A list of at least one grid                                                                    |
+| `definitions`        | No       | Named definitions for all grids, as in a configuration document                                |
+| `repetitions`        | No       | How often each candidate runs on each problem, from 1. The default is `1`.                     |
+| `seed`               | No       | The random seed, from 0 to 2⁶⁴ − 1. Without it, the program chooses one.                       |
+| `shareRandomStreams` | No       | Whether candidates share the random stream of a problem and repetition. The default is `true`. |
+
+A grid is a definition or a reference with an optional field `vary`. Without `vary`, it is a single candidate. `vary` holds a map from [parameter path](/guide/configuration/documents#edit-by-path) to dimension, or a list of such maps. A map stands for all combinations of its dimensions, and a list for the combinations of each map in turn. An empty map stands for the unchanged configuration.
+
+A dimension has one of three forms:
+
+- **A list of values.** Any value of a document can be listed, in the order in which it is tried. A definition or a reference in the list can have a `vary` of its own, whose paths start at that configuration. The names `linear` and `geometric` have no meaning inside the list.
+- **`{"linear": {"start": …, "stop": …, "step": …}}`.** Each number is the sum of the one before and the step.
+- **`{"geometric": {"start": …, "stop": …, "factor": …}}`.** Each number is the product of the one before and the factor.
+
+Both sequences include `stop` and stand for the list that a person would write:
+
+| Sequence                                             | Values                  |
+| ---------------------------------------------------- | ----------------------- |
+| `{"linear":{"start":10,"stop":30,"step":10}}`        | `10, 20, 30`            |
+| `{"linear":{"start":0.1,"stop":0.3,"step":0.1}}`     | `0.1, 0.2, 0.3`         |
+| `{"linear":{"start":5,"stop":1,"step":-2}}`          | `5, 3, 1`               |
+| `{"geometric":{"start":0.1,"stop":100,"factor":10}}` | `0.1, 1.0, 10.0, 100.0` |
+| `{"geometric":{"start":16,"stop":64,"factor":2}}`    | `16, 32, 64`            |
+
+- **Three integers give integers.** Otherwise all values are real, so that a setting such as `Positions` never mixes counts with fractions.
+- **A sequence must reach `stop`.** Otherwise the message names the last value before it, or explains that this value equals `stop` only after rounding. The sums of a linear sequence are exact. The products of a geometric sequence can reach `stop` after rounding to a binary64 double, so `{"start":1,"stop":2,"factor":1.4142135623730951}` gives three values.
+- **The bounds of a geometric sequence are nonzero and have the same sign.** Its factor is positive and not one.
+- **Decimal numbers need a list.** A sequence takes integers of at most 100 digits and finite real numbers.
+
+### Order of the candidates
+
+The candidates of the grids follow each other. Within a map, the paths are sorted ordinally and the last one changes fastest. A path such as `Selector` therefore applies before `Selector.TournamentSize`. The settings that a value varies itself come directly after that value. The position of a candidate is its `ParameterCandidateIndex` in an experiment that gets one grid for each candidate.
+
+A value applies to a copy of the grid's configuration. A path through a reference changes the named definition for this candidate, at all places where the candidate uses it. A grid that is a reference stands for the definition itself, so a candidate that refers to this definition again has a cyclic reference. A path cannot lead through a configuration that the document does not state, such as a default.
+
+A path must not replace what another path sets. Shared definitions make this possible for paths that look different. The report has the code `overwritten-setting`.
+
+### Number of candidates
+
+A grid document describes at most 10,000 candidates, and a path has at most 64 steps. Each candidate has the limits of a [configuration document](#size-and-report-length) of its own. Too many candidates are reported before any of them exists:
+
+```text
+grids[0].vary: gives more than 10000 candidates. Vary fewer settings or list fewer values.
+```
+
+`CheckGrid` first reports what is wrong with the dimensions. Only when these are sound does it check the candidates, and it reports equal findings once.
 
 ## Setting values
 
@@ -187,6 +241,7 @@ A location is a list of segments. Each segment is a name, a zero-based index or 
 | `definitions["mutation.v2"].Child`          | An input of a named definition, whichever reference reached it |
 | `definitions["mutation.v2"]."Mutator.Rate"` | An input whose name is not an identifier                       |
 | `version`                                   | The version in the envelope                                    |
+| `grids[0].vary["Mutator.Rate"][1]`          | The second value of a setting that a grid varies               |
 
 Follow the segments instead of parsing the text. A key keeps its exact characters in its segment. A location can name an input that is missing from the document or that the configuration does not declare.
 
@@ -194,7 +249,7 @@ The segments leave out two parts of the document JSON. A name after a definition
 
 The text is for display. `FindCompatible` and `WithParameterValue` take a [path from the root definition](/guide/configuration/documents#edit-by-path), such as `Mutator` instead of `root.Mutator`. They reach a named definition through a slot that refers to it.
 
-A location in a document starts at `root`, `definitions` or `version`. `CheckExport` and run validation check a configuration graph, so their locations are relative to the checked configuration, such as `ChildOperators[1].Moves`. The path of that configuration itself is empty. `Validate` on a catalog locates each entry by its identifier as a key, such as `["RealVector.GaussianMutator"]`.
+A location in a document starts at `root`, `definitions` or `version`, and in a grid document at `grids`, `definitions` or `version`. The field `vary` is a name. When it holds a list of maps, the index of the map follows, such as `grids[0].vary[1]["Mutator.Rate"]`. A sequence is located at `linear` or `geometric`. `CheckExport` and run validation check a configuration graph, so their locations are relative to the checked configuration, such as `ChildOperators[1].Moves`. The path of that configuration itself is empty. `Validate` on a catalog locates each entry by its identifier as a key, such as `["RealVector.GaussianMutator"]`.
 
 ### Codes
 
@@ -206,7 +261,7 @@ A location in a document starts at `root`, `definitions` or `version`. `CheckExp
 | `missing-reference`     | A reference names a definition that the document does not contain.                          |
 | `cyclic-reference`      | A definition or configuration contains itself.                                              |
 | `excessive-depth`       | Configurations are nested [too deeply](#nesting-depth).                                     |
-| `excessive-size`        | The document describes [too many configurations](#size-and-report-length).                  |
+| `excessive-size`        | The document describes [too many configurations](#size-and-report-length) or candidates.    |
 | `unknown-configuration` | The catalog does not expose this configuration.                                             |
 | `missing-input`         | A required setting or child is not supplied.                                                |
 | `unknown-input`         | The configuration does not declare this input.                                              |
@@ -219,6 +274,9 @@ A location in a document starts at `root`, `definitions` or `version`. `CheckExp
 | `ambiguous-binding`     | A configuration fits its slot in more than one way.                                         |
 | `unrestorable-type`     | An exported document would not restore the type of this configuration.                      |
 | `invalid-declaration`   | A configuration type declares its inputs incorrectly.                                       |
+| `invalid-dimension`     | A setting of a grid has no values, or its sequence is malformed.                            |
+| `unknown-path`          | A path of a grid is malformed or leads to no setting of a stated configuration.             |
+| `overwritten-setting`   | A varied setting replaces another one or a configuration on its path.                       |
 
 `ValidationCodes` defines the codes for [validating a configuration graph](/guide/fundamentals/invariants-and-validation):
 
