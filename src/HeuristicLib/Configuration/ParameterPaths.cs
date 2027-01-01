@@ -66,8 +66,10 @@ public record ParameterPath
     /// <see langword="sbyte"/> to <see langword="decimal"/>, when converting the result back gives the same number, so that
     /// values from interop or serialized data fit. A
     /// <see cref="CountOrFraction"/> parameter takes an integer as a count and any other number as a fraction, so <c>1</c>
-    /// and <c>1.0</c> stay distinct. The configuration that declares the parameter changes wherever the graph holds it. For a
-    /// typed path, <c>WithParameterValue</c> checks the value type at compile time instead.
+    /// and <c>1.0</c> stay distinct. Only a parameter whose descriptor has <see cref="IParameter.IsNullable"/> takes
+    /// <see langword="null"/>, which clears the setting or child. The configuration that declares the parameter
+    /// changes wherever the graph holds it. For a typed path, <c>WithParameterValue</c> checks the value type at compile time
+    /// instead.
     /// </remarks>
     /// <exception cref="ArgumentException">A configuration on the path does not declare the next parameter, a slot on it is empty, or the value does not fit the declared type.</exception>
     public TRoot WithValue<TRoot>(TRoot root, object? value)
@@ -102,9 +104,6 @@ public sealed record ParameterPath<TRoot, TValue> : ParameterPath
 
     /// <summary>A descriptor is a path of length one.</summary>
     public static implicit operator ParameterPath<TRoot, TValue>(Parameter<TRoot, TValue> parameter) => new((IParameter<TRoot, TValue>)parameter);
-
-    /// <inheritdoc cref="op_Implicit(Parameter{TRoot, TValue})"/>
-    public static implicit operator ParameterPath<TRoot, TValue>(SettingParameter<TRoot, TValue> parameter) => new((IParameter<TRoot, TValue>)parameter);
 }
 
 // One step of a path: a parameter name, the descriptor it must be unless any of that name fits, and an optional list index.
@@ -160,7 +159,7 @@ public static class ParameterPathExtensions
     extension<TRoot>(TRoot root) where TRoot : class, IConfigurationNode
     {
         /// <summary>Returns this configuration graph with the parameter the path names set to the value.</summary>
-        /// <remarks>Numbers convert as <see cref="ParameterPath.WithValue{TRoot}(TRoot, object?)"/> describes.</remarks>
+        /// <remarks>Numbers convert, and <see langword="null"/> clears a nullable parameter, as <see cref="ParameterPath.WithValue{TRoot}(TRoot, object?)"/> describes.</remarks>
         /// <exception cref="ArgumentException">The path does not name a parameter, or the value does not fit its declared type.</exception>
         public TRoot WithParameterValue(string path, object? value) => ParameterPath.Parse(path).WithValue(root, value);
     }
@@ -212,17 +211,14 @@ public static class ParameterPathExtensions
         }
     }
 
-    extension<TOwner, TChild>(ListParameter<TOwner, TChild> list)
+    extension<TOwner, TChild>(Parameter<TOwner, ValueArray<TChild>> list)
         where TOwner : class, IConfigurationNode
         where TChild : class, IConfigurationNode
     {
         /// <summary>Selects the configuration at a zero-based index of this list.</summary>
+        /// <exception cref="ArgumentException">The parameter is data rather than a list of configurations.</exception>
         /// <exception cref="ArgumentOutOfRangeException">The index is negative.</exception>
-        public ParameterPath<TOwner, TChild> At(int index)
-        {
-            ArgumentOutOfRangeException.ThrowIfNegative(index);
-            return new([ParameterPathResolution.StepOf(list) with { Index = index }]);
-        }
+        public ParameterPath<TOwner, TChild> At(int index) => new ParameterPath<TOwner, ValueArray<TChild>>(list).At(index);
     }
 
     extension<TRoot, TChild>(ParameterPath<TRoot, ValueArray<TChild>> path)

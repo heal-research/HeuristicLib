@@ -29,15 +29,8 @@ public static class Trigger
 /// The number of checks from one firing to the next. The expected value is positive, and validation rejects others.
 /// </param>
 [Configuration("EveryNthIterationTrigger")]
-public sealed record EveryNthIterationTrigger(int Interval) : ITrigger
+public sealed partial record EveryNthIterationTrigger([property: Parameter] int Interval) : ITrigger
 {
-    public static Parameter<EveryNthIterationTrigger, int> IntervalParameter { get; } =
-        new(nameof(Interval), static trigger => trigger.Interval, static (trigger, value) => trigger with { Interval = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [IntervalParameter];
-
-    public IReadOnlyList<IParameter> GetParameters() => Parameters;
-
     public void Validate(ValidationContext context) => context.Require(Interval > 0, IntervalParameter, "must be positive");
 
     public ITriggerExecutor CreateExecutionNode(ResolutionScope scope) => new Executor(Interval);
@@ -60,15 +53,8 @@ public sealed record EveryNthIterationTrigger(int Interval) : ITrigger
 /// <summary>Fires on each check whose clock reading differs from the previous one.</summary>
 /// <param name="Clock">The clock to read, such as one of a counter or a duration.</param>
 [Configuration("OnChangeTrigger")]
-public sealed record OnChangeTrigger<T>(IClock<T> Clock) : ITrigger
+public sealed partial record OnChangeTrigger<T>([property: Parameter] IClock<T> Clock) : ITrigger
 {
-    public static Parameter<OnChangeTrigger<T>, IClock<T>> ClockParameter { get; } =
-        new(nameof(Clock), static trigger => trigger.Clock, static (trigger, value) => trigger with { Clock = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ClockParameter];
-
-    public IReadOnlyList<IParameter> GetParameters() => Parameters;
-
     public ITriggerExecutor CreateExecutionNode(ResolutionScope scope) => new Executor(scope.Results.Result<IClockReading<T>>(Clock));
 
     private sealed class Executor(IClockReading<T> clock) : ITriggerExecutor

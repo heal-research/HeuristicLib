@@ -17,6 +17,7 @@ internal sealed partial record LoggedMutator<TCandidate> : WrappingOperator<Muta
         Write = write;
     }
 
+    [Parameter]
     public Action<IOperator<Mutation, TCandidate>, int, int> Write { get; init; }
 
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(
@@ -44,18 +45,6 @@ internal sealed partial record LoggedMutator<TCandidate> : WrappingOperator<Muta
 }
 #endregion custom-wrapper-type
 
-#region custom-wrapper-parameters
-internal sealed partial record LoggedMutator<TCandidate>
-{
-    public static Parameter<LoggedMutator<TCandidate>, Action<IOperator<Mutation, TCandidate>, int, int>> WriteParameter { get; } =
-        new(nameof(Write), static wrapper => wrapper.Write, static (wrapper, value) => wrapper with { Write = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [WriteParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-}
-#endregion custom-wrapper-parameters
-
 #region general-wrapper-type
 internal sealed partial record SlowCallReporter<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
@@ -68,7 +57,10 @@ internal sealed partial record SlowCallReporter<TOperation, TCandidate> : Wrappi
         Report = report;
     }
 
+    [Parameter]
     public TimeSpan Threshold { get; init; }
+
+    [Parameter]
     public Action<IOperator, TimeSpan> Report { get; init; }
 
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(
@@ -93,21 +85,6 @@ internal sealed partial record SlowCallReporter<TOperation, TCandidate> : Wrappi
     }
 }
 #endregion general-wrapper-type
-
-#region general-wrapper-parameters
-internal sealed partial record SlowCallReporter<TOperation, TCandidate>
-{
-    public static Parameter<SlowCallReporter<TOperation, TCandidate>, TimeSpan> ThresholdParameter { get; } =
-        new(nameof(Threshold), static wrapper => wrapper.Threshold, static (wrapper, value) => wrapper with { Threshold = value });
-
-    public static Parameter<SlowCallReporter<TOperation, TCandidate>, Action<IOperator, TimeSpan>> ReportParameter { get; } =
-        new(nameof(Report), static wrapper => wrapper.Report, static (wrapper, value) => wrapper with { Report = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [ThresholdParameter, ReportParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-}
-#endregion general-wrapper-parameters
 
 public sealed class CustomWrapperDocumentationSpecs
 {

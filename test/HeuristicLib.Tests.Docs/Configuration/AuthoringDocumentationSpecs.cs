@@ -45,11 +45,41 @@ public sealed partial record NudgeMutator : SingleCandidateMutator<RealVector>
 }
 #endregion nudge-mutator
 
+#region mutation-plan
+public sealed partial record MutationPlan : IConfigurationNode
+{
+    [Parameter]
+    public int Repetitions { get; init; } = 1;
+
+    [Parameter]
+    public required ValueArray<IOperator<Mutation, RealVector>> Mutators { get; init; }
+
+    /// <summary>The configurations among the mutators that keep one executor across the repetitions.</summary>
+    [Parameter]
+    public ValueArray<IConfigurationNode> Shared { get; init; }
+
+    public static ReferenceParameter<MutationPlan> SharedParameter { get; } =
+        new(nameof(Shared), static plan => plan.Shared, static (plan, value) => plan with { Shared = value.ToValueArray() });
+}
+#endregion mutation-plan
+
 // Executes the examples of the configuration authoring page.
 public sealed class AuthoringDocumentationSpecs
 {
     private static readonly ConfigurationCatalog Catalog =
         ConfigurationCatalog.Discover(typeof(GeneticAlgorithm<>).Assembly, typeof(NudgeMutator).Assembly);
+
+    [Fact]
+    public void AHandwrittenDescriptorTakesItsPlaceAmongTheGeneratedOnes()
+    {
+        var mutator = new NudgeMutator(0.5);
+        var plan = new MutationPlan { Mutators = [mutator], Shared = [mutator] };
+
+        plan.GetParameters().ShouldBe<IParameter>([MutationPlan.RepetitionsParameter, MutationPlan.MutatorsParameter, MutationPlan.SharedParameter]);
+        MutationPlan.MutatorsParameter.GetChildren(plan).ShouldBe([mutator]);
+        MutationPlan.SharedParameter.GetChildren(plan).ShouldBeEmpty();
+        plan.WithParameterValue("Mutators[0].Step", 0.25).Mutators.ShouldBe([new NudgeMutator(0.25)]);
+    }
 
     [Fact]
     public void EachMoveShiftsOneCoordinateByTheStep()

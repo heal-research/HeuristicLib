@@ -67,8 +67,6 @@ public partial record EliteSelector<TCandidate> : Operator<Selection, TCandidate
 }
 ```
 
-The library's own `EliteSelector` has the same members, which the library declares by hand.
-
 A fraction of elites is a share of the requested count, which only the call knows. A positive share is rounded up to at least one elite, so `Validate` can already tell that the selector ranks candidates.
 
 `EliteSelector` takes its elites first and asks `SelectorForRemaining` only for the places that are left, so calling that child `ChildSelector` would hide what it does. Wrapping it and adding a second, better-named property is not the fix. The two properties return the same object and a reader cannot tell which one to use. Declaring the child directly also lets the constructor fix how many children there are. `GenderSpecificSelector` needs exactly one `FemaleSelector` and one `MaleSelector`, which a multi base cannot express.

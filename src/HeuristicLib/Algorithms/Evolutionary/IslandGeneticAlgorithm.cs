@@ -30,7 +30,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// </para>
 /// </remarks>
 [Configuration("IslandGeneticAlgorithm")]
-public record IslandGeneticAlgorithm<TCandidate>
+public partial record IslandGeneticAlgorithm<TCandidate>
     : IterativeAlgorithm<IslandGeneticAlgorithm<TCandidate>, TCandidate, IslandState<TCandidate>>
 {
     /// <summary>Gets the number of islands. The expected value is at least two.</summary>
@@ -38,14 +38,17 @@ public record IslandGeneticAlgorithm<TCandidate>
     /// One island has no partner for migration and evolves like a <see cref="GeneticAlgorithm{TCandidate}"/>. Validation
     /// rejects zero or less. A run from a state with a different number of islands fails.
     /// </remarks>
+    [Parameter]
     public int NumberOfIslands { get; init; } = IslandGeneticAlgorithmDefaults.NumberOfIslands;
 
     /// <summary>Gets the number of candidates on each island. The expected value is positive.</summary>
     /// <remarks>Validation rejects zero or less, which leaves no population to evolve.</remarks>
+    [Parameter]
     public int IslandSize { get; init; } = IslandGeneticAlgorithmDefaults.IslandSize;
 
     /// <summary>Gets the number of generations between two migrations. The expected value is positive.</summary>
     /// <remarks>Values below one act as one. A value of at least <see cref="MaximumGenerations"/> keeps the islands apart in a new run.</remarks>
+    [Parameter]
     public int MigrationInterval { get; init; } = IslandGeneticAlgorithmDefaults.MigrationInterval;
 
     /// <summary>
@@ -58,24 +61,31 @@ public record IslandGeneticAlgorithm<TCandidate>
     /// A value at most zero and <c>NaN</c> send none, so no migration takes place. A larger value asks the
     /// <see cref="EmigrantSelector"/> for at most <see cref="IslandSize"/> candidates.
     /// </remarks>
+    [Parameter]
     public CountOrFraction Migrants { get; init; } = IslandGeneticAlgorithmDefaults.Migrants;
 
     /// <summary>Gets the islands between which candidates migrate.</summary>
+    [Parameter]
     public MigrationTopology Topology { get; init; } = IslandGeneticAlgorithmDefaults.Topology;
 
     /// <summary>Gets the creator of the initial population of every island.</summary>
+    [Parameter]
     public required IOperator<Creation, TCandidate> Creator { get; init; }
 
     /// <summary>Gets the crossover that combines two selected parents of an island into each offspring.</summary>
+    [Parameter]
     public required IOperator<Crossover, TCandidate> Crossover { get; init; }
 
     /// <summary>Gets the mutator of the offspring. Each is mutated with the probability <see cref="MutationRate"/>.</summary>
+    [Parameter]
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
 
     /// <summary>Gets the selector of the parents on each island.</summary>
+    [Parameter]
     public IOperator<Selection, TCandidate> Selector { get; init; } = IslandGeneticAlgorithmDefaults.Selector<TCandidate>();
 
     /// <summary>Gets the selector of the candidates that an island sends to other islands.</summary>
+    [Parameter]
     public IOperator<Selection, TCandidate> EmigrantSelector { get; init; } = IslandGeneticAlgorithmDefaults.EmigrantSelector<TCandidate>();
 
     /// <summary>Gets the replacer that chooses the members of an island among its residents and the immigrants.</summary>
@@ -87,12 +97,15 @@ public record IslandGeneticAlgorithm<TCandidate>
     /// sources. With fewer elites, the island has fewer members until its next generation. With more, the worst
     /// of the elites and the immigrants find no place.
     /// </remarks>
+    [Parameter]
     public IOperator<Replacement, TCandidate> ImmigrantReplacer { get; init; } = IslandGeneticAlgorithmDefaults.ImmigrantReplacer<TCandidate>();
 
     /// <summary>Gets the evaluator of the initial populations and the offspring, which also reevaluates retained populations.</summary>
+    [Parameter]
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = IslandGeneticAlgorithmDefaults.Evaluator<TCandidate>();
 
     /// <summary>When due, evaluate the retained population of every island once before selection. Null disables reevaluation.</summary>
+    [Parameter]
     public ITrigger? Reevaluation { get; init; }
 
     /// <summary>
@@ -106,12 +119,14 @@ public record IslandGeneticAlgorithm<TCandidate>
     /// creates one offspring for every place that its elites leave. If they take every place, one offspring is still created
     /// and competes with them. Immigrants can replace an elite.
     /// </remarks>
+    [Parameter]
     public CountOrFraction Elites { get; init; } = IslandGeneticAlgorithmDefaults.Elites;
 
     /// <summary>
     /// Gets the refiner of the initial populations and the offspring, applied before their evaluation, or
     /// <see langword="null"/> for no refinement.
     /// </summary>
+    [Parameter]
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
 
     /// <summary>Gets the terminator that can end the run after any generation.</summary>
@@ -119,71 +134,16 @@ public record IslandGeneticAlgorithm<TCandidate>
     /// It sees the whole <see cref="IslandState{TCandidate}"/>. A terminator written for a population, such as
     /// <see cref="TargetTerminator{TCandidate}"/>, reads the candidates of all islands.
     /// </remarks>
+    [Parameter]
     public IOperator<Termination, TCandidate>? Terminator { get; init; }
 
     /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.MaximumGenerations"/>
+    [Parameter]
     public int? MaximumGenerations { get; init; } = IslandGeneticAlgorithmDefaults.MaximumGenerations;
 
     /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.MutationRate"/>
+    [Parameter]
     public double MutationRate { get; init; } = IslandGeneticAlgorithmDefaults.MutationRate;
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, int> NumberOfIslandsParameter { get; } =
-        new(nameof(NumberOfIslands), static algorithm => algorithm.NumberOfIslands, static (algorithm, value) => algorithm with { NumberOfIslands = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, int> IslandSizeParameter { get; } =
-        new(nameof(IslandSize), static algorithm => algorithm.IslandSize, static (algorithm, value) => algorithm with { IslandSize = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, int> MigrationIntervalParameter { get; } =
-        new(nameof(MigrationInterval), static algorithm => algorithm.MigrationInterval, static (algorithm, value) => algorithm with { MigrationInterval = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, CountOrFraction> MigrantsParameter { get; } =
-        new(nameof(Migrants), static algorithm => algorithm.Migrants, static (algorithm, value) => algorithm with { Migrants = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, MigrationTopology> TopologyParameter { get; } =
-        new(nameof(Topology), static algorithm => algorithm.Topology, static (algorithm, value) => algorithm with { Topology = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, IOperator<Creation, TCandidate>> CreatorParameter { get; } =
-        new(nameof(Creator), static algorithm => algorithm.Creator, static (algorithm, value) => algorithm with { Creator = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, IOperator<Crossover, TCandidate>> CrossoverParameter { get; } =
-        new(nameof(Crossover), static algorithm => algorithm.Crossover, static (algorithm, value) => algorithm with { Crossover = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, IOperator<Mutation, TCandidate>> MutatorParameter { get; } =
-        new(nameof(Mutator), static algorithm => algorithm.Mutator, static (algorithm, value) => algorithm with { Mutator = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, IOperator<Selection, TCandidate>> SelectorParameter { get; } =
-        new(nameof(Selector), static algorithm => algorithm.Selector, static (algorithm, value) => algorithm with { Selector = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, IOperator<Selection, TCandidate>> EmigrantSelectorParameter { get; } =
-        new(nameof(EmigrantSelector), static algorithm => algorithm.EmigrantSelector, static (algorithm, value) => algorithm with { EmigrantSelector = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, IOperator<Replacement, TCandidate>> ImmigrantReplacerParameter { get; } =
-        new(nameof(ImmigrantReplacer), static algorithm => algorithm.ImmigrantReplacer, static (algorithm, value) => algorithm with { ImmigrantReplacer = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, ITrigger?> ReevaluationParameter { get; } =
-        new(nameof(Reevaluation), static algorithm => algorithm.Reevaluation, static (algorithm, value) => algorithm with { Reevaluation = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, CountOrFraction> ElitesParameter { get; } =
-        new(nameof(Elites), static algorithm => algorithm.Elites, static (algorithm, value) => algorithm with { Elites = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, IOperator<Refinement, TCandidate>?> RefinerParameter { get; } =
-        new(nameof(Refiner), static algorithm => algorithm.Refiner, static (algorithm, value) => algorithm with { Refiner = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, IOperator<Termination, TCandidate>?> TerminatorParameter { get; } =
-        new(nameof(Terminator), static algorithm => algorithm.Terminator, static (algorithm, value) => algorithm with { Terminator = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, int?> MaximumGenerationsParameter { get; } =
-        new(nameof(MaximumGenerations), static algorithm => algorithm.MaximumGenerations, static (algorithm, value) => algorithm with { MaximumGenerations = value });
-
-    public static Parameter<IslandGeneticAlgorithm<TCandidate>, double> MutationRateParameter { get; } =
-        new(nameof(MutationRate), static algorithm => algorithm.MutationRate, static (algorithm, value) => algorithm with { MutationRate = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [NumberOfIslandsParameter, IslandSizeParameter, MigrationIntervalParameter, MigrantsParameter, TopologyParameter, CreatorParameter, CrossoverParameter, MutatorParameter, SelectorParameter, EmigrantSelectorParameter, ImmigrantReplacerParameter, EvaluatorParameter, ReevaluationParameter, ElitesParameter, RefinerParameter, TerminatorParameter, MaximumGenerationsParameter, MutationRateParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

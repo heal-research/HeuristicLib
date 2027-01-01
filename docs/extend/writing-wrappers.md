@@ -8,19 +8,13 @@ Library wrappers such as `CountedOperator`, `TimedOperator` and the observations
 
 ## Wrap one operation's executors
 
-This example logs each successful mutation batch with the mutator it wraps, a call number and the offspring count. Derive from `WrappingOperator<Mutation, TCandidate>` because the wrapper wraps mutation executors. `WrappingOperator<Evaluation, TCandidate>` is the evaluation counterpart. The record holds a callback, so it cannot be serialized and its equality depends on the callback. [Configurations](/guide/fundamentals/configurations#configurations-that-hold-delegates) explains what that costs. The callback also rules out `[Parameter]`, so both wrappers on this page [declare their parameters by hand](/extend/declaring-parameters#write-the-declarations-by-hand).
+This example logs each successful mutation batch with the mutator it wraps, a call number and the offspring count. Derive from `WrappingOperator<Mutation, TCandidate>` because the wrapper wraps mutation executors. `WrappingOperator<Evaluation, TCandidate>` is the evaluation counterpart. The record holds a callback, so it cannot be serialized and its equality depends on the callback. [Configurations](/guide/fundamentals/configurations#configurations-that-hold-delegates) explains what that costs. `[Parameter]` [declares the callback](/extend/declaring-parameters), and the base declares the child.
 
 Use these imports in a C# project with implicit system usings enabled:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/CustomWrapperDocumentationSpecs.cs#custom-wrapper-imports{csharp}
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/CustomWrapperDocumentationSpecs.cs#custom-wrapper-type{csharp}
-
-::: details Parameter declarations
-
-<<< ../../test/HeuristicLib.Tests.Docs/Extending/CustomWrapperDocumentationSpecs.cs#custom-wrapper-parameters{csharp}
-
-:::
 
 `CreateExecutor` resolves the child through the scope and returns a private nested `Executor` that derives from the role's executor base, here `MutationExecutor<TCandidate>`. It calls the child's executor, records the message after success and returns the offspring unchanged. If the mutator throws, no message is written. An exception from `write` propagates after the mutator has completed.
 
@@ -45,12 +39,6 @@ A target such as `mutator` selects that configuration by reference. To cover eve
 A wrapper that does not depend on an operation's inputs, such as timing, can be written once for every operation, including operations defined outside the library. Make the record generic in its operation, ask `OperationInfo.For<TOperation, TCandidate, TSearchState>()` for the operation it resolves, and pass a small struct implementing `IInvocationWrapper` to `operation.Wrap`. The wrapper receives each call as an invocation and calls `Proceed()` to run the wrapped method:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Extending/CustomWrapperDocumentationSpecs.cs#general-wrapper-type{csharp}
-
-::: details Parameter declarations
-
-<<< ../../test/HeuristicLib.Tests.Docs/Extending/CustomWrapperDocumentationSpecs.cs#general-wrapper-parameters{csharp}
-
-:::
 
 `Wrap` builds one wrapping executor around the child's executor and calls the struct for each invocation. The wrapper can call the method several times, as retry does. Each of these calls needs its own random stream, for example `Proceed(random: invocation.Random.Fork(attempt))`. `invocation.CountCandidateWork(result)` returns the operation's candidate work when the operation reports `SupportsCandidateWork`. Every operation ends with a random number generator, which the wrapper reads as `invocation.Random`. `Proceed(executor, random)` runs the call on another executor of the same operation, or with another generator, keeping the original for an omitted argument. Each executor runs against the problem it was bound to. A wrapper that needs the problem reads the typed `scope.Problem` in its own `CreateExecutor` and retains it in its wrapper struct or executor.
 

@@ -4,7 +4,7 @@ using Value = HEAL.HeuristicLib.Configuration.ConfigurationValue;
 
 namespace HEAL.HeuristicLib.Tests.Configuration;
 
-// A handwritten consumer declares what the parameter generator leaves to it, such as lists of configurations.
+// A handwritten consumer declares what the parameter generator leaves to it, such as references to configurations.
 public sealed class HandwrittenDeclarationTests
 {
     private static readonly ConfigurationCatalog Catalog =
@@ -33,6 +33,26 @@ public sealed class HandwrittenDeclarationTests
         roster.Members[0].ShouldBeSameAs(shared);
         roster.Members[1].ShouldBe(new ConsumerOffset(1.5));
         roster.Watched.ShouldHaveSingleItem().ShouldBeSameAs(shared);
+    }
+
+    // The catalog reads what the descriptor says, not only the type it is declared with.
+    [Fact]
+    public void AConfigurationDeclaredAsDataIsDescribedAsASetting()
+    {
+        var parameters = Catalog.Describe("Handwritten.Target").Parameters;
+
+        (parameters["Single"].Participation, parameters["Single"].IsList).ShouldBe((ParameterParticipation.Setting, false));
+        (parameters["Several"].Participation, parameters["Several"].IsList).ShouldBe((ParameterParticipation.Setting, false));
+        (parameters["Children"].Participation, parameters["Children"].IsList).ShouldBe((ParameterParticipation.Child, true));
+    }
+
+    // A list of structs holds no children, which the open declaration shows as well as the closed one.
+    [Fact]
+    public void AListOfStructConfigurationsIsASettingOfAnOpenType()
+    {
+        var pebbles = Catalog.Describe("Handwritten.Pebbles").Parameters["Items"];
+
+        (pebbles.Participation, pebbles.IsList).ShouldBe((ParameterParticipation.Setting, false));
     }
 
     // Only a property can mark a required input, so a required field is rejected whether or not a parameter declares it.
@@ -128,6 +148,50 @@ public sealed class HandwrittenDeclarationTests
         return findings;
     }
 
+    [Configuration("Handwritten.Target")]
+    public sealed record Target : IConfigurationNode
+    {
+        public IConfigurationNode? Single { get; init; }
+
+        public ValueArray<IConfigurationNode> Several { get; init; }
+
+        public ValueArray<IConfigurationNode> Children { get; init; }
+
+        public static Parameter<Target, IConfigurationNode?> SingleParameter { get; } =
+            new(nameof(Single), static target => target.Single, static (target, value) => target with { Single = value }) { StopsWalk = true, IsNullable = true };
+
+        public static Parameter<Target, ValueArray<IConfigurationNode>> SeveralParameter { get; } =
+            new(nameof(Several), static target => target.Several, static (target, value) => target with { Several = value }) { StopsWalk = true };
+
+        public static Parameter<Target, ValueArray<IConfigurationNode>> ChildrenParameter { get; } =
+            new(nameof(Children), static target => target.Children, static (target, value) => target with { Children = value });
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [SingleParameter, SeveralParameter, ChildrenParameter];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
+    }
+
+    public readonly record struct Pebble : IConfigurationNode;
+
+    [Configuration("Handwritten.Pebbles")]
+    public sealed record Pebbles<T> : IConfigurationNode<T>
+        where T : class, IExecutionNode
+    {
+        public ValueArray<Pebble> Items { get; init; }
+
+        public static Parameter<Pebbles<T>, ValueArray<Pebble>> ItemsParameter { get; } =
+            new(nameof(Items), static pebbles => pebbles.Items, static (pebbles, value) => pebbles with { Items = value }) { StopsWalk = true };
+
+        public static IReadOnlyList<IParameter> Parameters { get; } = [ItemsParameter];
+
+        public IReadOnlyList<IParameter> GetParameters() => Parameters;
+
+        public T CreateExecutionNode(ResolutionScope scope)
+        {
+            throw new NotSupportedException("Only its description is under test.");
+        }
+    }
+
     [Configuration("Handwritten.Roster")]
     public sealed record Roster : IConfigurationNode<IAdaptation>
     {
@@ -142,13 +206,13 @@ public sealed class HandwrittenDeclarationTests
 
         public ValueArray<IConfigurationNode> Watched { get; init; }
 
-        public static ListParameter<Roster, IConfigurationNode<IAdaptation>> LeadsParameter { get; } =
-            new(nameof(Leads), static roster => roster.Leads, static (roster, value) => roster with { Leads = value.ToValueArray() });
+        public static Parameter<Roster, ValueArray<IConfigurationNode<IAdaptation>>> LeadsParameter { get; } =
+            new(nameof(Leads), static roster => roster.Leads, static (roster, value) => roster with { Leads = value });
 
-        public static ListParameter<Roster, IConfigurationNode<IAdaptation>> MembersParameter { get; } =
-            new(nameof(Members), static roster => roster.Members, static (roster, value) => roster with { Members = value.ToValueArray() });
+        public static Parameter<Roster, ValueArray<IConfigurationNode<IAdaptation>>> MembersParameter { get; } =
+            new(nameof(Members), static roster => roster.Members, static (roster, value) => roster with { Members = value });
 
-        public static ReferenceListParameter<Roster> WatchedParameter { get; } =
+        public static ReferenceParameter<Roster> WatchedParameter { get; } =
             new(nameof(Watched), static roster => roster.Watched, static (roster, value) => roster with { Watched = value.ToValueArray() });
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [LeadsParameter, MembersParameter, WatchedParameter];
@@ -257,7 +321,7 @@ public sealed class HandwrittenDeclarationTests
         public Action? Callback { get; init; }
 
         public static Parameter<RuntimeOnly, Action?> CallbackParameter { get; } =
-            new(nameof(Callback), static node => node.Callback, static (node, value) => node with { Callback = value });
+            new(nameof(Callback), static node => node.Callback, static (node, value) => node with { Callback = value }) { IsNullable = true };
 
         public override IReadOnlyList<IParameter> GetParameters() => [CallbackParameter];
     }

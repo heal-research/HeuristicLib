@@ -12,7 +12,7 @@ namespace HEAL.HeuristicLib;
 /// on the root algorithm to stop the run.
 /// </remarks>
 [Configuration("AfterOperatorCountTerminator")]
-public sealed record AfterOperatorCountTerminator<TCandidate> : Terminator<TCandidate>
+public sealed partial record AfterOperatorCountTerminator<TCandidate> : Terminator<TCandidate>
 {
     public AfterOperatorCountTerminator(IConfigurationNode<CountAccumulator> counter, int maximumCount)
     {
@@ -21,21 +21,13 @@ public sealed record AfterOperatorCountTerminator<TCandidate> : Terminator<TCand
     }
 
     /// <summary>The counter whose count is checked.</summary>
+    [Parameter]
     public IConfigurationNode<CountAccumulator> Counter { get; init; }
 
     /// <summary>The count from which the terminator fires. The expected value is positive.</summary>
     /// <remarks>Zero or less is terminal at the first check, unless something subtracted from the counter.</remarks>
+    [Parameter]
     public int MaximumCount { get; init; }
-
-    public static Parameter<AfterOperatorCountTerminator<TCandidate>, IConfigurationNode<CountAccumulator>> CounterParameter { get; } =
-        new(nameof(Counter), static terminator => terminator.Counter, static (terminator, value) => terminator with { Counter = value });
-
-    public static Parameter<AfterOperatorCountTerminator<TCandidate>, int> MaximumCountParameter { get; } =
-        new(nameof(MaximumCount), static terminator => terminator.MaximumCount, static (terminator, value) => terminator with { MaximumCount = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [CounterParameter, MaximumCountParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override TerminationExecutor CreateExecutor(ResolutionScope<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, ISearchState> scope) =>
         new Executor(scope.Resolve(Counter), MaximumCount);

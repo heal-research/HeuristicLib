@@ -16,17 +16,10 @@ namespace HEAL.HeuristicLib.CompositeCandidates;
 /// with equal creators still get independent values.
 /// </para>
 /// </remarks>
-public sealed record CompositeCreator<TCompositeCandidate, TCompositeSearchSpace>(ValueArray<ComponentSlot<Creation, TCompositeCandidate, TCompositeSearchSpace>> Slots)
+public sealed partial record CompositeCreator<TCompositeCandidate, TCompositeSearchSpace>([property: Parameter] ValueArray<ComponentSlot<Creation, TCompositeCandidate, TCompositeSearchSpace>> Slots)
     : Creator<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ICompositeSearchSpace<TCompositeCandidate>
 {
-    public static ListParameter<CompositeCreator<TCompositeCandidate, TCompositeSearchSpace>, ComponentSlot<Creation, TCompositeCandidate, TCompositeSearchSpace>> SlotsParameter { get; } =
-        new(nameof(Slots), static creator => creator.Slots, static (creator, value) => creator with { Slots = value.ToValueArray() });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [SlotsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);

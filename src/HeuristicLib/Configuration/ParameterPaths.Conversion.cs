@@ -54,6 +54,7 @@ internal static partial class ParameterPathResolution
     private static string Rejection(string path, Target target, object? value)
     {
         var declared = ExecutionSignature.Name(target.Parameter.ValueType);
-        return $"'{path}' is declared as {(target.Parameter.HoldsList && target.Index is null ? $"a ValueArray<{declared}>" : declared)} and cannot hold {Describe(value)}.";
+        var isList = (target.Parameter.HoldsList || target.Parameter.HoldsReferences) && target.Index is null;
+        return $"'{path}' is declared as {(isList ? $"a ValueArray<{declared}>" : declared)} and cannot hold {Describe(value)}.";
     }
 }

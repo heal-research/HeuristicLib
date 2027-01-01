@@ -18,18 +18,12 @@ namespace HEAL.HeuristicLib.BoolVectors;
 /// Systems, University of Michigan Press.
 /// </remarks>
 [Configuration("BoolVector.NPointCrossover")]
-public record NPointCrossover : SingleCandidateCrossover<BoolVector>, IOperatorContract<BoolVector>
+public partial record NPointCrossover : SingleCandidateCrossover<BoolVector>, IOperatorContract<BoolVector>
 {
     /// <summary>The number of cuts. The expected value is from one to one less than the vector length.</summary>
     /// <remarks>Zero or less copies the first parent, and a larger value cuts at every position.</remarks>
+    [Parameter]
     public int NumberOfPoints { get; init; } = 2;
-
-    public static Parameter<NPointCrossover, int> NumberOfPointsParameter { get; } =
-        new(nameof(NumberOfPoints), static configuration => configuration.NumberOfPoints, static (configuration, value) => configuration with { NumberOfPoints = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [NumberOfPointsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public bool? Ensures(ICandidateInvariant<BoolVector> invariant) => invariant switch
     {

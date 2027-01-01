@@ -13,7 +13,7 @@ namespace HEAL.HeuristicLib;
 /// wrappers, and the budget then never stops.
 /// </remarks>
 [Configuration("OperatorCountBudgetAlgorithm")]
-public sealed record OperatorCountBudgetAlgorithm<TCandidate, TSearchState>
+public sealed partial record OperatorCountBudgetAlgorithm<TCandidate, TSearchState>
     : Algorithm<OperatorCountBudgetAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
@@ -25,29 +25,19 @@ public sealed record OperatorCountBudgetAlgorithm<TCandidate, TSearchState>
     }
 
     /// <summary>The algorithm to run. It has to contain the wrappers that count into <see cref="Counter"/>.</summary>
+    [Parameter]
     public IAlgorithm<TCandidate, TSearchState> Algorithm { get; init; }
 
     /// <summary>The counter whose count is limited.</summary>
+    [Parameter]
     public Counter Counter { get; init; }
 
     /// <summary>
     /// Gets the counted-operator budget. The expected value is positive.
     /// </summary>
     /// <remarks>The budget is checked after each produced state, so a nonpositive budget stops after the first state.</remarks>
+    [Parameter]
     public int MaximumCount { get; init; }
-
-    public static Parameter<OperatorCountBudgetAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> AlgorithmParameter { get; } =
-        new(nameof(Algorithm), static budget => budget.Algorithm, static (budget, value) => budget with { Algorithm = value });
-
-    public static Parameter<OperatorCountBudgetAlgorithm<TCandidate, TSearchState>, Counter> CounterParameter { get; } =
-        new(nameof(Counter), static budget => budget.Counter, static (budget, value) => budget with { Counter = value });
-
-    public static Parameter<OperatorCountBudgetAlgorithm<TCandidate, TSearchState>, int> MaximumCountParameter { get; } =
-        new(nameof(MaximumCount), static budget => budget.MaximumCount, static (budget, value) => budget with { MaximumCount = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [AlgorithmParameter, CounterParameter, MaximumCountParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IAlgorithmExecutor<TSearchState> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)

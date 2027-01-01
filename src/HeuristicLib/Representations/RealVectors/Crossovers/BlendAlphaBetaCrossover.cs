@@ -18,29 +18,22 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// Genetic Algorithms: An Experimental Study, International Journal of Intelligent Systems 18(3).
 /// </remarks>
 [Configuration("RealVector.BlendAlphaBetaCrossover")]
-public record BlendAlphaBetaCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
+public partial record BlendAlphaBetaCrossover
+    : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     /// <summary>
     /// How far the interval extends beyond the better parent, as a fraction of the distance between the parents. The
     /// expected value is nonnegative.
     /// </summary>
+    [Parameter]
     public double Alpha { get; init; } = 0.75;
 
     /// <summary>
     /// How far the interval extends beyond the worse parent, as a fraction of the distance between the parents. The
     /// expected value is nonnegative.
     /// </summary>
+    [Parameter]
     public double Beta { get; init; } = 0.25;
-
-    public static Parameter<BlendAlphaBetaCrossover, double> AlphaParameter { get; } =
-        new(nameof(Alpha), static configuration => configuration.Alpha, static (configuration, value) => configuration with { Alpha = value });
-
-    public static Parameter<BlendAlphaBetaCrossover, double> BetaParameter { get; } =
-        new(nameof(Beta), static configuration => configuration.Beta, static (configuration, value) => configuration with { Beta = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [AlphaParameter, BetaParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public ValueArray<ICandidateInvariant<RealVector>> Requires => [new RealVectorBounds([-double.MaxValue], [double.MaxValue])];
 

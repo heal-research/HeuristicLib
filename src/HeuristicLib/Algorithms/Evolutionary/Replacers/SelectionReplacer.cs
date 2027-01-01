@@ -9,21 +9,11 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// <param name="PreviousPopulationCompetes">Whether the previous population competes with the offspring. Otherwise only offspring survive.</param>
 /// <remarks>Many selectors can choose the same candidate more than once, and it then survives as often as it was chosen.</remarks>
 [Configuration("SelectionReplacer")]
-public sealed record SelectionReplacer<TCandidate>(
-    IOperator<Selection, TCandidate> Selector,
-    bool PreviousPopulationCompetes)
+public sealed partial record SelectionReplacer<TCandidate>(
+    [property: Parameter] IOperator<Selection, TCandidate> Selector,
+    [property: Parameter] bool PreviousPopulationCompetes)
     : Operator<Replacement, TCandidate>
 {
-    public static Parameter<SelectionReplacer<TCandidate>, IOperator<Selection, TCandidate>> SelectorParameter { get; } =
-        new(nameof(Selector), static owner => owner.Selector, static (owner, value) => owner with { Selector = value });
-
-    public static Parameter<SelectionReplacer<TCandidate>, bool> PreviousPopulationCompetesParameter { get; } =
-        new(nameof(PreviousPopulationCompetes), static owner => owner.PreviousPopulationCompetes, static (owner, value) => owner with { PreviousPopulationCompetes = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [SelectorParameter, PreviousPopulationCompetesParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope) =>
         new Executor(scope.Resolve(Selector), PreviousPopulationCompetes);
 

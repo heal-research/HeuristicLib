@@ -6,7 +6,7 @@ namespace HEAL.HeuristicLib.Composition;
 
 /// <summary>Runs the child and then always mutates the candidates it returns.</summary>
 [Configuration("MutatedOperator")]
-public sealed record MutatedOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>, ISequentialOperator
+public sealed partial record MutatedOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>, ISequentialOperator
     where TOperation : ICandidateOperation<TOperation>
 {
     public MutatedOperator(IOperator<TOperation, TCandidate> childOperator, IOperator<Mutation, TCandidate> mutator) : base(childOperator)
@@ -15,14 +15,8 @@ public sealed record MutatedOperator<TOperation, TCandidate> : WrappingOperator<
     }
 
     /// <summary>Runs once on the complete result of every call.</summary>
+    [Parameter]
     public IOperator<Mutation, TCandidate> Mutator { get; init; }
-
-    public static Parameter<MutatedOperator<TOperation, TCandidate>, IOperator<Mutation, TCandidate>> MutatorParameter { get; } =
-        new(nameof(Mutator), static owner => owner.Mutator, static (owner, value) => owner with { Mutator = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [MutatorParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public IReadOnlyList<IOperator> Stages => [ChildOperator, Mutator];
 

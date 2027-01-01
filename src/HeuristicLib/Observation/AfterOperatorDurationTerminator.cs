@@ -12,7 +12,7 @@ namespace HEAL.HeuristicLib;
 /// place it on the root algorithm to stop the run.
 /// </remarks>
 [Configuration("AfterOperatorDurationTerminator")]
-public sealed record AfterOperatorDurationTerminator<TCandidate> : Terminator<TCandidate>
+public sealed partial record AfterOperatorDurationTerminator<TCandidate> : Terminator<TCandidate>
 {
     public AfterOperatorDurationTerminator(IConfigurationNode<DurationAccumulator> duration, TimeSpan maximumDuration)
     {
@@ -21,21 +21,13 @@ public sealed record AfterOperatorDurationTerminator<TCandidate> : Terminator<TC
     }
 
     /// <summary>The duration that is checked.</summary>
+    [Parameter]
     public IConfigurationNode<DurationAccumulator> Duration { get; init; }
 
     /// <summary>The measured time from which the terminator fires. The expected value is positive.</summary>
     /// <remarks>Zero or less is terminal at the first check, unless something subtracted from the duration.</remarks>
+    [Parameter]
     public TimeSpan MaximumDuration { get; init; }
-
-    public static Parameter<AfterOperatorDurationTerminator<TCandidate>, IConfigurationNode<DurationAccumulator>> DurationParameter { get; } =
-        new(nameof(Duration), static terminator => terminator.Duration, static (terminator, value) => terminator with { Duration = value });
-
-    public static Parameter<AfterOperatorDurationTerminator<TCandidate>, TimeSpan> MaximumDurationParameter { get; } =
-        new(nameof(MaximumDuration), static terminator => terminator.MaximumDuration, static (terminator, value) => terminator with { MaximumDuration = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [DurationParameter, MaximumDurationParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override TerminationExecutor CreateExecutor(ResolutionScope<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, ISearchState> scope) =>
         new Executor(scope.Resolve(Duration), MaximumDuration);

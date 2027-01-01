@@ -8,17 +8,10 @@ namespace HEAL.HeuristicLib.Composition;
 /// <param name="Mutator">Changes the candidates.</param>
 /// <remarks>Nothing makes the result better by itself. Check it for improvement to get a local search.</remarks>
 [Configuration("MutationRefiner")]
-public sealed record MutationRefiner<TCandidate>(
-    IOperator<Mutation, TCandidate> Mutator)
+public sealed partial record MutationRefiner<TCandidate>(
+    [property: Parameter] IOperator<Mutation, TCandidate> Mutator)
     : Operator<Refinement, TCandidate>, IOperatorContract<TCandidate>
 {
-    public static Parameter<MutationRefiner<TCandidate>, IOperator<Mutation, TCandidate>> MutatorParameter { get; } =
-        new(nameof(Mutator), static owner => owner.Mutator, static (owner, value) => owner with { Mutator = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [MutatorParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
     public bool? Ensures(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Ensures([Mutator], invariant);
 
     public bool Restores(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Restores([Mutator], invariant);

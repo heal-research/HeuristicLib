@@ -36,15 +36,8 @@ public abstract record ComparisonFactor : IConfigurationNode
 /// <summary>Uses the same factor in every generation.</summary>
 /// <param name="Value">The factor of every generation, expected in <c>[0, 1]</c>.</param>
 [Configuration("FixedComparisonFactor")]
-public sealed record FixedComparisonFactor(double Value) : ComparisonFactor
+public sealed partial record FixedComparisonFactor([property: Parameter] double Value) : ComparisonFactor
 {
-    public static Parameter<FixedComparisonFactor, double> ValueParameter { get; } =
-        new(nameof(Value), static factor => factor.Value, static (factor, value) => factor with { Value = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ValueParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
     public override double GetValue(int generation, int? maximumOffspringGenerations) => Value;
 }
 
@@ -57,21 +50,11 @@ public sealed record FixedComparisonFactor(double Value) : ComparisonFactor
 /// less uses the end value from the start.
 /// </param>
 [Configuration("LinearComparisonFactor")]
-public sealed record LinearComparisonFactor(double Start, double End, int? Generations = null) : ComparisonFactor
+public sealed partial record LinearComparisonFactor(
+    [property: Parameter] double Start,
+    [property: Parameter] double End,
+    [property: Parameter] int? Generations = null) : ComparisonFactor
 {
-    public static Parameter<LinearComparisonFactor, double> StartParameter { get; } =
-        new(nameof(Start), static factor => factor.Start, static (factor, value) => factor with { Start = value });
-
-    public static Parameter<LinearComparisonFactor, double> EndParameter { get; } =
-        new(nameof(End), static factor => factor.End, static (factor, value) => factor with { End = value });
-
-    public static Parameter<LinearComparisonFactor, int?> GenerationsParameter { get; } =
-        new(nameof(Generations), static factor => factor.Generations, static (factor, value) => factor with { Generations = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [StartParameter, EndParameter, GenerationsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
     // Equal ends leave nothing to schedule.
 #pragma warning disable S1244 // exact comparison is the intended semantics here
     public override bool RequiresGenerationLimit => Generations is null && !Start.Equals(End);

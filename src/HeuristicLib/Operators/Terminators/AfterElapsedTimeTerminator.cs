@@ -6,7 +6,7 @@ namespace HEAL.HeuristicLib;
 
 /// <summary>Terminates once a time span has passed since the run built this terminator.</summary>
 [Configuration("AfterElapsedTimeTerminator")]
-public sealed record AfterElapsedTimeTerminator<TCandidate>
+public sealed partial record AfterElapsedTimeTerminator<TCandidate>
     : Terminator<TCandidate>
 {
     public AfterElapsedTimeTerminator(TimeSpan maximumElapsedTime)
@@ -18,14 +18,8 @@ public sealed record AfterElapsedTimeTerminator<TCandidate>
     /// Gets the elapsed-time limit measured from executor construction with the run's time provider. The expected value is positive.
     /// </summary>
     /// <remarks>A nonpositive limit terminates on the first checked state.</remarks>
+    [Parameter]
     public TimeSpan MaximumElapsedTime { get; init; }
-
-    public static Parameter<AfterElapsedTimeTerminator<TCandidate>, TimeSpan> MaximumElapsedTimeParameter { get; } =
-        new(nameof(MaximumElapsedTime), static terminator => terminator.MaximumElapsedTime, static (terminator, value) => terminator with { MaximumElapsedTime = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [MaximumElapsedTimeParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override TerminationExecutor CreateExecutor(ResolutionScope<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, ISearchState> scope) => new Executor(MaximumElapsedTime, scope.Results.TimeProvider);
 

@@ -9,21 +9,11 @@ namespace HEAL.HeuristicLib.Composition;
 /// <param name="PartnerCreator">Creates one partner for each parent, anew in every call.</param>
 /// <remarks>The parent is always the first of the pair. Described as headless chicken crossover by Jones (1995).</remarks>
 [Configuration("CrossoverMutator")]
-public sealed record CrossoverMutator<TCandidate>(
-    IOperator<Crossover, TCandidate> Crossover,
-    IOperator<Creation, TCandidate> PartnerCreator)
+public sealed partial record CrossoverMutator<TCandidate>(
+    [property: Parameter] IOperator<Crossover, TCandidate> Crossover,
+    [property: Parameter] IOperator<Creation, TCandidate> PartnerCreator)
     : Operator<Mutation, TCandidate>, IOperatorContract<TCandidate>
 {
-    public static Parameter<CrossoverMutator<TCandidate>, IOperator<Crossover, TCandidate>> CrossoverParameter { get; } =
-        new(nameof(Crossover), static owner => owner.Crossover, static (owner, value) => owner with { Crossover = value });
-
-    public static Parameter<CrossoverMutator<TCandidate>, IOperator<Creation, TCandidate>> PartnerCreatorParameter { get; } =
-        new(nameof(PartnerCreator), static owner => owner.PartnerCreator, static (owner, value) => owner with { PartnerCreator = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [CrossoverParameter, PartnerCreatorParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
     public bool? Ensures(ICandidateInvariant<TCandidate> invariant) => Restores(invariant) ? true : OperatorContractComposition.Ensures([Crossover, PartnerCreator], invariant);
 
     public bool Restores(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Restores([Crossover], invariant);

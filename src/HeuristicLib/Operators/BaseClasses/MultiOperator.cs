@@ -8,7 +8,7 @@ namespace HEAL.HeuristicLib.Operators;
 /// <see cref="Composition.ChoosePerInvocationOperator{TOperation, TCandidate}"/> reject them when they are validated, and
 /// <see cref="AnyTerminator{TCandidate}"/> and <see cref="AllTerminator{TCandidate}"/> return a fixed result.
 /// </remarks>
-public abstract record MultiOperator<TOperation, TCandidate> : Operator<TOperation, TCandidate>, IOperatorContract<TCandidate>
+public abstract partial record MultiOperator<TOperation, TCandidate> : Operator<TOperation, TCandidate>, IOperatorContract<TCandidate>
     where TOperation : IOperation<TOperation>
 {
     protected MultiOperator(IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators)
@@ -17,14 +17,8 @@ public abstract record MultiOperator<TOperation, TCandidate> : Operator<TOperati
     }
 
     /// <summary>The operators to combine, in order.</summary>
+    [Parameter]
     public ValueArray<IOperator<TOperation, TCandidate>> ChildOperators { get; init; }
-
-    public static ListParameter<MultiOperator<TOperation, TCandidate>, IOperator<TOperation, TCandidate>> ChildOperatorsParameter { get; } =
-        new(nameof(ChildOperators), static multi => multi.ChildOperators, static (multi, value) => multi with { ChildOperators = value.ToValueArray() });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ChildOperatorsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public virtual bool? Ensures(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Ensures(ChildOperators, invariant);
 

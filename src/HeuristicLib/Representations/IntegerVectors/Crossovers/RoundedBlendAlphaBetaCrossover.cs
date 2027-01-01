@@ -18,7 +18,7 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 /// each value to an integer within the search space bounds.
 /// </remarks>
 [Configuration("IntegerVector.RoundedBlendAlphaBetaCrossover")]
-public record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
+public partial record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
     /// <summary>
     /// Widens the sampling interval beyond the better parent, as a fraction of the distance between the parents.
@@ -30,6 +30,7 @@ public record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerV
     /// infinity extends that side to the bound, negative infinity flips it to the opposite bound, and <c>NaN</c> adds
     /// no extension. An interval without a feasible integer falls back to the nearest one to its midpoint.
     /// </remarks>
+    [Parameter]
     public double Alpha { get; init; } = 0.75;
 
     /// <summary>
@@ -42,17 +43,8 @@ public record RoundedBlendAlphaBetaCrossover : SingleCandidateCrossover<IntegerV
     /// infinity extends that side to the bound, negative infinity flips it to the opposite bound, and <c>NaN</c> adds
     /// no extension. An interval without a feasible integer falls back to the nearest one to its midpoint.
     /// </remarks>
+    [Parameter]
     public double Beta { get; init; } = 0.25;
-
-    public static Parameter<RoundedBlendAlphaBetaCrossover, double> AlphaParameter { get; } =
-        new(nameof(Alpha), static crossover => crossover.Alpha, static (crossover, value) => crossover with { Alpha = value });
-
-    public static Parameter<RoundedBlendAlphaBetaCrossover, double> BetaParameter { get; } =
-        new(nameof(Beta), static crossover => crossover.Beta, static (crossover, value) => crossover with { Beta = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [AlphaParameter, BetaParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override IntegerVector CrossParents(Parents<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
         Cross(parents.Parent1, parents.Parent2, random, searchSpace, Alpha, Beta);

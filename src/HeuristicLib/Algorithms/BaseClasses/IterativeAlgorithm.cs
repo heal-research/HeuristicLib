@@ -9,7 +9,7 @@ namespace HEAL.HeuristicLib.Algorithms;
 /// in its <c>CreateExecutor</c> hook and passes it the resolved <see cref="Interceptor"/>; the executor base applies it
 /// after every step. The hook's return type requires that executor, so no iterative algorithm skips its interceptor.
 /// </remarks>
-public abstract record IterativeAlgorithm<TSelf, TCandidate, TSearchState>
+public abstract partial record IterativeAlgorithm<TSelf, TCandidate, TSearchState>
     : Algorithm<TSelf, TCandidate, TSearchState>, IIterativeAlgorithm<TCandidate, TSearchState>
     where TSelf : IterativeAlgorithm<TSelf, TCandidate, TSearchState>
     where TSearchState : class, ISearchState
@@ -18,14 +18,8 @@ public abstract record IterativeAlgorithm<TSelf, TCandidate, TSearchState>
     /// Transforms the state of each iteration before it is returned and before the next iteration uses it, or
     /// <see langword="null"/> to leave the states unchanged.
     /// </summary>
+    [Parameter]
     public IOperator<Interception<TSearchState>, TCandidate>? Interceptor { get; init; }
-
-    public static Parameter<IterativeAlgorithm<TSelf, TCandidate, TSearchState>, IOperator<Interception<TSearchState>, TCandidate>?> InterceptorParameter { get; } =
-        new(nameof(Interceptor), static algorithm => algorithm.Interceptor, static (algorithm, value) => algorithm with { Interceptor = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [InterceptorParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     /// <inheritdoc cref="IAlgorithm{TCandidate, TSearchState}.CreateExecutor{TSearchSpace, TProblem}"/>
     protected abstract override IterativeAlgorithmExecutor<TSearchState> CreateExecutor<TSearchSpace, TProblem>(
@@ -42,7 +36,7 @@ public abstract record IterativeAlgorithm<TSelf, TCandidate, TSearchState>
 /// declares its own interceptor.
 /// </para>
 /// </remarks>
-public abstract record IterativeAlgorithm<TSelf, TCandidate, TSearchSpace, TProblem, TSearchState>
+public abstract partial record IterativeAlgorithm<TSelf, TCandidate, TSearchSpace, TProblem, TSearchState>
     : Algorithm<TSelf, TCandidate, TSearchSpace, TProblem, TSearchState>, IIterativeAlgorithm<TCandidate, TSearchState>
     where TSelf : IterativeAlgorithm<TSelf, TCandidate, TSearchSpace, TProblem, TSearchState>
     where TSearchSpace : class, ISearchSpace<TCandidate>
@@ -50,14 +44,8 @@ public abstract record IterativeAlgorithm<TSelf, TCandidate, TSearchSpace, TProb
     where TSearchState : class, ISearchState
 {
     /// <inheritdoc cref="IterativeAlgorithm{TSelf, TCandidate, TSearchState}.Interceptor"/>
+    [Parameter]
     public IOperator<Interception<TSearchState>, TCandidate>? Interceptor { get; init; }
-
-    public static Parameter<IterativeAlgorithm<TSelf, TCandidate, TSearchSpace, TProblem, TSearchState>, IOperator<Interception<TSearchState>, TCandidate>?> InterceptorParameter { get; } =
-        new(nameof(Interceptor), static algorithm => algorithm.Interceptor, static (algorithm, value) => algorithm with { Interceptor = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [InterceptorParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     /// <summary>Builds this algorithm's executor for the types it is written for, resolving the interceptor and other children through the scope.</summary>
     /// <remarks>

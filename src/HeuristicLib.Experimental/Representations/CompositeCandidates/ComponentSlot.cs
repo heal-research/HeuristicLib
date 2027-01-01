@@ -54,6 +54,9 @@ public sealed record ComponentSlot<TOperation, TCompositeCandidate, TCompositeSe
 {
     public override ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace> Component { get; } = Component;
 
+    public static Parameter<ComponentSlot<TOperation, TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, ICandidateComponent<TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>> ComponentParameter { get; } =
+        new(nameof(Component), static slot => slot.Component, static (slot, value) => new(value, slot.Operator));
+
     public static Parameter<ComponentSlot<TOperation, TCompositeCandidate, TCompositeSearchSpace, TComponent, TComponentSearchSpace>, IOperator<TOperation, TComponent>> OperatorParameter { get; } =
         new(nameof(Operator), static slot => slot.Operator, static (slot, value) => slot with { Operator = value })
         {
@@ -61,7 +64,7 @@ public sealed record ComponentSlot<TOperation, TCompositeCandidate, TCompositeSe
             ChildSearchSpace = static (slot, searchSpace) => ComponentExecution.ChildSearchSpace(slot.Component, searchSpace)
         };
 
-    public override IReadOnlyList<IParameter> GetParameters() => [OperatorParameter];
+    public override IReadOnlyList<IParameter> GetParameters() => [ComponentParameter, OperatorParameter];
 
     public override TResult Accept<TResult>(IComponentSlotVisitor<TOperation, TCompositeCandidate, TCompositeSearchSpace, TResult> visitor) => visitor.Visit(this);
 }

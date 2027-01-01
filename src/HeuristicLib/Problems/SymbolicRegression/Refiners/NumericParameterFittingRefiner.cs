@@ -74,7 +74,7 @@ public sealed record NumericParameterFittingRefiner
         new(nameof(MaximumIterations), static refiner => refiner.MaximumIterations, static (refiner, value) => refiner with { MaximumIterations = value });
 
     public static Parameter<NumericParameterFittingRefiner, RegressionData?> FittingDataParameter { get; } =
-        new(nameof(FittingData), static refiner => refiner.FittingData, static (refiner, value) => refiner with { FittingData = value });
+        new(nameof(FittingData), static refiner => refiner.FittingData, static (refiner, value) => refiner with { FittingData = value }) { IsNullable = true };
 
     public static Parameter<NumericParameterFittingRefiner, int> MaxDegreeOfParallelismParameter { get; } =
         new(nameof(MaxDegreeOfParallelism), static refiner => refiner.MaxDegreeOfParallelism, static (refiner, value) => refiner with { MaxDegreeOfParallelism = value });

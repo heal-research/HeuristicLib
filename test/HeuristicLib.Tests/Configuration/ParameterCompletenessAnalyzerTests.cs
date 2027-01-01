@@ -84,6 +84,24 @@ public sealed class ParameterCompletenessAnalyzerTests
         diagnostics.ShouldBeEmpty();
     }
 
+    // The generated list holds the handwritten descriptor, so the analyzer still sees what neither part declares.
+    [Fact]
+    public async Task AGeneratedListWithAHandwrittenDescriptorIsFollowed()
+    {
+        var diagnostics = await Analyze("""
+            public sealed partial record Consumer : IConfigurationNode
+            {
+                [Parameter] public int Count { get; init; }
+                [Parameter] public object? Tag { get; init; }
+                public static Parameter<Consumer, object?> TagParameter { get; } =
+                    new(nameof(Tag), node => node.Tag, (node, value) => node with { Tag = value }) { IsNullable = true };
+                private readonly int hidden;
+            }
+            """);
+
+        diagnostics.ShouldHaveSingleItem().GetMessage().ShouldContain("'hidden'");
+    }
+
     // Each spelling declares Count and forgets Hidden.
     [Theory]
     [InlineData("nameof(Count)", "Consumer.Parameters")]

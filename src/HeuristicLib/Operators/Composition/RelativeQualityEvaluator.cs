@@ -17,12 +17,13 @@ public enum RelativeQualityZeroBestKnownPolicy
 /// Normalizes the objective vectors produced by the child evaluator against a fixed best-known objective vector.
 /// </summary>
 [Configuration("RelativeQualityEvaluator")]
-public sealed record RelativeQualityEvaluator<TCandidate>
+public sealed partial record RelativeQualityEvaluator<TCandidate>
     : WrappingOperator<Evaluation, TCandidate>
 {
     /// <summary>
     /// Gets the best-known objective vector used as the normalization reference.
     /// </summary>
+    [Parameter]
     public ObjectiveVector BestKnown { get; init; }
 
     /// <summary>
@@ -31,17 +32,8 @@ public sealed record RelativeQualityEvaluator<TCandidate>
     /// <see cref="RelativeQualityZeroBestKnownPolicy.Difference"/> the value itself and
     /// <see cref="RelativeQualityZeroBestKnownPolicy.NaN"/> no number.
     /// </summary>
+    [Parameter]
     public RelativeQualityZeroBestKnownPolicy ZeroBestKnownPolicy { get; init; } = RelativeQualityZeroBestKnownPolicy.SignedInfinity;
-
-    public static Parameter<RelativeQualityEvaluator<TCandidate>, ObjectiveVector> BestKnownParameter { get; } =
-        new(nameof(BestKnown), static evaluator => evaluator.BestKnown, static (evaluator, value) => evaluator with { BestKnown = value });
-
-    public static Parameter<RelativeQualityEvaluator<TCandidate>, RelativeQualityZeroBestKnownPolicy> ZeroBestKnownPolicyParameter { get; } =
-        new(nameof(ZeroBestKnownPolicy), static evaluator => evaluator.ZeroBestKnownPolicy, static (evaluator, value) => evaluator with { ZeroBestKnownPolicy = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [BestKnownParameter, ZeroBestKnownPolicyParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

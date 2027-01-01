@@ -3,25 +3,19 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib.DynamicProblems;
 
-public sealed record ReevaluationInterceptor<TCandidate, TSearchSpace, TProblem, TSearchState>
+public sealed partial record ReevaluationInterceptor<TCandidate, TSearchSpace, TProblem, TSearchState>
     : Interceptor<TCandidate, TSearchSpace, TProblem, TSearchState>
     where TSearchState : PopulationState<TCandidate>
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : DynamicProblem<TProblem, TCandidate, TSearchSpace>
 {
+    [Parameter]
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; }
-
-    public static Parameter<ReevaluationInterceptor<TCandidate, TSearchSpace, TProblem, TSearchState>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static interceptor => interceptor.Evaluator, static (interceptor, value) => interceptor with { Evaluator = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [EvaluatorParameter];
 
     public ReevaluationInterceptor(IOperator<Evaluation, TCandidate> evaluator)
     {
         Evaluator = evaluator;
     }
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IInterceptionExecutor<TSearchState> CreateExecutor(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {

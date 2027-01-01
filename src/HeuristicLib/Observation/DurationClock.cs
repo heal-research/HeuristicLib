@@ -10,16 +10,10 @@ namespace HEAL.HeuristicLib;
 /// This clock places nothing. Two clocks of the same duration are equal.
 /// </remarks>
 [Configuration("DurationClock")]
-public sealed record DurationClock(Duration Duration) : IClock<TimeSpan>
+public sealed partial record DurationClock(Duration Duration) : IClock<TimeSpan>
 {
+    [Parameter]
     public Duration Duration { get; init; } = Duration;
-
-    public static Parameter<DurationClock, Duration> DurationParameter { get; } =
-        new(nameof(Duration), static clock => clock.Duration, static (clock, value) => clock with { Duration = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [DurationParameter];
-
-    public IReadOnlyList<IParameter> GetParameters() => Parameters;
 
     /// <summary>Creates a reading of this run's root accumulator.</summary>
     public IClockReading<TimeSpan> CreateExecutionNode(ResolutionScope scope)

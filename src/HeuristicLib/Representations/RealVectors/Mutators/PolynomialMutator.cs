@@ -12,7 +12,7 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// reference implementation published by the Kanpur Genetic Algorithms Laboratory, which pymoo and jMetal also use.
 /// </remarks>
 [Configuration("RealVector.PolynomialMutator")]
-public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
+public partial record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     public ValueArray<ICandidateInvariant<RealVector>> Requires => [new RealVectorBounds([-double.MaxValue], [double.MaxValue])];
 
@@ -30,10 +30,8 @@ public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedReal
     /// Values at or below <c>-1</c> follow the same arithmetic, and the result is clamped to the bounds. Positive
     /// infinity and <c>NaN</c> leave the selected positions unchanged.
     /// </remarks>
+    [Parameter]
     public double Eta { get; init; } = 20;
-
-    public static Parameter<PolynomialMutator, double> EtaParameter { get; } =
-        new(nameof(Eta), static mutator => mutator.Eta, static (mutator, value) => mutator with { Eta = value });
 
     /// <summary>
     /// The positions to change. An integer is an exact count, which is expected to be nonnegative. A fraction is a
@@ -44,14 +42,8 @@ public record PolynomialMutator : SingleCandidateMutator<RealVector, BoundedReal
     /// A negative count and a probability at most zero or <c>NaN</c> change nothing. A count above the vector length and
     /// a probability above one change every position.
     /// </remarks>
+    [Parameter]
     public CountOrFraction? Positions { get; init; }
-
-    public static Parameter<PolynomialMutator, CountOrFraction?> PositionsParameter { get; } =
-        new(nameof(Positions), static mutator => mutator.Positions, static (mutator, value) => mutator with { Positions = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [EtaParameter, PositionsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override RealVector MutateCandidate(RealVector parent, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) =>
         Mutate(parent, random, searchSpace, Eta, Positions);

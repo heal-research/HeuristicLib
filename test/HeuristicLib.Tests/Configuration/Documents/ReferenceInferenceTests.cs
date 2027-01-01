@@ -130,7 +130,7 @@ public sealed record Shelf : IConfigurationNode
 {
     public ValueArray<IConfigurationNode> Items { get; init; }
 
-    public static ReferenceListParameter<Shelf> ItemsParameter { get; } =
+    public static ReferenceParameter<Shelf> ItemsParameter { get; } =
         new(nameof(Items), static shelf => shelf.Items, static (shelf, items) => shelf with { Items = items.ToValueArray() });
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [ItemsParameter];

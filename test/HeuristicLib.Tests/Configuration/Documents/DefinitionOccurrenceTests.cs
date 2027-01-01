@@ -240,16 +240,16 @@ public sealed record VarianceOwner(
     IVariant<object>? Variant = null) : IConfigurationNode
 {
     public static Parameter<VarianceOwner, IConfigurationNode<IAdaptation>?> AdaptationParameter { get; } =
-        new(nameof(Adaptation), static owner => owner.Adaptation, static (owner, value) => owner with { Adaptation = value });
+        new(nameof(Adaptation), static owner => owner.Adaptation, static (owner, value) => owner with { Adaptation = value }) { IsNullable = true };
 
     public static Parameter<VarianceOwner, IInvariantAdaptation<IAdaptation>?> InvariantParameter { get; } =
-        new(nameof(Invariant), static owner => owner.Invariant, static (owner, value) => owner with { Invariant = value });
+        new(nameof(Invariant), static owner => owner.Invariant, static (owner, value) => owner with { Invariant = value }) { IsNullable = true };
 
     public static Parameter<VarianceOwner, IConfigurationNode<AdaptedScale>?> NarrowParameter { get; } =
-        new(nameof(Narrow), static owner => owner.Narrow, static (owner, value) => owner with { Narrow = value });
+        new(nameof(Narrow), static owner => owner.Narrow, static (owner, value) => owner with { Narrow = value }) { IsNullable = true };
 
     public static Parameter<VarianceOwner, IVariant<object>?> VariantParameter { get; } =
-        new(nameof(Variant), static owner => owner.Variant, static (owner, value) => owner with { Variant = value });
+        new(nameof(Variant), static owner => owner.Variant, static (owner, value) => owner with { Variant = value }) { IsNullable = true };
 
     public static IReadOnlyList<IParameter> Parameters { get; } =
         [AdaptationParameter, InvariantParameter, NarrowParameter, VariantParameter];

@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Analyzers.Generators;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -608,20 +609,25 @@ public sealed class LayerDependencyTests
     private static string[] FindViolations()
     {
         var repositoryRoot = FindRepositoryRoot();
-        var (main, mainTrees) = CreateMainCompilation(repositoryRoot);
-        main.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-            .Select(diagnostic => diagnostic.ToString()).ShouldBeEmpty();
-        var violations = mainTrees.SelectMany(tree => ScanTree(main, tree, repositoryRoot)).ToList();
-
-        var (experimental, experimentalTrees) = CreateCompilation(repositoryRoot, "HeuristicLib.Experimental", includeMain: true);
-        experimental.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-            .Select(diagnostic => diagnostic.ToString()).ShouldBeEmpty();
-        violations.AddRange(experimentalTrees.SelectMany(tree => ScanTree(experimental, tree, repositoryRoot)));
+        var violations = ScanProject(CreateMainCompilation(repositoryRoot))
+            .Concat(ScanProject(CreateCompilation(repositoryRoot, "HeuristicLib.Experimental", includeMain: true)));
 
         return [.. violations.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+        // Bind references to generated parameters, then check dependencies in the files that belong to source folders.
+        IEnumerable<string> ScanProject((CSharpCompilation Compilation, SyntaxTree[] Trees) project)
+        {
+            var token = TestContext.Current.CancellationToken;
+            CSharpGeneratorDriver.Create([new ParameterGenerator().AsSourceGenerator()], parseOptions: SourceParseOptions)
+                .RunGeneratorsAndUpdateCompilation(project.Compilation, out var compilation, out var diagnostics, token);
+            diagnostics.ShouldBeEmpty();
+            compilation.GetDiagnostics(token).Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                .Select(diagnostic => diagnostic.ToString()).ShouldBeEmpty();
+            return project.Trees.SelectMany(tree => ScanTree(compilation, tree, repositoryRoot));
+        }
     }
 
-    private static IEnumerable<string> ScanTree(CSharpCompilation compilation, SyntaxTree tree, string repositoryRoot)
+    private static IEnumerable<string> ScanTree(Compilation compilation, SyntaxTree tree, string repositoryRoot)
     {
         var path = Path.GetRelativePath(repositoryRoot, tree.FilePath).Replace('\\', '/');
         var root = tree.GetRoot();
@@ -715,7 +721,9 @@ public sealed class LayerDependencyTests
             files = source is null ? [] : SourceFiles(source);
         }
 
-        return files.Length > 0 ? SourceFolders.Of(ProjectPath(files[0])) : null;
+        // A record with generated parameters also has a generated file, which belongs to no folder.
+        var path = files.Select(ProjectPath).FirstOrDefault(static path => path.Length > 0);
+        return path is null ? null : SourceFolders.Of(path);
     }
 
     private static bool IsLibrary(INamedTypeSymbol type) => Folder(type) is not null;

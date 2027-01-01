@@ -238,7 +238,7 @@ public sealed class DraftSlotTests
             new(nameof(Main), static holder => holder.Main, static (holder, value) => holder with { Main = value });
 
         public static Parameter<Holder<T>, IRole<T>?> HintParameter { get; } =
-            new(nameof(Hint), static holder => holder.Hint, static (holder, value) => holder with { Hint = value });
+            new(nameof(Hint), static holder => holder.Hint, static (holder, value) => holder with { Hint = value }) { IsNullable = true };
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [MainParameter, HintParameter];
 
@@ -256,8 +256,8 @@ public sealed class DraftSlotTests
 
         public ValueArray<IRole<T>> Items { get; init; }
 
-        public static ListParameter<Many<T>, IRole<T>> ItemsParameter { get; } =
-            new(nameof(Items), static many => many.Items, static (many, items) => many with { Items = [.. items] });
+        public static Parameter<Many<T>, ValueArray<IRole<T>>> ItemsParameter { get; } =
+            new(nameof(Items), static many => many.Items, static (many, items) => many with { Items = items });
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [ItemsParameter];
 

@@ -12,7 +12,7 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// Search Space, Complex Systems 9(2).
 /// </remarks>
 [Configuration("RealVector.SimulatedBinaryCrossover")]
-public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>
+public partial record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>
 {
     /// <summary>
     /// Controls how close the offspring stays to its parents. Larger values concentrate offspring near the parents;
@@ -24,14 +24,8 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
     /// <c>NaN</c> mean no spread: each crossed position takes a parent value. The result is not restricted to the
     /// search space bounds.
     /// </remarks>
+    [Parameter]
     public double Contiguity { get; init; } = 2;
-
-    public static Parameter<SimulatedBinaryCrossover, double> ContiguityParameter { get; } =
-        new(nameof(Contiguity), static crossover => crossover.Contiguity, static (crossover, value) => crossover with { Contiguity = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [ContiguityParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override RealVector CrossParents(
         Parents<RealVector> parents, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) =>
@@ -140,7 +134,7 @@ public record SimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, Bo
 /// the SBX implementation of pymoo.
 /// </remarks>
 [Configuration("RealVector.BoundedSimulatedBinaryCrossover")]
-public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>
+public partial record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>
 {
     // Parents at most this far apart count as equal, as in pymoo.
     private const double MinimumParentDistance = 1.0e-14;
@@ -151,6 +145,7 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
     /// <remarks>
     /// Used as a threshold: at most zero, and <c>NaN</c>, never crosses a variable, while at least one always does.
     /// </remarks>
+    [Parameter]
     public double VariableProbability { get; init; } = 0.5;
 
     /// <summary>
@@ -162,6 +157,7 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
     /// follows the same arithmetic. Positive infinity and <c>NaN</c> mean no spread. The result is clamped to the
     /// search space bounds.
     /// </remarks>
+    [Parameter]
     public double Eta { get; init; } = 15.0;
 
     /// <summary>
@@ -173,6 +169,7 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
     /// performs it. Without the exchange, the first child of every crossed variable is the one on the lower side,
     /// whatever the order of the parents.
     /// </remarks>
+    [Parameter]
     public double ExchangeProbability { get; init; } = 1.0;
 
     /// <summary>
@@ -182,23 +179,8 @@ public record BoundedSimulatedBinaryCrossover : SingleCandidateCrossover<RealVec
     /// <remarks>
     /// Used as a threshold: at most zero, and <c>NaN</c>, never swaps, while at least one always swaps.
     /// </remarks>
+    [Parameter]
     public double SwapProbability { get; init; } = 0.5;
-
-    public static Parameter<BoundedSimulatedBinaryCrossover, double> VariableProbabilityParameter { get; } =
-        new(nameof(VariableProbability), static crossover => crossover.VariableProbability, static (crossover, value) => crossover with { VariableProbability = value });
-
-    public static Parameter<BoundedSimulatedBinaryCrossover, double> EtaParameter { get; } =
-        new(nameof(Eta), static crossover => crossover.Eta, static (crossover, value) => crossover with { Eta = value });
-
-    public static Parameter<BoundedSimulatedBinaryCrossover, double> ExchangeProbabilityParameter { get; } =
-        new(nameof(ExchangeProbability), static crossover => crossover.ExchangeProbability, static (crossover, value) => crossover with { ExchangeProbability = value });
-
-    public static Parameter<BoundedSimulatedBinaryCrossover, double> SwapProbabilityParameter { get; } =
-        new(nameof(SwapProbability), static crossover => crossover.SwapProbability, static (crossover, value) => crossover with { SwapProbability = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [VariableProbabilityParameter, EtaParameter, ExchangeProbabilityParameter, SwapProbabilityParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override RealVector CrossParents(Parents<RealVector> parents, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace)
     {

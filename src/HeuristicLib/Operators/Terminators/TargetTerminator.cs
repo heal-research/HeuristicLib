@@ -14,18 +14,12 @@ namespace HEAL.HeuristicLib;
 /// value there is <see cref="double.NaN"/> still misses the target.
 /// </remarks>
 [Configuration("TargetTerminator")]
-public sealed record TargetTerminator<TCandidate>
+public sealed partial record TargetTerminator<TCandidate>
     : StatelessTerminator<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, IPopulationState<TCandidate>>
 {
     /// <summary>The objective vector to reach, with one value for each objective.</summary>
+    [Parameter]
     public ObjectiveVector Target { get; init; }
-
-    public static Parameter<TargetTerminator<TCandidate>, ObjectiveVector> TargetParameter { get; } =
-        new(nameof(Target), static terminator => terminator.Target, static (terminator, value) => terminator with { Target = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [TargetParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

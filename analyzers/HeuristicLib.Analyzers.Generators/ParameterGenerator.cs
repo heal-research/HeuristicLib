@@ -32,7 +32,9 @@ public sealed class ParameterGenerator : IIncrementalGenerator
 
                 [global::Microsoft.CodeAnalysis.EmbeddedAttribute]
                 [global::System.AttributeUsage(global::System.AttributeTargets.Property, Inherited = false)]
-                internal sealed class ParameterAttribute : global::System.Attribute;
+                internal sealed class ParameterAttribute : global::System.Attribute
+                {
+                }
                 """);
         });
 
@@ -98,7 +100,42 @@ public sealed class ParameterGenerator : IIncrementalGenerator
 
     private static bool IsMarked(IPropertySymbol property)
     {
-        return property.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == LibraryNamespace + ".ParameterAttribute");
+        return property.GetAttributes().Any(static attribute => attribute.AttributeClass?.ToDisplayString() == LibraryNamespace + ".ParameterAttribute");
+    }
+
+    // A child, a list of children or a delegate, which walks enter or report. Everything else is a setting.
+    private static bool IsVisibleToWalks(ITypeSymbol type) => IsNode(type) || IsDelegate(type) || IsChildList(type);
+
+    private static bool UsesTypeParameter(ITypeSymbol type)
+    {
+        return type switch
+        {
+            ITypeParameterSymbol => true,
+            IArrayTypeSymbol array => UsesTypeParameter(array.ElementType),
+            INamedTypeSymbol named => named.TypeArguments.Any(UsesTypeParameter) || (named.ContainingType is not null && UsesTypeParameter(named.ContainingType)),
+            _ => false
+        };
+    }
+
+    // The settings that a descriptor cannot derive itself. It sees only the closed type, where a candidate can be a
+    // configuration or a delegate. It does not see the annotation of a reference type or a type parameter, and ignores it
+    // for a type argument that cannot be null. Code without annotations may hold null.
+    private static string Initializer(IPropertySymbol property)
+    {
+        var settings = new List<string>();
+        if (!IsVisibleToWalks(property.Type) && UsesTypeParameter(property.Type))
+            settings.Add("StopsWalk = true");
+        if (!property.Type.IsValueType && property.Type.NullableAnnotation != NullableAnnotation.NotAnnotated)
+            settings.Add("IsNullable = true");
+        return settings.Count == 0 ? "" : $" {{ {string.Join(", ", settings)} }}";
+    }
+
+    // A list of a specific kind of configuration holds children. One of any configuration can also name some that live
+    // elsewhere. A walk needs every element, and a list of structs is no list of configurations to it.
+    private static bool IsChildList(ITypeSymbol type)
+    {
+        return type is INamedTypeSymbol { Name: "ValueArray", Arity: 1, ContainingType: null } list && list.ContainingNamespace.ToDisplayString() == LibraryNamespace
+            && list.TypeArguments[0] is { IsReferenceType: true, NullableAnnotation: not NullableAnnotation.Annotated } && IsNode(list.TypeArguments[0]) && !(list.TypeArguments[0] is INamedTypeSymbol element && IsNodeContract(element));
     }
 
     private static bool IsNode(ITypeSymbol type)
@@ -106,42 +143,72 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         return type is INamedTypeSymbol named && (IsNodeContract(named) || named.AllInterfaces.Any(IsNodeContract));
     }
 
-    private static bool IsNodeContract(INamedTypeSymbol? type)
+    private static bool IsNodeContract(INamedTypeSymbol type) => IsLibraryInterface(type, "IConfigurationNode");
+
+    private static bool IsLibraryInterface(INamedTypeSymbol type, string name)
     {
-        return type is { Name: "IConfigurationNode", Arity: 0, ContainingType: null } && type.ContainingNamespace?.ToDisplayString() == LibraryNamespace;
+        return type.Name == name && type is { Arity: 0, ContainingType: null } && type.ContainingNamespace?.ToDisplayString() == LibraryNamespace;
     }
 
-    // Why a marked property whose type is no configuration cannot become a setting.
+    private static string DescriptorName(IPropertySymbol property) => property.Name + "Parameter";
+
+    // Returns the type of a public static member that holds a descriptor. A catalog finds these by name on an open type.
+    private static INamedTypeSymbol? PublicDescriptor(ISymbol member)
+    {
+        var type = member switch
+        {
+            IPropertySymbol { GetMethod.DeclaredAccessibility: Accessibility.Public } property => property.Type,
+            IFieldSymbol field => field.Type,
+            _ => null
+        };
+        return member is { IsStatic: true, DeclaredAccessibility: Accessibility.Public } && type is INamedTypeSymbol { TypeKind: TypeKind.Class } named
+            && named.AllInterfaces.Any(static contract => IsLibraryInterface(contract, "IParameter")) ? named : null;
+    }
+
+    // Whether the member is a descriptor as the generator would write it.
+    private static bool IsDescriptor(ISymbol member, INamedTypeSymbol owner)
+    {
+        return member is IPropertySymbol && PublicDescriptor(member) is INamedTypeSymbol type
+            && SymbolEqualityComparer.Default.Equals(type.TypeArguments.FirstOrDefault(), owner);
+    }
+
+    private static bool IsDelegate(ITypeSymbol type)
+    {
+        return type.TypeKind == TypeKind.Delegate
+            || type.SpecialType is SpecialType.System_Delegate or SpecialType.System_MulticastDelegate;
+    }
+
+    // Why a marked property whose type is neither a configuration nor a delegate cannot become a setting.
     private enum Concern
     {
-        // A type parameter can close over a configuration.
-        TypeParameter,
         // A configuration inside the value, as in a list, would be hidden from walks.
         Configuration,
-        // A delegate can create configurations, which a substitution reports only through a Parameter.
+        // A delegate inside the value can create configurations, which a substitution reports only for a delegate that is
+        // the value itself.
         Delegate,
-        // An interface, an abstract type or object admits configurations as well as data.
-        Open,
         // A collection that declares no element type can hold anything.
         UntypedElements,
-        // A pointer or an unresolved type cannot be a type argument.
+        // A pointer, a ref struct or an unresolved type cannot be a type argument.
         Unsupported
     }
 
     // Returns the part of a type that could hold a configuration a setting would hide from walks, or null when the type
-    // is plain data: concrete and built only from plain data. Type arguments, array elements and collection elements
-    // count. Members do not, as a handwritten Parameter also decides on the declared type alone. Converters play no part,
-    // because whether a host can save a setting depends on the converters its catalog has.
+    // is plain data. Type arguments, array elements and collection elements count. The type arguments of an interface or
+    // abstract type count only when it is a collection, as a comparer of configurations holds none. Members do not count,
+    // as a handwritten Parameter also decides on the declared type alone. A type parameter counts by its constraints: without
+    // a constraint to a configuration, its owner cannot resolve the value as a child. The same holds for object. Converters
+    // play no part, because whether a host can save a setting depends on the converters its catalog has.
     private static (Concern Concern, ITypeSymbol Part)? Ambiguity(ITypeSymbol type, HashSet<ITypeSymbol> visited)
     {
         if (!visited.Add(type))
             return null;
         return type switch
         {
-            ITypeParameterSymbol => (Concern.TypeParameter, type),
+            ITypeParameterSymbol { AllowsRefLikeType: true } => (Concern.Unsupported, type),
+            ITypeParameterSymbol parameter => parameter.ConstraintTypes.Select(constraint => Ambiguity(constraint, visited)).FirstOrDefault(static found => found is not null),
             IArrayTypeSymbol array => Ambiguity(array.ElementType, visited),
-            IDynamicTypeSymbol => (Concern.Open, type),
-            INamedTypeSymbol { TypeKind: not TypeKind.Error } named => NamedAmbiguity(named, visited),
+            IDynamicTypeSymbol => null,
+            INamedTypeSymbol { TypeKind: not TypeKind.Error, IsRefLikeType: false } named => NamedAmbiguity(named, visited),
             _ => (Concern.Unsupported, type)
         };
     }
@@ -150,9 +217,13 @@ public sealed class ParameterGenerator : IIncrementalGenerator
     {
         if (IsNode(type))
             return (Concern.Configuration, type);
-        if (type.TypeKind == TypeKind.Delegate
-            || type.SpecialType is SpecialType.System_Delegate or SpecialType.System_MulticastDelegate)
+        if (IsDelegate(type))
             return (Concern.Delegate, type);
+
+        var contracts = type.AllInterfaces.Insert(0, type);
+        var isCollection = contracts.Any(static i => i.SpecialType == SpecialType.System_Collections_IEnumerable);
+        if ((type.TypeKind == TypeKind.Interface || type.IsAbstract) && !isCollection)
+            return null;
 
         // Type arguments come first, so that a list of configurations reports them also behind an interface.
         for (var current = type; current is not null; current = current.ContainingType)
@@ -164,18 +235,17 @@ public sealed class ParameterGenerator : IIncrementalGenerator
                     return found;
             }
         }
-        if (type.TypeKind == TypeKind.Interface || type.IsAbstract || type.SpecialType == SpecialType.System_Object)
-            return (Concern.Open, type);
 
         // A collection can enumerate another instantiation of itself, such as Chain<T> yielding Chain<T[]>.
-        // Check each construction's arguments above, but expand the element declarations only once.
-        if (type.IsGenericType && !visited.Add(type.OriginalDefinition))
+        // Check each construction's arguments above, but expand the element declarations only once. The unbound type stands for
+        // all constructions and differs from the definition itself, which a type nested in a generic owner can have.
+        if (type.IsGenericType && !visited.Add(type.ConstructUnboundGenericType()))
             return null;
 
-        var sequences = type.AllInterfaces
+        var sequences = contracts
             .Where(static i => i.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T)
             .ToArray();
-        if (sequences.Length == 0 && type.AllInterfaces.Any(static i => i.SpecialType == SpecialType.System_Collections_IEnumerable))
+        if (sequences.Length == 0 && isCollection)
             return (Concern.UntypedElements, type);
         foreach (var sequence in sequences)
         {
@@ -188,27 +258,18 @@ public sealed class ParameterGenerator : IIncrementalGenerator
 
     private static string Reason(IPropertySymbol property, Concern concern, ITypeSymbol part)
     {
-        const string ByHand = "write the declarations by hand";
         var name = property.Name;
+        var byHand = $"declare '{DescriptorName(property)}' by hand";
         var inside = SymbolEqualityComparer.Default.Equals(part, property.Type) ? "" : $" in '{property.Type}'";
         return concern switch
         {
-            Concern.TypeParameter =>
-                $"'{name}' depends on the type parameter '{part}', which can close over a configuration; {ByHand}, "
-                    + "with a SettingParameter when it holds data",
             Concern.Configuration =>
-                $"'{name}' holds configurations of type '{part}'{inside}, which a setting would hide from walks; {ByHand}, "
-                    + "with a ListParameter or ReferenceListParameter for a list",
-            Concern.Delegate when inside.Length == 0 =>
-                $"'{name}' holds the delegate type '{part}', which can create configurations; {ByHand}, "
-                    + "with a Parameter so that a substitution reports it",
+                $"'{name}' holds configurations of type '{part}'{inside}, which a setting would hide from walks; "
+                    + $"use a ValueArray of a specific class or interface without null for a list of children, or {byHand}, with a ReferenceParameter for references",
             Concern.Delegate =>
-                $"'{name}' holds the delegate type '{part}'{inside}, which can create configurations; {ByHand}",
-            Concern.Open =>
-                $"'{name}' holds '{part}'{inside}, whose values can be configurations as well as data; "
-                    + $"use a concrete data type or {ByHand}",
+                $"'{name}' holds the delegate type '{part}'{inside}, which can create configurations; {byHand}",
             Concern.UntypedElements =>
-                $"'{name}' holds '{part}'{inside}, a collection that declares no element type; {ByHand}",
+                $"'{name}' holds '{part}'{inside}, a collection that declares no element type; {byHand}",
             _ => $"unsupported parameter type '{property.Type}' on '{name}'"
         };
     }
@@ -277,18 +338,31 @@ public sealed class ParameterGenerator : IIncrementalGenerator
             if (property.IsStatic || property.IsIndexer || property.GetMethod?.DeclaredAccessibility != Accessibility.Public
                 || property.SetMethod is not { IsInitOnly: true, DeclaredAccessibility: Accessibility.Public })
                 return (property, $"'{property.Name}' needs public instance get and init accessors");
-            // A single configuration is a child, and plain data is a setting.
-            var ambiguity = IsNode(property.Type)
+            if (Bases(owner).Any(b => b.GetMembers(property.Name).OfType<IPropertySymbol>().Any()))
+                return (property, $"'{property.Name}' would hide an inherited property");
+            var descriptor = DescriptorName(property);
+            // A descriptor declared by hand replaces the generated one, and its author decides what the value is.
+            var declared = owner.GetMembers(descriptor).FirstOrDefault();
+            if (Bases(owner).Any(b => b.GetMembers(descriptor).Any()) || (declared is null && Conflicts(owner, descriptor)))
+                return (property, $"'{descriptor}' conflicts with an existing declaration");
+            if (declared is not null)
+            {
+                if (!IsDescriptor(declared, owner))
+                    return (property, $"'{descriptor}' must be a public static property that holds a descriptor of '{owner.Name}', such as a Parameter or ReferenceParameter");
+                continue;
+            }
+            var ambiguity = IsVisibleToWalks(property.Type)
                 ? null
                 : Ambiguity(property.Type, new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default));
             if (ambiguity is not null)
                 return (property, Reason(property, ambiguity.Value.Concern, ambiguity.Value.Part));
-            if (Bases(owner).Any(b => b.GetMembers(property.Name).OfType<IPropertySymbol>().Any()))
-                return (property, $"'{property.Name}' would hide an inherited property");
-            var descriptor = property.Name + "Parameter";
-            if (Conflicts(owner, descriptor) || Bases(owner).Any(b => b.GetMembers(descriptor).Any()))
-                return (property, $"'{descriptor}' conflicts with an existing declaration");
         }
+
+        // The generated list omits a descriptor that belongs to no marked property, while a catalog finds it on an open type.
+        var names = new HashSet<string>(properties.Where(IsMarked).Select(DescriptorName));
+        var unlisted = owner.GetMembers().FirstOrDefault(m => m.Name.EndsWith("Parameter", StringComparison.Ordinal) && !names.Contains(m.Name) && PublicDescriptor(m) is not null);
+        if (unlisted is not null)
+            return (unlisted, $"'{unlisted.Name}' belongs to no property marked with [Parameter]");
         return null;
     }
 
@@ -304,20 +378,40 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         source.AppendLine("#nullable enable");
         // Generated members have no XML comments, which a consumer that publishes documentation cannot add.
         source.AppendLine("#pragma warning disable CS1591");
+        // A property with [DisallowNull] or [MaybeNull] takes or returns other nulls than its type states.
+        source.AppendLine("#pragma warning disable CS8601, CS8603");
+        // A property can be obsolete, and a base can declare another or a private member named Parameters.
+        source.AppendLine("#pragma warning disable CS0108, CS0109, CS0612, CS0618");
         if (!owner.ContainingNamespace.IsGlobalNamespace)
             source.AppendLine($"namespace {owner.ContainingNamespace};");
         source.AppendLine($"partial record {owner.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}");
         source.AppendLine("{");
-        foreach (var property in parameters)
+        var ownerType = owner.ToDisplayString(Qualified);
+        var generated = parameters.Where(p => !owner.GetMembers(DescriptorName(p)).Any()).ToArray();
+        foreach (var property in generated)
         {
-            var descriptor = IsNode(property.Type) ? "Parameter" : "SettingParameter";
             var name = property.Name;
-            source.AppendLine($"    public static global::{LibraryNamespace}.{descriptor}<{owner.ToDisplayString(Qualified)}, {property.Type.ToDisplayString(Qualified)}> {name}Parameter {{ get; }} =");
-            source.AppendLine($"        new(nameof(@{name}), static owner => owner.@{name}, static (owner, value) => owner with {{ @{name} = value }});");
+            var descriptor = $"global::{LibraryNamespace}.Parameter<{ownerType}, {property.Type.ToDisplayString(Qualified)}>";
+            source.AppendLine($"    public static {descriptor} {name}Parameter {{ get; }} =");
+            source.AppendLine($"        new(nameof(@{name}), static owner => owner.@{name}, static (owner, value) => owner with {{ @{name} = value }}){Initializer(property)};");
         }
-        var members = string.Join(", ", parameters.Select(p => p.Name + "Parameter"));
+        var names = parameters.Select(DescriptorName);
         var hides = Bases(owner).Any(b => GeneratesParameters(b) || b.GetMembers("Parameters").Any(m => m.IsStatic)) ? "new " : "";
-        source.AppendLine($"    public {hides}static {ParameterList} Parameters {{ get; }} = [{members}];");
+        if (generated.Length == parameters.Length)
+        {
+            source.AppendLine($"    public {hides}static {ParameterList} Parameters {{ get; }} = [{string.Join(", ", names)}];");
+        }
+        else
+        {
+            // C# does not define the order of static initializers between the parts of a type, so a list that holds
+            // handwritten descriptors is built on first use. A static initializer could still use it too early, and keeping
+            // that list would keep its nulls.
+            source.AppendLine($"    public {hides}static {ParameterList} Parameters => field ??=");
+            source.AppendLine("    [");
+            foreach (var name in names)
+                source.AppendLine($"        {name} ?? throw new global::System.InvalidOperationException(\"{name} is not initialized yet. Do not read Parameters in a static initializer of its type.\"),");
+            source.AppendLine("    ];");
+        }
         var modifier = owner.IsSealed ? "" : "virtual ";
         source.AppendLine(owner.BaseType?.SpecialType == SpecialType.System_Object
             ? $"    public {modifier}{ParameterList} GetParameters() => Parameters;"

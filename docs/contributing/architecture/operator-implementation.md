@@ -101,7 +101,7 @@ The rule has these limits:
 - It does not check collections stored by a base record that is no configuration.
 - It does not check members typed as `object`, a type parameter or an interface that is no collection.
 - It does not check computed members, configuration classes, or records that are no configurations, such as search spaces. Developer guidelines § 5.4 also covers computed members and other records, so review those manually.
-- It does not run on Experimental and PythonInterop, whose projects do not reference the analyzers. It applies once code moves to the main package.
+- It does not run on PythonInterop, whose project does not reference the analyzers.
 
 ### Reused generators
 
@@ -134,7 +134,7 @@ The rule has these limits:
 - It reports a property that returns a new generator on each read, and a variable that holds `NoRandom`.
 - It does not know whether a call forks, so it also reports a generator reused for a deterministic problem.
 - It reports a call in a loop or a LINQ delegate even when a condition, `First()` or the result selector of `Aggregate` limits it to one run.
-- In this repository it runs only on the core library. The other projects, tests and samples do not enable it.
+- In this repository it runs only on the core library, Experimental and the test fixtures `ConfigurationConsumer` and `PackageConsumer`. The other projects, tests and samples do not enable it.
 
 ## Optional parameter generation
 
@@ -155,16 +155,28 @@ public sealed partial record LocalOffset([property: Parameter] double Offset)
 
 The generated partial declaration adds `LocalOffset.OffsetParameter`, the static `Parameters` list and `GetParameters()`. A derived record includes the base parameters first. The typed descriptor supports `LocalOffset.OffsetParameter.With(offset, 0.75)`. Generation leaves discovery unchanged. Only a separate `[Configuration("stable-id")]` declaration from `HEAL.HeuristicLib.Configuration` opts a concrete type into discovery.
 
-Use a public or internal top-level partial record implementing `IConfigurationNode`. Mark each public init property. The generator decides each declaration by the property's declared type:
+In the library, mark the properties with `[Parameter]` and write only the descriptors by hand that the generator does not support. A record without any generated descriptor keeps all its declarations by hand.
 
-- `Parameter` for a single child configuration, also when an interface or an abstract configuration type declares the slot.
-- `SettingParameter` for plain data: a concrete type that is no configuration and whose type arguments and collection elements are plain data. Numbers, strings, enums, `CountOrFraction`, `RealVector`, `TimeSpan` and a consumer's `Waypoint` record qualify, as do their nullable forms.
+Use a public or internal top-level partial record implementing `IConfigurationNode`. Mark each public init property. The generator emits a `Parameter<TOwner, TValue>` for each one in source order.
+
+- A single configuration is a child, even when the property type is an interface or an abstract configuration. So is each element of a `ValueArray` of configurations, whose element type must be a class or interface and not nullable.
+- Any other value is a setting. Numbers, strings, enums, `CountOrFraction`, `RealVector`, `TimeSpan` and a consumer's `Waypoint` record qualify, as do their nullable forms. So does an interface or abstract type that is neither a configuration nor a collection, such as `IEqualityComparer<T>`. The type arguments of a concrete type or a collection, and the elements of a collection, must also be settings.
+- A nullable reference type sets `IsNullable = true` on its descriptor, as does a reference type in code without nullable annotations. Setting any other reference parameter to null by path is an error. Handwritten descriptors must set the property themselves.
+- A delegate can create configurations that walks do not see. A substitution that does not find its target therefore names the delegate, and a run does not report an analyzer that was never placed.
+- A value typed by a type parameter, or a collection of such values, is a setting whose descriptor sets `StopsWalk = true`. Walks then neither enter nor report it, even when the type closes over a configuration or a delegate, and a catalog describes it as a setting. Without a constraint to a configuration, the owner cannot resolve the value as a child. `object` is a setting for the same reason.
+- Only a handwritten descriptor can set `StopsWalk` for another type, such as a delegate that never creates configurations or a collection without an element type.
 
 Generation never looks for converters. Whether a host can save and rebuild a generated setting depends on the converters of its catalog, as [advanced configuration authoring](/extend/configuration-advanced) describes.
 
-Keep a record's declarations handwritten when a property's type could hold a configuration that a setting would hide from walks: a list or another collection of configurations, a reference list, a delegate, a type parameter, an interface or abstract type that is no configuration, `object`, or a collection without an element type. Also keep them handwritten for custom child execution or search space mappings. The generator does not inspect a type's members, so a concrete type that stores configurations in its members becomes a setting, as it would for a handwritten `Parameter`. Make such a value a configuration of its own instead.
+Declare a descriptor by hand for a custom child execution or search space mapping, for a list of references as a `ReferenceParameter`, and for a `ValueArray<IConfigurationNode>`, whose type does not show whether it holds children or references. Children typed by a type parameter need one too, even when a constraint names a configuration. Other collections of configurations, such as arrays and `IReadOnlyList<T>`, cannot hold children. Use a `ValueArray`.
 
-- `HLib0009` is a generation error. It reports unsupported marked records, omitted public init annotations, property types that could hold configurations, conflicts with handwritten declarations, hidden base properties and a base that implements `IConfigurationNode.GetParameters` explicitly, which would hide the generated override.
+On an open generic type, a catalog reads only the types of the descriptors and not `StopsWalk`. This matters only for a property whose own type is a configuration or a `ValueArray` of configurations. The catalog describes it as a child or a list of children until the type is closed.
+
+Mark the property with `[Parameter]` as well. The generator then uses the record's public static property `<Name>Parameter` instead of writing its own. The list keeps the order of the properties. It is built on first use, because C# does not define the order of static initializers between the parts of a type. This needs C# 14. A static initializer of the same type must not read the list.
+
+The generator does not inspect a type's members or the implementations of an interface. A value that stores configurations in its members therefore becomes a setting, as it would for a handwritten `Parameter`. Make such a value a configuration of its own instead.
+
+- `HLib0009` is a generation error. It reports unsupported marked records, omitted public init annotations, property types that could hold configurations, handwritten descriptors that are not public, public descriptors that belong to no marked property, handwritten `Parameters` or `GetParameters()`, hidden base properties and a base that implements `IConfigurationNode.GetParameters` explicitly, which would hide the generated override.
 - `HLib0004` warns when a stored member is absent from the returned parameters. It checks configuration records, structs and classes with parameter declarations, including inherited ones. Classes without declarations can represent identity-based leaves such as counters.
 - `HLib0005` warns when a `GetParameters()` override omits the call to `base.GetParameters()`, unless the base declaration is abstract.
 

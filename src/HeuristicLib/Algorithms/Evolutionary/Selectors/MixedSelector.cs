@@ -15,7 +15,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// </para>
 /// </remarks>
 [Configuration("MixedSelector")]
-public sealed record MixedSelector<TCandidate> : MultiOperator<Selection, TCandidate>
+public sealed partial record MixedSelector<TCandidate> : MultiOperator<Selection, TCandidate>
 {
     public MixedSelector(IReadOnlyList<IOperator<Selection, TCandidate>> childOperators) : base(childOperators)
     {
@@ -23,14 +23,8 @@ public sealed record MixedSelector<TCandidate> : MultiOperator<Selection, TCandi
 
     /// <summary>The relative share of each selector, expected to be finite and nonnegative. An empty collection gives all the same share.</summary>
     /// <remarks>Zero, negative and NaN weights never select. Without any positive weight, all selectors get the same share.</remarks>
+    [Parameter]
     public ValueArray<double> Weights { get; init; }
-
-    public static Parameter<MixedSelector<TCandidate>, ValueArray<double>> WeightsParameter { get; } =
-        new(nameof(Weights), static owner => owner.Weights, static (owner, value) => owner with { Weights = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [WeightsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

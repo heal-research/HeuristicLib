@@ -4,18 +4,11 @@ namespace HEAL.HeuristicLib.Algorithms;
 
 /// <param name="ChildAlgorithm">The algorithm to run inside this one.</param>
 /// <remarks>A wrapping algorithm resolves its child through the scope and builds its executor around the result.</remarks>
-public abstract record WrappingAlgorithm<TCandidate, TSearchState>(IAlgorithm<TCandidate, TSearchState> ChildAlgorithm)
+public abstract partial record WrappingAlgorithm<TCandidate, TSearchState>(
+    [property: Parameter] IAlgorithm<TCandidate, TSearchState> ChildAlgorithm)
     : IAlgorithm<TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
-    public static Parameter<WrappingAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> ChildAlgorithmParameter { get; } =
-        new(nameof(ChildAlgorithm), static algorithm => algorithm.ChildAlgorithm, static (algorithm, value) => algorithm with { ChildAlgorithm = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ChildAlgorithmParameter];
-
-    /// <inheritdoc cref="IConfigurationNode.GetParameters"/>
-    public virtual IReadOnlyList<IParameter> GetParameters() => Parameters;
-
     void IConfigurationNode.Validate(ValidationContext context) => Validate(context);
 
     /// <inheritdoc cref="IConfigurationNode.Validate"/>

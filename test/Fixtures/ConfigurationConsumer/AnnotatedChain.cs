@@ -19,6 +19,34 @@ public sealed partial record AnnotatedOffset : IConfigurationNode<IAdaptation>
     public IAdaptation CreateExecutionNode(ResolutionScope scope) => new AdaptedOffset { Offset = Offset };
 }
 
+/// <summary>A leaf whose property replaces null with a default, which only its own descriptor can state.</summary>
+[Configuration("Consumer.AnnotatedLabel")]
+public sealed partial record AnnotatedLabel : IConfigurationNode
+{
+    [Parameter]
+    public string Text { get; init => field = value ?? "none"; } = "first";
+
+    public static Parameter<AnnotatedLabel, string> TextParameter { get; } =
+        new(nameof(Text), static label => label.Text, static (label, value) => label with { Text = value }) { IsNullable = true };
+}
+
+/// <summary>Reads its parameters in a static initializer, before the generated descriptor exists.</summary>
+public sealed partial record EagerLabel : IConfigurationNode
+{
+    [Parameter]
+    public int Size { get; init; }
+
+    [Parameter]
+    public string Text { get; init; } = "";
+
+    public static Parameter<EagerLabel, string> TextParameter { get; } =
+        new(nameof(Text), static label => label.Text, static (label, value) => label with { Text = value });
+
+    public static int Count { get; } = CountParameters();
+
+    private static int CountParameters() => Parameters.Count;
+}
+
 /// <summary>A generated composite with an interface slot and a concrete slot, which can hold the same offset.</summary>
 /// <remarks>It covers constructor arguments, required members, initializer defaults and nullable settings.</remarks>
 [Configuration("Consumer.AnnotatedChain")]

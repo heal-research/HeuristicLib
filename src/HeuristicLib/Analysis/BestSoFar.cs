@@ -113,6 +113,14 @@ public sealed class BestSoFarAnalyzer<TCandidate> : Analyzer<BestSoFarCurve<TCan
         ObjectiveComparer = original.ObjectiveComparer;
     }
 
+    /// <summary>Counts the candidates the selected evaluators evaluated; each point reads it as <see cref="BestSoFarPoint{TCandidate}.Evaluations"/>.</summary>
+    /// <remarks>
+    /// Placing the analyzer with <c>CreateRun</c> or <c>Substitute</c> also places this counter. To place the analyzer
+    /// explicitly, count inside the observer: <c>evaluator.Counted(best.Evaluations, OperatorCountMetric.Candidates).Observed(best)</c>.
+    /// A terminator may read the same counter.
+    /// </remarks>
+    public Counter Evaluations { get; private init; }
+
     /// <summary>Further clocks that each point reads, beside the evaluations.</summary>
     public ValueArray<IClock> Clocks { get; init; } = [];
 
@@ -122,33 +130,26 @@ public sealed class BestSoFarAnalyzer<TCandidate> : Analyzer<BestSoFarCurve<TCan
     /// <summary>Orders objective vectors instead of the problem's total order. A document cannot store it.</summary>
     public IComparer<ObjectiveVector>? ObjectiveComparer { get; init; }
 
-    public static ListParameter<BestSoFarAnalyzer<TCandidate>, IClock> ClocksParameter { get; } =
+    public static Parameter<BestSoFarAnalyzer<TCandidate>, Counter> EvaluationsParameter { get; } =
+        new(nameof(Evaluations), static analyzer => analyzer.Evaluations,
+            static (analyzer, value) => new(analyzer) { Evaluations = value });
+
+    public static Parameter<BestSoFarAnalyzer<TCandidate>, ValueArray<IClock>> ClocksParameter { get; } =
         new(nameof(Clocks), static analyzer => analyzer.Clocks,
-            static (analyzer, value) => new(analyzer) { Clocks = value.ToValueArray() });
+            static (analyzer, value) => new(analyzer) { Clocks = value });
 
     public static Parameter<BestSoFarAnalyzer<TCandidate>, TraceRetention> RetentionParameter { get; } =
         new(nameof(Retention), static analyzer => analyzer.Retention, static (analyzer, value) => new(analyzer) { Retention = value });
 
     public static Parameter<BestSoFarAnalyzer<TCandidate>, IComparer<ObjectiveVector>?> ObjectiveComparerParameter { get; } =
         new(nameof(ObjectiveComparer), static analyzer => analyzer.ObjectiveComparer,
-            static (analyzer, value) => new(analyzer) { ObjectiveComparer = value });
-
-    public static Parameter<BestSoFarAnalyzer<TCandidate>, Counter> EvaluationsParameter { get; } =
-        new(nameof(Evaluations), static analyzer => analyzer.Evaluations,
-            static (analyzer, value) => new(analyzer) { Evaluations = value });
+            static (analyzer, value) => new(analyzer) { ObjectiveComparer = value })
+        { IsNullable = true };
 
     /// <summary>What creates the result. Save the configuration that the analyzer is placed in, because the analyzer alone does not say which evaluator it observes.</summary>
     public static IReadOnlyList<IParameter> Parameters { get; } = [EvaluationsParameter, ClocksParameter, RetentionParameter, ObjectiveComparerParameter];
 
     public IReadOnlyList<IParameter> GetParameters() => Parameters;
-
-    /// <summary>Counts the candidates the selected evaluators evaluated; each point reads it as <see cref="BestSoFarPoint{TCandidate}.Evaluations"/>.</summary>
-    /// <remarks>
-    /// Placing the analyzer with <c>CreateRun</c> or <c>Substitute</c> also places this counter. To place the analyzer
-    /// explicitly, count inside the observer: <c>evaluator.Counted(best.Evaluations, OperatorCountMetric.Candidates).Observed(best)</c>.
-    /// A terminator may read the same counter.
-    /// </remarks>
-    public Counter Evaluations { get; private init; }
 
     // The observer first, so the counter sits closer to the evaluator and a point includes its own call.
     protected override IReadOnlyList<ISubstitution> CreateSubstitutions()

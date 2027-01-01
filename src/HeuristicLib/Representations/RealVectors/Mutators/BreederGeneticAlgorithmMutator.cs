@@ -12,7 +12,8 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// Computation 1(1).
 /// </remarks>
 [Configuration("RealVector.BreederGeneticAlgorithmMutator")]
-public record BreederGeneticAlgorithmMutator : SingleCandidateMutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
+public partial record BreederGeneticAlgorithmMutator
+    : SingleCandidateMutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     /// <summary>
     /// The positions to change. An integer is an exact count, which is expected to be nonnegative. A fraction is a
@@ -23,6 +24,7 @@ public record BreederGeneticAlgorithmMutator : SingleCandidateMutator<RealVector
     /// A negative count and a probability at most zero or <c>NaN</c> change nothing. A count above the vector length and
     /// a probability above one change every position.
     /// </remarks>
+    [Parameter]
     public CountOrFraction? Positions { get; init; }
 
     /// <summary>
@@ -32,17 +34,8 @@ public record BreederGeneticAlgorithmMutator : SingleCandidateMutator<RealVector
     /// A negative factor mirrors the step, whose sign is random anyway. An infinite factor moves a position with a
     /// nonzero delta to a bound. Zero and <c>NaN</c> return the candidate without drawing.
     /// </remarks>
+    [Parameter]
     public double SearchIntervalFactor { get; init; } = 0.1;
-
-    public static Parameter<BreederGeneticAlgorithmMutator, CountOrFraction?> PositionsParameter { get; } =
-        new(nameof(Positions), static mutator => mutator.Positions, static (mutator, value) => mutator with { Positions = value });
-
-    public static Parameter<BreederGeneticAlgorithmMutator, double> SearchIntervalFactorParameter { get; } =
-        new(nameof(SearchIntervalFactor), static mutator => mutator.SearchIntervalFactor, static (mutator, value) => mutator with { SearchIntervalFactor = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PositionsParameter, SearchIntervalFactorParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public ValueArray<ICandidateInvariant<RealVector>> Requires => [new RealVectorBounds([-double.MaxValue], [double.MaxValue])];
 

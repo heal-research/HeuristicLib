@@ -26,7 +26,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// </para>
 /// </remarks>
 [Configuration("ObjectiveProjectingSelector")]
-public record ObjectiveProjectingSelector<TCandidate> : Operator<Selection, TCandidate>
+public partial record ObjectiveProjectingSelector<TCandidate> : Operator<Selection, TCandidate>
 {
     public ObjectiveProjectingSelector(IOperator<Selection, TCandidate> selector, int objective)
     {
@@ -35,10 +35,12 @@ public record ObjectiveProjectingSelector<TCandidate> : Operator<Selection, TCan
     }
 
     /// <summary>Gets the selector that runs on the single-objective view of the problem.</summary>
+    [Parameter]
     public IOperator<Selection, TCandidate> Selector { get; init; }
 
     /// <summary>Gets the zero-based index of the objective to select on, which the problem must have.</summary>
     /// <remarks>A negative index is rejected without a problem too.</remarks>
+    [Parameter]
     public int Objective { get; init; }
 
     public static Parameter<ObjectiveProjectingSelector<TCandidate>, IOperator<Selection, TCandidate>> SelectorParameter { get; } =
@@ -47,13 +49,6 @@ public record ObjectiveProjectingSelector<TCandidate> : Operator<Selection, TCan
             ChildExecution = static execution => new ExecutionSignature(typeof(ISearchSpace<TCandidate>), typeof(IProblem<TCandidate, ISearchSpace<TCandidate>>), execution.SearchState),
             ChildSearchSpace = static (_, searchSpace) => searchSpace is ISearchSpace<TCandidate> typed ? TypedSearchSpace.Of(typed) : null
         };
-
-    public static Parameter<ObjectiveProjectingSelector<TCandidate>, int> ObjectiveParameter { get; } =
-        new(nameof(Objective), static selector => selector.Objective, static (selector, value) => selector with { Objective = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [SelectorParameter, ObjectiveParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

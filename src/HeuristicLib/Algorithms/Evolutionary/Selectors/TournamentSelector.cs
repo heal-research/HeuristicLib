@@ -18,7 +18,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// </para>
 /// </remarks>
 [Configuration("TournamentSelector")]
-public record TournamentSelector<TCandidate>
+public partial record TournamentSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {
     /// <summary>
@@ -36,14 +36,8 @@ public record TournamentSelector<TCandidate>
     /// one participant, a uniform random pick. Validation rejects an infinite share, whose tournament would never end.
     /// </para>
     /// </remarks>
+    [Parameter]
     public CountOrFraction TournamentSize { get; init; }
-
-    public static Parameter<TournamentSelector<TCandidate>, CountOrFraction> TournamentSizeParameter { get; } =
-        new(nameof(TournamentSize), static selector => selector.TournamentSize, static (selector, value) => selector with { TournamentSize = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [TournamentSizeParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {
