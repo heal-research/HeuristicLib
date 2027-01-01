@@ -187,7 +187,47 @@ public sealed class ParameterGeneratorTests
         var generated = output.SyntaxTrees.Select(static tree => tree.ToString()).Single(static text => text.Contains("FallbackParameter {"));
         generated.ShouldNotContain("ChildrenParameter {");
         generated.ShouldNotContain("ValueParameter {");
-        generated.ShouldContain("[SizeParameter, ChildrenParameter, FallbackParameter, ValueParameter]");
+        Regex.Matches(generated, @"(\w+) \?\? throw").Select(static match => match.Groups[1].Value)
+            .ShouldBe(["SizeParameter", "ChildrenParameter", "FallbackParameter", "ValueParameter"]);
+    }
+
+    // The descriptor is in another part than the marked property, so editing that part has to reach the generated one.
+    [Fact]
+    public void AddingAndRemovingAHandwrittenDescriptor_UpdatesTheGeneratedSource()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var compilation = Create(Preamble + """
+            public sealed partial record Settings : IConfigurationNode
+            {
+                [Parameter]
+                public double Rate { get; init; }
+            }
+            """, "namespace Consumer; public sealed partial record Settings;");
+        var edited = compilation.ReplaceSyntaxTree(compilation.SyntaxTrees.Last(), CSharpSyntaxTree.ParseText("""
+            using HEAL.HeuristicLib;
+
+            namespace Consumer;
+
+            public sealed partial record Settings
+            {
+                public static DataParameter<Settings, double> RateParameter { get; } =
+                    new(nameof(Rate), static settings => settings.Rate,
+                        static (settings, value) => settings with { Rate = value });
+            }
+            """, ParseOptions, cancellationToken: token));
+
+        var driver = Driver().RunGenerators(compilation, token);
+        var original = Generated(driver);
+        driver = driver.RunGenerators(edited, token);
+        var changed = Generated(driver);
+        driver = driver.RunGenerators(compilation, token);
+
+        original.ShouldContain("RateParameter {");
+        changed.ShouldNotContain("RateParameter {");
+        Generated(driver).ShouldBe(original);
+
+        static string Generated(GeneratorDriver driver) =>
+            driver.GetRunResult().GeneratedTrees.Select(static tree => tree.ToString()).Single(static text => text.Contains("RateParameter"));
     }
 
     // The page on declaring parameters shows this output with short type names.
@@ -623,6 +663,9 @@ public sealed class ParameterGeneratorTests
     [InlineData(InvalidShape.PrivateDescriptor, "RateParameter")]
     [InlineData(InvalidShape.ForeignDescriptor, "TournamentSizeParameter")]
     [InlineData(InvalidShape.UnlistedDescriptor, "SpeedParameter")]
+    [InlineData(InvalidShape.PrivateGetter, "RateParameter")]
+    [InlineData(InvalidShape.UnlistedField, "SpeedParameter")]
+    [InlineData(InvalidShape.UnlistedForeignDescriptor, "SpeedParameter")]
     [InlineData(InvalidShape.NullableNumber, "'int', which cannot hold null")]
     [InlineData(InvalidShape.NullabilityBesideDescriptor, "set IsNullable of 'Label' on 'LabelParameter'")]
     [InlineData(InvalidShape.ManualGetParameters, "GetParameters")]
@@ -728,6 +771,37 @@ public sealed class ParameterGeneratorTests
                     public static Parameter<TournamentSelector<RealVector>, CountOrFraction> TournamentSizeParameter => TournamentSelector<RealVector>.TournamentSizeParameter;
                 }
                 """,
+            InvalidShape.PrivateGetter => """
+                public sealed partial record Settings : IConfigurationNode
+                {
+                    [Parameter]
+                    public double Rate { get; init; }
+
+                    public static DataParameter<Settings, double> RateParameter { private get; set; } =
+                        new(nameof(Rate), static settings => settings.Rate,
+                            static (settings, value) => settings with { Rate = value });
+                }
+                """,
+            InvalidShape.UnlistedField => """
+                public sealed partial record Settings : IConfigurationNode
+                {
+                    [Parameter]
+                    public double Rate { get; init; }
+
+                    public static readonly DataParameter<Settings, double> SpeedParameter =
+                        new(nameof(Rate), static settings => settings.Rate,
+                            static (settings, value) => settings with { Rate = value });
+                }
+                """,
+            InvalidShape.UnlistedForeignDescriptor => """
+                public sealed partial record Settings : IConfigurationNode
+                {
+                    [Parameter]
+                    public double Rate { get; init; }
+
+                    public static Parameter<GaussianMutator, double> SpeedParameter => GaussianMutator.MutationStrengthParameter;
+                }
+                """,
             InvalidShape.NullableNumber => """
                 public sealed partial record Settings : IConfigurationNode
                 {
@@ -785,6 +859,9 @@ public sealed class ParameterGeneratorTests
         PrivateDescriptor,
         ForeignDescriptor,
         UnlistedDescriptor,
+        PrivateGetter,
+        UnlistedField,
+        UnlistedForeignDescriptor,
         NullableNumber,
         NullabilityBesideDescriptor,
         ManualGetParameters,

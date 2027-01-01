@@ -139,11 +139,23 @@ public sealed class ParameterGenerator : IIncrementalGenerator
 
     private static string DescriptorName(IPropertySymbol property) => property.Name + "Parameter";
 
-    // Whether the member is a descriptor as the generator would write it, which a catalog can also find on an open type.
+    // Returns the type of a public static member that holds a descriptor. A catalog finds these by name on an open type.
+    private static INamedTypeSymbol? PublicDescriptor(ISymbol member)
+    {
+        var type = member switch
+        {
+            IPropertySymbol { GetMethod.DeclaredAccessibility: Accessibility.Public } property => property.Type,
+            IFieldSymbol field => field.Type,
+            _ => null
+        };
+        return member is { IsStatic: true, DeclaredAccessibility: Accessibility.Public } && type is INamedTypeSymbol { TypeKind: TypeKind.Class } named
+            && named.AllInterfaces.Any(static contract => IsLibraryInterface(contract, "IParameter")) ? named : null;
+    }
+
+    // Whether the member is a descriptor as the generator would write it.
     private static bool IsDescriptor(ISymbol member, INamedTypeSymbol owner)
     {
-        return member is IPropertySymbol { IsStatic: true, DeclaredAccessibility: Accessibility.Public, GetMethod: not null, Type: INamedTypeSymbol { TypeKind: TypeKind.Class } type }
-            && type.AllInterfaces.Any(static contract => IsLibraryInterface(contract, "IParameter"))
+        return member is IPropertySymbol && PublicDescriptor(member) is INamedTypeSymbol type
             && SymbolEqualityComparer.Default.Equals(type.TypeArguments.FirstOrDefault(), owner);
     }
 
@@ -341,9 +353,9 @@ public sealed class ParameterGenerator : IIncrementalGenerator
                 return (property, Reason(property, ambiguity.Value.Concern, ambiguity.Value.Part));
         }
 
-        // The generated list would silently omit a descriptor that belongs to no marked property.
+        // The generated list omits a descriptor that belongs to no marked property, while a catalog finds it on an open type.
         var names = new HashSet<string>(properties.Where(IsMarked).Select(DescriptorName));
-        var unlisted = properties.FirstOrDefault(p => p.Name.EndsWith("Parameter", StringComparison.Ordinal) && !names.Contains(p.Name) && IsDescriptor(p, owner));
+        var unlisted = owner.GetMembers().FirstOrDefault(m => m.Name.EndsWith("Parameter", StringComparison.Ordinal) && !names.Contains(m.Name) && PublicDescriptor(m) is not null);
         if (unlisted is not null)
             return (unlisted, $"'{unlisted.Name}' belongs to no property marked with [Parameter]");
         return null;
@@ -376,12 +388,23 @@ public sealed class ParameterGenerator : IIncrementalGenerator
             source.AppendLine($"    public static {descriptor} {name}Parameter {{ get; }} =");
             source.AppendLine($"        new(nameof(@{name}), static owner => owner.@{name}, static (owner, value) => owner with {{ @{name} = value }}){NullabilityInitializer(property)};");
         }
-        var members = string.Join(", ", parameters.Select(DescriptorName));
+        var names = parameters.Select(DescriptorName);
         var hides = Bases(owner).Any(b => GeneratesParameters(b) || b.GetMembers("Parameters").Any(m => m.IsStatic)) ? "new " : "";
-        // C# does not define the order of static initializers between the parts of a type, so a list that holds handwritten
-        // descriptors is built on first use.
-        var list = generated.Length == parameters.Length ? $"{{ get; }} = [{members}];" : $"=> field ??= [{members}];";
-        source.AppendLine($"    public {hides}static {ParameterList} Parameters {list}");
+        if (generated.Length == parameters.Length)
+        {
+            source.AppendLine($"    public {hides}static {ParameterList} Parameters {{ get; }} = [{string.Join(", ", names)}];");
+        }
+        else
+        {
+            // C# does not define the order of static initializers between the parts of a type, so a list that holds
+            // handwritten descriptors is built on first use. A static initializer could still use it too early, and keeping
+            // that list would keep its nulls.
+            source.AppendLine($"    public {hides}static {ParameterList} Parameters => field ??=");
+            source.AppendLine("    [");
+            foreach (var name in names)
+                source.AppendLine($"        {name} ?? throw new global::System.InvalidOperationException(\"{name} is not initialized yet. Do not read Parameters in a static initializer of its type.\"),");
+            source.AppendLine("    ];");
+        }
         var modifier = owner.IsSealed ? "" : "virtual ";
         source.AppendLine(owner.BaseType?.SpecialType == SpecialType.System_Object
             ? $"    public {modifier}{ParameterList} GetParameters() => Parameters;"

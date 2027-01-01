@@ -137,6 +137,15 @@ public sealed class GeneratedParameterTests
         Catalog.Build<AnnotatedLabel>(document).Text.ShouldBe("none");
     }
 
+    // Keeping a list that was built too early would leave nulls in it for good.
+    [Fact]
+    public void ReadingMixedParametersInAStaticInitializerFailsWithTheReason()
+    {
+        var error = Should.Throw<TypeInitializationException>(() => new EagerLabel().GetParameters());
+
+        error.InnerException.ShouldBeOfType<InvalidOperationException>().Message.ShouldContain("SizeParameter is not initialized yet");
+    }
+
     // Each row breaks one slot of the draft. The reader reports its path.
     [Theory]
     [InlineData(Edit.Remove, "Rounds")] // constructor argument

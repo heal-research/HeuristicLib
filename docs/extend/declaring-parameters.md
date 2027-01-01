@@ -67,7 +67,7 @@ A delegate that never creates configurations can also be declared by hand, with 
 
 ### Declare single properties by hand
 
-Mark every property with `[Parameter]`, also those with a handwritten descriptor. The generator uses each public static descriptor that is named after its property with the suffix `Parameter`, and writes the others. Here it writes `RepetitionsParameter`, the `Parameters` list and `GetParameters()`:
+Mark every public init property with `[Parameter]`, also those with a handwritten descriptor. Combining both ways needs C# 14, the default for .NET 10. The generator uses each public static descriptor that is named after its property with the suffix `Parameter`, and writes the others. Here it writes `RepetitionsParameter`, the `Parameters` list and `GetParameters()`:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Configuration/AuthoringDocumentationSpecs.cs#mutation-plan{csharp}
 
