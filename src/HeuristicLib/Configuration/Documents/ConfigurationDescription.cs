@@ -93,7 +93,7 @@ public sealed class ConfigurationDescription
             // An input without an argument is set through its descriptor, which decides what it accepts.
             if (argument is null && declaration.Parameter is not null)
                 nullable = declaration.Parameter.IsNullable;
-            if (!inputs.TryAdd(name, new ParameterDescription(type, name, valueType, declaration.Parameter, argument, required, nullable, declaration.Descriptor, settings, prototype)))
+            if (!inputs.TryAdd(name, new ParameterDescription(type, name, valueType, declaration.Parameter, argument, required, nullable, declaration.Participation, declaration.IsList, settings, prototype)))
                 throw new InvalidOperationException($"{name}: duplicate parameter on '{id}'.");
         }
         // Construction sets only declared inputs, and only a property makes one required, so these members could build unset.
@@ -119,7 +119,7 @@ public sealed class ConfigurationDescription
             if (!argument.IsGenericParameter)
                 settings.RequireOption(argument, name);
             var choice = TypeChoice.For(id, name, parameter, TypeArguments, settings.Options);
-            inputs.Add(name, new ParameterDescription(type, name, typeof(string), null, null, true, false, null, settings, prototype,
+            inputs.Add(name, new ParameterDescription(type, name, typeof(string), null, null, true, false, ParameterParticipation.Setting, false, settings, prototype,
                 [.. choice.Options.Select(option => option.Key).Order(StringComparer.Ordinal)]));
             choices.Add(choice);
         }
@@ -223,7 +223,7 @@ public sealed class ConfigurationDescription
         return error;
     }
 
-    private sealed record Declaration(string Name, Type ValueType, IParameter? Parameter, Type Descriptor);
+    private sealed record Declaration(string Name, Type ValueType, IParameter? Parameter, ParameterParticipation Participation, bool IsList);
 
     private static IEnumerable<Declaration> Declarations(Type type)
     {
@@ -242,7 +242,7 @@ public sealed class ConfigurationDescription
                         if (p is null)
                             throw new InvalidOperationException($"{ExecutionSignature.Name(current)}.Parameters contains a null entry. "
                                 + "Declare the list after its descriptors, because static initializers run in textual order.");
-                        yield return new Declaration(p.Name, p.ValueType, p, p.GetType());
+                        yield return new Declaration(p.Name, p.ValueType, p, ParameterDescription.Classify(p), p.HoldsList || p.HoldsReferences);
                     }
                 }
                 continue;
@@ -262,11 +262,21 @@ public sealed class ConfigurationDescription
                 if (descriptor is null || !member.Name.EndsWith("Parameter", StringComparison.Ordinal) || !descriptor.IsGenericType
                     || !descriptor.GetInterfaces().Contains(typeof(IParameter)))
                     continue;
-                var valueType = descriptor.GetGenericTypeDefinition() == typeof(ReferenceListParameter<>)
-                    ? typeof(IConfigurationNode) : descriptor.GetGenericArguments()[^1];
-                yield return new Declaration(member.Name[..^"Parameter".Length], valueType, null, descriptor);
+                yield return OpenDeclaration(member.Name[..^"Parameter".Length], descriptor);
             }
         }
+    }
+
+    // Reads the signature alone. It does not show IsData, which matters only for a value whose type says that it holds configurations.
+    private static Declaration OpenDeclaration(string name, Type descriptor)
+    {
+        if (descriptor.GetGenericTypeDefinition() == typeof(ReferenceParameter<>))
+            return new Declaration(name, typeof(IConfigurationNode), null, ParameterParticipation.Reference, IsList: true);
+        var valueType = descriptor.GetGenericArguments()[^1];
+        if (valueType.IsGenericType && valueType.GetGenericTypeDefinition() == typeof(ValueArray<>) && ParameterDescription.IsConfiguration(valueType.GetGenericArguments()[0]))
+            return new Declaration(name, valueType.GetGenericArguments()[0], null, ParameterParticipation.Child, IsList: true);
+        var participation = ParameterDescription.IsConfiguration(valueType) ? ParameterParticipation.Child : ParameterParticipation.Setting;
+        return new Declaration(name, valueType, null, participation, IsList: false);
     }
 
     // An argument initializes the parameter its [ConfigurationArgument] names, otherwise the one of its own name, ignoring case.
@@ -276,7 +286,7 @@ public sealed class ConfigurationDescription
         var type = argument.ParameterType;
         bool Accepts(Declaration declaration)
         {
-            return ParameterDescription.IsListDescriptor(declaration.Descriptor)
+            return declaration.IsList
                 ? type == typeof(IReadOnlyList<>).MakeGenericType(declaration.ValueType)
                 : type.IsAssignableFrom(declaration.ValueType);
         }

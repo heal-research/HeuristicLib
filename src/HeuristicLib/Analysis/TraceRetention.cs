@@ -90,17 +90,11 @@ public sealed partial record EveryNthRetention : TraceRetention
 /// That comparer is untyped because the retention serves traces of every value type.
 /// </remarks>
 [Configuration("OnChangeRetention")]
-public sealed record OnChangeRetention : TraceRetention
+public sealed partial record OnChangeRetention : TraceRetention
 {
     /// <summary>Decides which observed values count as the same. Null uses the value type's default equality. A document cannot store it.</summary>
+    [Parameter(IsData = true)]
     public IEqualityComparer? Equality { get; init; }
-
-    public static Parameter<OnChangeRetention, IEqualityComparer?> EqualityParameter { get; } =
-        new(nameof(Equality), static retention => retention.Equality, static (retention, value) => retention with { Equality = value }) { IsNullable = true };
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [EqualityParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override RetentionDecider<TValue> CreateDecider<TValue>() => new Decider<TValue>(Equality);
 

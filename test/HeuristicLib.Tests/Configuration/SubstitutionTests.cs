@@ -48,23 +48,50 @@ public class SubstitutionTests
         Should.Throw<InvalidOperationException>(() => holder.Substitute(Evaluator, evaluator => evaluator.Named("a"))).Message.ShouldContain("Holder.Build");
     }
 
+    // A walk would skip what such a list holds, so the descriptor names the ways to declare it on its first use.
     [Fact]
-    public void Parameter_ForAListOfConfigurations_NamesTheParameterToUse()
+    public void Parameter_ForAListThatIsNoValueArray_NamesTheDeclarationsToUse()
     {
-        Should.Throw<ArgumentException>(() => new Parameter<Holder, IReadOnlyList<IOperator<Mutation, int>>>("List", static _ => [], static (holder, _) => holder))
-            .Message.ShouldContain(nameof(ListParameter<,>));
+        var holder = new DataHolder<IReadOnlyList<IOperator<Mutation, int>>>([Mutator]);
+        var list = new Parameter<DataHolder<IReadOnlyList<IOperator<Mutation, int>>>, IReadOnlyList<IOperator<Mutation, int>>>(
+            "List", static node => node.Target, static (node, value) => node with { Target = value });
+
+        var message = Should.Throw<InvalidOperationException>(() => list.GetChildren(holder)).Message;
+
+        message.ShouldContain("ValueArray");
+        message.ShouldContain(nameof(ReferenceParameter<>));
+        message.ShouldContain(nameof(IParameter.IsData));
     }
 
+    // A list of structs is no list of nodes, so a walk could not enter it either.
     [Fact]
-    public void Parameter_ForAListOfConfigurations_NamesTheParameterForData()
+    public void Parameter_ForAListOfStructConfigurations_IsRejected()
     {
-        Should.Throw<ArgumentException>(() => new Parameter<Holder, IReadOnlyList<IOperator<Mutation, int>>>("List", static _ => [], static (holder, _) => holder))
-            .Message.ShouldContain(nameof(DataParameter<,>));
+        var holder = new DataHolder<ValueArray<Pebble>>([new Pebble()]);
+        var list = new Parameter<DataHolder<ValueArray<Pebble>>, ValueArray<Pebble>>(
+            "List", static node => node.Target, static (node, value) => node with { Target = value });
+
+        Should.Throw<InvalidOperationException>(() => list.GetChildren(holder));
+        DataHolder<ValueArray<Pebble>>.TargetParameter.GetChildren(holder).ShouldBeEmpty();
+    }
+
+    private readonly record struct Pebble : IConfigurationNode;
+
+    [Fact]
+    public void AParameterForData_AListOfNodesIsNotEntered()
+    {
+        var holder = new DataHolder<ValueArray<IOperator<Mutation, int>>>([Mutator]);
+        var parameter = DataHolder<ValueArray<IOperator<Mutation, int>>>.TargetParameter;
+
+        parameter.GetChildren(holder).ShouldBeEmpty();
+        parameter.ValueType.ShouldBe(typeof(ValueArray<IOperator<Mutation, int>>));
+        Should.Throw<ArgumentException>(() => parameter.At(0));
+        Should.Throw<InvalidOperationException>(() => holder.Substitute(Mutator, mutator => mutator.Named("a")));
     }
 
     // A candidate can be a configuration, and it is still data to whatever holds it.
     [Fact]
-    public void DataParameter_ANodeItHoldsIsNotEntered()
+    public void AParameterForData_ANodeItHoldsIsNotEntered()
     {
         var holder = new DataHolder<IOperator<Mutation, int>>(Mutator);
 
@@ -73,7 +100,7 @@ public class SubstitutionTests
     }
 
     [Fact]
-    public void DataParameter_ADelegateItHoldsIsNotReportedAsABoundary()
+    public void AParameterForData_ADelegateItHoldsIsNotReportedAsABoundary()
     {
         var hidden = new Stub<Evaluation>("elsewhere");
         var holder = new DataHolder<Func<int>>(static () => 1);
@@ -83,7 +110,7 @@ public class SubstitutionTests
     }
 
     [Fact]
-    public void DataParameter_ReadsAndVariesItsValue()
+    public void AParameterForData_ReadsAndVariesItsValue()
     {
         var holder = new DataHolder<int>(1);
         var parameter = DataHolder<int>.TargetParameter;
@@ -96,8 +123,8 @@ public class SubstitutionTests
 
     private sealed record DataHolder<TValue>(TValue Target) : IConfigurationNode
     {
-        public static DataParameter<DataHolder<TValue>, TValue> TargetParameter { get; } =
-            new(nameof(Target), static holder => holder.Target, static (holder, value) => holder with { Target = value });
+        public static Parameter<DataHolder<TValue>, TValue> TargetParameter { get; } =
+            new(nameof(Target), static holder => holder.Target, static (holder, value) => holder with { Target = value }) { IsData = true };
 
         public IReadOnlyList<IParameter> GetParameters() => [TargetParameter];
     }

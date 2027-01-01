@@ -34,9 +34,6 @@ public sealed partial record CompositeCrossover<TCompositeCandidate, TCompositeS
     [Parameter]
     public IOperator<Crossover, TCompositeCandidate>? OthersCrossover { get; init; }
 
-    public static ListParameter<CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace>, ComponentSlot<Crossover, TCompositeCandidate, TCompositeSearchSpace>> SlotsParameter { get; } =
-        new(nameof(Slots), static crossover => crossover.Slots, static (crossover, value) => crossover with { Slots = value.ToValueArray() });
-
     /// <summary>Takes every component without a slot from the result of <paramref name="crossover"/>.</summary>
     /// <param name="crossover">A crossover of whole candidates, usually one that works for any type, such as <see cref="SelectFirstParentCrossover{TCandidate}"/>.</param>
     public CompositeCrossover<TCompositeCandidate, TCompositeSearchSpace> Others(IOperator<Crossover, TCompositeCandidate> crossover) => this with { OthersCrossover = crossover };

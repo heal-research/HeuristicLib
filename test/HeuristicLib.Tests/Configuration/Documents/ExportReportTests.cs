@@ -104,6 +104,17 @@ public sealed class ExportReportTests
         Consumer.CheckExport(labeled).Diagnostics.ShouldBeEmpty();
     }
 
+    // The list hides its configurations from walks. The other owner has a problem of its own.
+    [Fact]
+    public void AListDeclarationThatWalksCannotEnterIsReportedWithTheOtherProblems()
+    {
+        var report = Consumer.CheckExport(Algorithm().Sharing(new PlainListOwner([]), new LabeledNode { Label = null }));
+
+        report.Diagnostics.Select(diagnostic => (diagnostic.Code, diagnostic.Path)).ShouldBe(
+            [(ConfigurationCodes.InvalidDeclaration, "Shared[0]"), (ConfigurationCodes.InvalidValue, "Shared[1].Label")], ignoreOrder: true);
+        report.Diagnostics.ShouldContain(diagnostic => diagnostic.Message.StartsWith("Members holds a list of configurations"));
+    }
+
     // Except for semantic choices, a document stores no type arguments. The slots and children must determine each one again.
     public static TheoryData<string, IConfigurationNode, string, string> UnrestoredTypes()
     {
@@ -226,10 +237,20 @@ public sealed record LabeledNode : IConfigurationNode
 
     public string? Label { get; init; }
 
-    public static DataParameter<LabeledNode, string?> LabelParameter { get; } =
+    public static Parameter<LabeledNode, string?> LabelParameter { get; } =
         new(nameof(Label), static node => node.Label, static (node, value) => node with { Label = value }) { IsNullable = true };
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [LabelParameter];
+
+    public IReadOnlyList<IParameter> GetParameters() => Parameters;
+}
+
+public sealed record PlainListOwner(ImmutableList<IConfigurationNode> Members) : IConfigurationNode
+{
+    public static IReadOnlyList<IParameter> Parameters { get; } =
+    [
+        new Parameter<PlainListOwner, ImmutableList<IConfigurationNode>>(nameof(Members), static owner => owner.Members, static (owner, value) => owner with { Members = value })
+    ];
 
     public IReadOnlyList<IParameter> GetParameters() => Parameters;
 }

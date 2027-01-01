@@ -41,9 +41,6 @@ public sealed partial record CompositeMutator<TCompositeCandidate, TCompositeSea
     [Parameter]
     public IOperator<Mutation, TCompositeCandidate>? OthersMutator { get; init; }
 
-    public static ListParameter<CompositeMutator<TCompositeCandidate, TCompositeSearchSpace>, ComponentSlot<Mutation, TCompositeCandidate, TCompositeSearchSpace>> SlotsParameter { get; } =
-        new(nameof(Slots), static mutator => mutator.Slots, static (mutator, value) => mutator with { Slots = value.ToValueArray() });
-
     /// <summary>Takes every component without a slot from the result of <paramref name="mutator"/>.</summary>
     /// <param name="mutator">A mutator of whole candidates, usually one that works for any type, such as <see cref="NoChangeOperator{TOperation, TCandidate}"/>.</param>
     public CompositeMutator<TCompositeCandidate, TCompositeSearchSpace> Others(IOperator<Mutation, TCompositeCandidate> mutator) => this with { OthersMutator = mutator };

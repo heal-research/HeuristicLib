@@ -55,7 +55,7 @@ public partial record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem,
         EmptyMetaOptProblem = new EmptyMetaOptProblem(MetaSpace);
     }
 
-    [Parameter]
+    [Parameter(IsData = true)]
     public IRacingStateMerger<TCandidate, TSearchState> StateMerger { get; init; }
     [Parameter]
     public IOperator<Creation, MetaOptimizationGenotype> Creator { get; init; }
@@ -115,9 +115,6 @@ public partial record DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem,
     /// <remarks>A negative value acts as zero.</remarks>
     [Parameter]
     public int BurnInEpochs { get; init; }
-
-    public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, IRacingStateMerger<TCandidate, TSearchState>> StateMergerParameter { get; } =
-        new(nameof(StateMerger), static algorithm => algorithm.StateMerger, static (algorithm, value) => algorithm with { StateMerger = value });
 
     public static Parameter<DynamicRacingAlgorithm<TCandidate, TSearchSpace, TProblem, TSearchState, TAlgorithm>, IOperator<Creation, MetaOptimizationGenotype>> CreatorParameter { get; } =
         new(nameof(Creator), static algorithm => algorithm.Creator, static (algorithm, value) => algorithm with { Creator = value })

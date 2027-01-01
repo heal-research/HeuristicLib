@@ -54,8 +54,12 @@ public sealed partial record MutationPlan : IConfigurationNode
     [Parameter]
     public required ValueArray<IOperator<Mutation, RealVector>> Mutators { get; init; }
 
-    public static ListParameter<MutationPlan, IOperator<Mutation, RealVector>> MutatorsParameter { get; } =
-        new(nameof(Mutators), static plan => plan.Mutators, static (plan, value) => plan with { Mutators = value.ToValueArray() });
+    /// <summary>The configurations among the mutators that keep one executor across the repetitions.</summary>
+    [Parameter]
+    public ValueArray<IConfigurationNode> Shared { get; init; }
+
+    public static ReferenceParameter<MutationPlan> SharedParameter { get; } =
+        new(nameof(Shared), static plan => plan.Shared, static (plan, value) => plan with { Shared = value.ToValueArray() });
 }
 #endregion mutation-plan
 
@@ -68,9 +72,12 @@ public sealed class AuthoringDocumentationSpecs
     [Fact]
     public void AHandwrittenDescriptorTakesItsPlaceAmongTheGeneratedOnes()
     {
-        var plan = new MutationPlan { Mutators = [new NudgeMutator(0.5)] };
+        var mutator = new NudgeMutator(0.5);
+        var plan = new MutationPlan { Mutators = [mutator], Shared = [mutator] };
 
-        plan.GetParameters().ShouldBe<IParameter>([MutationPlan.RepetitionsParameter, MutationPlan.MutatorsParameter]);
+        plan.GetParameters().ShouldBe<IParameter>([MutationPlan.RepetitionsParameter, MutationPlan.MutatorsParameter, MutationPlan.SharedParameter]);
+        MutationPlan.MutatorsParameter.GetChildren(plan).ShouldBe([mutator]);
+        MutationPlan.SharedParameter.GetChildren(plan).ShouldBeEmpty();
         plan.WithParameterValue("Mutators[0].Step", 0.25).Mutators.ShouldBe([new NudgeMutator(0.25)]);
     }
 

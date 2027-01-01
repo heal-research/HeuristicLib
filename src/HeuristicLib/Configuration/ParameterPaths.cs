@@ -104,9 +104,6 @@ public sealed record ParameterPath<TRoot, TValue> : ParameterPath
 
     /// <summary>A descriptor is a path of length one.</summary>
     public static implicit operator ParameterPath<TRoot, TValue>(Parameter<TRoot, TValue> parameter) => new((IParameter<TRoot, TValue>)parameter);
-
-    /// <inheritdoc cref="op_Implicit(Parameter{TRoot, TValue})"/>
-    public static implicit operator ParameterPath<TRoot, TValue>(DataParameter<TRoot, TValue> parameter) => new((IParameter<TRoot, TValue>)parameter);
 }
 
 // One step of a path: a parameter name, the descriptor it must be unless any of that name fits, and an optional list index.
@@ -214,17 +211,14 @@ public static class ParameterPathExtensions
         }
     }
 
-    extension<TOwner, TChild>(ListParameter<TOwner, TChild> list)
+    extension<TOwner, TChild>(Parameter<TOwner, ValueArray<TChild>> list)
         where TOwner : class, IConfigurationNode
         where TChild : class, IConfigurationNode
     {
         /// <summary>Selects the configuration at a zero-based index of this list.</summary>
+        /// <exception cref="ArgumentException">The parameter is data rather than a list of configurations.</exception>
         /// <exception cref="ArgumentOutOfRangeException">The index is negative.</exception>
-        public ParameterPath<TOwner, TChild> At(int index)
-        {
-            ArgumentOutOfRangeException.ThrowIfNegative(index);
-            return new([ParameterPathResolution.StepOf(list) with { Index = index }]);
-        }
+        public ParameterPath<TOwner, TChild> At(int index) => new ParameterPath<TOwner, ValueArray<TChild>>(list).At(index);
     }
 
     extension<TRoot, TChild>(ParameterPath<TRoot, ValueArray<TChild>> path)

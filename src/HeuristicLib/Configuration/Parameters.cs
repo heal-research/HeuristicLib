@@ -8,7 +8,8 @@ namespace HEAL.HeuristicLib;
 /// A parameter holds metadata per type and no instance data; the configuration's properties stay the source of values.
 /// Mark the properties of a partial record with <c>[Parameter]</c> to let the generator of the HeuristicLib analyzers package
 /// write a <see cref="Parameter{TOwner, TValue}"/> for each of them, in source order. Where the generator does not support a
-/// property, write its descriptor by hand, and the generator uses it. To write all declarations of a record by hand, provide one static member per parameter, list them in a static <c>Parameters</c> collection and override
+/// property, write its descriptor by hand, and the generator uses it. To write all declarations of a record by hand, provide
+/// one static member per parameter, list them in a static <c>Parameters</c> collection and override
 /// <see cref="IConfigurationNode.GetParameters"/> to add the inherited ones. List the <c>Parameters</c> collection after the
 /// parameter members it holds, because static initializers run in textual order; a derived record hides its base's
 /// <c>Parameters</c> with <c>new</c>. Parameters serve walks over configurations, such as validation, substitution and
@@ -29,6 +30,9 @@ public interface IParameter
     /// </remarks>
     bool IsNullable => false;
 
+    /// <summary>Whether the value is data whatever its type is, so that walks neither enter nor report it.</summary>
+    bool IsData => false;
+
     /// <summary>Reads this parameter's current value from a configuration of the declaring type.</summary>
     object? GetValue(IConfigurationNode owner);
 
@@ -47,11 +51,11 @@ public interface IParameter
     // Whether the owner runs this parameter's children on another problem, which a walk over the configuration cannot know.
     internal bool HasOtherProblem => false;
 
-    // Whether the value is data even when it is a delegate, so that no configuration can be hidden in it.
-    internal bool IsData => false;
-
     // Whether the value is a list whose entries are places in the graph, which a path indexes.
     internal bool HoldsList => false;
+
+    // Whether the value names configurations that live elsewhere in the graph.
+    internal bool HoldsReferences => false;
 
     // Returns the owner with this parameter's slots passed through the rewriter, or the same instance when none changed.
     internal IConfigurationNode Rewrite(IConfigurationNode owner, ISlotRewriter rewriter);
@@ -133,11 +137,12 @@ internal static class ParameterNames
 /// <summary>One value of the configuration type <typeparamref name="TOwner"/>, whose declared type says what a walk does with it.</summary>
 /// <remarks>
 /// A value typed by a configuration, such as a mutator, is a place in the graph, and a null value is an empty place. A
-/// delegate is reported, because a walk cannot look into what it creates. Everything else is a setting. A list of
-/// configurations is a <see cref="ListParameter{TOwner, TChild}"/> or a <see cref="ReferenceListParameter{TOwner}"/>.
+/// <see cref="ValueArray{T}"/> of configurations holds one place for each element. A delegate is reported, because a walk
+/// cannot look into what it creates. Everything else is a setting. A list that names configurations which live elsewhere in
+/// the graph is a <see cref="ReferenceParameter{TOwner}"/>.
 /// <para>
 /// This is decided on the closed type. A value typed by a type parameter, such as a candidate, can close over a
-/// configuration and is still data, so declare it with a <see cref="DataParameter{TOwner, TValue}"/>.
+/// configuration and is still data, so set <see cref="IsData"/> for it.
 /// </para>
 /// </remarks>
 public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
@@ -146,22 +151,21 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
     private readonly Func<TOwner, TValue> get;
     private readonly Func<TOwner, TValue, TOwner> with;
     private readonly bool holdsConfiguration = typeof(TValue).IsAssignableTo(typeof(IConfigurationNode));
+    private readonly bool listsConfigurations = typeof(TValue).IsAssignableTo(typeof(IReadOnlyList<IConfigurationNode>));
+    private readonly Type? elementType = (default(TValue) as IValueArray)?.ElementType;
     private readonly bool holdsDelegate = typeof(TValue).IsAssignableTo(typeof(Delegate));
 
-    /// <exception cref="ArgumentException">The name is not one a C# identifier can have, or the value is a list of configurations.</exception>
+    /// <exception cref="ArgumentException">The name is not one a C# identifier can have.</exception>
     public Parameter(string name, Func<TOwner, TValue> get, Func<TOwner, TValue, TOwner> with)
     {
         Name = ParameterNames.Require(name);
-        // A list of configurations would otherwise pass as a setting, and a walk would silently skip what it holds.
-        if (typeof(TValue).IsAssignableTo(typeof(IReadOnlyList<IConfigurationNode>)))
-            throw new ArgumentException($"{name} holds a list of configurations, so declare it with ListParameter, with ReferenceListParameter when it names configurations that live elsewhere, or with DataParameter when they are data, such as candidates.", nameof(name));
         this.get = get;
         this.with = with;
     }
 
     public string Name { get; }
 
-    public Type ValueType => typeof(TValue);
+    public Type ValueType => HoldsList && elementType is not null ? elementType : typeof(TValue);
 
     /// <summary>Whether this parameter can be set to <see langword="null"/>.</summary>
     /// <remarks>
@@ -173,6 +177,15 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
         get => field && default(TValue) is null;
         init;
     } = typeof(TValue).IsValueType;
+
+    /// <summary>Whether the value is data whatever its type is.</summary>
+    /// <remarks>
+    /// A walk then neither enters it nor reports it, even when <typeparamref name="TValue"/> closes over a configuration or a
+    /// delegate. Set it for a value typed by a type parameter, such as a candidate, and for a delegate that never creates
+    /// configurations. A delegate that creates some should stay visible, so that a substitution can report it. Another
+    /// setting, such as a number, is data without it.
+    /// </remarks>
+    public bool IsData { get; init; }
 
     /// <summary>
     /// Maps the owner's execution to the one a child in this slot runs under, for a composite that resolves the child over
@@ -205,8 +218,28 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
 
     public object? GetValue(IConfigurationNode owner) => get((TOwner)owner);
 
-    public IReadOnlyList<IConfigurationNode> GetChildren(IConfigurationNode owner) =>
-        holdsConfiguration && get((TOwner)owner) is IConfigurationNode child ? [child] : [];
+    public IReadOnlyList<IConfigurationNode> GetChildren(IConfigurationNode owner)
+    {
+        if (HoldsList)
+            return get((TOwner)owner) is IReadOnlyList<IConfigurationNode> children ? children : [];
+        return holdsConfiguration && !IsData && get((TOwner)owner) is IConfigurationNode child ? [child] : [];
+    }
+
+    // Another list of configurations would otherwise pass as a setting, and a walk would silently skip what it holds.
+    private bool HoldsList
+    {
+        get
+        {
+            // A list of structs is no list of nodes, because covariance does not apply to them.
+            var listsStructs = elementType is { IsValueType: true } && elementType.IsAssignableTo(typeof(IConfigurationNode));
+            if (IsData || !(listsConfigurations || listsStructs))
+                return false;
+            return elementType is not null && !listsStructs ? true : throw new InvalidOperationException(
+                $"{Name} holds a list of configurations that a walk cannot enter. Declare children as a Parameter with a ValueArray of a configuration class or interface, use a ReferenceParameter when the list names configurations that live elsewhere, or set IsData when they are data, such as candidates.");
+        }
+    }
+
+    bool IParameter.HoldsList => HoldsList;
 
     bool IParameter.HasOtherProblem => ChildExecution is not null || ChildSearchSpace is not null;
 
@@ -221,93 +254,36 @@ public sealed class Parameter<TOwner, TValue> : IParameter<TOwner, TValue>
 
     IConfigurationNode IParameter.Rewrite(IConfigurationNode owner, ISlotRewriter rewriter)
     {
+        if (IsData)
+            return owner;
         if (holdsDelegate)
             rewriter.Boundary(owner, Name);
+        var typed = (TOwner)owner;
+        if (HoldsList)
+            return RewriteList(typed, rewriter);
         if (!holdsConfiguration)
             return owner;
-        var typed = (TOwner)owner;
         if (get(typed) is not IConfigurationNode child)
             return owner;
         var slot = rewriter.Slot(owner, Name, typeof(TValue), child);
         return ReferenceEquals(slot, child) ? owner : with(typed, (TValue)(object)slot);
     }
-}
 
-/// <summary>One value of the configuration type <typeparamref name="TOwner"/> that is data whatever its type is.</summary>
-/// <remarks>
-/// A walk neither enters it nor reports it, even when <typeparamref name="TValue"/> closes over a configuration or a
-/// delegate. Use it for a value typed by a type parameter, such as a candidate. A value of a concrete setting type needs
-/// only a <see cref="Parameter{TOwner, TValue}"/>, and a delegate that creates configurations should stay one, so that a
-/// substitution can report it.
-/// </remarks>
-public sealed class DataParameter<TOwner, TValue>(string name, Func<TOwner, TValue> get, Func<TOwner, TValue, TOwner> with) : IParameter<TOwner, TValue>
-    where TOwner : class, IConfigurationNode
-{
-    public string Name { get; } = ParameterNames.Require(name);
-
-    public Type ValueType => typeof(TValue);
-
-    /// <summary>Whether this parameter can be set to <see langword="null"/>.</summary>
-    /// <remarks>
-    /// Set this when the property has a nullable reference type, such as a <c>string?</c>. A nullable value type, such as
-    /// <c>int?</c>, is nullable without it, and another value type never is.
-    /// </remarks>
-    public bool IsNullable
+    private TOwner RewriteList(TOwner owner, ISlotRewriter rewriter)
     {
-        get => field && default(TValue) is null;
-        init;
-    } = typeof(TValue).IsValueType;
-
-    public TValue Get(TOwner owner) => get(owner);
-
-    public TOwner With(TOwner owner, TValue value) => with(owner, value);
-
-    public object? GetValue(IConfigurationNode owner) => get((TOwner)owner);
-
-    public IReadOnlyList<IConfigurationNode> GetChildren(IConfigurationNode owner) => [];
-
-    bool IParameter.IsData => true;
-
-    IConfigurationNode IParameter.Rewrite(IConfigurationNode owner, ISlotRewriter rewriter) => owner;
-}
-
-/// <summary>An ordered list of configurations, declared on the configuration type <typeparamref name="TOwner"/>.</summary>
-public sealed class ListParameter<TOwner, TChild>(string name, Func<TOwner, IReadOnlyList<TChild>> get, Func<TOwner, IReadOnlyList<TChild>, TOwner> with) : IParameter<TOwner, ValueArray<TChild>>
-    where TOwner : class, IConfigurationNode
-    where TChild : class, IConfigurationNode
-{
-    public string Name { get; } = ParameterNames.Require(name);
-
-    public Type ValueType => typeof(TChild);
-
-    public IReadOnlyList<TChild> Get(TOwner owner) => get(owner);
-
-    public TOwner With(TOwner owner, IReadOnlyList<TChild> value) => with(owner, value);
-
-    ValueArray<TChild> IParameter<TOwner, ValueArray<TChild>>.Get(TOwner owner) => Get(owner).ToValueArray();
-
-    TOwner IParameter<TOwner, ValueArray<TChild>>.With(TOwner owner, ValueArray<TChild> value) => With(owner, value);
-
-    public object? GetValue(IConfigurationNode owner) => get((TOwner)owner);
-
-    public IReadOnlyList<IConfigurationNode> GetChildren(IConfigurationNode owner) => get((TOwner)owner);
-
-    bool IParameter.HoldsList => true;
-
-    IConfigurationNode IParameter.Rewrite(IConfigurationNode owner, ISlotRewriter rewriter)
-    {
-        var typed = (TOwner)owner;
-        var children = get(typed);
-        TChild[]? rewritten = null;
+        var value = get(owner);
+        if (value is not IValueArray array || value is not IReadOnlyList<IConfigurationNode> children)
+            return owner;
+        IConfigurationNode[]? rewritten = null;
         for (var index = 0; index < children.Count; index++)
         {
-            var slot = rewriter.Slot(owner, $"{Name}[{index}]", typeof(TChild), children[index]);
+            var slot = rewriter.Slot(owner, $"{Name}[{index}]", array.ElementType, children[index]);
             if (ReferenceEquals(slot, children[index]))
                 continue;
             rewritten ??= [.. children];
-            rewritten[index] = (TChild)slot;
+            rewritten[index] = slot;
         }
-        return rewritten is null ? owner : with(typed, rewritten);
+        return rewritten is null ? owner : with(owner, (TValue)array.Of(rewritten));
     }
 }
 
@@ -316,7 +292,7 @@ public sealed class ListParameter<TOwner, TChild>(string name, Func<TOwner, IRea
 /// An entry is not a place in the graph. A substitution keeps it naming the configuration it named while the
 /// replacement still contains that configuration, and otherwise lets it follow the replacement.
 /// </remarks>
-public sealed class ReferenceListParameter<TOwner>(string name, Func<TOwner, IReadOnlyList<IConfigurationNode>> get, Func<TOwner, IReadOnlyList<IConfigurationNode>, TOwner> with) : IParameter<TOwner, ValueArray<IConfigurationNode>>
+public sealed class ReferenceParameter<TOwner>(string name, Func<TOwner, IReadOnlyList<IConfigurationNode>> get, Func<TOwner, IReadOnlyList<IConfigurationNode>, TOwner> with) : IParameter<TOwner, ValueArray<IConfigurationNode>>
     where TOwner : class, IConfigurationNode
 {
     public string Name { get; } = ParameterNames.Require(name);
@@ -334,6 +310,8 @@ public sealed class ReferenceListParameter<TOwner>(string name, Func<TOwner, IRe
     public object? GetValue(IConfigurationNode owner) => get((TOwner)owner);
 
     public IReadOnlyList<IConfigurationNode> GetChildren(IConfigurationNode owner) => [];
+
+    bool IParameter.HoldsReferences => true;
 
     IConfigurationNode IParameter.Rewrite(IConfigurationNode owner, ISlotRewriter rewriter)
     {

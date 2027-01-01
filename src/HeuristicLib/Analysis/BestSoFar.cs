@@ -134,9 +134,9 @@ public sealed class BestSoFarAnalyzer<TCandidate> : Analyzer<BestSoFarCurve<TCan
         new(nameof(Evaluations), static analyzer => analyzer.Evaluations,
             static (analyzer, value) => new(analyzer) { Evaluations = value });
 
-    public static ListParameter<BestSoFarAnalyzer<TCandidate>, IClock> ClocksParameter { get; } =
+    public static Parameter<BestSoFarAnalyzer<TCandidate>, ValueArray<IClock>> ClocksParameter { get; } =
         new(nameof(Clocks), static analyzer => analyzer.Clocks,
-            static (analyzer, value) => new(analyzer) { Clocks = value.ToValueArray() });
+            static (analyzer, value) => new(analyzer) { Clocks = value });
 
     public static Parameter<BestSoFarAnalyzer<TCandidate>, TraceRetention> RetentionParameter { get; } =
         new(nameof(Retention), static analyzer => analyzer.Retention, static (analyzer, value) => new(analyzer) { Retention = value });

@@ -21,9 +21,6 @@ public partial record CycleAlgorithm<TCandidate, TSearchState>
     [Parameter]
     public ValueArray<IAlgorithm<TCandidate, TSearchState>> Algorithms { get; init; }
 
-    public static ListParameter<CycleAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> AlgorithmsParameter { get; } =
-        new(nameof(Algorithms), static cycle => cycle.Algorithms, static (cycle, value) => cycle with { Algorithms = value.ToValueArray() });
-
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);

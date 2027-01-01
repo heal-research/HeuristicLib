@@ -2,18 +2,12 @@ using HEAL.HeuristicLib.Operators;
 
 namespace HEAL.HeuristicLib;
 
-public sealed record RemoveDuplicatesInterceptor<TCandidate, TSearchState>
+public sealed partial record RemoveDuplicatesInterceptor<TCandidate, TSearchState>
     : StatelessInterceptor<TCandidate, TSearchState>
     where TSearchState : PopulationState<TCandidate>
 {
+    [Parameter(IsData = true)]
     public IEqualityComparer<TCandidate> Comparer { get; init; }
-
-    public static Parameter<RemoveDuplicatesInterceptor<TCandidate, TSearchState>, IEqualityComparer<TCandidate>> ComparerParameter { get; } =
-        new(nameof(Comparer), static interceptor => interceptor.Comparer, static (interceptor, value) => interceptor with { Comparer = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ComparerParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public RemoveDuplicatesInterceptor(IEqualityComparer<TCandidate> comparer)
     {

@@ -13,7 +13,7 @@ namespace HEAL.HeuristicLib;
 /// equal to an explicitly constructed empty array. The hash code is computed on demand and never cached.
 /// </remarks>
 [CollectionBuilder(typeof(ValueArray), nameof(ValueArray.Create))]
-public readonly struct ValueArray<T> : IEquatable<ValueArray<T>>, IReadOnlyList<T>
+public readonly struct ValueArray<T> : IEquatable<ValueArray<T>>, IReadOnlyList<T>, IValueArray
 {
     private readonly ImmutableArray<T> items;
 
@@ -63,11 +63,24 @@ public readonly struct ValueArray<T> : IEquatable<ValueArray<T>>, IReadOnlyList<
         return hash.ToHashCode();
     }
 
+    Type IValueArray.ElementType => typeof(T);
+
+    IValueArray IValueArray.Of<TItem>(IReadOnlyList<TItem> items) => new ValueArray<T>([.. items.Cast<T>()]);
+
     public static bool operator ==(ValueArray<T> left, ValueArray<T> right) => left.Equals(right);
 
     public static bool operator !=(ValueArray<T> left, ValueArray<T> right) => !left.Equals(right);
 
     public override string ToString() => $"[{string.Join(", ", Items)}]";
+}
+
+// A value array whose element type the caller does not know at compile time.
+internal interface IValueArray
+{
+    Type ElementType { get; }
+
+    // Returns an array of this element type with the given items, which must have that type.
+    IValueArray Of<TItem>(IReadOnlyList<TItem> items);
 }
 
 public static class ValueArray

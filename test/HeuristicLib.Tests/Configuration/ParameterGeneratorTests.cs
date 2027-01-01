@@ -144,6 +144,71 @@ public sealed class ParameterGeneratorTests
             .ShouldBe(["StrictLimit"]);
     }
 
+    // A type argument can be a reference, which the descriptor of the closed type does not know to be nullable, or a nullable
+    // value, which it takes for nullable unless the attribute says otherwise.
+    [Fact]
+    public void DescriptorsOfTypeParameters_StateTheirNullability()
+    {
+        var output = ShouldGenerateCleanly("""
+            public sealed partial record Settings<TValue> : IConfigurationNode
+            {
+                [Parameter(IsData = true)]
+                public required TValue Plain { get; init; }
+
+                [Parameter(IsData = true)]
+                public TValue? Optional { get; init; }
+
+                [Parameter(IsData = true, IsNullable = true)]
+                public required TValue Lenient { get; init; }
+
+                [Parameter(IsData = true, IsNullable = false)]
+                public required TValue Strict { get; init; }
+            }
+            """);
+
+        var generated = output.SyntaxTrees.Select(static tree => tree.ToString()).Single(static text => text.Contains("PlainParameter {"));
+        Regex.Matches(generated, @"nameof\(@(\w+)\).*IsData = true(.*) \};").Select(static match => match.Groups[1].Value + match.Groups[2].Value)
+            .ShouldBe(["Plain", "Optional, IsNullable = true", "Lenient, IsNullable = true", "Strict, IsNullable = false"]);
+    }
+
+    // A walk enters the elements of the list and skips what is marked as data.
+    [Fact]
+    public void ListsOfConfigurations_BecomeChildrenAndMarkedValuesBecomeData()
+    {
+        var output = ShouldGenerateCleanly("""
+            public sealed partial record Settings<TValue> : IConfigurationNode
+            {
+                [Parameter]
+                public ValueArray<Leaf> Leaves { get; init; }
+
+                [Parameter]
+                public ValueArray<IOperator<Mutation, TValue>> Mutators { get; init; }
+
+                [Parameter(IsData = true)]
+                public required TValue Target { get; init; }
+
+                [Parameter(IsData = true)]
+                public IEqualityComparer<TValue>? Comparer { get; init; }
+
+                [Parameter(IsData = false)]
+                public double Rate { get; init; }
+            }
+
+            file static class Usage
+            {
+                public static ParameterPath First()
+                {
+                    Parameter<Settings<int>, ValueArray<Leaf>> leaves = Settings<int>.LeavesParameter;
+                    return leaves.At(0);
+                }
+            }
+            """);
+
+        var generated = output.SyntaxTrees.Select(static tree => tree.ToString()).Single(static text => text.Contains("LeavesParameter {"));
+        Regex.Matches(generated, @"nameof\(@(\w+)\).*\)( \{ .* \})?;").Select(static match => match.Groups[1].Value + match.Groups[2].Value)
+            .ShouldBe(["Leaves", "Mutators", "Target { IsData = true }", "Comparer { IsData = true, IsNullable = true }", "Rate"]);
+    }
+
     // The record supplies the descriptors that the generator cannot write, and the list keeps the order of the properties.
     [Fact]
     public void HandwrittenDescriptors_ReplaceTheGeneratedOnes()
@@ -152,11 +217,11 @@ public sealed class ParameterGeneratorTests
             public partial record Settings<TValue>([property: Parameter] int Size) : IConfigurationNode
             {
                 [Parameter]
-                public ValueArray<Leaf> Children { get; init; }
+                public ValueArray<IConfigurationNode> Watched { get; init; }
 
-                public static ListParameter<Settings<TValue>, Leaf> ChildrenParameter { get; } =
-                    new(nameof(Children), static settings => settings.Children,
-                        static (settings, value) => settings with { Children = value.ToValueArray() });
+                public static ReferenceParameter<Settings<TValue>> WatchedParameter { get; } =
+                    new(nameof(Watched), static settings => settings.Watched,
+                        static (settings, value) => settings with { Watched = value.ToValueArray() });
 
                 [Parameter]
                 public Leaf? Fallback { get; init; }
@@ -164,9 +229,9 @@ public sealed class ParameterGeneratorTests
                 [Parameter]
                 public required TValue Value { get; init; }
 
-                public static DataParameter<Settings<TValue>, TValue> ValueParameter { get; } =
+                public static Parameter<Settings<TValue>, TValue> ValueParameter { get; } =
                     new(nameof(Value), static settings => settings.Value,
-                        static (settings, value) => settings with { Value = value });
+                        static (settings, value) => settings with { Value = value }) { IsData = true };
             }
 
             public sealed partial record Derived<TValue>(int Size, [property: Parameter] double Rate) : Settings<TValue>(Size);
@@ -176,19 +241,19 @@ public sealed class ParameterGeneratorTests
                 public static IReadOnlyList<IParameter> Declared(Derived<int> derived)
                 {
                     Parameter<Settings<int>, int> size = Settings<int>.SizeParameter;
-                    ListParameter<Settings<int>, Leaf> children = Settings<int>.ChildrenParameter;
+                    ReferenceParameter<Settings<int>> watched = Settings<int>.WatchedParameter;
                     Parameter<Settings<int>, Leaf?> fallback = Settings<int>.FallbackParameter;
-                    DataParameter<Settings<int>, int> value = Settings<int>.ValueParameter;
-                    return [size, children, fallback, value, .. Settings<int>.Parameters, .. derived.GetParameters()];
+                    Parameter<Settings<int>, int> value = Settings<int>.ValueParameter;
+                    return [size, watched, fallback, value, .. Settings<int>.Parameters, .. derived.GetParameters()];
                 }
             }
             """);
 
         var generated = output.SyntaxTrees.Select(static tree => tree.ToString()).Single(static text => text.Contains("FallbackParameter {"));
-        generated.ShouldNotContain("ChildrenParameter {");
+        generated.ShouldNotContain("WatchedParameter {");
         generated.ShouldNotContain("ValueParameter {");
         Regex.Matches(generated, @"(\w+) \?\? throw").Select(static match => match.Groups[1].Value)
-            .ShouldBe(["SizeParameter", "ChildrenParameter", "FallbackParameter", "ValueParameter"]);
+            .ShouldBe(["SizeParameter", "WatchedParameter", "FallbackParameter", "ValueParameter"]);
     }
 
     // The descriptor is in another part than the marked property, so editing that part has to reach the generated one.
@@ -210,7 +275,7 @@ public sealed class ParameterGeneratorTests
 
             public sealed partial record Settings
             {
-                public static DataParameter<Settings, double> RateParameter { get; } =
+                public static Parameter<Settings, double> RateParameter { get; } =
                     new(nameof(Rate), static settings => settings.Rate,
                         static (settings, value) => settings with { Rate = value });
             }
@@ -504,7 +569,7 @@ public sealed class ParameterGeneratorTests
             {
                 public int Size { get; init; }
 
-                public static DataParameter<Manual, int> SizeParameter { get; } =
+                public static Parameter<Manual, int> SizeParameter { get; } =
                     new(nameof(Size), static manual => manual.Size,
                         static (manual, value) => manual with { Size = value });
 
@@ -668,6 +733,7 @@ public sealed class ParameterGeneratorTests
     [InlineData(InvalidShape.UnlistedForeignDescriptor, "SpeedParameter")]
     [InlineData(InvalidShape.NullableNumber, "'int', which cannot hold null")]
     [InlineData(InvalidShape.NullabilityBesideDescriptor, "set IsNullable of 'Label' on 'LabelParameter'")]
+    [InlineData(InvalidShape.DataBesideDescriptor, "set IsData of 'Label' on 'LabelParameter'")]
     [InlineData(InvalidShape.ManualGetParameters, "GetParameters")]
     [InlineData(InvalidShape.ExplicitBaseGetParameters, "GetParameters")]
     public void InvalidShape_ReportsHLib0009WithoutGenerating(InvalidShape shape, string declaration)
@@ -684,11 +750,13 @@ public sealed class ParameterGeneratorTests
         ShouldCompileCleanly(output);
     }
 
-    // Each type could hold a configuration that a setting would hide from walks, so the record keeps handwritten
-    // declarations. The fragment names what the report explains.
+    // Each type could hold a configuration that a setting would hide from walks, so the author has to say that it is data
+    // or declare it by hand. The fragment names what the report explains.
     [Theory]
     [InlineData("IReadOnlyList<Leaf>", "configurations of type 'Consumer.Leaf'")] // a configuration list behind an interface
     [InlineData("ValueArray<IConfigurationNode>", "configurations of type 'HEAL.HeuristicLib.IConfigurationNode'")]
+    [InlineData("ValueArray<Leaf?>", "configurations of type 'Consumer.Leaf")] // a walk needs every element
+    [InlineData("ValueArray<Pebble>", "configurations of type 'Consumer.Pebble'")] // no list of structs is a list of nodes
     [InlineData("Leaf[]", "configurations of type 'Consumer.Leaf'")]
     [InlineData("Dictionary<string, Leaf>", "configurations of type 'Consumer.Leaf'")]
     [InlineData("ValueArray<Func<double>>", "delegate type 'System.Func<double>' in")]
@@ -699,17 +767,9 @@ public sealed class ParameterGeneratorTests
     [InlineData("Shape", "configurations as well as data")] // an abstract record that is no configuration
     [InlineData("object", "configurations as well as data")]
     [InlineData("System.Collections.ArrayList", "declares no element type")]
-    public void TypeThatMayHoldConfigurations_ReportsHLib0009WithoutGenerating(string type, string concern)
+    public void TypeThatMayHoldConfigurations_ReportsHLib0009UnlessItIsMarkedAsData(string type, string concern)
     {
-        var (output, diagnostics) = Generate($$"""
-            public abstract record Shape;
-
-            public sealed partial record Settings<TValue> : IConfigurationNode
-            {
-                [Parameter]
-                public required {{type}} Value { get; init; }
-            }
-            """);
+        var (output, diagnostics) = Generate(Source("Parameter"));
 
         var diagnostic = diagnostics.ShouldHaveSingleItem();
         diagnostic.Id.ShouldBe("HLib0009");
@@ -717,6 +777,19 @@ public sealed class ParameterGeneratorTests
         diagnostic.GetMessage().ShouldContain(concern);
         ShouldStayAsDeclared(output, "Settings");
         ShouldCompileCleanly(output);
+        ShouldGenerateCleanly(Source("Parameter(IsData = true)"));
+
+        string Source(string mark) => $$"""
+            public abstract record Shape;
+
+            public readonly record struct Pebble : IConfigurationNode;
+
+            public sealed partial record Settings<TValue> : IConfigurationNode
+            {
+                [{{mark}}]
+                public required {{type}} Value { get; init; }
+            }
+            """;
     }
 
     private static string InvalidSource(InvalidShape shape)
@@ -757,7 +830,7 @@ public sealed class ParameterGeneratorTests
                     [Parameter]
                     public double Rate { get; init; }
 
-                    private static DataParameter<Settings, double> RateParameter { get; } =
+                    private static Parameter<Settings, double> RateParameter { get; } =
                         new(nameof(Rate), static settings => settings.Rate,
                             static (settings, value) => settings with { Rate = value });
                 }
@@ -777,7 +850,7 @@ public sealed class ParameterGeneratorTests
                     [Parameter]
                     public double Rate { get; init; }
 
-                    public static DataParameter<Settings, double> RateParameter { private get; set; } =
+                    public static Parameter<Settings, double> RateParameter { private get; set; } =
                         new(nameof(Rate), static settings => settings.Rate,
                             static (settings, value) => settings with { Rate = value });
                 }
@@ -788,7 +861,7 @@ public sealed class ParameterGeneratorTests
                     [Parameter]
                     public double Rate { get; init; }
 
-                    public static readonly DataParameter<Settings, double> SpeedParameter =
+                    public static readonly Parameter<Settings, double> SpeedParameter =
                         new(nameof(Rate), static settings => settings.Rate,
                             static (settings, value) => settings with { Rate = value });
                 }
@@ -809,13 +882,24 @@ public sealed class ParameterGeneratorTests
                     public int Size { get; init; }
                 }
                 """,
+            InvalidShape.DataBesideDescriptor => """
+                public sealed partial record Settings : IConfigurationNode
+                {
+                    [Parameter(IsData = true)]
+                    public string Label { get; init; } = "";
+
+                    public static Parameter<Settings, string> LabelParameter { get; } =
+                        new(nameof(Label), static settings => settings.Label,
+                            static (settings, value) => settings with { Label = value });
+                }
+                """,
             InvalidShape.NullabilityBesideDescriptor => """
                 public sealed partial record Settings : IConfigurationNode
                 {
                     [Parameter(IsNullable = true)]
                     public string Label { get; init; } = "";
 
-                    public static DataParameter<Settings, string> LabelParameter { get; } =
+                    public static Parameter<Settings, string> LabelParameter { get; } =
                         new(nameof(Label), static settings => settings.Label,
                             static (settings, value) => settings with { Label = value });
                 }
@@ -826,7 +910,7 @@ public sealed class ParameterGeneratorTests
                     [Parameter]
                     public double Rate { get; init; }
 
-                    public static DataParameter<Settings, double> SpeedParameter { get; } =
+                    public static Parameter<Settings, double> SpeedParameter { get; } =
                         new(nameof(Rate), static settings => settings.Rate,
                             static (settings, value) => settings with { Rate = value });
                 }
@@ -864,6 +948,7 @@ public sealed class ParameterGeneratorTests
         UnlistedForeignDescriptor,
         NullableNumber,
         NullabilityBesideDescriptor,
+        DataBesideDescriptor,
         ManualGetParameters,
         ExplicitBaseGetParameters
     }

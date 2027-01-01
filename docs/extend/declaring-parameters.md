@@ -39,7 +39,24 @@ The generator writes a second part of the same record. For `NudgeMutator` it add
 - **The static `Parameters` list** holds the type's own descriptors in the order of the properties in source. A catalog reads it without creating an instance. `new` hides the list of the base.
 - **`GetParameters()`** returns the inherited parameters first, here `MaxDegreeOfParallelism` of the single-candidate base, and then the type's own.
 
-The property's declared type tells `Parameter` how to treat the value. A single configuration, such as an `IOperator<Mutation, RealVector>`, is a child. Validation and substitution visit it. Plain data, such as a number, a string, an enumeration, a `RealVector` or a record of data, is a setting. Walks stop there. A delegate, such as a `Func<double>`, can create configurations that no walk can see. When a substitution does not find its target, its error therefore names the delegate. For the same reason, a run cannot tell that an analyzer was never placed, so reading its result gives an empty result instead of an error.
+The property's declared type tells `Parameter` how to treat the value:
+
+- **A child** is a single configuration, such as an `IOperator<Mutation, RealVector>`, or each element of a `ValueArray` of configurations. Validation and substitution visit it.
+- **A setting** is plain data, such as a number, a string, an enumeration, a `RealVector` or a record of data. Walks stop there.
+- **A delegate**, such as a `Func<double>`, can create configurations that no walk can see. When a substitution does not find its target, its error therefore names the delegate. For the same reason, a run cannot tell that an analyzer was never placed, so reading its result gives an empty result instead of an error.
+
+### Mark a value as data
+
+Some types do not show whether a value is data. A type parameter, an interface such as `IEqualityComparer<T>` or a list of an unknown type can hold a configuration, which a setting would hide from walks. `HLib0009` reports such a property. Set `IsData` when the value is data:
+
+```csharp
+[Parameter(IsData = true)]
+public ValueArray<TCandidate> PredefinedCandidates { get; init; }
+```
+
+Walks then treat the value as a setting, even when `TCandidate` is a configuration or a delegate. Also set `IsData` for a delegate that never creates configurations. Substitution errors then do not name it, and a run detects an analyzer that was never placed. Export reports the delegate either way, because a document cannot hold it.
+
+### Accept null
 
 For a nullable reference type, such as `ITrigger?`, the generator also sets `IsNullable = true` on the descriptor. Without it, setting the parameter to null [by path](/guide/fundamentals/configurations#settings-by-path) is an error. A nullable value type, such as `int?`, accepts null without the mark. Set `IsNullable` on the attribute to overrule the type, for example when a property accepts null but replaces it with a default:
 
@@ -56,18 +73,13 @@ The generated file is part of your compilation. In Visual Studio and Rider, **Go
 
 The generator cannot write the declaration of every property. Write the descriptor yourself for:
 
-- A list of child configurations. Declare it with `ListParameter`.
-- References to existing nodes. Declare them with `ReferenceListParameter`.
-- A value typed by a type parameter. Declare it with `DataParameter` when it holds data.
-- An interface, abstract type or `object` that is not a configuration. Declare it with `Parameter`.
-- A collection of delegates, or another type with a delegate as type argument. Declare it with `Parameter`. A substitution does not report these delegates.
+- References to configurations that live elsewhere in the graph, such as the ones a `SharingAlgorithm` shares. Declare them with `ReferenceParameter`. A walk does not visit them as children, and a substitution keeps each one naming the same configuration.
+- Children in a `ValueArray<IConfigurationNode>`. The element type does not show whether the list holds children or references, so declare it with `Parameter` or `ReferenceParameter`.
 - A child that runs under another execution or search space than its owner, as in [Resolve an operator under another objective](/extend/writing-operators#resolve-an-operator-under-another-objective).
-
-A delegate that never creates configurations can also be declared by hand, with `DataParameter`. Substitution errors then do not name it, and a run still detects an analyzer that was never placed. Export reports the delegate either way, because a document cannot hold it.
 
 ### Declare single properties by hand
 
-Mark every public init property with `[Parameter]`, also those with a handwritten descriptor. Combining both ways needs C# 14, the default for .NET 10. The generator uses each public static descriptor that is named after its property with the suffix `Parameter`, and writes the others. Here it writes `RepetitionsParameter`, the `Parameters` list and `GetParameters()`:
+Mark every public init property with `[Parameter]`, also those with a handwritten descriptor. Combining both ways needs C# 14, the default for .NET 10. The generator uses each public static descriptor that is named after its property with the suffix `Parameter`, and writes the others. Here it writes `RepetitionsParameter`, `MutatorsParameter`, the `Parameters` list and `GetParameters()`:
 
 <<< ../../test/HeuristicLib.Tests.Docs/Configuration/AuthoringDocumentationSpecs.cs#mutation-plan{csharp}
 
@@ -78,6 +90,8 @@ The generated code uses only public API, so you can write all of it yourself. Do
 - **Name each descriptor after its parameter with the suffix `Parameter`.** A catalog cannot run the static initializers of an open generic type, so it finds a generic configuration's parameters by these names and the descriptors' types.
 - **Use `nameof` for the parameter's name**, because paths address the parameter by it.
 - **Set `IsNullable = true` when the property has a nullable reference type**, as in `new(nameof(Refiner), …) { IsNullable = true }`. Otherwise the parameter rejects null when it is set by path or loaded from a document through its property.
+- **Set `IsData = true` when the value is data but its type could hold a configuration or a delegate.** Otherwise walks enter or report it.
+- **Declare a list of children as a `ValueArray`.** A descriptor for another list of configurations throws when it is first used.
 - **Declare the static `Parameters` list after its descriptors.** Static initializers run in textual order, so a list declared earlier holds null.
 - **Return the inherited parameters first** from `GetParameters()`.
 - **Keep the static list and `GetParameters()` in agreement.** Construction from a document reads the static lists, while export reads `GetParameters()`. `catalog.CheckExport(configuration)` reports a parameter that only one of them holds.
@@ -95,7 +109,7 @@ The generator is part of the optional NuGet package `HEAL.HeuristicLib.Analyzers
 
 The package is a development dependency. `PrivateAssets="all"` keeps its tools in your project, so they do not flow to projects or packages that depend on it. The core package works without it, including catalogs and documents.
 
-The tools need Roslyn 5.9 or later, as shipped with the .NET SDK 10.0.400. An older compiler skips them and reports warning `CS9057`. Code using `[Parameter]` then fails to compile with `CS0246`, because the generator supplies the attribute itself.
+The tools need Roslyn 5.9 or later, as shipped with the .NET SDK 10.0.400. An older compiler skips them and reports warning `CS9057`. Code using `[Parameter]` then fails to compile with `CS0616`, because the generator supplies the attribute itself.
 
 ## Next steps
 

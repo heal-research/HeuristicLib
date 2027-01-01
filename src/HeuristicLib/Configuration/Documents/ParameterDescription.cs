@@ -10,7 +10,7 @@ public sealed class ParameterDescription
     private readonly Lazy<IConfigurationNode?> prototype;
 
     internal ParameterDescription(Type owner, string name, Type valueType, IParameter? parameter, ParameterInfo? argument,
-        bool required, bool nullable, Type? descriptor, ConfigurationSettings settings, Lazy<IConfigurationNode?> prototype, ValueArray<string> choices = default)
+        bool required, bool nullable, ParameterParticipation participation, bool isList, ConfigurationSettings settings, Lazy<IConfigurationNode?> prototype, ValueArray<string> choices = default)
     {
         this.owner = owner;
         this.prototype = prototype;
@@ -21,9 +21,8 @@ public sealed class ParameterDescription
         IsRequired = required;
         IsNullable = nullable;
         Choices = choices;
-        var kind = descriptor?.IsGenericType == true ? descriptor.GetGenericTypeDefinition() : descriptor;
-        IsList = descriptor is not null && IsListDescriptor(descriptor);
-        Participation = Classify(kind, valueType);
+        IsList = isList;
+        Participation = participation;
 
         ParameterShape shape;
         if (Participation != ParameterParticipation.Setting)
@@ -126,28 +125,19 @@ public sealed class ParameterDescription
     /// <summary>Whether this input holds a list of children or references. For lists, <see cref="ValueType"/> describes one element.</summary>
     public bool IsList { get; }
 
-    internal static bool IsListDescriptor(Type descriptor)
-    {
-        return descriptor.IsGenericType
-            && (descriptor.GetGenericTypeDefinition() == typeof(ListParameter<,>) || descriptor.GetGenericTypeDefinition() == typeof(ReferenceListParameter<>));
-    }
+    internal static bool IsSetting(IParameter parameter) => Classify(parameter) == ParameterParticipation.Setting;
 
-    internal static bool IsSetting(IParameter parameter)
+    internal static ParameterParticipation Classify(IParameter parameter)
     {
-        var type = parameter.GetType();
-        return Classify(type.IsGenericType ? type.GetGenericTypeDefinition() : type, parameter.ValueType) == ParameterParticipation.Setting;
-    }
-
-    private static ParameterParticipation Classify(Type? kind, Type valueType)
-    {
-        if (kind == typeof(ReferenceListParameter<>))
+        if (parameter.HoldsReferences)
             return ParameterParticipation.Reference;
-        if (kind == typeof(DataParameter<,>))
-            return ParameterParticipation.Setting;
-        if (kind == typeof(ListParameter<,>) || typeof(IConfigurationNode).IsAssignableFrom(valueType)
-            || valueType.GetInterfaces().Contains(typeof(IConfigurationNode)))
-            return ParameterParticipation.Child;
-        return ParameterParticipation.Setting;
+        return !parameter.IsData && IsConfiguration(parameter.ValueType) ? ParameterParticipation.Child : ParameterParticipation.Setting;
+    }
+
+    // A type parameter is a configuration when its constraints say so.
+    internal static bool IsConfiguration(Type type)
+    {
+        return typeof(IConfigurationNode).IsAssignableFrom(type) || type.GetInterfaces().Contains(typeof(IConfigurationNode));
     }
 }
 

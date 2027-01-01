@@ -266,15 +266,15 @@ public class ParameterPathTests
         public static Parameter<Labels<T>, string> TitleParameter { get; } =
             new(nameof(Title), static labels => labels.Title, static (labels, value) => labels with { Title = value });
 
-        public static DataParameter<Labels<T>, string?> NoteParameter { get; } =
+        public static Parameter<Labels<T>, string?> NoteParameter { get; } =
             new(nameof(Note), static labels => labels.Note, static (labels, value) => labels with { Note = value }) { IsNullable = true };
 
         // A type argument that cannot hold null overrules the declaration.
-        public static DataParameter<Labels<T>, T> ValueParameter { get; } =
-            new(nameof(Value), static labels => labels.Value, static (labels, value) => labels with { Value = value }) { IsNullable = true };
+        public static Parameter<Labels<T>, T> ValueParameter { get; } =
+            new(nameof(Value), static labels => labels.Value, static (labels, value) => labels with { Value = value }) { IsData = true, IsNullable = true };
 
-        public static DataParameter<Labels<T>, T> UnmarkedParameter { get; } =
-            new("Unmarked", static labels => labels.Value, static (labels, value) => labels with { Value = value });
+        public static Parameter<Labels<T>, T> UnmarkedParameter { get; } =
+            new("Unmarked", static labels => labels.Value, static (labels, value) => labels with { Value = value }) { IsData = true };
 
         public IReadOnlyList<IParameter> GetParameters() => [TitleParameter, NoteParameter, ValueParameter];
     }
@@ -422,7 +422,7 @@ public class ParameterPathTests
     [InlineData("left‿right")]
     public void Descriptor_TakesANameACSharpIdentifierCanHave(string name)
     {
-        new DataParameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }).Name.ShouldBe(name);
+        new Parameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }).Name.ShouldBe(name);
     }
 
     [Theory]
@@ -436,9 +436,7 @@ public class ParameterPathTests
     public void Descriptors_RejectANameNoCSharpIdentifierCanHave(string name)
     {
         Should.Throw<ArgumentException>(() => new Parameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }));
-        Should.Throw<ArgumentException>(() => new DataParameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }));
-        Should.Throw<ArgumentException>(() => new ListParameter<Bundle, GaussianMutator>(name, static bundle => bundle.Mutators, static (bundle, value) => bundle with { Mutators = [.. value] }));
-        Should.Throw<ArgumentException>(() => new ReferenceListParameter<Bundle>(name, static _ => [], static (bundle, _) => bundle))
+        Should.Throw<ArgumentException>(() => new ReferenceParameter<Bundle>(name, static _ => [], static (bundle, _) => bundle))
             .Message.ShouldContain("is not a parameter name");
     }
 
@@ -503,8 +501,8 @@ public class ParameterPathTests
     // A consumer configuration whose list parameter stores another list type than the declared ValueArray.
     private sealed record Bundle(ImmutableList<GaussianMutator> Mutators) : IConfigurationNode
     {
-        public static ListParameter<Bundle, GaussianMutator> MutatorsParameter { get; } =
-            new(nameof(Mutators), static bundle => bundle.Mutators, static (bundle, value) => bundle with { Mutators = [.. value] });
+        public static Parameter<Bundle, ValueArray<GaussianMutator>> MutatorsParameter { get; } =
+            new(nameof(Mutators), static bundle => [.. bundle.Mutators], static (bundle, value) => bundle with { Mutators = [.. value] });
 
         public IReadOnlyList<IParameter> GetParameters() => [MutatorsParameter];
     }

@@ -81,8 +81,8 @@ public abstract class AlgorithmRun
     /// <exception cref="InvalidOperationException">
     /// The configuration holds substitutions that place it, and the run's
     /// algorithm provably does not hold it, so it would read empty; or result construction recursively requests itself.
-    /// A reachable declared delegate prevents proving absence, so the placement check permits it, unless it is declared
-    /// as a <see cref="DataParameter{TOwner, TValue}"/>.
+    /// A reachable declared delegate prevents proving absence, so the placement check permits it, unless its parameter is
+    /// declared as data, see <see cref="IParameter.IsData"/>.
     /// </exception>
     public TResult Result<TResult>(IConfigurationNode<TResult> configuration) where TResult : class, IRunResult
     {

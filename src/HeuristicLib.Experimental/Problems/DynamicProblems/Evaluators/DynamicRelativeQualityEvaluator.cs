@@ -43,14 +43,11 @@ public sealed partial record DynamicRelativeQualityEvaluator<TCandidate, TSearch
     /// <summary>
     /// Gets the provider that supplies the best-known objective vector for the current epoch.
     /// </summary>
-    [Parameter]
+    [Parameter(IsData = true)]
     public IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem> BestKnownProvider { get; init; }
 
     [Parameter]
     public RelativeQualityZeroBestKnownPolicy ZeroBestKnownPolicy { get; init; } = RelativeQualityZeroBestKnownPolicy.SignedInfinity;
-
-    public static Parameter<DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, TProblem>, IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem>> BestKnownProviderParameter { get; } =
-        new(nameof(BestKnownProvider), static evaluator => evaluator.BestKnownProvider, static (evaluator, value) => evaluator with { BestKnownProvider = value });
 
     public DynamicRelativeQualityEvaluator(IOperator<Evaluation, TCandidate> childOperator, IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem> bestKnownProvider)
     {

@@ -332,9 +332,9 @@ public class ExecutionSupportTests
 
     private sealed record Several(ValueArray<IConfigurationNode> Children) : IConfigurationNode
     {
-        public static ListParameter<Several, IConfigurationNode> ChildrenParameter { get; } =
+        public static Parameter<Several, ValueArray<IConfigurationNode>> ChildrenParameter { get; } =
             new(nameof(Children), static several => several.Children,
-                static (several, value) => several with { Children = value.ToValueArray() });
+                static (several, value) => several with { Children = value });
 
         public IReadOnlyList<IParameter> GetParameters() => [ChildrenParameter];
     }
@@ -346,8 +346,8 @@ public class ExecutionSupportTests
 
     private sealed record AskedOnce(ValueArray<IConfigurationNode> Children, Questions Questions) : IConfigurationNode
     {
-        public static ListParameter<AskedOnce, IConfigurationNode> ChildrenParameter { get; } =
-            new(nameof(Children), static node => node.Children, static (node, value) => node with { Children = value.ToValueArray() });
+        public static Parameter<AskedOnce, ValueArray<IConfigurationNode>> ChildrenParameter { get; } =
+            new(nameof(Children), static node => node.Children, static (node, value) => node with { Children = value });
 
         public IReadOnlyList<IParameter> GetParameters() => [ChildrenParameter];
 
@@ -374,7 +374,7 @@ public class ExecutionSupportTests
 
     private sealed record Naming(ValueArray<IConfigurationNode> Targets) : IConfigurationNode
     {
-        public static ReferenceListParameter<Naming> TargetsParameter { get; } =
+        public static ReferenceParameter<Naming> TargetsParameter { get; } =
             new(nameof(Targets), static naming => naming.Targets, static (naming, value) => naming with { Targets = value.ToValueArray() });
 
         public IReadOnlyList<IParameter> GetParameters() => [TargetsParameter];
@@ -384,8 +384,8 @@ public class ExecutionSupportTests
 
     private sealed record StoppingAt<TCandidate>(TCandidate Target) : IConfigurationNode
     {
-        public static DataParameter<StoppingAt<TCandidate>, TCandidate> TargetParameter { get; } =
-            new(nameof(Target), static stopping => stopping.Target, static (stopping, value) => stopping with { Target = value });
+        public static Parameter<StoppingAt<TCandidate>, TCandidate> TargetParameter { get; } =
+            new(nameof(Target), static stopping => stopping.Target, static (stopping, value) => stopping with { Target = value }) { IsData = true };
 
         public IReadOnlyList<IParameter> GetParameters() => [TargetParameter];
     }

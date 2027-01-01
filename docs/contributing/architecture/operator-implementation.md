@@ -159,14 +159,17 @@ In the library, mark the properties with `[Parameter]` and write only the descri
 
 Use a public or internal top-level partial record implementing `IConfigurationNode`. Mark each public init property. The generator emits a `Parameter<TOwner, TValue>` for each one in source order.
 
-- A single configuration is a child, even when the property type is an interface or an abstract configuration.
+- A single configuration is a child, even when the property type is an interface or an abstract configuration. So is each element of a `ValueArray` of configurations, whose element type must be a class or interface and not nullable.
 - Plain data is a setting. Its type must be concrete. Its type arguments and collection elements must also be plain data. Numbers, strings, enums, `CountOrFraction`, `RealVector`, `TimeSpan` and a consumer's `Waypoint` record qualify, as do their nullable forms.
 - A nullable reference type sets `IsNullable = true` on its descriptor, as does a reference type in code without nullable annotations. `[Parameter(IsNullable = true)]` or `false` overrules the type. Setting any other reference parameter to null by path is an error. Handwritten descriptors must set the property themselves.
 - A delegate can create configurations that walks do not see. A substitution that does not find its target therefore names the delegate, and a run does not report an analyzer that was never placed.
+- `[Parameter(IsData = true)]` states that a value is data although its type could hold a configuration or create one. Use it for a type parameter, an interface or abstract type that is no configuration, `object`, a collection of these, or a delegate that never creates configurations. Walks then neither enter nor report the value.
 
 Generation never looks for converters. Whether a host can save and rebuild a generated setting depends on the converters of its catalog, as [advanced configuration authoring](/extend/configuration-advanced) describes.
 
-Declare a descriptor by hand when the property's type could hold a configuration that a setting would hide from walks: a list or another collection of configurations, a reference list, a collection of delegates, a type parameter, an interface or abstract type that is no configuration, `object`, or a collection without an element type. Use `DataParameter` when a type parameter holds data, or for a delegate that never creates configurations, so that a run still reports an analyzer that was never placed. Also declare a descriptor by hand for a custom child execution or search space mapping.
+Declare a descriptor by hand for a custom child execution or search space mapping, for a list of references as a `ReferenceParameter`, and for a `ValueArray<IConfigurationNode>`, whose type does not show whether it holds children or references. Other collections of configurations, such as arrays and `IReadOnlyList<T>`, cannot hold children. Use a `ValueArray`.
+
+On an open generic type, a catalog reads only the types of the descriptors and not `IsData`. This matters only for a property whose own type is a configuration or a `ValueArray` of configurations. The catalog describes it as a child or a list of children until the type is closed.
 
 Mark the property with `[Parameter]` as well. The generator then uses the record's public static property `<Name>Parameter` instead of writing its own. The list keeps the order of the properties. It is built on first use, because C# does not define the order of static initializers between the parts of a type. This needs C# 14. A static initializer of the same type must not read the list.
 

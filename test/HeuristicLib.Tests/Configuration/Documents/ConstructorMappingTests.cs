@@ -133,7 +133,7 @@ public sealed class ConstructorMappingTests
     [Configuration("Mapping.ListForOne")]
     public sealed record ListForOne(IConfigurationNode Members) : IConfigurationNode
     {
-        public static ListParameter<ListForOne, IConfigurationNode> MembersParameter { get; } =
+        public static Parameter<ListForOne, ValueArray<IConfigurationNode>> MembersParameter { get; } =
             new(nameof(Members), static owner => [owner.Members], static (owner, value) => owner with { Members = value[0] });
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [MembersParameter];
@@ -144,7 +144,7 @@ public sealed class ConstructorMappingTests
     [Configuration("Mapping.OneForList")]
     public sealed record OneForList(IReadOnlyList<int> Count) : IConfigurationNode
     {
-        public static DataParameter<OneForList, int> CountParameter { get; } =
+        public static Parameter<OneForList, int> CountParameter { get; } =
             new(nameof(Count), static owner => owner.Count[0], static (owner, value) => owner with { Count = [value] });
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [CountParameter];
@@ -165,10 +165,10 @@ public sealed class ConstructorMappingTests
 
         public string? Rejecting { get; init; }
 
-        public static DataParameter<Labels, string> AcceptingParameter { get; } =
+        public static Parameter<Labels, string> AcceptingParameter { get; } =
             new(nameof(Accepting), static labels => labels.Accepting, static (labels, value) => labels with { Accepting = value });
 
-        public static DataParameter<Labels, string?> RejectingParameter { get; } =
+        public static Parameter<Labels, string?> RejectingParameter { get; } =
             new(nameof(Rejecting), static labels => labels.Rejecting, static (labels, value) => labels with { Rejecting = value }) { IsNullable = true };
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [AcceptingParameter, RejectingParameter];
@@ -188,8 +188,8 @@ public sealed class ConstructorMappingTests
 
         public ValueArray<IConfigurationNode> Members { get; init; }
 
-        public static ListParameter<Group, IConfigurationNode> MembersParameter { get; } =
-            new(nameof(Members), static group => group.Members, static (group, value) => group with { Members = value.ToValueArray() });
+        public static Parameter<Group, ValueArray<IConfigurationNode>> MembersParameter { get; } =
+            new(nameof(Members), static group => group.Members, static (group, value) => group with { Members = value });
 
         public static IReadOnlyList<IParameter> Parameters { get; } = [MembersParameter];
 

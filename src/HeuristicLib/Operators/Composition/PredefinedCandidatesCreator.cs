@@ -13,11 +13,8 @@ public partial record PredefinedCandidatesCreator<TCandidate>
     [Parameter]
     public IOperator<Creation, TCandidate> CreatorForRemainingCandidates { get; init; }
 
-    [Parameter]
+    [Parameter(IsData = true)]
     public ValueArray<TCandidate> PredefinedCandidates { get; init; }
-
-    public static DataParameter<PredefinedCandidatesCreator<TCandidate>, ValueArray<TCandidate>> PredefinedCandidatesParameter { get; } =
-        new(nameof(PredefinedCandidates), static creator => creator.PredefinedCandidates, static (creator, value) => creator with { PredefinedCandidates = value });
 
     public PredefinedCandidatesCreator(IReadOnlyList<TCandidate> predefinedCandidates, IOperator<Creation, TCandidate> creatorForRemainingCandidates)
     {
