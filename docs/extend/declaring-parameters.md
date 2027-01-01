@@ -39,7 +39,7 @@ The generator writes a second part of the same record. For `NudgeMutator` it add
 - **The static `Parameters` list** holds the type's own descriptors in the order of the properties in source. A catalog reads it without creating an instance. `new` hides the list of the base.
 - **`GetParameters()`** returns the inherited parameters first, here `MaxDegreeOfParallelism` of the single-candidate base, and then the type's own.
 
-The property's declared type tells `Parameter` how to treat the value. A single configuration, such as an `IOperator<Mutation, RealVector>`, is a child. Validation and substitution visit it. Plain data, such as a number, a string, an enumeration, a `RealVector` or a record of data, is a setting. Walks stop there.
+The property's declared type tells `Parameter` how to treat the value. A single configuration, such as an `IOperator<Mutation, RealVector>`, is a child. Validation and substitution visit it. Plain data, such as a number, a string, an enumeration, a `RealVector` or a record of data, is a setting. Walks stop there. A delegate, such as a `Func<double>`, can create configurations that no walk can see. When a substitution does not find its target, its error therefore names the delegate. For the same reason, a run cannot tell that an analyzer was never placed, so reading its result gives an empty result instead of an error.
 
 The descriptors are ordinary members that your code can use. `NudgeMutator.StepParameter.With(mutator, 0.5)` returns a copy with another step. A [check of your own](/extend/writing-operators#check-your-own-settings) passes a descriptor to `Require` to name the setting at fault.
 
@@ -52,9 +52,10 @@ The generated code uses only public API, so you can write it yourself. Do this w
 - A list of child configurations. Declare it with `ListParameter`.
 - References to existing nodes. Declare them with `ReferenceListParameter`.
 - A value typed by a type parameter. Declare it with `SettingParameter` when it holds data.
-- A delegate, or an interface, abstract type or `object` that is not a configuration. Declare it with `Parameter`.
+- An interface, abstract type or `object` that is not a configuration. Declare it with `Parameter`.
+- A collection of delegates, or another type with a delegate as type argument. Declare it with `Parameter`. A substitution does not report these delegates.
 
-Write them by hand also when a child runs under another execution or search space than its owner, as in [Resolve an operator under another objective](/extend/writing-operators#resolve-an-operator-under-another-objective), or when a parameter has another name than its property.
+Write them by hand also when a child runs under another execution or search space than its owner, as in [Resolve an operator under another objective](/extend/writing-operators#resolve-an-operator-under-another-objective), or when a parameter has another name than its property. A delegate that never creates configurations can be declared by hand with `SettingParameter`. Substitution errors then do not name it, and a run still detects an analyzer that was never placed. Export reports the delegate either way, because a document cannot hold it.
 
 One record uses one of the two ways. The generator does not add to a record that declares `Parameters` or `GetParameters()` itself. Follow the pattern of the generated code:
 
@@ -64,7 +65,7 @@ One record uses one of the two ways. The generator does not add to a record that
 - **Return the inherited parameters first** from `GetParameters()`.
 - **Keep the static list and `GetParameters()` in agreement.** Construction from a document reads the static lists, while export reads `GetParameters()`. `catalog.CheckExport(configuration)` reports a parameter that only one of them holds.
 
-[Write wrappers](/extend/writing-wrappers) shows handwritten declarations. [Optional parameter generation](/contributing/architecture/operator-implementation#optional-parameter-generation) lists the complete rules of the generator.
+[Optional parameter generation](/contributing/architecture/operator-implementation#optional-parameter-generation) lists the complete rules of the generator.
 
 ## Add the analyzer package
 

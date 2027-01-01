@@ -111,14 +111,21 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         return type is { Name: "IConfigurationNode", Arity: 0, ContainingType: null } && type.ContainingNamespace?.ToDisplayString() == LibraryNamespace;
     }
 
-    // Why a marked property whose type is no configuration cannot become a setting.
+    private static bool IsDelegate(ITypeSymbol type)
+    {
+        return type.TypeKind == TypeKind.Delegate
+            || type.SpecialType is SpecialType.System_Delegate or SpecialType.System_MulticastDelegate;
+    }
+
+    // Why a marked property whose type is neither a configuration nor a delegate cannot become a setting.
     private enum Concern
     {
         // A type parameter can close over a configuration.
         TypeParameter,
         // A configuration inside the value, as in a list, would be hidden from walks.
         Configuration,
-        // A delegate can create configurations, which a substitution reports only through a Parameter.
+        // A delegate inside the value can create configurations, which a substitution reports only for a delegate that is
+        // the value itself.
         Delegate,
         // An interface, an abstract type or object admits configurations as well as data.
         Open,
@@ -150,8 +157,7 @@ public sealed class ParameterGenerator : IIncrementalGenerator
     {
         if (IsNode(type))
             return (Concern.Configuration, type);
-        if (type.TypeKind == TypeKind.Delegate
-            || type.SpecialType is SpecialType.System_Delegate or SpecialType.System_MulticastDelegate)
+        if (IsDelegate(type))
             return (Concern.Delegate, type);
 
         // Type arguments come first, so that a list of configurations reports them also behind an interface.
@@ -199,9 +205,6 @@ public sealed class ParameterGenerator : IIncrementalGenerator
             Concern.Configuration =>
                 $"'{name}' holds configurations of type '{part}'{inside}, which a setting would hide from walks; {ByHand}, "
                     + "with a ListParameter or ReferenceListParameter for a list",
-            Concern.Delegate when inside.Length == 0 =>
-                $"'{name}' holds the delegate type '{part}', which can create configurations; {ByHand}, "
-                    + "with a Parameter so that a substitution reports it",
             Concern.Delegate =>
                 $"'{name}' holds the delegate type '{part}'{inside}, which can create configurations; {ByHand}",
             Concern.Open =>
@@ -277,8 +280,8 @@ public sealed class ParameterGenerator : IIncrementalGenerator
             if (property.IsStatic || property.IsIndexer || property.GetMethod?.DeclaredAccessibility != Accessibility.Public
                 || property.SetMethod is not { IsInitOnly: true, DeclaredAccessibility: Accessibility.Public })
                 return (property, $"'{property.Name}' needs public instance get and init accessors");
-            // A single configuration is a child, and plain data is a setting.
-            var ambiguity = IsNode(property.Type)
+            // A single configuration is a child, a delegate is reported by walks, and plain data is a setting.
+            var ambiguity = IsNode(property.Type) || IsDelegate(property.Type)
                 ? null
                 : Ambiguity(property.Type, new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default));
             if (ambiguity is not null)

@@ -191,6 +191,43 @@ public sealed class ParameterGeneratorTests
             """);
     }
 
+    // A Parameter reports the delegate to a substitution, which cannot reach the configurations that the delegate creates.
+    [Fact]
+    public void DelegateTypes_BecomeParameters()
+    {
+        ShouldGenerateCleanly("""
+            public delegate double Score(double value);
+
+            public sealed partial record Settings<TCandidate> : IConfigurationNode
+            {
+                [Parameter]
+                public required Func<TCandidate, IOperator<Mutation, TCandidate>> Build { get; init; }
+
+                [Parameter]
+                public Action<string>? Log { get; init; }
+
+                [Parameter]
+                public required Score Rating { get; init; }
+
+                [Parameter]
+                public required Delegate Callback { get; init; }
+            }
+
+            file static class Usage
+            {
+                public static IReadOnlyList<IParameter> Declared<TCandidate>(Settings<TCandidate> settings)
+                {
+                    Parameter<Settings<TCandidate>, Func<TCandidate, IOperator<Mutation, TCandidate>>> build =
+                        Settings<TCandidate>.BuildParameter;
+                    Parameter<Settings<TCandidate>, Action<string>?> log = Settings<TCandidate>.LogParameter;
+                    Parameter<Settings<TCandidate>, Score> rating = Settings<TCandidate>.RatingParameter;
+                    Parameter<Settings<TCandidate>, Delegate> callback = Settings<TCandidate>.CallbackParameter;
+                    return [build, log, rating, callback, .. Settings<TCandidate>.Parameters, .. settings.GetParameters()];
+                }
+            }
+            """);
+    }
+
     [Fact]
     public void RecursivelyConstructedCollection_StopsAfterCheckingItsElementDeclaration()
     {
@@ -519,7 +556,6 @@ public sealed class ParameterGeneratorTests
     [InlineData("ValueArray<IConfigurationNode>", "configurations of type 'HEAL.HeuristicLib.IConfigurationNode'")]
     [InlineData("Leaf[]", "configurations of type 'Consumer.Leaf'")]
     [InlineData("Dictionary<string, Leaf>", "configurations of type 'Consumer.Leaf'")]
-    [InlineData("Func<Leaf>", "delegate type 'System.Func<Consumer.Leaf>'")]
     [InlineData("ValueArray<Func<double>>", "delegate type 'System.Func<double>' in")]
     [InlineData("TValue", "type parameter 'TValue'")]
     [InlineData("ValueArray<TValue>", "type parameter 'TValue'")]
