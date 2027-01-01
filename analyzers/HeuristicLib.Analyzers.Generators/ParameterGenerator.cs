@@ -204,6 +204,7 @@ public sealed class ParameterGenerator : IIncrementalGenerator
             return null;
         return type switch
         {
+            ITypeParameterSymbol { AllowsRefLikeType: true } => (Concern.Unsupported, type),
             ITypeParameterSymbol parameter => parameter.ConstraintTypes.Select(constraint => Ambiguity(constraint, visited)).FirstOrDefault(static found => found is not null),
             IArrayTypeSymbol array => Ambiguity(array.ElementType, visited),
             IDynamicTypeSymbol => null,
@@ -236,8 +237,9 @@ public sealed class ParameterGenerator : IIncrementalGenerator
         }
 
         // A collection can enumerate another instantiation of itself, such as Chain<T> yielding Chain<T[]>.
-        // Check each construction's arguments above, but expand the element declarations only once.
-        if (type.IsGenericType && !visited.Add(type.OriginalDefinition))
+        // Check each construction's arguments above, but expand the element declarations only once. The unbound type stands for
+        // all constructions and differs from the definition itself, which a type nested in a generic owner can have.
+        if (type.IsGenericType && !visited.Add(type.ConstructUnboundGenericType()))
             return null;
 
         var sequences = contracts

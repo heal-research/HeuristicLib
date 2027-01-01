@@ -758,6 +758,8 @@ public sealed class ParameterGeneratorTests
     [InlineData(InvalidShape.UnlistedField, "SpeedParameter")]
     [InlineData(InvalidShape.UnlistedForeignDescriptor, "SpeedParameter")]
     [InlineData(InvalidShape.SpanProperty, "unsupported parameter type 'System.ReadOnlySpan<int>'")]
+    [InlineData(InvalidShape.NestedCollection, "holds configurations of type 'Consumer.Leaf'")]
+    [InlineData(InvalidShape.RefStructTypeParameter, "unsupported parameter type 'TWindow'")]
     [InlineData(InvalidShape.ManualGetParameters, "GetParameters")]
     [InlineData(InvalidShape.ExplicitBaseGetParameters, "GetParameters")]
     public void InvalidShape_ReportsHLib0009WithoutGenerating(InvalidShape shape, string declaration)
@@ -783,6 +785,7 @@ public sealed class ParameterGeneratorTests
     [InlineData("ValueArray<Pebble>", "configurations of type 'Consumer.Pebble'")] // no list of structs is a list of nodes
     [InlineData("ValueArray<Leaf>?", "configurations of type 'Consumer.Leaf'")]
     [InlineData("Leaf[]", "configurations of type 'Consumer.Leaf'")]
+    [InlineData("(IReadOnlyList<int>, IReadOnlyList<Leaf>)", "configurations of type 'Consumer.Leaf'")] // the second list of two
     [InlineData("Dictionary<string, Leaf>", "configurations of type 'Consumer.Leaf'")]
     [InlineData("ValueArray<Func<double>>", "delegate type 'System.Func<double>' in")]
     [InlineData("TChild", "configurations of type 'HEAL.HeuristicLib.IConfigurationNode' in 'TChild'")]
@@ -926,6 +929,23 @@ public sealed class ParameterGeneratorTests
                             static (settings, value) => settings with { Rate = value });
                 }
                 """,
+            // Inside its generic owner, the nested type is its own definition.
+            InvalidShape.NestedCollection => """
+                public sealed partial record Settings<TValue> : IConfigurationNode
+                {
+                    public interface ILeaves : IReadOnlyList<Leaf>;
+
+                    [Parameter]
+                    public required ILeaves Leaves { get; init; }
+                }
+                """,
+            InvalidShape.RefStructTypeParameter => """
+                public sealed partial record Settings<TWindow> : IConfigurationNode where TWindow : allows ref struct
+                {
+                    [Parameter]
+                    public TWindow Window { get => throw new NotSupportedException(); init { } }
+                }
+                """,
             InvalidShape.ManualGetParameters => """
                 public sealed partial record Settings : IConfigurationNode
                 {
@@ -958,6 +978,8 @@ public sealed class ParameterGeneratorTests
         UnlistedField,
         UnlistedForeignDescriptor,
         SpanProperty,
+        NestedCollection,
+        RefStructTypeParameter,
         ManualGetParameters,
         ExplicitBaseGetParameters
     }

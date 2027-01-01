@@ -112,8 +112,8 @@ public abstract class AlgorithmRun
                 return true;
             foreach (var parameter in node.GetParameters().Where(static parameter => !parameter.StopsWalk))
             {
-                var held = parameter.GetValue(node);
-                if (ReferenceEquals(held, value) || held is Delegate)
+                // The declared type decides, as for a substitution. A setting typed as object can hold a delegate, but is no place for one.
+                if (parameter.ValueType.IsAssignableTo(typeof(Delegate)) && parameter.GetValue(node) is not null)
                     return true;
                 foreach (var child in parameter.GetChildren(node))
                     pending.Push(child);
