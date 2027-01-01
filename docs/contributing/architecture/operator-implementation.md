@@ -134,7 +134,7 @@ The rule has these limits:
 - It reports a property that returns a new generator on each read, and a variable that holds `NoRandom`.
 - It does not know whether a call forks, so it also reports a generator reused for a deterministic problem.
 - It reports a call in a loop or a LINQ delegate even when a condition, `First()` or the result selector of `Aggregate` limits it to one run.
-- In this repository it runs only on the core library and Experimental. The other projects, tests and samples do not enable it.
+- In this repository it runs only on the core library, Experimental and the test fixtures `ConfigurationConsumer` and `PackageConsumer`. The other projects, tests and samples do not enable it.
 
 ## Optional parameter generation
 
