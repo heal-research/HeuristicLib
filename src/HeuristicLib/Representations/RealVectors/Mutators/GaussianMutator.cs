@@ -16,7 +16,7 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// (2002), Evolution Strategies: A Comprehensive Introduction, Natural Computing 1(1).
 /// </remarks>
 [Configuration("RealVector.GaussianMutator")]
-public record GaussianMutator
+public partial record GaussianMutator
     : Mutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     /// <summary>
@@ -42,6 +42,7 @@ public record GaussianMutator
     /// A negative count and a probability at most zero or <c>NaN</c> change nothing. A count above the vector length and
     /// a probability above one change every position.
     /// </remarks>
+    [Parameter]
     public CountOrFraction Positions { get; init; }
 
     /// <summary>
@@ -52,25 +53,14 @@ public record GaussianMutator
     /// A negative strength mirrors the noise. An infinite strength moves a selected position to the bound on the side
     /// of its normal sample, and <c>NaN</c> leaves the positions unchanged.
     /// </remarks>
+    [Parameter]
     public double MutationStrength { get; init; }
 
     /// <summary>
     /// Scales <see cref="MutationStrength"/> during the run, or <see langword="null"/> to leave it unchanged.
     /// </summary>
+    [Parameter]
     public IConfigurationNode<IAdaptation>? MutationStrengthAdaptation { get; init; }
-
-    public static Parameter<GaussianMutator, CountOrFraction> PositionsParameter { get; } =
-        new(nameof(Positions), static mutator => mutator.Positions, static (mutator, value) => mutator with { Positions = value });
-
-    public static Parameter<GaussianMutator, double> MutationStrengthParameter { get; } =
-        new(nameof(MutationStrength), static mutator => mutator.MutationStrength, static (mutator, value) => mutator with { MutationStrength = value });
-
-    public static Parameter<GaussianMutator, IConfigurationNode<IAdaptation>?> MutationStrengthAdaptationParameter { get; } =
-        new(nameof(MutationStrengthAdaptation), static mutator => mutator.MutationStrengthAdaptation, static (mutator, value) => mutator with { MutationStrengthAdaptation = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [PositionsParameter, MutationStrengthParameter, MutationStrengthAdaptationParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IMutationExecutor<RealVector> CreateExecutor<TRunSearchState>(ResolutionScope<RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, TRunSearchState> scope)
     {

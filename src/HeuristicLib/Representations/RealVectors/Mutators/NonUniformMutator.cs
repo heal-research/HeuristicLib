@@ -17,7 +17,7 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// keep that end of the schedule and return the candidate.
 /// </remarks>
 [Configuration("RealVector.NonUniformMutator")]
-public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
+public partial record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     public NonUniformMutator(int maximumIterations)
     {
@@ -26,6 +26,7 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
 
     /// <summary>The number of iterations over which the step size decays. The expected value is positive.</summary>
     /// <remarks>Zero or less means the schedule is complete, so candidates return unchanged without drawing.</remarks>
+    [Parameter]
     public int MaximumIterations { get; init; }
 
     /// <summary>The exponent with which the remaining progress shrinks the step size. The expected value is positive.</summary>
@@ -33,6 +34,7 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
     /// Zero makes the step size independent of the iteration, and <c>NaN</c> acts as zero. A negative value enlarges
     /// later steps, and positive infinity allows a step only in the first iteration.
     /// </remarks>
+    [Parameter]
     public double IterationDependency { get; init; } = 5;
     /// <summary>
     /// The positions to change. An integer is an exact count, which is expected to be nonnegative. A fraction is a
@@ -42,26 +44,12 @@ public record NonUniformMutator : Mutator<RealVector, BoundedRealVectorSearchSpa
     /// A negative count and a probability at most zero or <c>NaN</c> change nothing. A count above the vector length and
     /// a probability above one change every position.
     /// </remarks>
+    [Parameter]
     public CountOrFraction Positions { get; init; } = 1;
 
     /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    [Parameter]
     public int MaxDegreeOfParallelism { get; init; } = 1;
-
-    public static Parameter<NonUniformMutator, int> MaximumIterationsParameter { get; } =
-        new(nameof(MaximumIterations), static configuration => configuration.MaximumIterations, static (configuration, value) => configuration with { MaximumIterations = value });
-
-    public static Parameter<NonUniformMutator, double> IterationDependencyParameter { get; } =
-        new(nameof(IterationDependency), static configuration => configuration.IterationDependency, static (configuration, value) => configuration with { IterationDependency = value });
-
-    public static Parameter<NonUniformMutator, CountOrFraction> PositionsParameter { get; } =
-        new(nameof(Positions), static configuration => configuration.Positions, static (configuration, value) => configuration with { Positions = value });
-
-    public static Parameter<NonUniformMutator, int> MaxDegreeOfParallelismParameter { get; } =
-        new(nameof(MaxDegreeOfParallelism), static configuration => configuration.MaxDegreeOfParallelism, static (configuration, value) => configuration with { MaxDegreeOfParallelism = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [MaximumIterationsParameter, IterationDependencyParameter, PositionsParameter, MaxDegreeOfParallelismParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

@@ -30,7 +30,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// </remarks>
 #pragma warning disable S101
 [Configuration("CMAEvolutionStrategy")]
-public record CMAEvolutionStrategy
+public partial record CMAEvolutionStrategy
 #pragma warning restore S101
     : IterativeAlgorithm<CMAEvolutionStrategy, RealVector, BoundedRealVectorSearchSpace, IProblem<RealVector, BoundedRealVectorSearchSpace>, CMAEvolutionStrategyState>
 {
@@ -42,6 +42,7 @@ public record CMAEvolutionStrategy
     /// A larger population searches more globally and copes better with noise, but converges more slowly per evaluation.
     /// Values below two are rejected, because one candidate leaves nothing to select.
     /// </remarks>
+    [Parameter]
     public int? PopulationSize { get; init; }
 
     /// <summary>
@@ -54,13 +55,16 @@ public record CMAEvolutionStrategy
     /// values. Zero and values that are not finite are rejected, because they leave no distribution to adapt. To fix
     /// a variable, give it equal bounds. A variable without two finite bounds needs a value here.
     /// </remarks>
+    [Parameter]
     public RealVector? InitialStepSizes { get; init; }
 
     /// <summary>Gets the creator of the one candidate the first generation is sampled around. It is not evaluated itself.</summary>
     /// <remarks>To start from a known vector, use <c>new NormalDistributedCreator(start, 0.0)</c>.</remarks>
+    [Parameter]
     public IOperator<Creation, RealVector> Creator { get; init; } = CMAEvolutionStrategyDefaults.Creator();
 
     /// <summary>Evaluates the candidates of each generation.</summary>
+    [Parameter]
     public IOperator<Evaluation, RealVector> Evaluator { get; init; } = CMAEvolutionStrategyDefaults.Evaluator();
 
     /// <summary>
@@ -70,26 +74,8 @@ public record CMAEvolutionStrategy
     /// A nonpositive limit completes before the first generation is produced. Difficult problems need more generations
     /// than the default from about 20 variables on. Without a limit, a run on a noisy problem may never end.
     /// </remarks>
+    [Parameter]
     public int? MaximumGenerations { get; init; } = CMAEvolutionStrategyDefaults.MaximumGenerations;
-
-    public static Parameter<CMAEvolutionStrategy, int?> PopulationSizeParameter { get; } =
-        new(nameof(PopulationSize), static algorithm => algorithm.PopulationSize, static (algorithm, value) => algorithm with { PopulationSize = value });
-
-    public static Parameter<CMAEvolutionStrategy, RealVector?> InitialStepSizesParameter { get; } =
-        new(nameof(InitialStepSizes), static algorithm => algorithm.InitialStepSizes, static (algorithm, value) => algorithm with { InitialStepSizes = value });
-
-    public static Parameter<CMAEvolutionStrategy, IOperator<Creation, RealVector>> CreatorParameter { get; } =
-        new(nameof(Creator), static algorithm => algorithm.Creator, static (algorithm, value) => algorithm with { Creator = value });
-
-    public static Parameter<CMAEvolutionStrategy, IOperator<Evaluation, RealVector>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
-
-    public static Parameter<CMAEvolutionStrategy, int?> MaximumGenerationsParameter { get; } =
-        new(nameof(MaximumGenerations), static algorithm => algorithm.MaximumGenerations, static (algorithm, value) => algorithm with { MaximumGenerations = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PopulationSizeParameter, InitialStepSizesParameter, CreatorParameter, EvaluatorParameter, MaximumGenerationsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

@@ -69,14 +69,14 @@ public sealed class GeneratedParameterTests
     [Fact]
     public void GeneratedDescriptorsTypeEachSlotInSourceOrder()
     {
-        // Declared types check the kinds at compile time: a child is a place in the graph, a scalar is data.
+        // Check the owner and value type of each descriptor at compile time.
         Parameter<AnnotatedChain, IConfigurationNode<IAdaptation>> first = AnnotatedChain.FirstParameter;
-        SettingParameter<AnnotatedChain, int> rounds = AnnotatedChain.RoundsParameter;
+        Parameter<AnnotatedChain, int> rounds = AnnotatedChain.RoundsParameter;
         Parameter<AnnotatedChain, AnnotatedOffset> second = AnnotatedChain.SecondParameter;
-        SettingParameter<AnnotatedChain, double> weight = AnnotatedChain.WeightParameter;
-        SettingParameter<AnnotatedChain, bool> enabled = AnnotatedChain.EnabledParameter;
-        SettingParameter<AnnotatedChain, double?> limit = AnnotatedChain.LimitParameter;
-        SettingParameter<AnnotatedChain, int?> digits = AnnotatedChain.DigitsParameter;
+        Parameter<AnnotatedChain, double> weight = AnnotatedChain.WeightParameter;
+        Parameter<AnnotatedChain, bool> enabled = AnnotatedChain.EnabledParameter;
+        Parameter<AnnotatedChain, double?> limit = AnnotatedChain.LimitParameter;
+        Parameter<AnnotatedChain, int?> digits = AnnotatedChain.DigitsParameter;
         var shared = new AnnotatedOffset(0.25);
         var chain = new AnnotatedChain(shared, 2) { Second = shared, Weight = 0.5 };
 
@@ -89,7 +89,7 @@ public sealed class GeneratedParameterTests
         changed.First.ShouldBeSameAs(changed.Second);
     }
 
-    // A manual mutator holds a generated chain whose two slots hold one generated offset.
+    // Both slots of the chain hold the same offset.
     [Fact]
     public void ExportedGraphRebuildsWithTheOffsetBothSlotsShare()
     {

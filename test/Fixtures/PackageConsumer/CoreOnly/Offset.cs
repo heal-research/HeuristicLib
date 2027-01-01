@@ -9,7 +9,7 @@ namespace PackageConsumer;
 [Configuration("sample.offset")]
 public sealed record Offset(double Amount) : IConfigurationNode<IAdaptation>
 {
-    public static SettingParameter<Offset, double> AmountParameter { get; } =
+    public static Parameter<Offset, double> AmountParameter { get; } =
         new(nameof(Amount), static owner => owner.Amount, static (owner, value) => owner with { Amount = value });
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [AmountParameter];

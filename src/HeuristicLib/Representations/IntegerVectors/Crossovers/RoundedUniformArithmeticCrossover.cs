@@ -21,7 +21,7 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 /// </para>
 /// </remarks>
 [Configuration("IntegerVector.RoundedUniformArithmeticCrossover")]
-public record RoundedUniformArithmeticCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
+public partial record RoundedUniformArithmeticCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
     /// <summary>
     /// Weight of the first parent. The second parent receives the complementary weight.
@@ -31,6 +31,7 @@ public record RoundedUniformArithmeticCrossover : SingleCandidateCrossover<Integ
     /// <c>NaN</c> keeps the first parent's value, and equal parents keep their value at any weight. Positive infinity
     /// extrapolates beyond the first parent and negative infinity beyond the second, up to the bound on that side.
     /// </remarks>
+    [Parameter]
     public double Alpha { get; init; } = 0.5;
 
     /// <summary>
@@ -41,17 +42,8 @@ public record RoundedUniformArithmeticCrossover : SingleCandidateCrossover<Integ
     /// A negative count and a probability at most zero or <c>NaN</c> change nothing. A count above the vector length and
     /// a probability above one change every position.
     /// </remarks>
+    [Parameter]
     public CountOrFraction Positions { get; init; } = 1.0;
-
-    public static Parameter<RoundedUniformArithmeticCrossover, double> AlphaParameter { get; } =
-        new(nameof(Alpha), static crossover => crossover.Alpha, static (crossover, value) => crossover with { Alpha = value });
-
-    public static Parameter<RoundedUniformArithmeticCrossover, CountOrFraction> PositionsParameter { get; } =
-        new(nameof(Positions), static crossover => crossover.Positions, static (crossover, value) => crossover with { Positions = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [AlphaParameter, PositionsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override IntegerVector CrossParents(Parents<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
         Cross(parents.Parent1, parents.Parent2, random, searchSpace, Alpha, Positions);

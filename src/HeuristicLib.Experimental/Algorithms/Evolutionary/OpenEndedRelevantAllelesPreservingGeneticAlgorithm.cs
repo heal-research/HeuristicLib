@@ -3,19 +3,31 @@ using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Evolutionary;
 
-public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
+public partial record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
     : IterativeAlgorithm<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, TCandidate, PopulationState<TCandidate>>
 {
     /// <summary>Gets the number of candidates in the initial population. The expected value is positive.</summary>
     /// <remarks>Validation rejects zero or less, which leaves no population to evolve.</remarks>
+    [Parameter]
     public required int PopulationSize { get; init; }
+
+    [Parameter]
     public required IOperator<Creation, TCandidate> Creator { get; init; }
+
+    [Parameter]
     public required IOperator<Crossover, TCandidate> Crossover { get; init; }
+
+    [Parameter]
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
+
+    [Parameter]
     public required IOperator<Selection, TCandidate> Selector { get; init; }
+
+    [Parameter]
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = new ProblemEvaluator<TCandidate>();
 
     /// <summary>When due, reevaluate retained candidates before using them in this step. Null disables reevaluation.</summary>
+    [Parameter]
     public ITrigger? Reevaluation { get; init; }
 
     /// <summary>
@@ -29,53 +41,23 @@ public record OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>
     /// keeps at least one candidate. A value at most zero and <c>NaN</c> keep none. A larger value keeps at most the whole
     /// previous population.
     /// </remarks>
+    [Parameter]
     public CountOrFraction Elites { get; init; } = 1;
+
     /// <summary>Gets the number of offspring created and evaluated in each generation. The expected value is positive.</summary>
     /// <remarks>Zero creates none, so only the elites survive. Validation rejects a negative value.</remarks>
+    [Parameter]
     public required int MaxEffort { get; init; }
+
+    [Parameter]
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
+
     /// <summary>
     /// Gets the generation limit, or <see langword="null"/> for no limit. The expected value is positive.
     /// </summary>
     /// <remarks>A nonpositive limit completes before the first generation is produced.</remarks>
+    [Parameter]
     public int? MaximumGenerations { get; init; }
-
-    public static Parameter<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, int> PopulationSizeParameter { get; } =
-        new(nameof(PopulationSize), static algorithm => algorithm.PopulationSize, static (algorithm, value) => algorithm with { PopulationSize = value });
-
-    public static Parameter<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, IOperator<Creation, TCandidate>> CreatorParameter { get; } =
-        new(nameof(Creator), static algorithm => algorithm.Creator, static (algorithm, value) => algorithm with { Creator = value });
-
-    public static Parameter<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, IOperator<Crossover, TCandidate>> CrossoverParameter { get; } =
-        new(nameof(Crossover), static algorithm => algorithm.Crossover, static (algorithm, value) => algorithm with { Crossover = value });
-
-    public static Parameter<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, IOperator<Mutation, TCandidate>> MutatorParameter { get; } =
-        new(nameof(Mutator), static algorithm => algorithm.Mutator, static (algorithm, value) => algorithm with { Mutator = value });
-
-    public static Parameter<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, IOperator<Selection, TCandidate>> SelectorParameter { get; } =
-        new(nameof(Selector), static algorithm => algorithm.Selector, static (algorithm, value) => algorithm with { Selector = value });
-
-    public static Parameter<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, ITrigger?> ReevaluationParameter { get; } =
-        new(nameof(Reevaluation), static algorithm => algorithm.Reevaluation, static (algorithm, value) => algorithm with { Reevaluation = value });
-
-    public static Parameter<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
-
-    public static Parameter<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, CountOrFraction> ElitesParameter { get; } =
-        new(nameof(Elites), static algorithm => algorithm.Elites, static (algorithm, value) => algorithm with { Elites = value });
-
-    public static Parameter<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, int> MaxEffortParameter { get; } =
-        new(nameof(MaxEffort), static algorithm => algorithm.MaxEffort, static (algorithm, value) => algorithm with { MaxEffort = value });
-
-    public static Parameter<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, IOperator<Refinement, TCandidate>?> RefinerParameter { get; } =
-        new(nameof(Refiner), static algorithm => algorithm.Refiner, static (algorithm, value) => algorithm with { Refiner = value });
-
-    public static Parameter<OpenEndedRelevantAllelesPreservingGeneticAlgorithm<TCandidate>, int?> MaximumGenerationsParameter { get; } =
-        new(nameof(MaximumGenerations), static algorithm => algorithm.MaximumGenerations, static (algorithm, value) => algorithm with { MaximumGenerations = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PopulationSizeParameter, CreatorParameter, CrossoverParameter, MutatorParameter, SelectorParameter, EvaluatorParameter, ReevaluationParameter, ElitesParameter, MaxEffortParameter, RefinerParameter, MaximumGenerationsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

@@ -12,24 +12,18 @@ namespace HEAL.HeuristicLib;
 /// measured. A terminator reading the same duration sees this time wherever the wrapper is placed.
 /// </remarks>
 [Configuration("TimedAlgorithm")]
-public sealed record TimedAlgorithm<TCandidate, TSearchState> : WrappingAlgorithm<TCandidate, TSearchState>
+public sealed partial record TimedAlgorithm<TCandidate, TSearchState> : WrappingAlgorithm<TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
     /// <summary>The duration to add the measured time to.</summary>
+    [Parameter]
     public Duration Duration { get; init; }
-
-    public static Parameter<TimedAlgorithm<TCandidate, TSearchState>, Duration> DurationParameter { get; } =
-        new(nameof(Duration), static timed => timed.Duration, static (timed, value) => timed with { Duration = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [DurationParameter];
 
     public TimedAlgorithm(IAlgorithm<TCandidate, TSearchState> childAlgorithm, Duration duration)
         : base(childAlgorithm)
     {
         Duration = duration;
     }
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IAlgorithmExecutor<TSearchState> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)

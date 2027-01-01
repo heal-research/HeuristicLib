@@ -11,20 +11,14 @@ namespace HEAL.HeuristicLib.BoolVectors;
 /// of <see cref="FixedCardinalityBoolVectorSearchSpace"/>.
 /// </remarks>
 [Configuration("BoolVector.RandomBoolVectorCreator")]
-public record RandomBoolVectorCreator : SingleCandidateCreator<BoolVector, BoolVectorSearchSpace>, IOperatorContract<BoolVector>
+public partial record RandomBoolVectorCreator : SingleCandidateCreator<BoolVector, BoolVectorSearchSpace>, IOperatorContract<BoolVector>
 {
     /// <summary>
     /// Gets the probability that an element is set. The expected value is in <c>[0, 1]</c>.
     /// </summary>
     /// <remarks>A probability at most zero or <c>NaN</c> sets no element, and one at least one sets every element.</remarks>
+    [Parameter]
     public double SetProbability { get; init; } = 0.5;
-
-    public static Parameter<RandomBoolVectorCreator, double> SetProbabilityParameter { get; } =
-        new(nameof(SetProbability), static creator => creator.SetProbability, static (creator, value) => creator with { SetProbability = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [SetProbabilityParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public bool? Ensures(ICandidateInvariant<BoolVector> invariant) => invariant switch
     {

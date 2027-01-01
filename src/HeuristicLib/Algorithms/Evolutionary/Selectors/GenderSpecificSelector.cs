@@ -18,7 +18,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// </para>
 /// </remarks>
 [Configuration("GenderSpecificSelector")]
-public record GenderSpecificSelector<TCandidate>
+public partial record GenderSpecificSelector<TCandidate>
     : Operator<Selection, TCandidate>
 {
     public GenderSpecificSelector(IOperator<Selection, TCandidate> femaleSelector, IOperator<Selection, TCandidate> maleSelector)
@@ -28,20 +28,12 @@ public record GenderSpecificSelector<TCandidate>
     }
 
     /// <summary>Selects the first parent of each pair.</summary>
+    [Parameter]
     public IOperator<Selection, TCandidate> FemaleSelector { get; init; }
 
     /// <summary>Selects the second parent of each pair.</summary>
+    [Parameter]
     public IOperator<Selection, TCandidate> MaleSelector { get; init; }
-
-    public static Parameter<GenderSpecificSelector<TCandidate>, IOperator<Selection, TCandidate>> FemaleSelectorParameter { get; } =
-        new(nameof(FemaleSelector), static selector => selector.FemaleSelector, static (selector, value) => selector with { FemaleSelector = value });
-
-    public static Parameter<GenderSpecificSelector<TCandidate>, IOperator<Selection, TCandidate>> MaleSelectorParameter { get; } =
-        new(nameof(MaleSelector), static selector => selector.MaleSelector, static (selector, value) => selector with { MaleSelector = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [FemaleSelectorParameter, MaleSelectorParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IExecutor CreateExecutor<TRunSearchSpace, TRunProblem, TRunSearchState>(
         ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)

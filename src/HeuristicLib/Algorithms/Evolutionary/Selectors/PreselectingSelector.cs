@@ -10,7 +10,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// Mühlenbein and Schlierkamp-Voosen (1993).
 /// </remarks>
 [Configuration("PreselectingSelector")]
-public sealed record PreselectingSelector<TCandidate> : Operator<Selection, TCandidate>
+public sealed partial record PreselectingSelector<TCandidate> : Operator<Selection, TCandidate>
 {
     public PreselectingSelector(IOperator<Selection, TCandidate> selector, IOperator<Selection, TCandidate> preselector, CountOrFraction poolSize)
     {
@@ -20,26 +20,16 @@ public sealed record PreselectingSelector<TCandidate> : Operator<Selection, TCan
     }
 
     /// <summary>Selects the requested number of members from the pool.</summary>
+    [Parameter]
     public IOperator<Selection, TCandidate> Selector { get; init; }
 
     /// <summary>Selects the pool from the population.</summary>
+    [Parameter]
     public IOperator<Selection, TCandidate> Preselector { get; init; }
 
     /// <summary>The size of the pool. A fraction is a share of the population, rounded up. A larger value is capped at the population size.</summary>
+    [Parameter]
     public CountOrFraction PoolSize { get; init; }
-
-    public static Parameter<PreselectingSelector<TCandidate>, IOperator<Selection, TCandidate>> SelectorParameter { get; } =
-        new(nameof(Selector), static owner => owner.Selector, static (owner, value) => owner with { Selector = value });
-
-    public static Parameter<PreselectingSelector<TCandidate>, IOperator<Selection, TCandidate>> PreselectorParameter { get; } =
-        new(nameof(Preselector), static owner => owner.Preselector, static (owner, value) => owner with { Preselector = value });
-
-    public static Parameter<PreselectingSelector<TCandidate>, CountOrFraction> PoolSizeParameter { get; } =
-        new(nameof(PoolSize), static owner => owner.PoolSize, static (owner, value) => owner with { PoolSize = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [SelectorParameter, PreselectorParameter, PoolSizeParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

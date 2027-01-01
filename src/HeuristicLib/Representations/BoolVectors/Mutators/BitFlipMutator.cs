@@ -14,7 +14,7 @@ namespace HEAL.HeuristicLib.BoolVectors;
 /// Springer.
 /// </remarks>
 [Configuration("BoolVector.BitFlipMutator")]
-public record BitFlipMutator : SingleCandidateMutator<BoolVector, BoolVectorSearchSpace>, IOperatorContract<BoolVector>
+public partial record BitFlipMutator : SingleCandidateMutator<BoolVector, BoolVectorSearchSpace>, IOperatorContract<BoolVector>
 {
     /// <summary>
     /// The positions to change. An integer is an exact count, which is expected to be nonnegative. A fraction is a
@@ -25,14 +25,8 @@ public record BitFlipMutator : SingleCandidateMutator<BoolVector, BoolVectorSear
     /// A negative count and a probability at most zero or <c>NaN</c> change nothing. A count above the vector length and
     /// a probability above one change every position.
     /// </remarks>
+    [Parameter]
     public CountOrFraction? Positions { get; init; }
-
-    public static Parameter<BitFlipMutator, CountOrFraction?> PositionsParameter { get; } =
-        new(nameof(Positions), static mutator => mutator.Positions, static (mutator, value) => mutator with { Positions = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PositionsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     /// <remarks>
     /// Length survives a flip and cardinality does not, so this operator is refused over a search space that

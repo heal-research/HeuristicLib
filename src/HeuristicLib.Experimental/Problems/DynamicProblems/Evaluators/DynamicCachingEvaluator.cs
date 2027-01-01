@@ -11,7 +11,7 @@ namespace HEAL.HeuristicLib.DynamicProblems;
 /// An epoch change invalidates cached results before the next lookup. If the epoch changes during a child evaluation,
 /// its results are returned but not cached. The batch is not retried, and results already obtained from cache are not reevaluated.
 /// </remarks>
-public sealed record DynamicCachingEvaluator<TCandidate, TKey>
+public sealed partial record DynamicCachingEvaluator<TCandidate, TKey>
     : WrappingOperator<Evaluation, TCandidate>
     where TCandidate : notnull
     where TKey : notnull
@@ -19,6 +19,7 @@ public sealed record DynamicCachingEvaluator<TCandidate, TKey>
     /// <summary>
     /// Gets the strategy that selects a candidate's cache key. Candidates that produce equal keys share one cached evaluation result.
     /// </summary>
+    [Parameter]
     public ICacheKeySelector<TCandidate, TKey> KeySelector { get; init; }
 
     /// <summary>
@@ -26,6 +27,7 @@ public sealed record DynamicCachingEvaluator<TCandidate, TKey>
     /// The expected value is positive.
     /// </summary>
     /// <remarks>Zero or less keeps nothing between calls, so every call evaluates its candidates through the child.</remarks>
+    [Parameter]
     public long? SizeLimit { get; init; }
 
     /// <summary>
@@ -35,26 +37,14 @@ public sealed record DynamicCachingEvaluator<TCandidate, TKey>
     /// positive.
     /// </summary>
     /// <remarks>Zero or less advances the epoch after every batch without a miss, like one.</remarks>
+    [Parameter]
     public long GraceCount { get; init; } = long.MaxValue;
-
-    public static Parameter<DynamicCachingEvaluator<TCandidate, TKey>, ICacheKeySelector<TCandidate, TKey>> KeySelectorParameter { get; } =
-        new(nameof(KeySelector), static evaluator => evaluator.KeySelector, static (evaluator, value) => evaluator with { KeySelector = value });
-
-    public static Parameter<DynamicCachingEvaluator<TCandidate, TKey>, long?> SizeLimitParameter { get; } =
-        new(nameof(SizeLimit), static evaluator => evaluator.SizeLimit, static (evaluator, value) => evaluator with { SizeLimit = value });
-
-    public static Parameter<DynamicCachingEvaluator<TCandidate, TKey>, long> GraceCountParameter { get; } =
-        new(nameof(GraceCount), static evaluator => evaluator.GraceCount, static (evaluator, value) => evaluator with { GraceCount = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [KeySelectorParameter, SizeLimitParameter, GraceCountParameter];
 
     public DynamicCachingEvaluator(IOperator<Evaluation, TCandidate> childOperator, ICacheKeySelector<TCandidate, TKey> keySelector)
         : base(childOperator)
     {
         KeySelector = keySelector;
     }
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override bool Supports(ExecutionSignature execution) =>
         base.Supports(execution)

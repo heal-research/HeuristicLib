@@ -12,21 +12,15 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// in Genetic Algorithms, Foundations of Genetic Algorithms.
 /// </remarks>
 [Configuration("ProportionalSelector")]
-public record ProportionalSelector<TCandidate>
+public partial record ProportionalSelector<TCandidate>
     : StatelessSelector<TCandidate>
 {
     /// <summary>
     /// Whether a quality counts as its distance from the worst one in the population. Without windowing, negative
     /// qualities are rejected.
     /// </summary>
+    [Parameter]
     public bool Windowing { get; init; } = true;
-
-    public static Parameter<ProportionalSelector<TCandidate>, bool> WindowingParameter { get; } =
-        new(nameof(Windowing), static selector => selector.Windowing, static (selector, value) => selector with { Windowing = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [WindowingParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

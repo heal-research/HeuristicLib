@@ -16,7 +16,7 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 /// Optimization of Computer Models, Wiley. This variant rounds each value to an integer within the search space bounds.
 /// </remarks>
 [Configuration("IntegerVector.RoundedNormalMutator")]
-public record RoundedNormalMutator
+public partial record RoundedNormalMutator
     : SingleCandidateMutator<IntegerVector, IntegerVectorSearchSpace>
 {
     /// <summary>
@@ -26,10 +26,8 @@ public record RoundedNormalMutator
     /// A negative deviation mirrors the noise. An infinite one moves a selected position to the bound on the side of its
     /// normal sample, and <c>NaN</c> sets it to zero, clamped to the bounds.
     /// </remarks>
+    [Parameter]
     public RealVector Sigma { get; init; } = new(1.0);
-
-    public static Parameter<RoundedNormalMutator, RealVector> SigmaParameter { get; } =
-        new(nameof(Sigma), static mutator => mutator.Sigma, static (mutator, value) => mutator with { Sigma = value });
 
     /// <summary>
     /// The positions to change. An integer is an exact count, which is expected to be nonnegative. A fraction is a
@@ -39,14 +37,8 @@ public record RoundedNormalMutator
     /// A negative count and a probability at most zero or <c>NaN</c> change nothing. A count above the vector length and
     /// a probability above one change every position.
     /// </remarks>
+    [Parameter]
     public CountOrFraction Positions { get; init; } = 1.0;
-
-    public static Parameter<RoundedNormalMutator, CountOrFraction> PositionsParameter { get; } =
-        new(nameof(Positions), static mutator => mutator.Positions, static (mutator, value) => mutator with { Positions = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [SigmaParameter, PositionsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

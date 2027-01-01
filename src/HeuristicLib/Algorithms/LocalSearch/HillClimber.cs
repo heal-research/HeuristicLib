@@ -18,11 +18,16 @@ namespace HEAL.HeuristicLib.LocalSearch;
 /// solution rather than a front.
 /// </para>
 /// </remarks>
-public record HillClimber<TCandidate>
+public partial record HillClimber<TCandidate>
     : IterativeAlgorithm<HillClimber<TCandidate>, TCandidate, SingleSolutionState<TCandidate>>
 {
+    [Parameter]
     public required IOperator<Creation, TCandidate> Creator { get; init; }
+
+    [Parameter]
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
+
+    [Parameter]
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = HillClimberDefaults.Evaluator<TCandidate>();
 
     /// <summary>
@@ -30,8 +35,10 @@ public record HillClimber<TCandidate>
     /// disables reevaluation.
     /// </summary>
     /// <remarks>If no neighbor improves it, the refreshed incumbent is the final published state.</remarks>
+    [Parameter]
     public ITrigger? Reevaluation { get; init; }
 
+    [Parameter]
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
 
     /// <summary>
@@ -43,6 +50,7 @@ public record HillClimber<TCandidate>
     /// batch's best neighbor, which need not be the first improving neighbor generated. With a
     /// <see cref="BatchSize"/> of one it takes the first improving neighbor.
     /// </remarks>
+    [Parameter]
     public LocalSearchDirection Direction { get; init; } = HillClimberDefaults.Direction;
 
     /// <summary>
@@ -53,6 +61,7 @@ public record HillClimber<TCandidate>
     /// so a step examines no more than this number. Zero or less examines no neighbors, so the search stops after its
     /// initial solution.
     /// </remarks>
+    [Parameter]
     public int MaxNeighbors { get; init; } = HillClimberDefaults.MaxNeighbors;
 
     /// <summary>
@@ -63,35 +72,8 @@ public record HillClimber<TCandidate>
     /// <see cref="LocalSearchDirection.FirstImprovement"/>, so larger batches examine more neighbors before the first
     /// improvement stops a step.
     /// </remarks>
+    [Parameter]
     public int BatchSize { get; init; } = HillClimberDefaults.BatchSize;
-
-    public static Parameter<HillClimber<TCandidate>, IOperator<Creation, TCandidate>> CreatorParameter { get; } =
-        new(nameof(Creator), static climber => climber.Creator, static (climber, value) => climber with { Creator = value });
-
-    public static Parameter<HillClimber<TCandidate>, IOperator<Mutation, TCandidate>> MutatorParameter { get; } =
-        new(nameof(Mutator), static climber => climber.Mutator, static (climber, value) => climber with { Mutator = value });
-
-    public static Parameter<HillClimber<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static climber => climber.Evaluator, static (climber, value) => climber with { Evaluator = value });
-
-    public static Parameter<HillClimber<TCandidate>, ITrigger?> ReevaluationParameter { get; } =
-        new(nameof(Reevaluation), static climber => climber.Reevaluation, static (climber, value) => climber with { Reevaluation = value });
-
-    public static Parameter<HillClimber<TCandidate>, IOperator<Refinement, TCandidate>?> RefinerParameter { get; } =
-        new(nameof(Refiner), static climber => climber.Refiner, static (climber, value) => climber with { Refiner = value });
-
-    public static Parameter<HillClimber<TCandidate>, LocalSearchDirection> DirectionParameter { get; } =
-        new(nameof(Direction), static climber => climber.Direction, static (climber, value) => climber with { Direction = value });
-
-    public static Parameter<HillClimber<TCandidate>, int> MaxNeighborsParameter { get; } =
-        new(nameof(MaxNeighbors), static climber => climber.MaxNeighbors, static (climber, value) => climber with { MaxNeighbors = value });
-
-    public static Parameter<HillClimber<TCandidate>, int> BatchSizeParameter { get; } =
-        new(nameof(BatchSize), static climber => climber.BatchSize, static (climber, value) => climber with { BatchSize = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [CreatorParameter, MutatorParameter, EvaluatorParameter, ReevaluationParameter, RefinerParameter, DirectionParameter, MaxNeighborsParameter, BatchSizeParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IterativeAlgorithmExecutor<SingleSolutionState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, SingleSolutionState<TCandidate>> scope)

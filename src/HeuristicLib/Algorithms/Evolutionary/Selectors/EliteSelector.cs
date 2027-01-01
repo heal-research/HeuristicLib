@@ -6,7 +6,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 
 /// <summary>Selects the best candidates first and fills the remaining places with another selector.</summary>
 [Configuration("EliteSelector")]
-public record EliteSelector<TCandidate>
+public partial record EliteSelector<TCandidate>
     : Operator<Selection, TCandidate>
 {
     public EliteSelector(IOperator<Selection, TCandidate> selectorForRemaining)
@@ -22,6 +22,7 @@ public record EliteSelector<TCandidate>
     /// It is not called at all when the elites already fill the requested count, so it consumes no random draws in
     /// that case.
     /// </remarks>
+    [Parameter]
     public IOperator<Selection, TCandidate> SelectorForRemaining { get; init; }
 
     /// <summary>
@@ -35,17 +36,8 @@ public record EliteSelector<TCandidate>
     /// larger value is capped and leaves no remaining places. It takes each candidate at most once, so the population caps
     /// the elites too. A value at most zero and <c>NaN</c> take no elites.
     /// </remarks>
+    [Parameter]
     public CountOrFraction Elites { get; init; } = 1;
-
-    public static Parameter<EliteSelector<TCandidate>, IOperator<Selection, TCandidate>> SelectorForRemainingParameter { get; } =
-        new(nameof(SelectorForRemaining), static selector => selector.SelectorForRemaining, static (selector, value) => selector with { SelectorForRemaining = value });
-
-    public static Parameter<EliteSelector<TCandidate>, CountOrFraction> ElitesParameter { get; } =
-        new(nameof(Elites), static selector => selector.Elites, static (selector, value) => selector with { Elites = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [SelectorForRemainingParameter, ElitesParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

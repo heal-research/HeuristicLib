@@ -308,11 +308,12 @@ public sealed class ParameterGenerator : IIncrementalGenerator
             source.AppendLine($"namespace {owner.ContainingNamespace};");
         source.AppendLine($"partial record {owner.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}");
         source.AppendLine("{");
+        var ownerType = owner.ToDisplayString(Qualified);
         foreach (var property in parameters)
         {
-            var descriptor = IsNode(property.Type) ? "Parameter" : "SettingParameter";
             var name = property.Name;
-            source.AppendLine($"    public static global::{LibraryNamespace}.{descriptor}<{owner.ToDisplayString(Qualified)}, {property.Type.ToDisplayString(Qualified)}> {name}Parameter {{ get; }} =");
+            var descriptor = $"global::{LibraryNamespace}.Parameter<{ownerType}, {property.Type.ToDisplayString(Qualified)}>";
+            source.AppendLine($"    public static {descriptor} {name}Parameter {{ get; }} =");
             source.AppendLine($"        new(nameof(@{name}), static owner => owner.@{name}, static (owner, value) => owner with {{ @{name} = value }});");
         }
         var members = string.Join(", ", parameters.Select(p => p.Name + "Parameter"));

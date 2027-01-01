@@ -8,17 +8,10 @@ namespace HEAL.HeuristicLib.Composition;
 /// <param name="Creator">Creates the replacements.</param>
 /// <remarks>At a small rate this gives random immigrants (Grefenstette, 1992).</remarks>
 [Configuration("CreationMutator")]
-public sealed record CreationMutator<TCandidate>(
-    IOperator<Creation, TCandidate> Creator)
+public sealed partial record CreationMutator<TCandidate>(
+    [property: Parameter] IOperator<Creation, TCandidate> Creator)
     : Operator<Mutation, TCandidate>, IOperatorContract<TCandidate>
 {
-    public static Parameter<CreationMutator<TCandidate>, IOperator<Creation, TCandidate>> CreatorParameter { get; } =
-        new(nameof(Creator), static owner => owner.Creator, static (owner, value) => owner with { Creator = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [CreatorParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
     public bool? Ensures(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Ensures([Creator], invariant);
 
     // A new candidate takes the place of the parent, so whatever was wrong with the parent is gone.

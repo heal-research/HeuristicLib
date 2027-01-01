@@ -19,12 +19,13 @@ namespace HEAL.HeuristicLib.ParticleSwarm;
 /// </para>
 /// </remarks>
 [Configuration("ParticleSwarmOptimization")]
-public record ParticleSwarmOptimization
+public partial record ParticleSwarmOptimization
     : IterativeAlgorithm<ParticleSwarmOptimization, RealVector, BoundedRealVectorSearchSpace,
         IProblem<RealVector, BoundedRealVectorSearchSpace>, ParticleSwarmState>
 {
     /// <summary>The number of particles. The expected value is positive.</summary>
     /// <remarks>A run that starts from a state keeps the particles of that state.</remarks>
+    [Parameter]
     public int SwarmSize { get; init; } = ParticleSwarmOptimizationDefaults.SwarmSize;
 
     /// <summary>
@@ -35,10 +36,12 @@ public record ParticleSwarmOptimization
     /// The larger the share and the attractions, the later the particles come to rest. With the default attractions, they no
     /// longer do from about 0.9 on.
     /// </remarks>
+    [Parameter]
     public double Inertia { get; init; } = ParticleSwarmOptimizationDefaults.Inertia;
 
     /// <summary>How strongly a particle is drawn to the best position it has visited. The expected value is not negative.</summary>
     /// <remarks>It multiplies the distance to that position. A negative value drives the particle away from it.</remarks>
+    [Parameter]
     public double PersonalAttraction { get; init; } = ParticleSwarmOptimizationDefaults.Attraction;
 
     /// <summary>
@@ -46,9 +49,11 @@ public record ParticleSwarmOptimization
     /// negative.
     /// </summary>
     /// <remarks>It multiplies the distance to that position. A negative value drives the particle away from it.</remarks>
+    [Parameter]
     public double SocialAttraction { get; init; } = ParticleSwarmOptimizationDefaults.Attraction;
 
     /// <summary>Sets which particles tell each other the best positions they have visited.</summary>
+    [Parameter]
     public SwarmTopology Topology { get; init; } = ParticleSwarmOptimizationDefaults.Topology;
 
     /// <summary>How the best positions a particle knows change its velocity.</summary>
@@ -56,9 +61,11 @@ public record ParticleSwarmOptimization
     /// With <see cref="VelocityUpdate.Spherical"/>, prefer links that change, as in <see cref="RandomSwarmTopology"/>. With
     /// fixed links, the swarm more often comes to rest away from an optimum.
     /// </remarks>
+    [Parameter]
     public VelocityUpdate VelocityUpdate { get; init; } = ParticleSwarmOptimizationDefaults.VelocityUpdate;
 
     /// <summary>What happens to a particle whose move would leave the bounds of the search space.</summary>
+    [Parameter]
     public BoundHandling BoundHandling { get; init; } = ParticleSwarmOptimizationDefaults.BoundHandling;
 
     /// <summary>
@@ -66,6 +73,7 @@ public record ParticleSwarmOptimization
     /// expected value is positive.
     /// </summary>
     /// <remarks>A nonpositive limit completes before the initial swarm is produced.</remarks>
+    [Parameter]
     public int? MaximumIterations { get; init; } = ParticleSwarmOptimizationDefaults.MaximumIterations;
 
     /// <summary>
@@ -73,61 +81,16 @@ public record ParticleSwarmOptimization
     /// disables reevaluation.
     /// </summary>
     /// <remarks>Without it, particles keep trusting qualities that a changing problem has outdated or that noise made too good.</remarks>
+    [Parameter]
     public ITrigger? Reevaluation { get; init; }
 
     /// <summary>Creates the initial positions.</summary>
+    [Parameter]
     public IOperator<Creation, RealVector> Creator { get; init; } = ParticleSwarmOptimizationDefaults.Creator();
 
     /// <summary>Evaluates the positions of the particles.</summary>
+    [Parameter]
     public IOperator<Evaluation, RealVector> Evaluator { get; init; } = ParticleSwarmOptimizationDefaults.Evaluator();
-
-    public static Parameter<ParticleSwarmOptimization, int> SwarmSizeParameter { get; } =
-        new(nameof(SwarmSize), static algorithm => algorithm.SwarmSize, static (algorithm, value) => algorithm with { SwarmSize = value });
-
-    public static Parameter<ParticleSwarmOptimization, double> InertiaParameter { get; } =
-        new(nameof(Inertia), static algorithm => algorithm.Inertia, static (algorithm, value) => algorithm with { Inertia = value });
-
-    public static Parameter<ParticleSwarmOptimization, double> PersonalAttractionParameter { get; } =
-        new(nameof(PersonalAttraction), static algorithm => algorithm.PersonalAttraction,
-            static (algorithm, value) => algorithm with { PersonalAttraction = value });
-
-    public static Parameter<ParticleSwarmOptimization, double> SocialAttractionParameter { get; } =
-        new(nameof(SocialAttraction), static algorithm => algorithm.SocialAttraction,
-            static (algorithm, value) => algorithm with { SocialAttraction = value });
-
-    public static Parameter<ParticleSwarmOptimization, SwarmTopology> TopologyParameter { get; } =
-        new(nameof(Topology), static algorithm => algorithm.Topology, static (algorithm, value) => algorithm with { Topology = value });
-
-    public static Parameter<ParticleSwarmOptimization, VelocityUpdate> VelocityUpdateParameter { get; } =
-        new(nameof(VelocityUpdate), static algorithm => algorithm.VelocityUpdate,
-            static (algorithm, value) => algorithm with { VelocityUpdate = value });
-
-    public static Parameter<ParticleSwarmOptimization, BoundHandling> BoundHandlingParameter { get; } =
-        new(nameof(BoundHandling), static algorithm => algorithm.BoundHandling,
-            static (algorithm, value) => algorithm with { BoundHandling = value });
-
-    public static Parameter<ParticleSwarmOptimization, int?> MaximumIterationsParameter { get; } =
-        new(nameof(MaximumIterations), static algorithm => algorithm.MaximumIterations,
-            static (algorithm, value) => algorithm with { MaximumIterations = value });
-
-    public static Parameter<ParticleSwarmOptimization, ITrigger?> ReevaluationParameter { get; } =
-        new(nameof(Reevaluation), static algorithm => algorithm.Reevaluation,
-            static (algorithm, value) => algorithm with { Reevaluation = value });
-
-    public static Parameter<ParticleSwarmOptimization, IOperator<Creation, RealVector>> CreatorParameter { get; } =
-        new(nameof(Creator), static algorithm => algorithm.Creator, static (algorithm, value) => algorithm with { Creator = value });
-
-    public static Parameter<ParticleSwarmOptimization, IOperator<Evaluation, RealVector>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } =
-    [
-        SwarmSizeParameter, InertiaParameter, PersonalAttractionParameter, SocialAttractionParameter, TopologyParameter,
-        VelocityUpdateParameter, BoundHandlingParameter, MaximumIterationsParameter, ReevaluationParameter, CreatorParameter,
-        EvaluatorParameter
-    ];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

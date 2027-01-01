@@ -9,7 +9,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// candidates.
 /// </summary>
 [Configuration("LimitEvaluator")]
-public sealed record LimitEvaluator<TCandidate>
+public sealed partial record LimitEvaluator<TCandidate>
     : WrappingOperator<Evaluation, TCandidate>
 {
     /// <summary>
@@ -20,6 +20,7 @@ public sealed record LimitEvaluator<TCandidate>
     /// Each executor counts its own evaluations; share this configuration to let several uses draw from one allowance.
     /// Checking and incrementing are separate, so concurrent callers may exceed the limit.
     /// </remarks>
+    [Parameter]
     public int MaximumEvaluations { get; init; }
 
     /// <summary>
@@ -30,26 +31,15 @@ public sealed record LimitEvaluator<TCandidate>
     /// <see cref="ObjectiveDirections.Worst"/> holds the worst value of each objective direction. Under a weighted sum whose
     /// nonzero weights are all negative these values rank best, so the skipped candidates do too. Supply a vector here then.
     /// </remarks>
+    [Parameter]
     public ObjectiveVector? FallbackObjectiveVector { get; init; }
 
     /// <summary>
     /// Gets whether <see cref="MaximumEvaluations"/> is enforced within a batch that would cross the limit.
     /// When <see langword="false"/>, a batch that starts below the limit is evaluated completely.
     /// </summary>
+    [Parameter]
     public bool EnforceLimitWithinBatch { get; init; }
-
-    public static Parameter<LimitEvaluator<TCandidate>, int> MaximumEvaluationsParameter { get; } =
-        new(nameof(MaximumEvaluations), static evaluator => evaluator.MaximumEvaluations, static (evaluator, value) => evaluator with { MaximumEvaluations = value });
-
-    public static Parameter<LimitEvaluator<TCandidate>, ObjectiveVector?> FallbackObjectiveVectorParameter { get; } =
-        new(nameof(FallbackObjectiveVector), static evaluator => evaluator.FallbackObjectiveVector, static (evaluator, value) => evaluator with { FallbackObjectiveVector = value });
-
-    public static Parameter<LimitEvaluator<TCandidate>, bool> EnforceLimitWithinBatchParameter { get; } =
-        new(nameof(EnforceLimitWithinBatch), static evaluator => evaluator.EnforceLimitWithinBatch, static (evaluator, value) => evaluator with { EnforceLimitWithinBatch = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [MaximumEvaluationsParameter, FallbackObjectiveVectorParameter, EnforceLimitWithinBatchParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

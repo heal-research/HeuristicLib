@@ -13,7 +13,7 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 /// of Genetic Algorithms 2. This variant rounds each value to an integer within the search space bounds.
 /// </remarks>
 [Configuration("IntegerVector.RoundedBlendAlphaCrossover")]
-public record RoundedBlendAlphaCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
+public partial record RoundedBlendAlphaCrossover : SingleCandidateCrossover<IntegerVector, IntegerVectorSearchSpace>
 {
     /// <summary>
     /// Widens the sampling interval beyond both parents, as a fraction of the distance between them. Larger values
@@ -24,14 +24,8 @@ public record RoundedBlendAlphaCrossover : SingleCandidateCrossover<IntegerVecto
     /// infinity extends both sides to the bounds, negative infinity flips them to the opposite bounds, and <c>NaN</c>
     /// adds no extension. An interval without a feasible integer falls back to the nearest one to its midpoint.
     /// </remarks>
+    [Parameter]
     public double Alpha { get; init; } = 0.5;
-
-    public static Parameter<RoundedBlendAlphaCrossover, double> AlphaParameter { get; } =
-        new(nameof(Alpha), static crossover => crossover.Alpha, static (crossover, value) => crossover with { Alpha = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [AlphaParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override IntegerVector CrossParents(Parents<IntegerVector> parents, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
         Cross([parents.Parent1, parents.Parent2], random, searchSpace, Alpha);

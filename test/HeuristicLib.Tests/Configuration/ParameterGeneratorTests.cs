@@ -50,8 +50,7 @@ public sealed class ParameterGeneratorTests
             .Select(static path => MetadataReference.CreateFromFile(path))
     ];
 
-    // Each valid source ends with a typed use of the generated members, which compiles only with the expected kinds
-    // and types.
+    // Each valid source ends with a typed use of the generated members, which compiles only with the expected types.
     [Fact]
     public void MarkedRecord_GetsTypedParametersWithoutConfigurationAttribute()
     {
@@ -89,11 +88,11 @@ public sealed class ParameterGeneratorTests
             {
                 public static IReadOnlyList<IParameter> Declared(Settings settings)
                 {
-                    SettingParameter<Settings, double> rate = Settings.RateParameter;
-                    SettingParameter<Settings, int?> limit = Settings.LimitParameter;
-                    SettingParameter<Settings, Mode> search = Settings.SearchParameter;
-                    SettingParameter<Settings, CountOrFraction> share = Settings.ShareParameter;
-                    SettingParameter<Settings, string> label = Settings.LabelParameter;
+                    Parameter<Settings, double> rate = Settings.RateParameter;
+                    Parameter<Settings, int?> limit = Settings.LimitParameter;
+                    Parameter<Settings, Mode> search = Settings.SearchParameter;
+                    Parameter<Settings, CountOrFraction> share = Settings.ShareParameter;
+                    Parameter<Settings, string> label = Settings.LabelParameter;
                     Parameter<Settings, IConfigurationNode> child = Settings.ChildParameter;
                     Parameter<Settings, Leaf?> fallback = Settings.FallbackParameter;
                     return [rate, limit, search, share, label, child, fallback,
@@ -125,9 +124,9 @@ public sealed class ParameterGeneratorTests
         return text[start..text.IndexOf($"#endregion {name}\n", StringComparison.Ordinal)];
     }
 
-    // The compilation declares no converter for any of these types, so each kind follows from the declared type alone.
+    // The compilation declares no converter for any of these types, so generation depends only on the declared types.
     [Fact]
-    public void OrdinaryDataTypes_BecomeSettingsWithoutConverters()
+    public void OrdinaryDataTypes_AreAcceptedWithoutConverters()
     {
         ShouldGenerateCleanly("""
             public readonly record struct Waypoint(double X, double Y);
@@ -176,13 +175,13 @@ public sealed class ParameterGeneratorTests
             {
                 public static IReadOnlyList<IParameter> Declared(Settings settings)
                 {
-                    SettingParameter<Settings, Waypoint> target = Settings.TargetParameter;
-                    SettingParameter<Settings, Waypoint?> detour = Settings.DetourParameter;
-                    SettingParameter<Settings, Route> itinerary = Settings.ItineraryParameter;
-                    SettingParameter<Settings, Profile> driver = Settings.DriverParameter;
-                    SettingParameter<Settings, RealVector> origin = Settings.OriginParameter;
-                    SettingParameter<Settings, TimeSpan> budget = Settings.BudgetParameter;
-                    SettingParameter<Settings, ValueArray<Waypoint>> stops = Settings.StopsParameter;
+                    Parameter<Settings, Waypoint> target = Settings.TargetParameter;
+                    Parameter<Settings, Waypoint?> detour = Settings.DetourParameter;
+                    Parameter<Settings, Route> itinerary = Settings.ItineraryParameter;
+                    Parameter<Settings, Profile> driver = Settings.DriverParameter;
+                    Parameter<Settings, RealVector> origin = Settings.OriginParameter;
+                    Parameter<Settings, TimeSpan> budget = Settings.BudgetParameter;
+                    Parameter<Settings, ValueArray<Waypoint>> stops = Settings.StopsParameter;
                     Parameter<Settings, IOperator<Mutation, RealVector>> mutator = Settings.MutatorParameter;
                     Parameter<Settings, Branch> trunk = Settings.TrunkParameter;
                     return [target, detour, itinerary, driver, origin, budget, stops, mutator, trunk,
@@ -218,7 +217,7 @@ public sealed class ParameterGeneratorTests
             {
                 public static IReadOnlyList<IParameter> Declared<TCandidate>(Repeat<TCandidate> repeat)
                 {
-                    SettingParameter<Repeat<TCandidate>, int> rounds = Repeat<TCandidate>.RoundsParameter;
+                    Parameter<Repeat<TCandidate>, int> rounds = Repeat<TCandidate>.RoundsParameter;
                     Parameter<Repeat<TCandidate>, IOperator<Selection, TCandidate>> selector =
                         Repeat<TCandidate>.SelectorParameter;
                     return [rounds, selector, .. Repeat<TCandidate>.Parameters, .. repeat.GetParameters()];
@@ -228,7 +227,7 @@ public sealed class ParameterGeneratorTests
     }
 
     [Theory]
-    [InlineData("Consumer.Tagged`1", "TournamentSelector")] // library base with hand-written declarations
+    [InlineData("Consumer.Tagged`1", "TournamentSelector")] // library base in another assembly
     [InlineData("Consumer.Scaled", "Sized")] // generated base in the same compilation
     public void DerivedRecord_ExtendsTheBaseGetParameters(string derived, string declaringBase)
     {
@@ -260,8 +259,8 @@ public sealed class ParameterGeneratorTests
             {
                 public static IReadOnlyList<IParameter> Declared(Tagged<int> tagged, Scaled scaled)
                 {
-                    SettingParameter<Tagged<int>, string> label = Tagged<int>.LabelParameter;
-                    SettingParameter<Scaled, double> factor = Scaled.FactorParameter;
+                    Parameter<Tagged<int>, string> label = Tagged<int>.LabelParameter;
+                    Parameter<Scaled, double> factor = Scaled.FactorParameter;
                     return [label, factor, .. Tagged<int>.Parameters, .. tagged.GetParameters(),
                         .. Scaled.Parameters, .. scaled.GetParameters()];
                 }
@@ -383,8 +382,8 @@ public sealed class ParameterGeneratorTests
             {
                 public static IReadOnlyList<IParameter> Declared(Settings settings)
                 {
-                    SettingParameter<Settings, double> rate = Settings.RateParameter;
-                    SettingParameter<Settings, int> limit = Settings.LimitParameter;
+                    Parameter<Settings, double> rate = Settings.RateParameter;
+                    Parameter<Settings, int> limit = Settings.LimitParameter;
                     return [rate, limit, .. Settings.Parameters, .. settings.GetParameters()];
                 }
             }
@@ -426,8 +425,8 @@ public sealed class ParameterGeneratorTests
             {
                 public static IReadOnlyList<IParameter> Declared(Scaled scaled)
                 {
-                    SettingParameter<Library.Sized, int> size = Library.Sized.SizeParameter;
-                    SettingParameter<Scaled, double> factor = Scaled.FactorParameter;
+                    Parameter<Library.Sized, int> size = Library.Sized.SizeParameter;
+                    Parameter<Scaled, double> factor = Scaled.FactorParameter;
                     return [size, factor, .. Scaled.Parameters, .. scaled.GetParameters()];
                 }
             }

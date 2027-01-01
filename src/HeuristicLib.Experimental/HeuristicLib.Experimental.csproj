@@ -18,6 +18,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\analyzers\HeuristicLib.Analyzers.Generators\HeuristicLib.Analyzers.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
         <ProjectReference Include="..\HeuristicLib\HeuristicLib.csproj" />
     </ItemGroup>
 </Project>

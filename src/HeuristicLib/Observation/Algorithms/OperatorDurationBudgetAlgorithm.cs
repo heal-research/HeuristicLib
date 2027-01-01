@@ -14,7 +14,7 @@ namespace HEAL.HeuristicLib;
 /// never stops.
 /// </remarks>
 [Configuration("OperatorDurationBudgetAlgorithm")]
-public sealed record OperatorDurationBudgetAlgorithm<TCandidate, TSearchState>
+public sealed partial record OperatorDurationBudgetAlgorithm<TCandidate, TSearchState>
     : Algorithm<OperatorDurationBudgetAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
@@ -26,29 +26,19 @@ public sealed record OperatorDurationBudgetAlgorithm<TCandidate, TSearchState>
     }
 
     /// <summary>The algorithm to run. It has to contain the wrappers that measure into <see cref="Duration"/>.</summary>
+    [Parameter]
     public IAlgorithm<TCandidate, TSearchState> Algorithm { get; init; }
 
     /// <summary>The duration that is limited.</summary>
+    [Parameter]
     public Duration Duration { get; init; }
 
     /// <summary>
     /// Gets the measured duration budget. The expected value is positive.
     /// </summary>
     /// <remarks>The budget is checked after each produced state, so a nonpositive budget stops after the first state.</remarks>
+    [Parameter]
     public TimeSpan MaximumDuration { get; init; }
-
-    public static Parameter<OperatorDurationBudgetAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> AlgorithmParameter { get; } =
-        new(nameof(Algorithm), static budget => budget.Algorithm, static (budget, value) => budget with { Algorithm = value });
-
-    public static Parameter<OperatorDurationBudgetAlgorithm<TCandidate, TSearchState>, Duration> DurationParameter { get; } =
-        new(nameof(Duration), static budget => budget.Duration, static (budget, value) => budget with { Duration = value });
-
-    public static Parameter<OperatorDurationBudgetAlgorithm<TCandidate, TSearchState>, TimeSpan> MaximumDurationParameter { get; } =
-        new(nameof(MaximumDuration), static budget => budget.MaximumDuration, static (budget, value) => budget with { MaximumDuration = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [AlgorithmParameter, DurationParameter, MaximumDurationParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IAlgorithmExecutor<TSearchState> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)

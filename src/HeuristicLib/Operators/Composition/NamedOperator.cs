@@ -7,7 +7,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// <summary>Gives an operator configuration a name and forwards its executor and controls unchanged.</summary>
 /// <remarks>The wrapper and child remain separate configurations; selecting by name selects the wrapper.</remarks>
 [Configuration("NamedOperator")]
-public sealed record NamedOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>, INamedConfiguration
+public sealed partial record NamedOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>, INamedConfiguration
     where TOperation : IOperation<TOperation>
 {
     public NamedOperator(IOperator<TOperation, TCandidate> childOperator, string name) : base(childOperator)
@@ -16,14 +16,8 @@ public sealed record NamedOperator<TOperation, TCandidate> : WrappingOperator<TO
     }
 
     /// <inheritdoc/>
+    [Parameter]
     public string Name { get; init; }
-
-    public static Parameter<NamedOperator<TOperation, TCandidate>, string> NameParameter { get; } =
-        new(nameof(Name), static named => named.Name, static (named, value) => named with { Name = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [NameParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {

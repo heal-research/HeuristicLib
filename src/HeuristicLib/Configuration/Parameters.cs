@@ -6,7 +6,9 @@ namespace HEAL.HeuristicLib;
 /// <summary>One declared parameter of a configuration type: its name and how to read and vary it.</summary>
 /// <remarks>
 /// A parameter holds metadata per type and no instance data; the configuration's properties stay the source of values.
-/// Projects using the HLib analyzer can generate these declarations with <c>[Parameter]</c> on a partial record.
+/// Mark the properties of a partial record with <c>[Parameter]</c> to let the generator of the HeuristicLib analyzers package
+/// write a <see cref="Parameter{TOwner, TValue}"/> for each of them, in source order. Where the generator does not support a
+/// record, write its declarations by hand.
 /// For handwritten declarations, provide one static member per parameter, list them in a static <c>Parameters</c> collection and override
 /// <see cref="IConfigurationNode.GetParameters"/> to add the inherited ones. List the <c>Parameters</c> collection after the
 /// parameter members it holds, because static initializers run in textual order; a derived record hides its base's

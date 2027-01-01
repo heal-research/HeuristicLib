@@ -8,25 +8,17 @@ namespace HEAL.HeuristicLib;
 // Adapter for algorithms that do not have an inner termination criterion; revisit if every algorithm exposes a terminal-state module.
 /// <summary>Runs its algorithm until a terminator fires on one of the states.</summary>
 [Configuration("StateTerminatedAlgorithm")]
-public record StateTerminatedAlgorithm<TCandidate, TSearchState>
+public partial record StateTerminatedAlgorithm<TCandidate, TSearchState>
     : Algorithm<StateTerminatedAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
     /// <summary>The algorithm to run.</summary>
+    [Parameter]
     public required IAlgorithm<TCandidate, TSearchState> Algorithm { get; init; }
 
     /// <summary>Checks each state and ends the run when it fires.</summary>
+    [Parameter]
     public required IOperator<Termination, TCandidate> Terminator { get; init; }
-
-    public static Parameter<StateTerminatedAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> AlgorithmParameter { get; } =
-        new(nameof(Algorithm), static algorithm => algorithm.Algorithm, static (algorithm, value) => algorithm with { Algorithm = value });
-
-    public static Parameter<StateTerminatedAlgorithm<TCandidate, TSearchState>, IOperator<Termination, TCandidate>> TerminatorParameter { get; } =
-        new(nameof(Terminator), static algorithm => algorithm.Terminator, static (algorithm, value) => algorithm with { Terminator = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [AlgorithmParameter, TerminatorParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IAlgorithmExecutor<TSearchState> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)

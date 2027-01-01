@@ -23,15 +23,8 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// population size plus one so that a pressure of one selects uniformly with ranks counted from zero for the best.
 /// </remarks>
 [Configuration("GeneralizedRankSelector")]
-public record GeneralizedRankSelector<TCandidate>(double Pressure) : StatelessSelector<TCandidate>
+public partial record GeneralizedRankSelector<TCandidate>([property: Parameter] double Pressure) : StatelessSelector<TCandidate>
 {
-    public static Parameter<GeneralizedRankSelector<TCandidate>, double> PressureParameter { get; } =
-        new(nameof(Pressure), static selector => selector.Pressure, static (selector, value) => selector with { Pressure = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [PressureParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);

@@ -43,19 +43,12 @@ public sealed record GlobalSwarmTopology : SwarmTopology
 /// the Sixth International Symposium on Micro Machine and Human Science.
 /// </remarks>
 [Configuration("RingSwarmTopology")]
-public sealed record RingSwarmTopology : SwarmTopology
+public sealed partial record RingSwarmTopology : SwarmTopology
 {
     /// <summary>The number of informants on each side of a particle. The expected value is positive.</summary>
     /// <remarks>Zero or less leaves every particle on its own. Half the swarm or more connects all particles.</remarks>
+    [Parameter]
     public int NeighborsPerSide { get; init; } = 1;
-
-    public static Parameter<RingSwarmTopology, int> NeighborsPerSideParameter { get; } =
-        new(nameof(NeighborsPerSide), static topology => topology.NeighborsPerSide,
-            static (topology, value) => topology with { NeighborsPerSide = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [NeighborsPerSideParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override ValueArray<ValueArray<int>> Connect(int swarmSize, IRandomNumberGenerator random)
     {
@@ -75,22 +68,15 @@ public sealed record RingSwarmTopology : SwarmTopology
 /// </summary>
 /// <remarks>Described as the adaptive random topology by Clerc (2012), Standard Particle Swarm Optimisation, HAL hal-00764996.</remarks>
 [Configuration("RandomSwarmTopology")]
-public sealed record RandomSwarmTopology : SwarmTopology
+public sealed partial record RandomSwarmTopology : SwarmTopology
 {
     /// <summary>The number of particles that each particle informs. The expected value is positive.</summary>
     /// <remarks>
     /// They are drawn with repetition and can include the particle itself, so some particles inform fewer others. Zero or
     /// less leaves every particle on its own.
     /// </remarks>
+    [Parameter]
     public int InformedParticles { get; init; } = 3;
-
-    public static Parameter<RandomSwarmTopology, int> InformedParticlesParameter { get; } =
-        new(nameof(InformedParticles), static topology => topology.InformedParticles,
-            static (topology, value) => topology with { InformedParticles = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [InformedParticlesParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override bool ReconnectsWithoutImprovement => true;
 
