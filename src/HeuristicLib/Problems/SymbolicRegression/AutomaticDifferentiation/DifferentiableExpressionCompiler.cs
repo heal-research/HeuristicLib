@@ -36,72 +36,63 @@ internal static class DifferentiableExpressionCompiler
         return true;
     }
 
-    /// <summary>Lowers a program for rows that all take the same branch of every <see cref="Operation.If"/>.</summary>
-    /// <param name="program">The program.</param>
-    /// <param name="expressionLength">The number of nodes of the expression.</param>
-    /// <param name="branches">For the instructions whose branch is known, whether the condition is true.</param>
+    /// <summary>Lowers a program for rows that all take the same branches.</summary>
+    /// <param name="structure">The program.</param>
+    /// <param name="branches">
+    /// The position of the branch that the rows take, for each known choice. This is the instruction that calculates the condition
+    /// of <see cref="Operation.If"/> or the first operand of <see cref="Operation.Switch"/>.
+    /// </param>
     /// <param name="lowered">The result, if every branch that the calculation needs is known.</param>
-    /// <param name="openBranch">Otherwise an instruction whose branch is unknown.</param>
+    /// <param name="openChoice">Otherwise an unknown choice.</param>
     internal static bool TryLower(
-        FittingProgram program, int expressionLength, IReadOnlyDictionary<int, bool> branches,
-        [NotNullWhen(true)] out LoweredProgram? lowered, out int openBranch)
+        FittingStructure structure, IReadOnlyDictionary<int, int> branches,
+        [NotNullWhen(true)] out LoweredProgram? lowered, out int openChoice)
     {
-        var lowering = new Lowering(program, expressionLength, branches);
-        lowered = lowering.TryFollowBranches(out openBranch) ? lowering.Run() : null;
+        var lowering = new Lowering(structure, branches);
+        lowered = lowering.TryFollowBranches(out openChoice) ? lowering.Run() : null;
         return lowered is not null;
     }
 
     private sealed class Lowering
     {
         private readonly FittingProgram program;
-        private readonly int expressionLength;
-        private readonly IReadOnlyDictionary<int, bool> branches;
+        private readonly FittingStructure structure;
+        private readonly IReadOnlyDictionary<int, int> branches;
         private readonly AD.Builder builder;
         private readonly AD.Value?[] parameters;
         private readonly AD.Value?[] columns;
         private readonly List<int> usedParameters = [];
         private readonly List<FittingInput> inputs = [];
-
-        // The position of the first equal calculation, so that each becomes one value, however often a function repeats an argument.
-        private readonly int[] firstEqual;
-        private readonly bool[] isFitted;
-
-        // Whether the derivative engine could calculate the value, also if it depends on no fitted number.
-        private readonly bool[] isPlain;
         private readonly AD.Value?[] values;
-        private bool hasBranches;
 
-        internal Lowering(FittingProgram program, int expressionLength, IReadOnlyDictionary<int, bool> branches)
+        internal Lowering(FittingStructure structure, IReadOnlyDictionary<int, int> branches)
         {
-            this.program = program;
-            this.expressionLength = expressionLength;
+            this.structure = structure;
             this.branches = branches;
-            builder = new AD.Builder(program.Instructions.Length);
+            program = structure.Program;
+            // Rows with the same branches need only a small part of a long program.
+            builder = new AD.Builder(structure.HasBranches ? 0 : program.Instructions.Length);
             parameters = new AD.Value?[program.Parameters.Count];
             columns = new AD.Value?[program.Variables.Length];
-            firstEqual = new int[program.Instructions.Length];
-            isFitted = new bool[firstEqual.Length];
-            isPlain = new bool[firstEqual.Length];
-            values = new AD.Value?[firstEqual.Length];
-            InspectCalculations();
+            values = new AD.Value?[program.Instructions.Length];
         }
 
         internal LoweredProgram Run()
         {
-            var root = Lower(firstEqual.Length - 1);
+            var root = Lower(values.Length - 1);
             return new LoweredProgram(builder.Build(root), [.. inputs], [.. usedParameters]);
         }
 
-        /// <summary>Finds the fitted numbers that the known branches use, unless it meets an unknown branch.</summary>
-        internal bool TryFollowBranches(out int openBranch)
+        /// <summary>Finds the fitted numbers that the known branches use, unless it meets an unknown choice.</summary>
+        internal bool TryFollowBranches(out int openChoice)
         {
-            openBranch = -1;
+            openChoice = -1;
             var isUsed = new bool[parameters.Length];
-            if (!hasBranches)
+            if (!structure.HasBranches)
             {
                 Array.Fill(isUsed, true);
             }
-            else if (!TryFollowBranches(isUsed, out openBranch))
+            else if (!TryFollowBranches(isUsed, out openChoice))
             {
                 return false;
             }
@@ -118,72 +109,39 @@ internal static class DifferentiableExpressionCompiler
             return true;
         }
 
-        private bool TryFollowBranches(bool[] isUsed, out int openBranch)
+        private bool TryFollowBranches(bool[] isUsed, out int openChoice)
         {
-            var pending = new Stack<int>([firstEqual.Length - 1]);
+            var pending = new Stack<int>([values.Length - 1]);
             while (pending.TryPop(out var index))
             {
                 var instruction = program.Instructions[index];
                 if (instruction.Operation == Operation.Parameter)
                     isUsed[instruction.PayloadIndex] = true;
-                if (!isFitted[index])
+                if (!structure.IsFitted[index] || structure.IsNumberChoice(index))
                     continue;
 
                 var operands = program.GetOperandIndices(index);
-                if (instruction.Operation != Operation.If)
+                if (instruction.Operation is not (Operation.If or Operation.Switch))
                 {
                     foreach (var operand in operands)
                         pending.Push(operand);
                     continue;
                 }
 
-                openBranch = firstEqual[index];
-                if (!branches.TryGetValue(openBranch, out var isTrue))
+                openChoice = structure.FirstEqual[operands[0]];
+                if (!branches.TryGetValue(openChoice, out var branch))
                     return false;
 
-                pending.Push(operands[isTrue ? 1 : 2]);
+                pending.Push(operands[1 + branch]);
             }
 
-            openBranch = -1;
+            openChoice = -1;
             return true;
-        }
-
-        private void InspectCalculations()
-        {
-            // Only a function that repeats an argument makes the program longer than the expression. Without one, the search
-            // for equal calculations would take longer than it saves.
-            var positions = firstEqual.Length > expressionLength ? new Dictionary<Calculation, int>(firstEqual.Length) : null;
-            Span<int> operands = stackalloc int[3];
-            for (var i = 0; i < firstEqual.Length; i++)
-            {
-                var instruction = program.Instructions[i];
-                isFitted[i] = instruction.Operation == Operation.Parameter;
-                isPlain[i] = program.Types[i].DType == DType.Float64 && instruction.Operation != Operation.CallExternal;
-                operands.Fill(-1);
-                var operandIndex = i - 1;
-                for (var operand = 0; operand < instruction.Arity; operand++)
-                {
-                    if (operand < operands.Length)
-                        operands[operand] = firstEqual[operandIndex];
-                    isFitted[i] |= isFitted[operandIndex];
-                    isPlain[i] &= isPlain[operandIndex];
-                    operandIndex -= program.Instructions[operandIndex].SubtreeLength;
-                }
-
-                hasBranches |= isFitted[i] && instruction.Operation == Operation.If;
-                firstEqual[i] = i;
-                if (positions is null || instruction.Arity > operands.Length)
-                    continue;
-
-                var calculation = new Calculation(instruction.Operation, instruction.PayloadIndex, program.Types[i], operands[0], operands[1], operands[2]);
-                if (!positions.TryAdd(calculation, i))
-                    firstEqual[i] = positions[calculation];
-            }
         }
 
         private AD.Value Lower(int index)
         {
-            ref var value = ref values[firstEqual[index]];
+            ref var value = ref values[structure.FirstEqual[index]];
             value ??= LowerNew(index);
             return value.Value;
         }
@@ -196,11 +154,14 @@ internal static class DifferentiableExpressionCompiler
             if (instruction.Operation == Operation.Constant)
                 return builder.Constant(program.GetConstant(instruction));
 
-            if (!isFitted[index] && !isPlain[index])
+            if (!structure.IsFitted[index] && !structure.IsPlain[index])
                 return AddInput(index, new FittingInput(VariableIndex: -1, program.CreatePart(index)));
             if (instruction.Operation == Operation.Variable)
                 return columns[instruction.PayloadIndex] ??= AddInput(index, new FittingInput(instruction.PayloadIndex, Calculation: null));
-            if (instruction.Operation == Operation.If)
+            // The derivative by what is added to the chosen number is the derivative by this number, in each row.
+            if (structure.IsNumberChoice(index))
+                return builder.Add(AddInput(index, new FittingInput(VariableIndex: -1, Calculation: null, index)), builder.Parameter());
+            if (instruction.Operation is Operation.If or Operation.Switch)
                 return LowerBranch(index);
             if (instruction.Operation == Operation.CallExternal)
                 return LowerCall(index, program.GetFunction(instruction));
@@ -235,7 +196,8 @@ internal static class DifferentiableExpressionCompiler
         // For the rows of this program, only one branch exists. A reduction needs all of its elements in each row.
         private AD.Value LowerBranch(int index)
         {
-            var branchIndex = program.GetOperandIndices(index)[branches[firstEqual[index]] ? 1 : 2];
+            var operands = program.GetOperandIndices(index);
+            var branchIndex = operands[1 + branches[structure.FirstEqual[operands[0]]]];
             var value = Lower(branchIndex);
             var (source, target) = (program.Types[branchIndex].Shape, program.Types[index].Shape);
             return source == target ? value : builder.Expand(value, source, target, isPerRow: true);
@@ -262,18 +224,20 @@ internal static class DifferentiableExpressionCompiler
             var isReduced = OperationCatalog.GetInfo(program.Instructions[index].Operation).Kind == OperationKind.Reduction;
             return isConstant || isReduced || operandShape.ElementCount == shape.ElementCount ? value : builder.Expand(value, operandShape, shape);
         }
-
-        private readonly record struct Calculation(Operation Operation, int PayloadIndex, ExpressionType Type, int Last, int SecondLast, int ThirdLast);
     }
 }
 
 /// <summary>A program of the derivative engine for all rows or some of them.</summary>
 /// <param name="Program">The program.</param>
 /// <param name="Inputs">Its inputs.</param>
-/// <param name="Parameters">The positions of its parameters among those of the expression, in ascending order.</param>
+/// <param name="Parameters">
+/// The positions of its parameters among those of the expression, in ascending order. One more follows in the program for each
+/// input that is a chosen number, in the order of these inputs.
+/// </param>
 internal sealed record LoweredProgram(AD.Program Program, ValueArray<FittingInput> Inputs, ValueArray<int> Parameters);
 
 /// <summary>One input of the program that fits the numbers of an expression.</summary>
 /// <param name="VariableIndex">The position of the column in <see cref="DifferentiableExpression.VariableNames"/> if the input is a column.</param>
-/// <param name="Calculation">The calculation of the input, or <see langword="null"/> if it is a column.</param>
-internal readonly record struct FittingInput(int VariableIndex, CompiledExpression? Calculation);
+/// <param name="Calculation">The calculation of the input, or <see langword="null"/> if it is a column or a chosen number.</param>
+/// <param name="ChoiceIndex">The instruction that chooses one of the fitted numbers for each row, if the input is its result.</param>
+internal readonly record struct FittingInput(int VariableIndex, CompiledExpression? Calculation, int ChoiceIndex = -1);

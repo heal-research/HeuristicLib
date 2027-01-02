@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
 public sealed class PythonExpressionFormatter : ExpressionFormatter
@@ -100,6 +102,20 @@ public sealed class PythonExpressionFormatter : ExpressionFormatter
     protected override string FormatSelection(ExpressionNode array, string formattedArray, Index index) => $"{formattedArray}[{FormatSignedPosition(index)}]";
 
     protected override string FormatSelection(ExpressionNode array, string formattedArray, Range range) => $"{formattedArray}[{FormatSignedPosition(range)}]";
+
+    protected override bool HasSwitchNotation => true;
+
+    protected override string FormatSwitch(string category, IReadOnlyList<(string Category, string Value)> values, string? otherwise)
+    {
+        // A dictionary calculates all of its values, and Python throws for one such as the logarithm of a negative number. Unless
+        // all are plain numbers, each becomes a function that only runs for its category. A column can have the name NaN.
+        var hasOnlyNumbers = values.Select(entry => entry.Value).Append(otherwise ?? "0")
+            .All(value => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && double.IsFinite(number));
+        var (start, end) = hasOnlyNumbers ? ("", "") : ("lambda: ", "()");
+        var entries = values.Select(entry => $"{FormatStringLiteral(entry.Category)}: {start}{entry.Value}");
+        var choice = otherwise is null ? $"[{category}]" : $".get({category}, {start}{otherwise})";
+        return $"{{{string.Join(", ", entries)}}}{choice}{end}";
+    }
 
     protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children)
     {

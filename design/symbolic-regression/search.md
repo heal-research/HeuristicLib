@@ -40,6 +40,9 @@ An author only writes what a symbol emits. The library finds from this which typ
 - **Limits.** Arrays can have very many types. Random choices look at 256 types, up to 64 lengths for each dimension and 4,096 combinations for each function. A function with more combinations keeps every type of result that was found, and a mixture of the rest. The limits do not decide what is valid. `Contains` accepts formulas with other types too. It estimates instructions and memory upwards, so it can reject a formula that would just fit.
 - **Impossible spaces** are reported before the run, but only if the library knows all types. Otherwise the creator reports during the run that it found no formula. That is the case with symbols that store data, and with thousands of combinations of array types.
 
+- **Categories.** A category is a type like the others, so a space with a category column is a restricted one. A parameter by category is a function of the column and stays one node, however many categories there are. It accepts every column whose categories it knows. Mutation changes all of its numbers together.
+- **Shared numbers.** With `sharesParameters`, all places with the same function in a formula have the same numbers. This works for every function, with and without categories. The numbers then belong to the formula, as with a named parameter.
+
 ## First restricted example
 
 ```csharp

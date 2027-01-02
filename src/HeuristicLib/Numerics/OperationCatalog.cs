@@ -121,6 +121,7 @@ internal static class OperationCatalog
         new(CreateInfo(Operation.IsInfinity, "isInfinity", OperationKind.Test, arity: 1)),
         new(CreateInfo(Operation.Where, "where", OperationKind.Selection, arity: 3, isDifferentiable: true)),
         new(CreateInfo(Operation.If, "if", OperationKind.Selection, arity: 3, isDifferentiable: true)),
+        new(CreateInfo(Operation.Switch, "switch", OperationKind.Selection, NumericOperationInfo.VariableArity, isDifferentiable: true)),
         new(CreateInfo(Operation.CallExternal, "callExternal", OperationKind.ExternalCall, NumericOperationInfo.VariableArity) with
         {
             PayloadKind = PayloadKind.ExternalFunction

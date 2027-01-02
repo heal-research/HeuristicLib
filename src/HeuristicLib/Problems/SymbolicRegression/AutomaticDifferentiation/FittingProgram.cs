@@ -25,6 +25,16 @@ internal sealed class FittingProgram(
 
     internal ImmutableArray<string> VariableNames => [.. variables.Select(variable => variable.Name)];
 
+    /// <summary>Returns the used columns of a table that matches the schema.</summary>
+    internal Series[] SelectColumns(DataFrame data)
+    {
+        var columns = new Series[variables.Length];
+        for (var i = 0; i < columns.Length; i++)
+            columns[i] = schema[variables[i].Name].SelectFrom(data);
+
+        return columns;
+    }
+
     internal double GetConstant(Instruction instruction) => constants[instruction.PayloadIndex];
 
     /// <summary>Returns the method that an instruction calls.</summary>

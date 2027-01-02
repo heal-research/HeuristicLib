@@ -15,10 +15,21 @@ public abstract record ParameterSymbol : Symbol
             ArgumentException.ThrowIfNullOrWhiteSpace(parameterName);
 
         ParameterName = parameterName;
+        SharedDeclarations = parameterName is null ? [] : [this];
     }
 
     /// <summary>Gets the name under which occurrences share one value, or <see langword="null"/> if each has its own.</summary>
     public string? ParameterName { get; }
+
+    internal override ValueArray<ParameterSymbol> SharedDeclarations { get; }
+
+    // A named parameter lists itself above, so the list takes no part. It follows from the name.
+    public virtual bool Equals(ParameterSymbol? other)
+    {
+        return ReferenceEquals(this, other) || (base.Equals(other) && string.Equals(ParameterName, other.ParameterName, StringComparison.Ordinal));
+    }
+
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), ParameterName);
 
     public override bool SupportsLocalPerturbation => true;
 
@@ -77,6 +88,12 @@ public abstract record ParameterSymbol : Symbol
             && (!IsInteger || (double.IsInteger(value) && value is >= int.MinValue and <= int.MaxValue));
     }
 
+    /// <summary>Returns why a parameter cannot start at a number, or <see langword="null"/>.</summary>
+    internal string? FindStartProblem(double start)
+    {
+        return IsValidNumber(start) ? null : $"{Description} cannot start at {Format(start)}. {ValidValues}";
+    }
+
     /// <summary>Returns a valid number as the type of the parameter holds it. An <see cref="int"/> has no negative zero.</summary>
     internal double ToStoredNumber(double value) => IsInteger && value == 0.0 ? 0.0 : value;
 
@@ -91,6 +108,9 @@ public abstract record ParameterSymbol : Symbol
 
     /// <summary>Does the same, but returns <see langword="false"/> if the declaration never draws a valid start.</summary>
     internal abstract bool TryCreateInitialNumber(IRandomNumberGenerator random, out double value);
+
+    /// <summary>Returns the same declaration with another name, and with a fixed start if one is given.</summary>
+    internal abstract ParameterSymbol Rename(string name, double? start);
 
     /// <summary>Creates an occurrence of an unnamed parameter.</summary>
     internal abstract ExpressionNode CreateOccurrence(double value);
@@ -176,7 +196,7 @@ public abstract record ParameterSymbol : Symbol
 /// <para>
 /// A parameter without a name has its own value at every occurrence. All occurrences of a
 /// <see cref="ParameterSymbol.ParameterName"/> share one value within an expression, or within one occurrence of a
-/// function made by <c>Symbols.Define</c>.
+/// function made by <c>Symbols.Define</c> that does not share its parameters.
 /// </para>
 /// <para>The parameters of an expression are not the settings of a configuration that <c>GetParameters</c> lists.</para>
 /// </remarks>
@@ -199,8 +219,8 @@ public sealed record ParameterSymbol<T> : ParameterSymbol
             throw new ArgumentException($"The bounds of {Description} must be finite. Leave out a bound to allow any value on that side.");
         if (minimum > maximum)
             throw new ArgumentException($"The minimum of {Description} must not exceed its maximum.");
-        if (initialDistribution is FixedStart<T>(var start) && !IsValidValue(start))
-            throw new ArgumentException($"{Description} cannot start at {Format(double.CreateChecked(start))}. {ValidValues}");
+        if (initialDistribution is FixedStart<T>(var start) && FindStartProblem(double.CreateChecked(start)) is string problem)
+            throw new ArgumentException(problem);
     }
 
     /// <summary>Gets the distribution of the value of a new occurrence. A declaration with a fixed start always returns it.</summary>
@@ -261,6 +281,12 @@ public sealed record ParameterSymbol<T> : ParameterSymbol
 
         ThrowIfInvalidValue(value);
         return new TerminalValueNode<T>(this, value);
+    }
+
+    internal override ParameterSymbol<T> Rename(string name, double? start)
+    {
+        var distribution = start is double value ? new FixedStart<T>(T.CreateChecked(value)) : InitialDistribution;
+        return new ParameterSymbol<T>(name, distribution, Minimum, Maximum, Perturbation);
     }
 
     internal override ExpressionNode CreateOccurrence(double value) => CreateNode(T.CreateChecked(value));

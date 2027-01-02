@@ -12,8 +12,10 @@ internal static class TypeRules
     {
         if (!schema.TryGet(columnName, out var column))
             return $"Column '{columnName}' is missing.";
-        if (column.DType is not (DType.Float64 or DType.Int32 or DType.Boolean))
-            return $"Column '{columnName}' has elements of type {column.DType}, but a formula reads only Float64, Int32 and Boolean.";
+        if (column.DType is not (DType.Float64 or DType.Int32 or DType.Boolean or DType.Category))
+            return $"Column '{columnName}' has elements of type {column.DType}, but a formula reads only Float64, Int32, Boolean and Category.";
+        if (column.DType == DType.Category && column.Categories.IsEmpty)
+            return $"Column '{columnName}' does not list its categories.";
 
         return null;
     }
@@ -33,7 +35,7 @@ internal static class TypeRules
         firstConverted = operands.Length;
         switch (info.Kind)
         {
-            case OperationKind.Conversion:
+            case OperationKind.Conversion when operands[0].DType != DType.Category:
                 result = new ExpressionType(GetTargetType(info.Operation), operands[0].Shape);
                 return TypeProblem.None;
             case OperationKind.Reduction:
@@ -47,7 +49,7 @@ internal static class TypeRules
                 return Broadcast(DType.Boolean, operands, out result);
         }
 
-        if (HasBoolean(operands))
+        if (HasOtherThanNumbers(operands))
             return TypeProblem.NeedsNumbers;
 
         var isCalculation = info.Kind == OperationKind.Calculation;
@@ -62,6 +64,9 @@ internal static class TypeRules
     internal static string Describe(TypeProblem problem, ReadOnlySpan<ExpressionType> operands)
     {
         var types = Join(operands);
+        if (Contains(operands, DType.Category))
+            return $"cannot calculate with {types}. Choose a value for each category with Switch.";
+
         return problem switch
         {
             TypeProblem.NeedsBooleans => $"needs Boolean values, not {types}. Compare a number, or convert it with ToBoolean.",
@@ -127,6 +132,8 @@ internal static class TypeRules
     internal static string DescribeCallProblem(ValueArray<ExternalFunctionVersion> versions, ReadOnlySpan<ExpressionType> operands)
     {
         var types = Join(operands);
+        if (Contains(operands, DType.Category))
+            return Describe(TypeProblem.NeedsNumbers, operands);
         if (FindVersion(versions, operands) is ExternalFunctionVersion version)
         {
             return version.Shape is null
@@ -190,6 +197,41 @@ internal static class TypeRules
             : $"finds {missing} of an array with length {array.Shape[0]} along its first dimension.";
     }
 
+    /// <summary>Finds the type of the value that a switch chooses.</summary>
+    /// <param name="categories">The categories with a value of their own.</param>
+    /// <param name="hasOtherwise">Whether the last operand is the value of all other categories.</param>
+    /// <param name="operands">The type of the category, followed by those of the values.</param>
+    /// <param name="ofColumn">All categories that the first operand can have.</param>
+    /// <param name="result">The type of the chosen value.</param>
+    /// <returns>Why the switch cannot choose, as the end of a sentence that starts with the symbol, or <see langword="null"/>.</returns>
+    internal static string? FindSwitchProblem(
+        ValueArray<string> categories, bool hasOtherwise, ReadOnlySpan<ExpressionType> operands, ValueArray<string> ofColumn, out ExpressionType result)
+    {
+        result = default;
+        var choice = operands[0];
+        var values = operands[1..];
+        if (choice.DType != DType.Category)
+            return $"needs a category by which it chooses a value, not {choice}.";
+        if (ofColumn != categories && ColumnSchema.FindCategoryProblem("chooses by a list that", categories) is string problem)
+            return problem;
+        if (!hasOtherwise && ofColumn != categories && ofColumn.Except(categories).FirstOrDefault() is string missing)
+            return $"has no value for the category '{missing}'.";
+
+        foreach (var value in values)
+        {
+            if (value.Shape.Rank != 0 || value.DType == DType.Category)
+                return $"chooses one number or one Boolean value for each row, not {value}.";
+        }
+
+        var hasBoolean = Contains(values, DType.Boolean);
+        if (hasBoolean && !AreAll(values, DType.Boolean))
+            return $"cannot choose from {Join(values)}. Convert the Boolean values with ToFloat64 or ToInt32 first.";
+
+        var number = AreAll(values, DType.Int32) ? DType.Int32 : DType.Float64;
+        result = new ExpressionType(hasBoolean ? DType.Boolean : number);
+        return null;
+    }
+
     private static TypeProblem ResolveReduction(
         Operation operation, ReadOnlySpan<ExpressionType> operands, out ExpressionType result, out int firstConverted)
     {
@@ -198,7 +240,7 @@ internal static class TypeRules
         var isLogic = operation is Operation.Any or Operation.All;
         if (isLogic && operands[0].DType != DType.Boolean)
             return TypeProblem.NeedsBooleans;
-        if (!isLogic && HasBoolean(operands))
+        if (!isLogic && HasOtherThanNumbers(operands))
             return TypeProblem.NeedsNumbers;
         if (operation == Operation.Dot && (operands[0].Shape.Rank != 1 || operands[0].Shape != operands[1].Shape))
             return TypeProblem.NeedsEqualVectors;
@@ -232,6 +274,8 @@ internal static class TypeRules
             return TypeProblem.NeedsCondition;
         if (whenTrue != whenFalse && (whenTrue == DType.Boolean || whenFalse == DType.Boolean))
             return TypeProblem.BranchesDiffer;
+        if (whenTrue == DType.Category || whenFalse == DType.Category)
+            return TypeProblem.NeedsNumbers;
 
         // The whole row takes one branch, so the condition has no part in the shape.
         var selectsRows = operation == Operation.If;
@@ -332,11 +376,22 @@ internal static class TypeRules
         return true;
     }
 
-    private static bool HasBoolean(ReadOnlySpan<ExpressionType> operands)
+    private static bool HasOtherThanNumbers(ReadOnlySpan<ExpressionType> operands)
     {
         foreach (var operand in operands)
         {
-            if (operand.DType == DType.Boolean)
+            if (!operand.IsNumeric)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool Contains(ReadOnlySpan<ExpressionType> operands, DType dType)
+    {
+        foreach (var operand in operands)
+        {
+            if (operand.DType == dType)
                 return true;
         }
 

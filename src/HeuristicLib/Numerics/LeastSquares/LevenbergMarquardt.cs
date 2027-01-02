@@ -58,14 +58,16 @@ internal static class LevenbergMarquardt
             return TryCreateResult(initialParameters, error, rowCount, out result, out failure);
         }
 
-        if (Math.Max((long)rowCount, parameterCount + 4L) * parameterCount > Array.MaxLength)
+        var ownSums = model as ILeastSquaresFunction;
+        var jacobianRowCount = ownSums is null ? rowCount : 0;
+        if (Math.Max((long)jacobianRowCount, parameterCount + 4L) * parameterCount > Array.MaxLength)
         {
             failure = new LevenbergMarquardtFailure(
                 $"The derivatives of {rowCount} rows by {parameterCount} parameters need too much memory.");
             return false;
         }
 
-        var jacobianLength = rowCount * parameterCount;
+        var jacobianLength = jacobianRowCount * parameterCount;
         var matrixLength = parameterCount * parameterCount;
         var workLength = matrixLength + (parameterCount * 4);
 
@@ -98,16 +100,22 @@ internal static class LevenbergMarquardt
             for (var iteration = 0; iteration < maximumIterations && error > tolerance; iteration++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                model.EvaluateWithJacobian(parameters, modelValues, jacobian);
-                ComputeResiduals(targets, modelValues, residuals);
-
                 // Gradient of RSS/2 is -J^T * (y - f) = J^T * (f - y); Hessian approximation is J^T * J.
-                var gradientNorm = 0.0;
-                for (var j = 0; j < parameterCount; j++)
+                if (ownSums is not null)
                 {
-                    var colJ = jacobian.Slice(j * rowCount, rowCount);
-                    var g = -Dot(colJ, residuals);
-                    gradient[j] = g;
+                    ownSums.EvaluateSums(parameters, targets, modelValues, gradient, hessian);
+                }
+                else
+                {
+                    model.EvaluateWithJacobian(parameters, modelValues, jacobian);
+                    ComputeResiduals(targets, modelValues, residuals);
+                    for (var j = 0; j < parameterCount; j++)
+                        gradient[j] = -Dot(jacobian.Slice(j * rowCount, rowCount), residuals);
+                }
+
+                var gradientNorm = 0.0;
+                foreach (var g in gradient)
+                {
                     var absG = Math.Abs(g);
                     if (!double.IsFinite(absG))
                     {
@@ -122,7 +130,7 @@ internal static class LevenbergMarquardt
                 if (gradientNorm <= tolerance)
                     break;
 
-                for (var j = 0; j < parameterCount; j++)
+                for (var j = 0; j < parameterCount && ownSums is null; j++)
                 {
                     var colJ = jacobian.Slice(j * rowCount, rowCount);
                     var rowOffset = j * parameterCount;
@@ -218,7 +226,7 @@ internal static class LevenbergMarquardt
         return true;
     }
 
-    private static double Dot(ReadOnlySpan<double> left, ReadOnlySpan<double> right)
+    internal static double Dot(ReadOnlySpan<double> left, ReadOnlySpan<double> right)
     {
         var sum = 0.0;
         for (var i = 0; i < left.Length; i++)

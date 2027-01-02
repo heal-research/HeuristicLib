@@ -175,6 +175,9 @@ public enum Operation : ushort
     /// <summary>Calculates the second operand for the rows where the first one is true, and the third one for the others.</summary>
     If = 151,
 
+    /// <summary>Calculates one of several operands for each row. The first operand is the position of the chosen one among the others.</summary>
+    Switch = 152,
+
     /// <summary>Calls a C# method of the user, which can have any number of operands.</summary>
     CallExternal = 160,
 

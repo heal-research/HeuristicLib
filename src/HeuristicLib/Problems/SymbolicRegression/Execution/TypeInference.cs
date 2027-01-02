@@ -32,7 +32,7 @@ internal readonly record struct InferredValue(ExpressionType? Type, long Instruc
 /// complete calculation throws, because this is a mistake of its author. One object must not be used by several threads.
 /// </remarks>
 /// <param name="variableTypes">The types of the readable columns, or <see langword="null"/> if each is one <see cref="double"/> per row.</param>
-internal sealed class TypeInference(IReadOnlyDictionary<string, ExpressionType>? variableTypes) : IExpressionEmitter
+internal sealed class TypeInference(ColumnTypes? variableTypes) : IExpressionEmitter
 {
     // Twice this number still fits, so adding never overflows.
     private const long MaximumCount = long.MaxValue / 4;
@@ -44,10 +44,7 @@ internal sealed class TypeInference(IReadOnlyDictionary<string, ExpressionType>?
     /// <summary>Returns the type of a column, or <see langword="null"/> if a formula cannot read it.</summary>
     internal ExpressionType? FindVariableType(string name)
     {
-        if (variableTypes is null)
-            return new ExpressionType();
-
-        return variableTypes.TryGetValue(name, out var type) ? type : null;
+        return variableTypes is null ? new ExpressionType() : variableTypes.Find(name);
     }
 
     /// <summary>Finds the type of a complete expression, unless a part of it cannot calculate.</summary>
@@ -235,6 +232,34 @@ internal sealed class TypeInference(IReadOnlyDictionary<string, ExpressionType>?
             Add(result, [array]);
         else
             Fail();
+    }
+
+    public void EmitSwitch(ValueArray<string> categories, bool hasOtherwise = false)
+    {
+        var operands = TakeOperands(Operation.Switch, categories.Count + (hasOtherwise ? 2 : 1), out var isOpen);
+        var types = GetTypes(operands);
+        if (isOpen)
+        {
+            // One number fits to every other number.
+            var known = operands.Skip(1).Select(operand => operand.Type).FirstOrDefault(type => type is not null);
+            types = [.. operands.Select((operand, i) => operand.Type ?? (i == 0 ? new ExpressionType(DType.Category) : known ?? default))];
+        }
+
+        var ofColumn = categories;
+        if (operands[0].Type is ExpressionType choiceType && variableTypes is not null)
+            ofColumn = variableTypes.GetCategories(choiceType);
+        else
+            hasFailed |= ColumnSchema.FindCategoryProblem("", categories) is not null; // The rules check a list only against a column.
+        if (hasFailed || TypeRules.FindSwitchProblem(categories, hasOtherwise, types, ofColumn, out var result) is not null)
+        {
+            Fail();
+            return;
+        }
+
+        // The compiler can add a switch with one constant for each category of the column.
+        var choice = operands[0];
+        operands[0] = choice with { InstructionCount = choice.InstructionCount + ofColumn.Count + 1, BufferLength = choice.BufferLength + 1 };
+        Add(isOpen ? null : result, operands, copyLength: 1);
     }
 
     void IExpressionEmitter.EmitCall(ValueArray<ExternalFunctionVersion> versions)

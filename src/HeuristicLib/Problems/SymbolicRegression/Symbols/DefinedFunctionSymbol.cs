@@ -8,15 +8,24 @@ internal sealed record DefinedFunctionSymbol : FunctionSymbol
     {
         Body = body;
         LocalParameters = localParameters;
+        SharedDeclarations = body.HasSharedParameters ? localParameters.Select(parameter => parameter.Declaration).ToValueArray() : [];
+        IsWrittenOut = body.ListPreOrder().Any(node => node.Symbol is FunctionSymbol { IsWrittenOut: true });
     }
 
-    /// <summary>Gets the formula, in which arguments and parameters are references to be resolved at each occurrence.</summary>
+    /// <summary>
+    /// Gets the formula, in which arguments and parameters are references to be resolved at each occurrence. A shared
+    /// parameter is a reference to a value of the expression.
+    /// </summary>
     internal ExpressionNode Body { get; }
 
     /// <summary>
     /// Gets the parameters in the order of their first use. Those of a called function follow each other in its own order.
     /// </summary>
     internal override ValueArray<LocalParameter> LocalParameters { get; }
+
+    internal override ValueArray<ParameterSymbol> SharedDeclarations { get; }
+
+    internal override bool IsWrittenOut { get; }
 
     public bool Equals(DefinedFunctionSymbol? other)
     {

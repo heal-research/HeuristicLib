@@ -47,6 +47,14 @@ internal sealed class ExpressionRepair
                 localValuesByFunction.Add(function, given.LocalValues);
             else if (TryCreateLocalValues(function, out var localValues))
                 localValuesByFunction.Add(function, localValues);
+
+            // The occurrences hold no values if they share them.
+            if (!function.SharedDeclarations.IsEmpty && localValuesByFunction.TryGetValue(function, out var starts))
+            {
+                localValuesByFunction[function] = [];
+                foreach (var (declaration, start) in function.SharedDeclarations.Zip(starts))
+                    startByParameter.Add(declaration, start);
+            }
         }
     }
 

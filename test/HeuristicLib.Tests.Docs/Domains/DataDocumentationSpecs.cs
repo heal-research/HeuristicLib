@@ -101,7 +101,7 @@ public sealed class DataDocumentationSpecs
         try
         {
             #region csv-split
-            var table = DataFrame.ReadCsv(path, dataTypes: [DType.Float64, DType.Float64, DType.Float64]);
+            var table = DataFrame.ReadCsv(path, columns: [new("x0"), new("x1"), new("target")]);
 
             // The first 80 percent of the rows train the model, the rest test it.
             var trainingRows = table.RowCount * 8 / 10;
@@ -125,7 +125,7 @@ public sealed class DataDocumentationSpecs
             testData.Inputs.Get<double>("x1").GetValues().ToArray().ShouldBe([10.0]);
             testData.Target.GetValues().ToArray().ShouldBe([29.0]);
 
-            // Without data types, whole numbers become an int column.
+            // Without a type, whole numbers become an int column.
             DataFrame.ReadCsv(path)["x0"].DType.ShouldBe(DType.Int32);
 
             File.WriteAllLines(path, ["x0;target", "1,5;2,25"]);

@@ -77,6 +77,7 @@ Creators, crossover and mutators then only produce expressions that calculate, b
 | Arrays of numbers | `Mean`, `Std`, `Min`, `Max` |
 | Boolean values    | `If`, `And`, `Or`, `Not`    |
 | Boolean arrays    | also `Any`, `All`           |
+| Categories        | `Parameter(by: column)`     |
 
 Add `Symbols.Element` and `Symbols.Segment` to let the search [select parts of an array](/guide/domains/symbolic-expressions#elements-and-segments), and `ComparisonOperations` for conditions such as `temperature > 0.5`. They are left out because they make the search much larger: 64 elements already have 2,080 segments.
 
@@ -85,6 +86,28 @@ For a problem of your own, `ForResult` requires another type of result:
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/TypedSearchDocumentationSpecs.cs#result-type{csharp}
 
 A search space in which no expression is possible, for example without a function that reduces an array, is reported before the run starts. The message names the type or the limit that prevents it. The library cannot prove this with `Symbols.Element`, `Symbols.Segment` or a symbol of your own that stores data. It also cannot prove it if a function has thousands of possible combinations of input types. Nine array columns with different shapes can be enough for that, together with `Symbols.Where` and a comparison. The creator then reports during the run that it found no expression.
+
+### Categories
+
+A [category column](/guide/domains/data-and-machine-learning#store-categories) has a name in each row, such as the machine, and no number. A formula can have one adjustable number for each category:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/CategoryDocumentationSpecs.cs#number-by-category{csharp}
+
+Each row is calculated with the number of its machine, so each machine has a slope and an offset of its own here. Such a parameter counts as two nodes, a function and the variable of the column. The number has a name as in `a[press]` if the parameter has a name. All uses of `a` then share their numbers, as with any [shared parameter](/guide/domains/symbolic-expressions#fixed-and-adjustable-numbers). Use a different name for each column.
+
+`Constant` gives fixed numbers, and `Switch` any formula:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/CategoryDocumentationSpecs.cs#switch-category{csharp}
+
+`Switch` calculates each formula only for the rows that need it, as `If` does. Without `otherwise`, a category that has no formula is an error when the expression is compiled. With it, the formula of a category that the column does not have is never used, even if the name is a spelling mistake.
+
+A search needs nothing but the table, because `Symbols.Defaults` adds `Symbols.Parameter(by: column)` for each category column. List the symbols yourself to set the start, the bounds and the mutation of the numbers, or to add more functions. The search space also needs the variable of the column:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/CategoryDocumentationSpecs.cs#category-symbols{csharp}
+
+Each of them is a function of the column. It stays one node, however many categories there are. In a search without a grammar, it can also read another column with the same or fewer categories. Mutation changes all of its numbers together, and fitting adjusts each one to the rows of its category. `Symbols.Switch` adds a switch whose formulas the search finds.
+
+Compile the expression with the schema of the training data to use it on other tables, or pass the schema to a [predictor](#predictors). They can have fewer categories or list them in another order. A category that this schema does not list is an error that names it. Give the training data a [list of categories](/guide/domains/data-and-machine-learning#store-categories) if some of them can appear later. Fitting leaves their numbers unchanged, because no row tells a better one.
 
 ### Restrict the structure
 
@@ -452,7 +475,7 @@ Float64[2]
 
 | Case                                                       | Rule                                                                                       |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Element types                                              | Formulas read `Float64`, `Int32` and `Boolean`                                             |
+| Element types                                              | Formulas read `Float64`, `Int32`, `Boolean` and [categories](#categories)                  |
 | Functions with an integer form, [listed below](#functions) | `Int32` if every operand is `Int32`, otherwise `Float64`                                   |
 | All other calculations, such as dividing                   | `Float64`                                                                                  |
 | Comparisons                                                | Two numbers give a Boolean value. `Equal` and `NotEqual` also take two Boolean values      |
@@ -465,6 +488,7 @@ Float64[2]
 | Reductions such as `Mean`                                  | Reduce the array of a row to one value. The array needs at least one element               |
 | `x[3]` and `x[1..4]`                                       | Select along the first dimension. The positions must lie inside the array                  |
 | `Dot`                                                      | Takes two vectors of the same length and expands neither                                   |
+| Categories                                                 | Only `Switch` takes them. It gives one number or Boolean value per row                     |
 
 Types or shapes that do not fit fail when the expression is compiled. The message names the function and both types. An `Int32` result that overflows, or an `Int32` division by zero, makes `Evaluate` throw an `OverflowException`. In a search, such an expression scores like one that predicts `NaN` for every row.
 
@@ -487,7 +511,7 @@ Each function is a static method of `ExpressionDraft` and a symbol of the same n
 | Comparisons            | `Equal`, `NotEqual`, `Less`, `LessEqual`, `Greater`, `GreaterEqual`                                             |
 | Logic                  | `And`, `Or`, `Xor`, `Not`                                                                                       |
 | Tests                  | `IsFinite`, `IsNaN`, `IsInfinity`                                                                               |
-| Selection              | `Where`, `If`                                                                                                   |
+| Selection              | `Where`, `If`, `Switch`                                                                                         |
 
 To add a function, [compose it or use a C# method](/guide/domains/symbolic-expressions#compose-a-function).
 
@@ -544,10 +568,15 @@ Series<double> predictions = regressor.Predict(testInputs);
 ```
 
 `ToRegressor` compiles the expression once and the returned `SymbolicRegressor` retains
-the compiled form. It reads one `double` per row for each variable. For an expression over
-arrays or other types, use `expression.Compile(table)` and `Evaluate<double>(table)` as in
-[Evaluation](#evaluation). A search over integers can also return an expression with an
-integer result. Use `Evaluate(table)` without a type for it. `ToBounded(lower, upper)` constrains outputs.
+the compiled form. Without a schema, it reads one `double` per row for each variable. Pass the schema
+of the training data for an expression over [categories](#categories), arrays or other types:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/CategoryDocumentationSpecs.cs#category-regressor{csharp}
+
+An integer result becomes a `double`. The expression must give one number per row, or creating
+the predictor fails.
+
+`ToBounded(lower, upper)` constrains outputs.
 `FitLinearScaling(data)` fits and retains affine scaling for later prediction. This
 carries search-time linear scaling into the final model.
 

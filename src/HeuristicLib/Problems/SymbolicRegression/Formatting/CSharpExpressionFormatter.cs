@@ -75,7 +75,7 @@ public sealed class CSharpExpressionFormatter : ExpressionFormatter
     };
 
     // The output uses these names, which a variable of the same name would shadow.
-    private static readonly HashSet<string> ReservedVariableNames = [.. ReservedWords, "Math", .. GetWrittenNames(Notations)];
+    private static readonly HashSet<string> ReservedVariableNames = [.. ReservedWords, "Math", "ArgumentException", .. GetWrittenNames(Notations)];
 
     protected override string FormatVariable(string variableName) => SanitizeIdentifier(variableName, ReservedVariableNames);
 
@@ -94,6 +94,14 @@ public sealed class CSharpExpressionFormatter : ExpressionFormatter
     }
 
     protected override string FormatCustomSymbol(string name, IReadOnlyList<string> arguments) => FormatFunction(arguments, SanitizeIdentifier(name, ReservedWords));
+
+    protected override bool HasSwitchNotation => true;
+
+    protected override string FormatSwitch(string category, IReadOnlyList<(string Category, string Value)> values, string? otherwise)
+    {
+        var entries = values.Select(entry => $"{FormatStringLiteral(entry.Category)} => {entry.Value}");
+        return $"({category} switch {{ {string.Join(", ", entries)}, _ => {otherwise ?? "throw new ArgumentException(\"Unknown category.\")"} }})";
+    }
 
     protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children)
     {

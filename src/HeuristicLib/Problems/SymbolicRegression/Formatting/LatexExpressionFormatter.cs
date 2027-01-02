@@ -89,6 +89,17 @@ public sealed class LatexExpressionFormatter : ExpressionFormatter
         return array.Symbol is VariableSymbol ? $"{formattedArray}_{{{position}}}" : $"\\left({formattedArray}\\right)_{{{position}}}";
     }
 
+    protected override bool HasSwitchNotation => true;
+
+    protected override string FormatSwitch(string category, IReadOnlyList<(string Category, string Value)> values, string? otherwise)
+    {
+        var lines = values.Select(entry => $"{entry.Value} & {category} = \\mathrm{{{Escape(entry.Category)}}}");
+        if (otherwise is not null)
+            lines = lines.Append($"{otherwise} & \\mathrm{{otherwise}}");
+
+        return $"\\begin{{cases}} {string.Join(" \\\\ ", lines)} \\end{{cases}}";
+    }
+
     protected override string FormatOperation(FunctionSymbol symbol, IReadOnlyList<string> children)
     {
         return Notations.TryGetValue(symbol, out var notation) ? FormatNotation(children, notation) : FormatCustomSymbol(symbol.Name, children);

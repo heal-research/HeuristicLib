@@ -93,7 +93,7 @@ public sealed record LocalPerturbationMutator
     /// <param name="random">Draws the changes.</param>
     /// <param name="points">
     /// Occurrences of <paramref name="parent"/>, of which one may lie inside another. A repeated point and a further
-    /// occurrence of the same shared parameter count once. An occurrence that has nothing to perturb stays as it is.
+    /// occurrence of the same shared parameter or function count once. An occurrence that has nothing to perturb stays as it is.
     /// </param>
     /// <param name="searchSpace">
     /// The search space, to which the result belongs, or <see langword="null"/> to change data without regard to their types.
@@ -112,10 +112,14 @@ public sealed record LocalPerturbationMutator
         foreach (var point in points.DistinctBy(GetTarget))
         {
             var symbol = point.Node.Symbol;
-            if (symbol is ParameterSymbol { ParameterName: string name } shared)
+            if (!symbol.SharedDeclarations.IsEmpty)
             {
-                if (shared.TryPerturbNumber(parent.SharedParameters.GetValue(name), random, out var value))
-                    sharedValues.Add((parent.GetParameter(name), value));
+                foreach (var shared in symbol.SharedDeclarations)
+                {
+                    var name = shared.ParameterName!;
+                    if (shared.TryPerturbNumber(parent.SharedParameters.GetValue(name), random, out var value))
+                        sharedValues.Add((parent.GetParameter(name), value));
+                }
             }
             else if (isRestricted && TypeTable.HasTypedData(symbol))
             {
@@ -140,9 +144,9 @@ public sealed record LocalPerturbationMutator
         return searchSpace is null || (searchSpace.CanCalculate(changed.Root) && searchSpace.HasAllowedStructure(changed)) ? changed : parent;
     }
 
-    // All occurrences of a shared parameter are one target. Any other target is a position in the expression.
+    // All occurrences of what shares its parameters are one target. Any other target is a position in the expression.
     private static (string? SharedName, int Position) GetTarget(ExpressionPoint point)
     {
-        return point.Node.Symbol is ParameterSymbol { ParameterName: string name } ? (name, -1) : (null, point.GetPosition());
+        return point.Node.Symbol.FirstSharedName is string name ? (name, -1) : (null, point.GetPosition());
     }
 }

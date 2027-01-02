@@ -84,7 +84,13 @@ A formula can have parameters. Every occurrence of the function has its own valu
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#define-function{csharp}
 
-The formula cannot read variables. Pass them as arguments. To share a value between occurrences, pass a named parameter as an argument.
+With `sharesParameters`, all occurrences in an expression have the same values. The parameters then belong to the expression and carry the name of the function:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/CategoryDocumentationSpecs.cs#shared-function{csharp}
+
+Every parameter of such a function needs a name, and no other function can call it. To share a single value, pass a named parameter as an argument instead.
+
+The formula cannot read variables. Pass them as arguments.
 
 An argument that the formula uses several times is computed several times. Nested calls of such a function multiply, so compiling an expression fails if they need more than 1,048,576 instructions.
 
@@ -99,6 +105,12 @@ Use it like a composed function, in a formula as well as in a search space:
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/SymbolicExpressionDocumentationSpecs.cs#call-custom-function{csharp}
 
 Fitting needs nothing else, because the library knows the derivative of every instruction that has one. A [search over arrays](/guide/domains/symbolic-regression#search-over-arrays-and-boolean-values) finds the types that the function takes and returns from its instructions. The functions in `Symbols` use the same members. Prefer `Symbols.Define` if a formula is enough.
+
+`EmitSwitch` chooses a value by the [category](/guide/domains/symbolic-regression#categories) of the row. Emit the category first and then the values:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/CategoryDocumentationSpecs.cs#own-switch{csharp}
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/CategoryDocumentationSpecs.cs#call-own-switch{csharp}
 
 Derive from `Symbol<TNodeValue>` instead if every occurrence stores a value of its own, such as the position of an element. Override `TryCreateValue` and `TryPerturbValue` with the types of the inputs if these types decide which values are possible.
 
@@ -204,7 +216,7 @@ python  (x0 + (2.0 * math.sin(x1)))
 latex   (\mathrm{x0} + (2 \cdot \sin\left(\mathrm{x1}\right)))
 ```
 
-Each formatter targets its own language rather than translating the infix text, so `sin` becomes `Math.Sin` for C# and `math.sin` for Python. The last element `x[^1]` becomes `x[-1]` in Python. The output is fully parenthesized instead of relying on precedence rules, which keeps it correct when pasted into another language.
+Each formatter targets its own language rather than translating the infix text, so `sin` becomes `Math.Sin` for C# and `math.sin` for Python. The last element `x[^1]` becomes `x[-1]` in Python. C# and Python read a category as text and throw if the formula has no value for it. They know no schema, so a `Switch` with `otherwise` also accepts a category that the training data does not have. The output is fully parenthesized instead of relying on precedence rules, which keeps it correct when pasted into another language.
 
 C#, Python, and LaTeX output describes the final mathematical expression and does not preserve whether a number was adjustable. Those formats are exports, not inputs to `InfixExpressionParser`. Implement `IExpressionFormatter` or derive from `ExpressionFormatter` for another target syntax.
 

@@ -17,11 +17,20 @@
 
 Use immutable, contiguous, row-major `NDArray<T>` with structural equality over type, shape and visible elements in logical order. As in NumPy, no dimension has a special meaning: `ArrayShape` is a plain list of dimensions, and only `Series<T>` separates the rows from the shape of one value. Reshapes and consecutive first-axis slices can share storage. `Series<T>.Data` uses the leading axis for rows. Preserve ordinary scalar access. Numeric constraints apply only to operations requiring them. No parallel vector-series hierarchy. Allow an explicit row count without columns for constant models.
 
-Element types come from the fixed list `DType`, not from arbitrary .NET types: `Float64`, `Float32`, `Decimal`, `Int32`, `Int64`, `Boolean`, `String` and `DateTime`. These are the types that CSV files provide. A column of any other type is rejected when it is created. Formulas read only a [part of the list](#operation-contracts).
+Element types come from the fixed list `DType`, not from arbitrary .NET types: `Float64`, `Float32`, `Decimal`, `Int32`, `Int64`, `Boolean`, `String`, `DateTime` and `Category`. These are the types that CSV files provide. A column of any other type is rejected when it is created. Formulas read only a [part of the list](#operation-contracts).
 
 A `DataSchema` lists columns with name, element type and shape, without observations. The same type describes a table, the inputs of a formula and a fitted model. Read it from a table with `frame.Schema` or declare it for simulation. Bind by name, validate shape and dtype, allow extra columns and reordered inputs. Reject missing required inputs. A prediction model needs only what its expression actually reads. Never learn a replacement schema during prediction.
 
 For arrays, provide construction from flat elements, rectangular arrays, rows and explicit scalars. Only an explicit ownership transfer may take an array without copying. Use one index per dimension. First-axis ranges preserve rank. `GetSubarray(index)` drops the first axis. Use tensor spans for general multidimensional views and copy explicitly when materializing one. Keep existing vector and matrix types independent.
+
+### Category columns
+
+A `CategoricalSeries` holds one of a fixed list of names in each row, such as the machine that produced a part. Its `ColumnSchema` lists the names. Text never becomes a category by itself. `DataFrame.ReadCsv` takes single columns or a complete schema, in the style of the R package readr: a category column accepts exactly the listed names, or finds them in the file and sorts them.
+
+- The order of the names has no meaning. There are no missing values, and a name is never empty. [#14](https://github.com/heal-research/HeuristicLib/issues/14) decides about gaps for all columns.
+- A formula declares the names that it knows. A table can number them differently or have fewer. A table that lists an unknown one is rejected before the first row.
+- To the compiler, a category is a type of value, and its list of names belongs to the type. The position in the list is an ordinary `Int32`. Names are translated once for each table, and a row then costs two array reads.
+- Only `Switch` takes a category. It has one child for each listed category and can have one for all others, and it calculates a child only for the rows that need it. A parameter or constant by category is a function that contains such a `Switch`, so it needs no symbol of its own. A symbol outside the library uses `EmitSwitch` of `IExpressionEmitter`.
 
 ## Operation contracts
 

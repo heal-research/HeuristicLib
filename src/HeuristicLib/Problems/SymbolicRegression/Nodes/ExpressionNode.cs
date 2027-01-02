@@ -44,7 +44,7 @@ public abstract record ExpressionNode
         Symbol = symbol;
         Length = 1;
         var depth = 0;
-        var flag = 0;
+        var flag = symbol.SharedDeclarations.IsEmpty ? 0 : SharedParameterFlag;
         foreach (var child in children)
         {
             Length += child.Length;
@@ -65,7 +65,7 @@ public abstract record ExpressionNode
 
     public string Name => Symbol.Name;
 
-    /// <summary>Gets whether the node or a descendant is an occurrence of a named parameter of the expression.</summary>
+    /// <summary>Gets whether the node or a descendant refers to a named parameter of the expression.</summary>
     internal bool HasSharedParameters => depthAndFlag < 0;
 
     /// <summary>Gets the text of the value an <see cref="ExpressionNode{TNodeValue}"/> stores. It is empty for any other node.</summary>

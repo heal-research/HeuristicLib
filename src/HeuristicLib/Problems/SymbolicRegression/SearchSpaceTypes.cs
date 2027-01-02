@@ -25,9 +25,7 @@ internal sealed class SearchSpaceTypes
         }
 
         VariableSchema = new DataSchema([.. names.Select(name => inputs?[name] ?? new ColumnSchema(name))]);
-        VariableTypes = inputs?.Columns
-            .Where(column => TypeRules.FindColumnProblem(inputs, column.Name) is null)
-            .ToDictionary(column => column.Name, column => new ExpressionType(column.DType, column.Shape), StringComparer.Ordinal);
+        VariableTypes = inputs is null ? null : new ColumnTypes(inputs);
         table = new Lazy<TypeTable>(() => new TypeTable(symbols, VariableTypes, requiredType: null));
         numberTypes = new Lazy<ImmutableArray<ExpressionType>>(FindNumberTypes);
         growth = new Lazy<(double, double)?>(FindGrowth);
@@ -53,7 +51,7 @@ internal sealed class SearchSpaceTypes
     /// Gets the types of all columns that a formula can read, because a symbol from outside can read one that no variable
     /// symbol names. It is <see langword="null"/> if every column is one <see cref="double"/> per row.
     /// </summary>
-    internal IReadOnlyDictionary<string, ExpressionType>? VariableTypes { get; }
+    internal ColumnTypes? VariableTypes { get; }
 
     internal TypeTable Table => table.Value;
 
@@ -86,7 +84,7 @@ internal sealed class SearchSpaceTypes
         var types = VariableSchema.Columns.Select(column => new ExpressionType(column.DType, column.Shape)).Distinct().ToList();
         for (var knownCount = -1; knownCount < types.Count;)
         {
-            if (types.Any(type => type.Shape.Rank != 0 || type.DType == DType.Boolean))
+            if (types.Any(type => type.Shape.Rank != 0 || !type.IsNumeric))
                 return [];
 
             knownCount = types.Count;

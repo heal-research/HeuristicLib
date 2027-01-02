@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
@@ -20,6 +19,9 @@ internal sealed class ExpressionDraftBuilder : DraftBuilder
     {
         var builder = new ExpressionDraftBuilder(symbols, random);
         var root = draft.BuildNode(builder);
+        SharedParameters.FindUsers(SharedParameters.GetUses(root), out var conflict);
+        if (conflict is not null)
+            throw new InvalidOperationException(conflict);
 
         // Shared values are drawn after those that the nodes hold.
         var values = builder.sharedStarts
@@ -70,9 +72,23 @@ internal sealed class ExpressionDraftBuilder : DraftBuilder
 
     internal override ExpressionNode BuildFunction(FunctionDraft draft)
     {
-        var symbol = Resolve(draft.Symbol, draft.Symbol.Name);
-        var localValues = draft.LocalValues.IsEmpty ? symbol.CreateLocalValues(random) : draft.LocalValues;
+        var symbol = Resolve(draft.Symbol, draft.Accepts, draft.Symbol.Name);
+        if (draft.FindStartProblem(symbol) is string problem)
+            throw new InvalidOperationException(problem);
+
+        AddSharedStarts(symbol, draft);
+        var localValues = draft.LocalValues.IsEmpty || !symbol.SharedDeclarations.IsEmpty ? symbol.CreateLocalValues(random) : draft.LocalValues;
         return symbol.CreateNode(BuildInputs(draft.Inputs), localValues);
+    }
+
+    // On its own, because a deep formula must not need more stack.
+    private void AddSharedStarts(FunctionSymbol symbol, FunctionDraft draft)
+    {
+        foreach (var (i, declaration) in symbol.SharedDeclarations.Index())
+        {
+            if (IsFirstUse(declaration.ParameterName!, draft with { Inputs = [] }))
+                sharedStarts.Add((declaration, draft.LocalValues.IsEmpty ? null : draft.LocalValues[i]));
+        }
     }
 
     internal override ExpressionNode BuildValue<TNodeValue>(ValueDraft<TNodeValue> draft)
@@ -90,13 +106,9 @@ internal sealed class ExpressionDraftBuilder : DraftBuilder
         var kind = draft.Symbol.IsInteger ? "integer parameter" : "parameter";
         var term = draft.Symbol.ParameterName is string name ? $"{kind} '{name}'" : kind;
         var declaration = Resolve(draft.Symbol, draft.Accepts, term);
-        if (draft.Start is double start && !declaration.IsValidNumber(start))
-        {
-            var text = start.ToString(CultureInfo.InvariantCulture);
-            throw new InvalidOperationException($"{declaration.Description} cannot start at {text}. {declaration.ValidValues}");
-        }
-
-        return declaration;
+        return draft.Start is double start && declaration.FindStartProblem(start) is string problem
+            ? throw new InvalidOperationException(problem)
+            : declaration;
     }
 
     /// <summary>Returns the symbol to use for a declaration that is wanted exactly.</summary>

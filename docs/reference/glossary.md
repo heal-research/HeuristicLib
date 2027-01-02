@@ -539,9 +539,19 @@ Related terms:
 
 See [Data and machine learning](/guide/domains/data-and-machine-learning#store-a-vector-or-matrix-per-row).
 
+### Category
+
+A category is one of the names that a column can have in its rows, such as `lathe` in the column `machine`. Such a column is a category column, and `CategoricalSeries` holds it. Categories have no order and no number to calculate with. The code of a category is only its position in the list of the column.
+
+A parameter by category has one number for each category of a column. `Parameter(by: column)` writes it.
+
+Do not say factor, level or class for these concepts.
+
+See [Data and machine learning](/guide/domains/data-and-machine-learning#store-categories).
+
 ### Data schema
 
-A data schema lists the columns of a table with their names, element types and value shapes, but without values or the number of rows. It describes what a table contains or what a model needs. Compiling a symbolic expression for a schema determines the element type and the shape of its result. A table matches a schema if it has every listed column with the same element type and value shape. More columns and another order are allowed.
+A data schema lists the columns of a table with their names, element types and value shapes, but without values or the number of rows. It describes what a table contains or what a model needs. Compiling a symbolic expression for a schema determines the element type and the shape of its result. A table matches a schema if it has every listed column with the same element type and value shape, and no unknown category. More columns and another order are allowed.
 
 `DataSchema` holds one `ColumnSchema` for each column.
 

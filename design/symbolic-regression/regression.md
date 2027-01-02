@@ -61,7 +61,7 @@ var fitted = fit.ToRegressor();
 
 ## Categorical and multi-target models
 
-Freeze categorical label mappings at training. Bind by label across reordered codes. Use one `CategoricalParameterSymbol` over eligible columns with weighted selection per occurrence. Named bindings select one categorical input. A group is one structural terminal with adjacent independently tunable coordinates, a shared physical dimension and no imposed parameter-count maximum. Preserve absent levels on subsets. Reject unknown prediction labels by default.
+Keep the categories of the training data and match new data [by name](execution.md#category-columns). `Parameter(by: column)` has one number for each category, and `Symbols.Defaults` adds one for each category column. Fitting adjusts each number to the rows of its category and uses the ordinary solver. It groups the rows by the category. With several category columns, there would be a group for each combination, so the chosen number of each row becomes an input of one shared program instead. A number that the formula uses more than once stays in the groups. A category without training rows keeps its start. Unknown categories in new data are an error.
 
 `MultiTargetRegressionData` has separate input and target frames. Bind scalar numerical targets by exact name. `MultiTargetSymbolicRegressionProblem` shares the tree and operators. Support joint fitting and ordered individual or aggregated metrics. Default to equally weighted mean normalized MSE. Specify and test constant-target handling. Output scaling is independently configurable and off by default. `IMultiTargetRegressor` and `MultiTargetSymbolicRegressor` expose joint prediction and `ForTarget(name)`. See [multiple outputs](templates.md).
 

@@ -22,8 +22,17 @@ public abstract record FunctionSymbol : Symbol
         ArgumentOutOfRangeException.ThrowIfNegative(arity);
     }
 
-    /// <summary>Gets the parameters of which every occurrence holds its own values.</summary>
+    /// <summary>
+    /// Gets the parameters inside the function. Every occurrence holds its own values, unless <see cref="Symbol.SharedDeclarations"/>
+    /// lists them.
+    /// </summary>
     internal virtual ValueArray<LocalParameter> LocalParameters => [];
+
+    /// <summary>
+    /// Gets whether code cannot call the function by its name, so that it has to contain the calculation. This is known without a
+    /// look at the functions that it calls.
+    /// </summary>
+    internal virtual bool IsWrittenOut => false;
 
     /// <summary>Applies the function to <paramref name="inputs"/>, in the order of its children.</summary>
     public ExpressionDraft Call(params ReadOnlySpan<ExpressionDraft> inputs) => ExpressionDraft.Apply(this, inputs);
@@ -72,6 +81,7 @@ public abstract record FunctionSymbol : Symbol
 
         return children.Length switch
         {
+            _ when !SharedDeclarations.IsEmpty => new NaryFunctionNode(this, children),
             1 => new UnaryFunctionNode(this, children[0]),
             2 => new BinaryFunctionNode(this, children[0], children[1]),
             _ => new NaryFunctionNode(this, children)
@@ -80,7 +90,7 @@ public abstract record FunctionSymbol : Symbol
 
     internal ValueArray<double> CreateLocalValues(IRandomNumberGenerator? random, bool isQuestion = false)
     {
-        if (LocalParameters.IsEmpty)
+        if (LocalParameters.IsEmpty || !SharedDeclarations.IsEmpty)
             return [];
 
         // A lambda that uses the generator would allocate for every created function node, even without parameters.

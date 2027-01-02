@@ -13,7 +13,7 @@ internal sealed class GrammarTable : StateTable
     private readonly List<ExpressionType> types = [];
     private readonly int[] firstStates;
 
-    internal GrammarTable(CompiledGrammar grammar, IReadOnlyDictionary<string, ExpressionType>? variableTypes, ExpressionType? requiredType)
+    internal GrammarTable(CompiledGrammar grammar, ColumnTypes? variableTypes, ExpressionType? requiredType)
     {
         Grammar = grammar;
         var search = new TypeSearch(grammar, new TypeInference(variableTypes), requiredType);

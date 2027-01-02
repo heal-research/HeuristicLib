@@ -75,7 +75,7 @@ internal static class NumericParameterFitter
             return true;
         }
 
-        if (!differentiableExpression.TryCreateExecution(data.Inputs, out var execution, out var failedOperation))
+        if (!differentiableExpression.TryCreateExecution(data.Inputs, out var execution, out var usedParameters, out var failedOperation))
         {
             fittedExpression = null;
             failure = new NumericParameterFittingFailure.NumericalOptimization(
@@ -85,7 +85,18 @@ internal static class NumericParameterFitter
 
         using (execution)
         {
-            var initialParameters = differentiableExpression.CreateInitialParameterValues();
+            if (usedParameters.IsEmpty)
+            {
+                fittedExpression = expression;
+                failure = null;
+                return true;
+            }
+
+            var values = differentiableExpression.CreateInitialParameterValues();
+            var initialParameters = new double[usedParameters.Count];
+            for (var i = 0; i < initialParameters.Length; i++)
+                initialParameters[i] = values[usedParameters[i]];
+
             var targets = data.Target.GetValues().Span;
             if (!LevenbergMarquardt.TryMinimize(
                 execution, initialParameters, targets, maximumIterations, out var result, out var optimizationFailure, cancellationToken))
@@ -97,7 +108,8 @@ internal static class NumericParameterFitter
 
             for (var i = 0; i < result.Parameters.Count; i++)
             {
-                var parameter = differentiableExpression.Parameters[i];
+                var parameter = differentiableExpression.Parameters[usedParameters[i]];
+                values[usedParameters[i]] = result.Parameters[i];
                 if (parameter.IsValidValue(result.Parameters[i]))
                     continue;
 
@@ -107,7 +119,7 @@ internal static class NumericParameterFitter
                 return false;
             }
 
-            fittedExpression = differentiableExpression.WithParameterValues(result.Parameters.AsSpan());
+            fittedExpression = differentiableExpression.WithParameterValues(values);
             failure = null;
             return true;
         }

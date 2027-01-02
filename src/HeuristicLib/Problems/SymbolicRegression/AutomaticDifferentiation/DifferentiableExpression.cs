@@ -7,30 +7,42 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 
 /// <summary>An expression whose numbers can be fitted to a table.</summary>
 /// <remarks>
-/// The fitted numbers never decide about a condition of <see cref="Operation.If"/>. The branch of each row is therefore known
-/// before the fit, and the rows with the same branches share a program without the others.
+/// The fitted numbers never decide about a condition of <see cref="Operation.If"/> or the choice of <see cref="Operation.Switch"/>.
+/// The branch of each row is therefore known before the fit, and the rows with the same branches share a program without the
+/// others. If switches on several columns only choose between fitted numbers, a program reads the chosen number of each row like
+/// a column instead.
 /// </remarks>
 internal sealed class DifferentiableExpression
 {
     private readonly ParameterList parameterList;
     private readonly FittingProgram fittingProgram;
+    private readonly FittingStructure structure;
 
-    // Without a branch that contains fitted numbers, all rows share one program, which does not depend on the table.
+    // All rows share one program if no branch contains fitted numbers. It does not depend on the table. If the only such branches
+    // are switches whose chosen numbers it reads as inputs, it has one more parameter for each of them.
     private readonly LoweredProgram? programForAllRows;
 
     internal DifferentiableExpression(ParameterList parameterList, FittingProgram fittingProgram)
     {
         this.parameterList = parameterList;
         this.fittingProgram = fittingProgram;
-        DifferentiableExpressionCompiler.TryLower(
-            fittingProgram, Expression.Length, ImmutableDictionary<int, bool>.Empty, out programForAllRows, out _);
+        structure = new FittingStructure(fittingProgram, Expression.Length);
+        DifferentiableExpressionCompiler.TryLower(structure, ImmutableDictionary<int, int>.Empty, out programForAllRows, out _);
     }
 
     internal ExpressionTree Expression => parameterList.Expression;
 
     /// <summary>The program for all rows.</summary>
-    /// <exception cref="InvalidOperationException">The branch of a row decides about the program.</exception>
-    internal AD.Program Program => programForAllRows?.Program ?? throw new InvalidOperationException("The rows do not share one program.");
+    /// <exception cref="InvalidOperationException">The branch of a row decides about the program or its inputs.</exception>
+    internal AD.Program Program
+    {
+        get
+        {
+            return programForAllRows is not null && !structure.HasFittedSwitch
+                ? programForAllRows.Program
+                : throw new InvalidOperationException("The rows do not share one program.");
+        }
+    }
 
     /// <summary>Gets the columns that the calculation reads, in the order of their first use.</summary>
     internal ImmutableArray<string> VariableNames => fittingProgram.VariableNames;
@@ -46,20 +58,20 @@ internal sealed class DifferentiableExpression
     /// <summary>Calculates the parts without a fitted number and prepares the others.</summary>
     /// <param name="data">A table with the schema for which the expression was compiled.</param>
     /// <param name="execution">The prepared calculation.</param>
+    /// <param name="usedParameters">The positions of its parameters in <see cref="Parameters"/>.</param>
     /// <param name="failedOperation">The operation with a result that does not fit into its type.</param>
     internal bool TryCreateExecution(
-        DataFrame data, [NotNullWhen(true)] out AD.IDifferentiableFunction? execution, out Operation failedOperation)
+        DataFrame data, [NotNullWhen(true)] out AD.IDifferentiableFunction? execution, out ValueArray<int> usedParameters, out Operation failedOperation)
     {
         execution = null;
-        var columns = new Series[fittingProgram.Variables.Length];
-        for (var i = 0; i < columns.Length; i++)
-            columns[i] = data[fittingProgram.Variables[i].Name];
-
-        if (programForAllRows is not null)
+        usedParameters = [];
+        var columns = fittingProgram.SelectColumns(data);
+        if (programForAllRows is not null && !structure.HasFittedSwitch)
         {
-            if (!TryCreateExecution(programForAllRows, columns, data.RowCount, out var single, out failedOperation))
+            if (!TryCreateExecution(programForAllRows, columns, data.RowCount, out var single, out _, out failedOperation))
                 return false;
 
+            usedParameters = programForAllRows.Parameters;
             execution = single;
             return true;
         }
@@ -68,10 +80,28 @@ internal sealed class DifferentiableExpression
         int[] rows = [.. Enumerable.Range(0, data.RowCount)];
         try
         {
-            if (!TryAddGroups(ImmutableDictionary<int, bool>.Empty, columns, rows, groups, out failedOperation))
+            var isAdded = programForAllRows is not null
+                ? TryAddGroup(programForAllRows, columns, rows, groups, out failedOperation)
+                : TryAddGroups(ImmutableDictionary<int, int>.Empty, columns, rows, groups, out failedOperation);
+            if (!isAdded)
                 return false;
 
-            execution = new GroupedExecution([.. groups], Parameters.Count, data.RowCount);
+            if (!structure.HasFittedSwitch)
+            {
+                usedParameters = [.. Enumerable.Range(0, Parameters.Count)];
+                execution = new GroupedExecution([.. groups], Parameters.Count, data.RowCount);
+                return true;
+            }
+
+            // Nothing changes a number that no row uses. In the fit, a large one would only stop the solver too early.
+            var isUsed = new bool[Parameters.Count];
+            groups.ForEach(group => group.MarkUsed(isUsed));
+            usedParameters = [.. Enumerable.Range(0, isUsed.Length).Where(parameter => isUsed[parameter])];
+            var positions = new int[isUsed.Length];
+            foreach (var (position, parameter) in usedParameters.Index())
+                positions[parameter] = position;
+            groups.ForEach(group => group.Renumber(positions));
+            execution = new BlockExecution([.. groups], usedParameters.Count, data.RowCount);
             return true;
         }
         finally
@@ -89,47 +119,81 @@ internal sealed class DifferentiableExpression
     /// <param name="groups">Receives the groups.</param>
     /// <param name="failedOperation">The operation with a result that does not fit into its type.</param>
     private bool TryAddGroups(
-        ImmutableDictionary<int, bool> branches, Series[] columns, int[] rows, List<RowGroup> groups, out Operation failedOperation)
+        ImmutableDictionary<int, int> branches, Series[] columns, int[] rows, List<RowGroup> groups, out Operation failedOperation)
     {
-        if (DifferentiableExpressionCompiler.TryLower(fittingProgram, Expression.Length, branches, out var lowered, out var openBranch))
-        {
-            if (!TryCreateExecution(lowered, columns, rows.Length, out var execution, out failedOperation))
-                return false;
+        if (DifferentiableExpressionCompiler.TryLower(structure, branches, out var lowered, out var openChoice))
+            return TryAddGroup(lowered, columns, rows, groups, out failedOperation);
 
-            groups.Add(new RowGroup(execution, rows, lowered.Parameters));
-            return true;
-        }
-
-        var condition = new double[rows.Length];
-        var calculation = fittingProgram.CreatePart(fittingProgram.GetOperandIndices(openBranch)[0]);
-        if (!TypedExpressionInterpreter.TryInterpret(calculation, columns, rows.Length, condition, out failedOperation))
+        if (!TryFindBranches(openChoice, columns, rows.Length, out var positions, out failedOperation))
             return false;
 
-        foreach (var isTrue in (bool[])[true, false])
+        var counts = BranchRows.Count(positions, positions.Max() + 1);
+        var sorted = BranchRows.Sort(positions, counts);
+        var start = 0;
+        for (var branch = 0; branch < counts.Length; branch++)
         {
-            int[] selected = [.. Enumerable.Range(0, rows.Length).Where(row => condition[row] > 0.0 == isTrue)];
-            if (selected.Length == 0)
+            var selected = sorted.AsSpan(start, counts[branch]);
+            start += selected.Length;
+            if (selected.IsEmpty)
                 continue;
 
-            Series[] selectedColumns = [.. columns.Select(column => column.SelectRows(selected))];
-            int[] selectedRows = [.. selected.Select(row => rows[row])];
-            if (!TryAddGroups(branches.Add(openBranch, isTrue), selectedColumns, selectedRows, groups, out failedOperation))
+            var selectedColumns = new Series[columns.Length];
+            for (var i = 0; i < columns.Length; i++)
+                selectedColumns[i] = columns[i].SelectRows(selected);
+            var selectedRows = new int[selected.Length];
+            for (var i = 0; i < selectedRows.Length; i++)
+                selectedRows[i] = rows[selected[i]];
+            if (!TryAddGroups(branches.Add(openChoice, branch), selectedColumns, selectedRows, groups, out failedOperation))
                 return false;
         }
 
         return true;
     }
 
-    private static bool TryCreateExecution(
+    private bool TryAddGroup(LoweredProgram lowered, Series[] columns, int[] rows, List<RowGroup> groups, out Operation failedOperation)
+    {
+        if (!TryCreateExecution(lowered, columns, rows.Length, out var execution, out var choices, out failedOperation))
+            return false;
+
+        groups.Add(new RowGroup(execution, rows, lowered.Parameters, choices));
+        return true;
+    }
+
+    /// <summary>Calculates the position of the branch that each row takes.</summary>
+    private bool TryFindBranches(int choice, Series[] columns, int rowCount, out int[] positions, out Operation failedOperation)
+    {
+        // A condition chooses the first branch if it is true. Any other choice is the position of a branch.
+        var values = new double[rowCount];
+        var isCondition = fittingProgram.Types[choice].DType == DType.Boolean;
+        var isCalculated = TypedExpressionInterpreter.TryInterpret(fittingProgram.CreatePart(choice), columns, rowCount, values, out failedOperation);
+        positions = isCalculated ? Array.ConvertAll(values, value => isCondition ? 1 - (int)value : (int)value) : [];
+        return isCalculated;
+    }
+
+    private bool TryCreateExecution(
         LoweredProgram lowered, Series[] columns, int rowCount,
-        [NotNullWhen(true)] out AD.Execution? execution, out Operation failedOperation)
+        [NotNullWhen(true)] out AD.Execution? execution, out ValueArray<ChosenNumbers> choices, out Operation failedOperation)
     {
         execution = null;
+        choices = [];
+        List<ChosenNumbers> found = [];
         failedOperation = Operation.Invalid;
         var inputColumns = new ReadOnlyMemory<double>[lowered.Inputs.Count];
         for (var i = 0; i < inputColumns.Length; i++)
         {
             var input = lowered.Inputs[i];
+            if (input.ChoiceIndex >= 0)
+            {
+                var operands = fittingProgram.GetOperandIndices(input.ChoiceIndex);
+                if (!TryFindBranches(operands[0], columns, rowCount, out var positions, out failedOperation))
+                    return false;
+
+                int[] numbers = [.. operands.Skip(1).Select(operand => fittingProgram.Instructions[operand].PayloadIndex)];
+                found.Add(new ChosenNumbers(new double[rowCount], Array.ConvertAll(positions, position => numbers[position])));
+                inputColumns[i] = found[^1].Values;
+                continue;
+            }
+
             if (input.Calculation is null)
             {
                 inputColumns[i] = columns[input.VariableIndex].As<double>().Data.AsMemory();
@@ -143,6 +207,7 @@ internal sealed class DifferentiableExpression
             inputColumns[i] = elements;
         }
 
+        choices = found.ToValueArray();
         execution = lowered.Program.CreateExecution(inputColumns, rowCount);
         return true;
     }

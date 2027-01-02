@@ -22,6 +22,15 @@ public abstract record Symbol
     /// <summary>Gets the number of children of every occurrence. Zero means that the symbol is a terminal.</summary>
     public int Arity { get; }
 
+    /// <summary>Gets the named parameters that an occurrence refers to. The expression holds their values.</summary>
+    internal virtual ValueArray<ParameterSymbol> SharedDeclarations => [];
+
+    /// <summary>
+    /// Gets the name of the first of these parameters, or <see langword="null"/> if there are none. It stands for all of them,
+    /// because a name belongs to only one symbol of an expression.
+    /// </summary>
+    internal string? FirstSharedName => SharedDeclarations is [var first, ..] ? first.ParameterName : null;
+
     /// <summary>Gets whether a mutation can change the data stored at an occurrence without replacing the symbol.</summary>
     public virtual bool SupportsLocalPerturbation => false;
 
@@ -182,7 +191,7 @@ public abstract record Symbol<TNodeValue> : Symbol
         ExpressionNode node, IRandomNumberGenerator random, ReadOnlySpan<ExpressionType> inputs, ExpressionType? result, out ExpressionNode perturbed)
     {
         var valueNode = (ExpressionNode<TNodeValue>)node;
-        var isChanged = TryPerturbValue(valueNode.Value, random, inputs, result, out var value) && IsValidValue(value);
+        var isChanged = TryPerturbValue(valueNode.Value, random, ExpressionType.WithoutColumns(inputs), result?.WithoutColumn(), out var value) && IsValidValue(value);
         perturbed = isChanged ? valueNode.WithValue(value) : node;
         return isChanged;
     }
@@ -191,7 +200,7 @@ public abstract record Symbol<TNodeValue> : Symbol
         IRandomNumberGenerator random, ImmutableArray<ExpressionNode> children, ReadOnlySpan<ExpressionType> inputs, ExpressionType? result,
         [NotNullWhen(true)] out ExpressionNode? node)
     {
-        var isCreated = TryCreateValue(random, inputs, result, out var value) && IsValidValue(value);
+        var isCreated = TryCreateValue(random, ExpressionType.WithoutColumns(inputs), result?.WithoutColumn(), out var value) && IsValidValue(value);
         node = isCreated ? CreateNode(value, children) : null;
         return isCreated;
     }

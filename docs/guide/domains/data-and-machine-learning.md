@@ -33,11 +33,23 @@ A column can also hold a vector, such as a spectrum, or a matrix, such as an ima
 
 `GetArray` returns a view that does not copy the values. The view is a `ReadOnlyTensorSpan<T>` of .NET, which cannot be stored in a field. Keep the column instead.
 
-A formula can [read such columns](/guide/domains/symbolic-regression#vectors-integers-and-boolean-values) when you evaluate it on a table. A search and a `SymbolicRegressor` read only scalar `double` columns, and a regression target must be scalar. A table may contain other columns as long as no expression reads them.
+A [formula](/guide/domains/symbolic-regression#vectors-integers-and-boolean-values) and a [search](/guide/domains/symbolic-regression#search-over-arrays-and-boolean-values) can read such columns. A regression target must have one `double` per row. A table may contain other columns as long as no expression reads them.
+
+### Store categories
+
+A `CategoricalSeries` has one of a few names in each row, such as a machine or a color:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/CategoryDocumentationSpecs.cs#category-column{csharp}
+
+Without a list, the categories are the different values in ordinal order, here `lathe` and `mill`. A category needs a name that is not empty and stands in the list only once. `Codes` has the position of the category of each row in `Categories`.
+
+The codes only number the categories, so they are no values to calculate with. `GetValues` and `Get<int>` therefore reject such a column. Formulas have a [number for each category](/guide/domains/symbolic-regression#categories) instead.
+
+A text column never becomes a category column by itself. Create a `CategoricalSeries` from its values, or [name the column](#choose-the-columns-of-a-file) when you read a file.
 
 ### Choose an element type
 
-A column holds one of eight element types, which the enumeration `DType` lists:
+A column holds one of nine element types, which the enumeration `DType` lists:
 
 | C# type    | `DType`    |
 | ---------- | ---------- |
@@ -49,8 +61,9 @@ A column holds one of eight element types, which the enumeration `DType` lists:
 | `bool`     | `Boolean`  |
 | `string`   | `String`   |
 | `DateTime` | `DateTime` |
+| none       | `Category` |
 
-`Series<T>` takes the C# type and reports the element type as `DType`. Creating a series of any other type fails.
+`Series<T>` takes the C# type and reports the element type as `DType`. Creating a series of any other type fails. Only a `CategoricalSeries` has the type `Category`.
 
 ### Check that a table fits
 
@@ -59,6 +72,8 @@ A column holds one of eight element types, which the enumeration `DType` lists:
 ```csharp
 new DataSchema([new("speed"), new("spectrum", shape: [64]), new("isActive", DType.Boolean)])
 ```
+
+A category column lists its categories, as in `new("machine", ["lathe", "mill"])`.
 
 Pass a schema to `Compile` to state the types of the columns that a formula reads. A compiled expression reports these columns as `RequiredInputs`. Compare them with a table before you use the model on it:
 
@@ -69,7 +84,7 @@ Column 'distance' is missing.
 Column 'time' must have one Float64 per row, but has one Int32 per row.
 ```
 
-A table fits if it has every listed column with the same element type and shape. It may have more columns, in any order. Values are never converted, so an `Int32` column does not fit where `Float64` is needed.
+A table fits if it has every listed column with the same element type and shape. It may have more columns, in any order. Values are never converted, so an `Int32` column does not fit where `Float64` is needed. A category column fits if the schema knows each of its categories. The table can know fewer and have them in another order.
 
 `Matches(table)` answers yes or no. `ThrowIfMismatched(table)` throws an `ArgumentException` that lists every mismatch. Evaluating an expression, fitting its parameters and creating a `SymbolicRegressionProblem` report unsuitable columns in the same way.
 
@@ -97,7 +112,23 @@ The last two share the values with `history`. An index in brackets needs one num
 
 <<< ../../../test/HeuristicLib.Tests.Docs/Domains/DataDocumentationSpecs.cs#csv-split{csharp}
 
-Pass the data types for numeric data. Without them, a column of whole numbers is read as `DType.Int32`, and a `SymbolicRegressor` reads only `double` columns. If the rows are sorted, shuffle them before splitting. Keep a time series in order and test on its latest rows.
+Name the numeric columns, as here. `new("x0")` describes a column of `double` values. Without it, a column of whole numbers is read as `DType.Int32`, and a `SymbolicRegressor` without a [schema](/guide/domains/symbolic-regression#predictors) reads only `double` columns. If the rows are sorted, shuffle them before splitting. Keep a time series in order and test on its latest rows.
+
+### Choose the columns of a file
+
+Name only the columns whose type should not come from the values. To read later data with the same types, pass the schema of the training data. The file then needs every column of this schema, but a model needs only the columns that it reads, so select these:
+
+<<< ../../../test/HeuristicLib.Tests.Docs/Domains/CategoryDocumentationSpecs.cs#csv-columns{csharp}
+
+| Argument         | Columns of the result                      | Type of the columns                  |
+| ---------------- | ------------------------------------------ | ------------------------------------ |
+| none             | all                                        | found from the values                |
+| `columns: [...]` | all, in the order of the file              | as listed, otherwise from the values |
+| a `DataSchema`   | only those of the schema, and in its order | as in the schema                     |
+
+`DType.Category` finds the categories in the file. A list of names accepts only these. Any other value is an error, and so is an empty one. The message names the column, the row and the value.
+
+### Read other formats
 
 Fields are separated by commas and numbers use a decimal point unless you say otherwise. For a file with semicolons and decimal commas, pass `delimiter: ';'` and a `culture` such as `new CultureInfo("de-DE")`.
 

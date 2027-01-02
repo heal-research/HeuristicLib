@@ -1,3 +1,4 @@
+using HEAL.HeuristicLib.Tests.SymbolicRegression.Categories;
 using HEAL.HeuristicLib.Tests.TestSupport;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -55,14 +56,30 @@ public sealed class CodeFormatterSemanticsTests
     public void CodeFormatters_RenameVariablesThatShadowNamesUsedByTheOutput()
     {
         InfixExpressionParser.Parse("sin(Math)").ToCSharpString().ShouldBe("Math.Sin(_Math)");
+        ExpressionDraft.Switch(ExpressionDraft.Variable("ArgumentException"), ("a", ExpressionDraft.Constant(1.0))).Build().ToCSharpString()
+            .ShouldBe("(_ArgumentException switch { \"a\" => 1.0, _ => throw new ArgumentException(\"Unknown category.\") })");
         InfixExpressionParser.Parse("sigmoid(sigmoid)").ToCSharpString().ShouldBe("sigmoid(_sigmoid)");
         InfixExpressionParser.Parse("sin(math) + abs(abs)").ToPythonString().ShouldBe("(math.sin(_math) + abs(_abs))");
         InfixExpressionParser.Parse("sigmoid(sigmoid)").ToPythonString().ShouldBe("sigmoid(_sigmoid)");
     }
 
-    private static double EvaluateCSharp(string code, double x)
+    // The same text is a literal in Python.
+    [Fact]
+    public void CSharp_ChoosesTheNumberOfEachCategory()
     {
-        var source = $"using System; public static class Generated {{ public static double Evaluate(double x) => {code}; }}";
+        var names = CategoryTextTests.DifficultNames;
+        var machine = new ColumnSchema("machine", names);
+        var formula = ExpressionDraft.Parameter(by: machine, [.. names.Index().Select(entry => (entry.Item, (double)entry.Index))]) * ExpressionDraft.Variable("x");
+        var code = formula.Build().ToCSharpString();
+
+        foreach (var (index, name) in names.Index())
+            EvaluateCSharp(code, x: 2.0, name).ShouldBe(2.0 * index, name);
+        Should.Throw<System.Reflection.TargetInvocationException>(() => EvaluateCSharp(code, x: 2.0, "drill")).InnerException.ShouldBeOfType<ArgumentException>();
+    }
+
+    private static double EvaluateCSharp(string code, double x, string machine = "")
+    {
+        var source = $"using System; public static class Generated {{ public static double Evaluate(double x, string machine) => {code}; }}";
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
             .Where(path => Path.GetFileName(path) is "System.Private.CoreLib.dll" or "System.Runtime.dll")
@@ -79,6 +96,6 @@ public sealed class CodeFormatterSemanticsTests
 
         // The type exists only in the assembly compiled above, so reflection is the only way to call it.
         var method = System.Reflection.Assembly.Load(stream.ToArray()).GetType("Generated")!.GetMethod("Evaluate")!;
-        return (double)method.Invoke(null, [x])!;
+        return (double)method.Invoke(null, [x, machine])!;
     }
 }

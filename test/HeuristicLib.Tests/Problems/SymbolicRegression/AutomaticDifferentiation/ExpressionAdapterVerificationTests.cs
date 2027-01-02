@@ -428,7 +428,7 @@ public sealed class ExpressionAdapterVerificationTests
 
     private static (double[] Values, double[] Jacobian) Evaluate(DifferentiableExpression expression, DataFrame data, double[] parameters)
     {
-        expression.TryCreateExecution(data, out var execution, out _).ShouldBeTrue();
+        expression.TryCreateExecution(data, out var execution, out _, out _).ShouldBeTrue();
         using (execution)
         {
             var values = new double[data.RowCount];

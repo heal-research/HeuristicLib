@@ -22,7 +22,7 @@ internal sealed class GrammarReader
     private readonly List<int> meaningByCategory = [];
     private readonly HashSet<(int Category, int? Named, NodeKey Key, ValueArray<int> Children)> offered = [];
 
-    private readonly Dictionary<string, ParameterDraft> parameters = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ExpressionDraft> parameters = new(StringComparer.Ordinal);
     private readonly List<Symbol> symbols = [];
     private readonly List<string> undeclaredVariables = [];
     private int undeclaredPosition;
@@ -147,15 +147,18 @@ internal sealed class GrammarReader
                     undeclaredVariables.Add(variable.Name);
                 return NodePattern.CreateVariable(new VariableSymbol([variable.Name]), variable);
             case ParameterDraft parameter:
-                AddParameter(parameter);
+                CheckSharedParameters(parameter.Symbol, parameter);
+                AddSymbol(parameter.Symbol);
                 return new NodePattern(parameter.Symbol, parameter);
             case ConstantDraft constant:
                 AddSymbol(constant.Symbol);
                 return new NodePattern(constant.Symbol, constant);
             case FunctionDraft function:
-                AddSymbol(function.Symbol);
                 // The inputs have categories of their own.
-                return new NodePattern(function.Symbol, function with { Inputs = [] });
+                var draft = function with { Inputs = [] };
+                CheckSharedParameters(function.Symbol, draft);
+                AddSymbol(function.Symbol);
+                return new NodePattern(function.Symbol, draft);
             case ValueDraft value:
                 var occurrence = value.CreateOccurrence(TypeTable.CreatePlaceholders(value.Inputs.Count));
                 AddSymbol(occurrence.Symbol);
@@ -166,12 +169,14 @@ internal sealed class GrammarReader
         }
     }
 
-    private void AddParameter(ParameterDraft parameter)
+    private void CheckSharedParameters(Symbol symbol, ExpressionDraft draft)
     {
-        if (parameter.Symbol.ParameterName is string name && !parameters.TryAdd(name, parameter) && !parameters[name].Equals(parameter))
-            problems.Add($"{parameters[name].DescribeDifference(parameter)} Write it once and reuse the variable.");
-
-        AddSymbol(parameter.Symbol);
+        foreach (var declaration in symbol.SharedDeclarations)
+        {
+            var name = declaration.ParameterName!;
+            if (!parameters.TryAdd(name, draft) && !parameters[name].Equals(draft))
+                problems.Add($"{ParameterDraft.DescribeDifference(name, parameters[name], draft)} Write it once and reuse the variable.");
+        }
     }
 
     private void AddSymbol(Symbol symbol)

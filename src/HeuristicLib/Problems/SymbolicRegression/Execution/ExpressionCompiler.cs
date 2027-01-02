@@ -128,6 +128,8 @@ internal static class ExpressionCompiler
 
         internal int GetFirstIndex(int position) => parameterList.GetFirstIndex(position);
 
+        internal int GetSharedIndex(string name) => parameterList.FindShared(name)!.Index;
+
         /// <summary>Returns the position of a number in <see cref="Used"/>, or <see langword="null"/> if fitting leaves it unchanged.</summary>
         internal int? FindOrAdd(int index)
         {
@@ -152,15 +154,15 @@ internal static class ExpressionCompiler
         private const int Float64 = 0;
         private const int Int32 = 1;
         private const int Boolean = 2;
-        private const int FirstArrayType = 3;
+        private const int FirstListedType = 3;
 
         private readonly ExpressionTree expression;
         private readonly bool optimize;
         private readonly SchemaTypes? schemaTypes;
         private readonly FittedParameters? fittedParameters;
 
-        // The types of arrays, to which an instruction refers by its position.
-        private List<ExpressionType>? arrayTypes;
+        // The types of arrays and categories, to which an instruction refers by its position.
+        private List<ExpressionType>? listedTypes;
 
         // The methods of the user, to which an instruction refers by its position.
         private List<ExternalFunctionVersion>? functions;
@@ -201,6 +203,7 @@ internal static class ExpressionCompiler
         internal CompiledExpression Run(bool needsFloat64 = false)
         {
             CompileExpressionNode(expression.Root, position: 0);
+            ThrowIfCategory();
             if (needsFloat64)
                 ConvertResultToFloat64();
 
@@ -221,6 +224,7 @@ internal static class ExpressionCompiler
             if (failure is not null)
                 return false;
 
+            ThrowIfCategory();
             var instructionsInPostOrder = CompactInstructions(out var usedConstants, out var usedVariables);
             program = new FittingProgram(
                 instructionsInPostOrder, GetTypes(), usedConstants, usedVariables, schemaTypes!.Schema, GetFunctions(),
@@ -306,7 +310,7 @@ internal static class ExpressionCompiler
         {
             ThrowIfNotEmitting();
 
-            EmitAdjustable(expression.SharedParameters.GetValue(name), dType, fittedParameters?.GetFirstIndex(currentPosition));
+            EmitAdjustable(expression.SharedParameters.GetValue(name), dType, fittedParameters?.GetSharedIndex(name));
         }
 
         public void EmitLocalParameter(int slot, DType dType)
@@ -415,6 +419,59 @@ internal static class ExpressionCompiler
                 throw CreateTypeException(TypeRules.DescribePositionProblem(array, $"no elements in the segment {range}"));
 
             AddOperation(Operation.Segment, arity: 1, IsAnyFitted(arity: 1), AddType(result), position);
+        }
+
+        public void EmitSwitch(ValueArray<string> categories, bool hasOtherwise = false)
+        {
+            ThrowIfNotEmitting();
+
+            var arity = categories.Count + (hasOtherwise ? 2 : 1);
+            var availableValues = stackCount - currentStackStart;
+            if (availableValues < arity)
+                throw CreateMissingOperandException(current!.Symbol, Operation.Switch, arity, availableValues);
+
+            if (fittedParameters?.HasFailed == true)
+            {
+                ReplaceOperands(arity);
+                return;
+            }
+
+            var operands = GetOperandTypes(arity);
+            var ofColumn = schemaTypes is null ? [] : operands[0].GetCategories(schemaTypes.Schema);
+            if (TypeRules.FindSwitchProblem(categories, hasOtherwise, operands, ofColumn, out var result) is string problem)
+                throw CreateTypeException(problem);
+
+            var choice = stackCount - arity;
+            for (var i = 1; i < arity && result.DType == DType.Float64; i++)
+                ConvertToFloat64(choice + i);
+
+            NumberByList(choice, ofColumn, categories);
+            AddOperation(Operation.Switch, arity, IsAnyFitted(arity), AddType(result));
+        }
+
+        /// <summary>
+        /// Turns the position of a category in its column into the position of its value, unless both are the same. This is
+        /// another switch, which chooses from fixed numbers. Nothing after the compiler knows that there are categories.
+        /// </summary>
+        private void NumberByList(int stackPosition, ValueArray<string> ofColumn, ValueArray<string> categories)
+        {
+            if (categories.AsSpan().StartsWith(ofColumn.AsSpan()))
+                return;
+
+            var node = compileStack[stackPosition];
+            var index = InsertInstructions(stackPosition, ofColumn.Count + 1);
+            foreach (var category in ofColumn)
+            {
+                // The value for all other categories follows after those of the list.
+                var position = categories.AsSpan().IndexOf(category);
+                instructions[index] = Instruction.Constant(AddConstant(position < 0 ? categories.Count : position));
+                instructionTypes[index++] = Int32;
+            }
+
+            var length = node.Length + ofColumn.Count + 1;
+            instructions[index] = new Instruction(Operation.Switch, ofColumn.Count + 1, length);
+            instructionTypes[index] = Int32;
+            compileStack[stackPosition] = new CompileNode(CompileNodeKind.Unfitted, index, length, Int32);
         }
 
         /// <summary>Finds the type of the last value, unless there will be no program because fitting has failed.</summary>
@@ -549,6 +606,12 @@ internal static class ExpressionCompiler
             return operands;
         }
 
+        private void ThrowIfCategory()
+        {
+            if (!GetType(Peek()).IsResult)
+                throw new InvalidOperationException("The expression gives a category. Choose a value for each category with Switch.");
+        }
+
         private void ConvertResultToFloat64()
         {
             var type = GetType(Peek());
@@ -577,17 +640,27 @@ internal static class ExpressionCompiler
             }
 
             var convertedType = AddType(type with { DType = DType.Float64 });
-            var index = node.RootIndex + 1;
-            var movedCount = instructionCount - index;
-            AddInstruction(default, Float64);
-            instructions.AsSpan(index, movedCount).CopyTo(instructions.AsSpan(index + 1));
-            instructionTypes.AsSpan(index, movedCount).CopyTo(instructionTypes.AsSpan(index + 1));
+            var index = InsertInstructions(stackPosition, count: 1);
             instructions[index] = Instruction.Unary(Operation.ToFloat64, node.Length);
             instructionTypes[index] = convertedType;
 
             compileStack[stackPosition] = new CompileNode(CompileNodeKind.Unfitted, index, node.Length + 1, convertedType);
+        }
+
+        /// <summary>Makes room directly after the calculation of a value on the stack and returns the index of the first new instruction.</summary>
+        private int InsertInstructions(int stackPosition, int count)
+        {
+            var index = compileStack[stackPosition].RootIndex + 1;
+            var movedCount = instructionCount - index;
+            for (var i = 0; i < count; i++)
+                AddInstruction(default, Float64);
+
+            instructions.AsSpan(index, movedCount).CopyTo(instructions.AsSpan(index + count));
+            instructionTypes.AsSpan(index, movedCount).CopyTo(instructionTypes.AsSpan(index + count));
             for (var position = stackPosition + 1; position < stackCount; position++)
-                compileStack[position] = compileStack[position] with { RootIndex = compileStack[position].RootIndex + 1 };
+                compileStack[position] = compileStack[position] with { RootIndex = compileStack[position].RootIndex + count };
+
+            return index;
         }
 
         private int GetVariableType(int variableIndex, string name, SchemaTypes types)
@@ -609,8 +682,7 @@ internal static class ExpressionCompiler
                 return Float64;
             }
 
-            var column = types.Schema[name];
-            return AddType(new ExpressionType(column.DType, column.Shape));
+            return AddType(ExpressionType.Of(types.Schema, types.Schema[name]));
         }
 
         // One exception names all unsuitable columns, so nobody has to correct the table one column at a time.
@@ -623,12 +695,12 @@ internal static class ExpressionCompiler
 
         private int AddType(ExpressionType type)
         {
-            if (type.Shape.Rank == 0)
+            if (type.Shape.Rank == 0 && type.DType != DType.Category)
                 return GetScalarType(type.DType);
 
-            arrayTypes ??= [];
-            arrayTypes.Add(type);
-            return FirstArrayType + arrayTypes.Count - 1;
+            listedTypes ??= [];
+            listedTypes.Add(type);
+            return FirstListedType + listedTypes.Count - 1;
         }
 
         private static int GetScalarType(DType dType)
@@ -651,7 +723,7 @@ internal static class ExpressionCompiler
                 Float64 => new ExpressionType(DType.Float64),
                 Int32 => new ExpressionType(DType.Int32),
                 Boolean => new ExpressionType(DType.Boolean),
-                _ => arrayTypes![type - FirstArrayType]
+                _ => listedTypes![type - FirstListedType]
             };
         }
 
@@ -779,12 +851,15 @@ internal static class ExpressionCompiler
             return hasOtherTypes || functions is not null ? TypedProgram.Create(program, GetTypes(), GetFunctions()) : null;
         }
 
-        /// <summary>Returns the type of the value of each instruction.</summary>
+        /// <summary>Returns the type of the value of each instruction. A category is its position in the list of the schema.</summary>
         private ValueArray<ExpressionType> GetTypes()
         {
             var types = new ExpressionType[instructionCount];
             for (var i = 0; i < types.Length; i++)
-                types[i] = GetType(instructionTypes.Length == 0 ? Float64 : instructionTypes[i]);
+            {
+                var type = GetType(instructionTypes.Length == 0 ? Float64 : instructionTypes[i]);
+                types[i] = type.DType == DType.Category ? new ExpressionType(DType.Int32) : type;
+            }
 
             return ValueArray.FromOwnedArray(types);
         }

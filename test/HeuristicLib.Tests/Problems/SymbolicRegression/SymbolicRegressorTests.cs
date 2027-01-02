@@ -64,6 +64,23 @@ public sealed class SymbolicRegressorTests
     }
 
     [Fact]
+    public void Predict_ReadsTheColumnsOfASchema()
+    {
+        var schema = new DataSchema([new ColumnSchema("machine", ["lathe", "mill", "press"]), new ColumnSchema("wet", DType.Boolean)]);
+        var number = Parameter(by: schema["machine"], start: [("lathe", 1.0), ("mill", 2.0), ("press", 3.0)]);
+        var regressor = (number + If(Variable("wet"), Constant(10.0), Constant(20.0))).Build().ToRegressor("estimate", schema);
+        var count = If(Variable("wet"), Constant(1), Constant(0)).Build().ToRegressor(schema: schema);
+
+        regressor.Predict(CreateTable(["mill", "press"], ["press", "mill"])).GetValues().ToArray().ShouldBe([12.0, 23.0]);
+        regressor.PredictionName.ShouldBe("estimate");
+        count.Predict(CreateTable(["mill", "press"], ["press", "mill"])).GetValues().ToArray().ShouldBe([1.0, 0.0]);
+        Should.Throw<ArgumentException>(() => regressor.Predict(CreateTable(["mill", "saw"], ["mill", "saw"]))).Message.ShouldContain("Column 'machine' has the unknown category 'saw'.");
+
+        static DataFrame CreateTable(string[] machines, string[] categories) =>
+            new([new Series<bool>("wet", [true, false]), new CategoricalSeries("machine", machines, categories)]);
+    }
+
+    [Fact]
     public void Predict_WritesToTheSuppliedDestination()
     {
         var regressor = new SymbolicRegressor(Variable("x0").Build());

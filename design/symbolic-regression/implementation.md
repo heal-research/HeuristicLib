@@ -102,8 +102,25 @@ Creation is the probabilistic creator. Its new formulas have 15 nodes with the g
 
 ## M5 Bind templates and outputs
 
-- [ ] Before this milestone starts, decide with [#14](https://github.com/heal-research/HeuristicLib/issues/14) how a table stores categories.
+The milestone has three parts. Each ends with an inspection.
+
+**Part a, categories**
+
+- [x] Decide how a table stores categories, for [#14](https://github.com/heal-research/HeuristicLib/issues/14): as a [column kind of its own](execution.md#category-columns).
+- [x] Add parameters and constants by category and `Switch` to formulas, fitting, search, text and exports.
+- [x] Let a function share its numbers between all its places in a formula.
+- [x] Read files with given columns or a schema.
+
+**Exit check of part a.** A formula by category gives the same values, derivatives and fitted numbers as the same formula with one 0/1 column for each category. Other numbering, fewer categories and an unknown one behave as described. Searches without categories keep their trees and their speed.
+
+**Result of part a.** A parameter by category is a function with a `Switch`, and a category is a type of value. The first version had symbols, operations and a solver of its own for categories. 52 files of the library knew categories, now 27 do. Searches without categories give identical results and take at most 1 % longer. The code is made for fewer than 10 categories: a fit with 3 categories and 1,000 rows takes 0.05 ms, and with 100 categories 15 ms. With three columns of 8 categories, a fit takes 0.2 ms.
+
+**Part b, templates**
+
 - [ ] Implement [formal arguments, repeated calls and local spaces](templates.md). Check warm starts, joint limits, contextual targeting, crossover and extraction. Keep the fixed root out of eligible body edits.
+
+**Part c, several outputs**
+
 - [ ] Compile named outputs with one parameter order. Verify explicit sharing, output selection and a categorical binding across outputs.
 
 **Exit check.** S3 admits lengths (7, 1) and rejects (1, 7) under local caps (7, 5). Repeated calls use one body. A change to a shared binding reaches both outputs in S4. Increasing a budget preserves lookup.
@@ -113,7 +130,7 @@ Creation is the probabilistic creator. Its new formulas have 15 nodes with the g
 - [ ] Implement [metrics, scaling and model creation](regression.md). Keep calibration consistent across scoring, fitting and export. Exercise raw and scaled prediction, negative slopes, constant predictions and subset fitting.
 - [ ] Evaluate a compiled formula with other parameter values, in the same parameter order as fitting.
 - [ ] Add selected joint differentiation, bounded Levenberg–Marquardt and derivative-free coordinate search. Compare gradients with numerical references. Run an existing real-vector optimizer on the same selected residual problem through `ParameterFittingProblem`.
-- [ ] Verify categorical label permutations, missing levels, joint losses, constant-target policy and per-target prediction. Coordinate portable model identity and transforms with [#9](https://github.com/heal-research/HeuristicLib/issues/9).
+- [ ] Verify categories in fitted models, joint losses, constant-target policy and per-target prediction. Coordinate portable model identity and transforms with [#9](https://github.com/heal-research/HeuristicLib/issues/9).
 
 **Exit check.** The explicit route predicts −17 in S1. S3 fits one shared coordinate across calls. S4 reproduces all predictions without access to training rows. Compare evaluation and the complete GA run with `main`.
 

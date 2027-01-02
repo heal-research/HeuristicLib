@@ -104,7 +104,7 @@ public sealed class CompiledExpression : IEquatable<CompiledExpression>
     {
         if (TypedProgram is not null)
             throw new NotSupportedException(
-                "The expression calculates with arrays, integers, Boolean values or C# methods. Call Evaluate without a workspace.");
+                "The expression calculates with arrays, integers, Boolean values, categories or C# methods. Call Evaluate without a workspace.");
 
         if (UnsupportedInterpreterOperation == Operation.Invalid)
             return;

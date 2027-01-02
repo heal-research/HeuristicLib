@@ -130,13 +130,9 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
         allowsVariables = allowedVariableNames.Count > 0;
         parameters = [.. Symbols.OfType<ParameterSymbol>()];
         allowsParameters = !parameters.IsEmpty || Symbols.OfType<FunctionSymbol>().Any(function => !function.LocalParameters.IsEmpty);
-        var conflict = parameters
-            .Where(parameter => parameter.ParameterName is not null)
-            .GroupBy(parameter => parameter.ParameterName, StringComparer.Ordinal)
-            .Select(declarations => declarations.Distinct().ToArray())
-            .FirstOrDefault(declarations => declarations.Length > 1);
+        SharedParameters.FindUsers(Symbols, out var conflict);
         if (conflict is not null)
-            throw new ArgumentException(conflict[0].DescribeDifference(conflict[1]), nameof(symbols));
+            throw new ArgumentException(conflict, nameof(symbols));
 
         Inputs = inputs;
         types = new SearchSpaceTypes(Symbols, inputs, nameof(inputs));
@@ -295,7 +291,10 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
         throw new ArgumentException($"The search space already requires formulas that give {required}, so none can give {type}.", nameof(type));
     }
 
-    internal bool IsAllowedResult(ExpressionType type) => RequiredResult is not ExpressionType required || IsAllowed(type, required);
+    internal bool IsAllowedResult(ExpressionType type)
+    {
+        return RequiredResult is ExpressionType required ? IsAllowed(type, required) : type.IsResult;
+    }
 
     private static bool IsAllowed(ExpressionType given, ExpressionType needed)
     {
@@ -489,7 +488,7 @@ public sealed record ExpressionTreeSearchSpace : SearchSpace<ExpressionTree>
 
         var result = nodeTypes.Pop();
         if (!IsAllowedResult(result))
-            return $"The formula gives {result}, but the search space requires {RequiredResult}.";
+            return $"The formula gives {result}, but the search space requires {RequiredResult?.ToString() ?? "a calculated value"}.";
         if (!CanCalculate(expression.Root))
             return "The formula needs too many instructions or too much memory for one row.";
 

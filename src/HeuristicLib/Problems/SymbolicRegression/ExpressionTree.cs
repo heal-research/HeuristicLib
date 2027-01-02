@@ -40,7 +40,7 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
     {
         if (root.HasSharedParameters)
         {
-            var names = SharedParameters.GetDeclarations(root).Select(declaration => $"'{declaration.ParameterName}'");
+            var names = SharedParameters.GetUses(root).SelectMany(symbol => symbol.SharedDeclarations).Select(declaration => $"'{declaration.ParameterName}'").Distinct();
             throw new ArgumentException($"The nodes hold no value for the named parameters {string.Join(", ", names)}. Pass a random number generator to start them, or extract the expression from its source.", nameof(root));
         }
 
@@ -282,7 +282,7 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
     {
         ThrowIfForeign(point, nameof(point));
         if (Root.HasSharedParameters || replacement.HasSharedParameters)
-            return WithReplacedParts(ReplaceNode(point, replacement), GetRemainingParts(point), [source.SharedParameters]);
+            return WithReplacedParts(ReplaceNode(point, replacement), GetRemainingSymbols(point), [source.SharedParameters]);
         if (point.Node.IsSameFormula(replacement))
             return this;
 
@@ -324,7 +324,7 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
             return Root.IsSameFormula(root) ? this : new ExpressionTree(root);
 
         var donors = replacements.Select(replacement => replacement.Replacement.SharedParameters).ToArray();
-        return WithReplacedParts(root, GetRemainingParts(Root, patch), donors);
+        return WithReplacedParts(root, GetRemainingSymbols(Root, patch), donors);
     }
 
     /// <summary>Returns an occurrence with the values it needs as an expression of its own.</summary>
@@ -349,28 +349,32 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
     }
 
     private ExpressionTree WithReplacedParts(
-        ExpressionNode root, IEnumerable<ExpressionNode> remainingParts, IReadOnlyList<SharedParameters> donors)
+        ExpressionNode root, IEnumerable<Symbol> remainingSymbols, IReadOnlyList<SharedParameters> donors)
     {
         // Equal nodes can still hold another value, so the values are compared as well.
-        var changed = new ExpressionTree(root, SharedParameters.Edit(root, remainingParts, donors));
+        var changed = new ExpressionTree(root, SharedParameters.Edit(root, remainingSymbols, donors));
         return Equals(changed) ? this : changed;
     }
 
-    /// <summary>Returns the subtrees beside the path from the root to <paramref name="point"/>.</summary>
-    private static IEnumerable<ExpressionNode> GetRemainingParts(ExpressionPoint point)
+    /// <summary>Returns the symbols above and beside <paramref name="point"/> that refer to named parameters, and some others.</summary>
+    private static IEnumerable<Symbol> GetRemainingSymbols(ExpressionPoint point)
     {
         for (var current = point; current.Parent is ExpressionPoint parent; current = parent)
         {
+            yield return parent.Node.Symbol;
             for (var i = 0; i < parent.Node.Arity; i++)
             {
-                if (i != current.ChildIndexValue)
-                    yield return parent.Node.GetChild(i);
+                if (i == current.ChildIndexValue)
+                    continue;
+
+                foreach (var symbol in SharedParameters.GetUses(parent.Node.GetChild(i)))
+                    yield return symbol;
             }
         }
     }
 
-    /// <summary>Returns the subtrees below <paramref name="root"/> that hold no replacement.</summary>
-    private static IEnumerable<ExpressionNode> GetRemainingParts(ExpressionNode root, PatchNode rootPatch)
+    /// <summary>Returns the same symbols if a patch replaces several parts.</summary>
+    private static IEnumerable<Symbol> GetRemainingSymbols(ExpressionNode root, PatchNode rootPatch)
     {
         var open = new Stack<(ExpressionNode Node, PatchNode? Patch)>([(root, rootPatch)]);
         while (open.TryPop(out var entry))
@@ -378,11 +382,16 @@ public sealed class ExpressionTree : IEquatable<ExpressionTree>
             var (node, patch) = entry;
             if (patch is null)
             {
-                yield return node;
+                foreach (var symbol in SharedParameters.GetUses(node))
+                    yield return symbol;
                 continue;
             }
 
-            for (var i = 0; i < node.Arity && patch.Replacement is null; i++)
+            if (patch.Replacement is not null)
+                continue;
+
+            yield return node.Symbol;
+            for (var i = 0; i < node.Arity; i++)
                 open.Push((node.GetChild(i), patch.Children?.GetValueOrDefault(i)));
         }
     }

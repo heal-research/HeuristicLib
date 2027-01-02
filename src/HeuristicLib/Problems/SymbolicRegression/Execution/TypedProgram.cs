@@ -72,7 +72,8 @@ internal sealed class TypedProgram
                 case Operation.Constant:
                     return PlanTerminal(new TypedValue(ValueSource.Constant, instruction.PayloadIndex, types[index]), place);
                 case Operation.If:
-                    return PlanIf(index, place);
+                case Operation.Switch when !HasOnlyConstants(index):
+                    return PlanBranches(index, place);
                 case Operation.CallExternal:
                     return PlanCall(index, functions[instruction.PayloadIndex], place);
                 default:
@@ -95,7 +96,7 @@ internal sealed class TypedProgram
             var usedBefore = used;
             var operands = PlanOperands(index);
             var kind = OperationCatalog.GetInfo(operation).Kind;
-            if (kind is not (OperationKind.Reduction or OperationKind.Indexing))
+            if (kind is not (OperationKind.Reduction or OperationKind.Indexing) && operation != Operation.Switch)
                 ExpandOperands(operands, type);
 
             // Without a given place, the result replaces an operand if it can. That operand has the same size or is longer.
@@ -133,18 +134,24 @@ internal sealed class TypedProgram
             return result;
         }
 
-        // The place of the result comes first here as well, because both branches write into it.
-        private TypedValue PlanIf(int index, TypedValue? place)
+        /// <summary>Whether a switch chooses from fixed numbers, so that it only has to look them up.</summary>
+        private bool HasOnlyConstants(int index)
+        {
+            return Instruction.GetOperandIndices(instructions, index).Skip(1).All(operand => instructions[operand].Operation == Operation.Constant);
+        }
+
+        // The place of the result comes first here as well, because all branches write into it.
+        private TypedValue PlanBranches(int index, TypedValue? place)
         {
             var result = place ?? Reserve(types[index]);
             var usedAfter = used;
             var operands = Instruction.GetOperandIndices(instructions, index);
             var condition = Expand(Plan(operands[0]), []);
-            steps.Add(new TypedStep(Operation.If, [condition], result)
-            {
-                WhenTrue = PlanBranch(operands[1], result),
-                WhenFalse = PlanBranch(operands[2], result)
-            });
+            var branches = new TypedBranch[operands.Length - 1];
+            for (var i = 0; i < branches.Length; i++)
+                branches[i] = PlanBranch(operands[i + 1], result);
+
+            steps.Add(new TypedStep(instructions[index].Operation, [condition], result) { Branches = ValueArray.FromOwnedArray(branches) });
             used = usedAfter;
             return result;
         }
@@ -224,7 +231,7 @@ internal sealed class TypedProgram
 /// <param name="Operation">
 /// The operation, or <see langword="null"/> to repeat the elements of the only operand in the shape of the result.
 /// </param>
-/// <param name="Operands">The operands in their order. For <see cref="Operation.If"/>, this is only the condition.</param>
+/// <param name="Operands">The operands in their order. For an operation with <see cref="Branches"/>, this is only the first one.</param>
 /// <param name="Result">The place of the result, which may be the place of an operand of the same size.</param>
 internal sealed record TypedStep(Operation? Operation, ValueArray<TypedValue> Operands, TypedValue Result)
 {
@@ -243,14 +250,14 @@ internal sealed record TypedStep(Operation? Operation, ValueArray<TypedValue> Op
     /// <summary>The method that <see cref="Operation.CallExternal"/> calls.</summary>
     internal ExternalFunctionVersion? Function { get; init; }
 
-    /// <summary>The calculation of <see cref="Operation.If"/> for the rows whose condition is true.</summary>
-    internal TypedBranch? WhenTrue { get; init; }
-
-    /// <summary>The calculation of <see cref="Operation.If"/> for the other rows.</summary>
-    internal TypedBranch? WhenFalse { get; init; }
+    /// <summary>
+    /// The calculations of which each row needs only one: both of <see cref="Operation.If"/>, first the one for true, or those
+    /// of <see cref="Operation.Switch"/>.
+    /// </summary>
+    internal ValueArray<TypedBranch> Branches { get; init; } = [];
 }
 
-/// <summary>The calculation of one value of <see cref="Operation.If"/>.</summary>
+/// <summary>The calculation of one value of <see cref="Operation.If"/> or <see cref="Operation.Switch"/>.</summary>
 /// <param name="Steps">The steps, which write into the result of the operation.</param>
 /// <param name="Columns">The positions of the columns that the steps read.</param>
 internal sealed record TypedBranch(ValueArray<TypedStep> Steps, ValueArray<int> Columns);

@@ -59,11 +59,19 @@ internal sealed class ParameterList
                 for (var slot = 0; slot < function.LocalParameters.Count; slot++)
                     Add(function.LocalParameters[slot].Declaration, occurrence.LocalValues[slot]);
                 break;
-            case { Symbol: ParameterSymbol { ParameterName: string name } shared }:
-                if (indexBySharedName.TryAdd(name, entries.Count))
-                    Add(shared, Expression.SharedParameters.GetValue(name));
-                else
-                    firstIndexByPosition[position] = indexBySharedName[name];
+            case { Symbol.FirstSharedName: string name }:
+                if (indexBySharedName.TryGetValue(name, out var firstIndex))
+                {
+                    firstIndexByPosition[position] = firstIndex;
+                    break;
+                }
+
+                foreach (var declaration in node.Symbol.SharedDeclarations)
+                {
+                    indexBySharedName.Add(declaration.ParameterName!, entries.Count);
+                    Add(declaration, Expression.SharedParameters.GetValue(declaration.ParameterName));
+                }
+
                 break;
             case { Symbol: ParameterSymbol unnamed } when unnamed.GetStoredNumber(node) is double value:
                 Add(unnamed, value);

@@ -16,8 +16,9 @@ public sealed class DTypeTests
             DType.Float64, DType.Float32, DType.Decimal, DType.Int32,
             DType.Int64, DType.Boolean, DType.String, DType.DateTime
         ]);
-        types.ShouldBe(Enum.GetValues<DType>(), ignoreOrder: true);
+        types.ShouldBe(Enum.GetValues<DType>().Where(type => type != DType.Category), ignoreOrder: true);
         default(DType).ShouldBe(DType.Float64);
+        Enum.GetValues<DType>()[^1].ShouldBe(DType.Category);
     }
 
     [Fact]

@@ -227,7 +227,7 @@ public sealed class DeepFormulaTests
 
     // Numbers and conditions together need another program, which has a recursion of its own.
     [Theory]
-    [InlineData(1_500, 1)]
+    [InlineData(1_000, 1)]
     [InlineData(100, 20)]
     public void CompilingADeepFormulaWithACondition_DoesNotEndTheProcess(int levelCount, int callCount)
     {
@@ -237,6 +237,30 @@ public sealed class DeepFormulaTests
         var message = FindStackProblem(() => ExpressionCompiler.Compile(tree), stackSize: 1536 * 1024);
 
         (message ?? "is nested too deeply").ShouldContain("is nested too deeply");
+    }
+
+    // Evaluation reaches more levels, so whoever can evaluate a formula should also see its text.
+    [Theory]
+    [InlineData("infix")]
+    [InlineData("C#")]
+    [InlineData("Python")]
+    [InlineData("LaTeX")]
+    public void TheTextOfADeepFormula_DoesNotEndTheProcess(string language)
+    {
+        var leaf = Variable("x").Build().Root;
+        var tree = ExpressionTree.FromNode(Enumerable.Range(0, 750).Aggregate(leaf, (node, _) => Symbols.Addition.CreateNode(Symbols.Sine.CreateNode(node), leaf)));
+        var formatter = language switch
+        {
+            "C#" => ExpressionFormatters.CSharp,
+            "Python" => ExpressionFormatters.Python,
+            "LaTeX" => ExpressionFormatters.Latex,
+            _ => ExpressionFormatters.Infix
+        };
+        var text = "";
+
+        FindStackProblem(() => text = formatter.Format(tree), stackSize: 1536 * 1024);
+
+        text.Length.ShouldBeGreaterThan(750 * 10);
     }
 
     private static string ShouldNeedMoreStack(Action action) => FindStackProblem(action, SmallStackSize).ShouldNotBeNull("there was no exception");

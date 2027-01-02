@@ -23,8 +23,7 @@ internal static class TypedExpressionInterpreter
         if (!inputs.Matches(data))
             throw inputs.CreateMismatchException(data, dataParameterName);
 
-        Series[] columns = [.. inputs.Columns.Select(input => data[input.Name])];
-        return TryInterpret(expression, columns, data.RowCount, destination, out failedOperation);
+        return TryInterpret(expression, inputs.SelectColumns(data), data.RowCount, destination, out failedOperation);
     }
 
     /// <param name="expression">An expression with a <see cref="CompiledExpression.TypedProgram"/>.</param>
@@ -222,7 +221,7 @@ internal static class TypedExpressionInterpreter
             foreach (var step in steps)
             {
                 failedOperation = step.Operation ?? Operation.Invalid;
-                if (step.Operation == Operation.If ? !TryRunBranches(step, out failedOperation) : !TryRun(step))
+                if (!step.Branches.IsEmpty ? !TryRunBranches(step, out failedOperation) : !TryRun(step))
                     return false;
             }
 
@@ -233,22 +232,31 @@ internal static class TypedExpressionInterpreter
         /// <summary>Runs each branch only for its rows. If all rows need the same one, nothing is copied.</summary>
         private bool TryRunBranches(TypedStep step, out Operation failedOperation)
         {
-            var condition = booleans.Read(step.Left);
-            var trueCount = condition.Count(true);
-            if (trueCount == condition.Length)
-                return TryRun(step.WhenTrue!.Steps, out failedOperation);
-            if (trueCount == 0)
-                return TryRun(step.WhenFalse!.Steps, out failedOperation);
+            var isCondition = step.Left.Type.DType == DType.Boolean;
+            var counts = isCondition ? CountRows(booleans.Read(step.Left)) : BranchRows.Count(integers.Read(step.Left), step.Branches.Count);
+            var only = Array.IndexOf(counts, block.Count);
+            if (only >= 0)
+                return TryRun(step.Branches[only].Steps, out failedOperation);
 
-            var rows = SortByCondition(condition, trueCount);
-            if (!TryRunBranch(step.WhenTrue!, rows.AsSpan(0, trueCount), bufferStart: 0, out failedOperation)
-                || !TryRunBranch(step.WhenFalse!, rows.AsSpan(trueCount), trueCount, out failedOperation))
+            var rows = isCondition ? SortByCondition(booleans.Read(step.Left), counts[0]) : BranchRows.Sort(integers.Read(step.Left), counts);
+            var start = 0;
+            for (var i = 0; i < counts.Length; i++)
             {
-                return false;
+                if (counts[i] > 0 && !TryRunBranch(step.Branches[i], rows.AsSpan(start, counts[i]), start, out failedOperation))
+                    return false;
+
+                start += counts[i];
             }
 
             Reorder(step.Result, rows);
+            failedOperation = Operation.Invalid;
             return true;
+        }
+
+        private static int[] CountRows(ReadOnlySpan<bool> condition)
+        {
+            var trueCount = condition.Count(true);
+            return [trueCount, condition.Length - trueCount];
         }
 
         /// <summary>Lists the rows whose condition is true before the others. Otherwise the rows keep their order.</summary>
@@ -322,6 +330,9 @@ internal static class TypedExpressionInterpreter
                     return true;
                 case OperationKind.Test:
                     TypedKernels.Test(operation, doubles.Read(step.Left), booleans.Write(step.Result));
+                    return true;
+                case OperationKind.Selection when operation == Operation.Switch:
+                    Choose(step);
                     return true;
                 case OperationKind.Selection:
                     Select(step);
@@ -494,6 +505,34 @@ internal static class TypedExpressionInterpreter
                     TypedKernels.Select(condition, doubles.Read(whenTrue), doubles.Read(whenFalse), doubles.Write(step.Result));
                     break;
             }
+        }
+
+        /// <summary>Looks up one of several fixed numbers for each row.</summary>
+        private void Choose(TypedStep step)
+        {
+            var positions = integers.Read(step.Left);
+            var values = new double[step.Operands.Count - 1];
+            for (var i = 0; i < values.Length; i++)
+                values[i] = GetConstant(step.Operands[i + 1]);
+
+            switch (step.Result.Type.DType)
+            {
+                case DType.Int32:
+                    Choose(positions, Array.ConvertAll(values, value => (int)value), integers.Write(step.Result));
+                    break;
+                case DType.Boolean:
+                    Choose(positions, Array.ConvertAll(values, value => value != 0.0), booleans.Write(step.Result));
+                    break;
+                default:
+                    Choose(positions, values, doubles.Write(step.Result));
+                    break;
+            }
+        }
+
+        private static void Choose<T>(ReadOnlySpan<int> positions, T[] values, Span<T> result)
+        {
+            for (var row = 0; row < result.Length; row++)
+                result[row] = values[positions[row]];
         }
 
         private void CopyElements(TypedStep step)

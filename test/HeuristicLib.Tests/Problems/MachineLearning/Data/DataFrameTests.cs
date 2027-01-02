@@ -174,8 +174,8 @@ public sealed class DataFrameTests
 
         var data = DataFrame.ReadCsv(
             csv.Path,
+            columns: [new("value"), new("group", DType.Int64)],
             delimiter: ';',
-            dataTypes: [DType.Float64, DType.Int64],
             culture: CultureInfo.GetCultureInfo("de-AT"));
 
         data.Get<double>("value").GetValues().ToArray().ShouldBe([1.5, 2.75]);
@@ -235,7 +235,7 @@ public sealed class DataFrameTests
     {
         using var csv = new TemporaryCsvFile("value\n1.5\n1,5\n");
 
-        Should.Throw<FormatException>(() => DataFrame.ReadCsv(csv.Path, delimiter: ';', dataTypes: [dataType]))
+        Should.Throw<FormatException>(() => DataFrame.ReadCsv(csv.Path, columns: [new("value", dataType)], delimiter: ';'))
             .Message.ShouldBe($"Value '1,5' in column 'value' at data row 1 cannot be parsed as {dataType}.");
     }
 
@@ -244,17 +244,14 @@ public sealed class DataFrameTests
     {
         using var csv = new TemporaryCsvFile(
             """
-            1.0,alpha
+            1.5,alpha
             2.0,beta
             """);
 
-        var data = DataFrame.ReadCsv(
-            csv.Path,
-            hasHeader: false,
-            dataTypes: [DType.Float64, DType.String]);
+        var data = DataFrame.ReadCsv(csv.Path, hasHeader: false);
 
         data.Columns.Select(x => x.Name).ShouldBe(["Column0", "Column1"]);
-        data.Get<double>("Column0").GetValues().ToArray().ShouldBe([1.0, 2.0]);
+        data.Get<double>("Column0").GetValues().ToArray().ShouldBe([1.5, 2.0]);
         data.Get<string>("Column1").GetValues().ToArray().ShouldBe(["alpha", "beta"]);
     }
 
@@ -301,7 +298,7 @@ public sealed class DataFrameTests
     }
 
     [Fact]
-    public void ReadCsv_RejectsSchemaAndRowWidthMismatches()
+    public void ReadCsv_RejectsARowWithAnotherNumberOfFields()
     {
         using var csv = new TemporaryCsvFile(
             """
@@ -310,25 +307,7 @@ public sealed class DataFrameTests
             3
             """);
 
-        Should.Throw<ArgumentException>(() =>
-            DataFrame.ReadCsv(csv.Path, dataTypes: [DType.Float64]));
-        Should.Throw<FormatException>(() =>
-            DataFrame.ReadCsv(csv.Path, dataTypes: [DType.Float64, DType.Float64]));
-    }
-
-    [Fact]
-    public void ReadCsv_RejectsUnsupportedAndInvalidExplicitTypes()
-    {
-        using var csv = new TemporaryCsvFile(
-            """
-            value
-            text
-            """);
-
-        Should.Throw<ArgumentOutOfRangeException>(() =>
-            DataFrame.ReadCsv(csv.Path, dataTypes: [(DType)99])).ParamName.ShouldBe("dataTypes");
-        Should.Throw<FormatException>(() =>
-            DataFrame.ReadCsv(csv.Path, dataTypes: [DType.Float64]));
+        Should.Throw<FormatException>(() => DataFrame.ReadCsv(csv.Path)).Message.ShouldBe("CSV row 3 has 1 fields; expected 2.");
     }
 
     // One value per column needs the wider type: the first integer beyond the int range, a fraction in an integer
@@ -360,19 +339,20 @@ public sealed class DataFrameTests
     {
         using var csv = new TemporaryCsvFile(
             """
-            text,flag,count,id,single,price,day,ratio
-            1,true,2,3,0.5,0.1,2024-02-29,3
+            text,flag,count,id,single,price,day,ratio,machine
+            1,true,2,3,0.5,0.1,2024-02-29,3,4
             """);
 
-        DType[] dataTypes =
+        ColumnSchema[] columns =
         [
-            DType.String, DType.Boolean, DType.Int32, DType.Int64, DType.Float32, DType.Decimal, DType.DateTime, DType.Float64
+            new("text", DType.String), new("flag", DType.Boolean), new("count", DType.Int32), new("id", DType.Int64), new("single", DType.Float32),
+            new("price", DType.Decimal), new("day", DType.DateTime), new("ratio"), new("machine", ["4"])
         ];
-        dataTypes.ShouldBe(Enum.GetValues<DType>(), ignoreOrder: true);
+        columns.Select(column => column.DType).ShouldBe(Enum.GetValues<DType>(), ignoreOrder: true);
 
-        var data = DataFrame.ReadCsv(csv.Path, dataTypes: dataTypes);
+        var data = DataFrame.ReadCsv(csv.Path, columns);
 
-        data.Schema.Columns.Select(column => column.DType).ShouldBe(dataTypes);
+        data.Schema.Columns.ShouldBe(columns);
 
         data.Get<string>("text").GetValues().ToArray().ShouldBe(["1"]);
         data.Get<bool>("flag").GetValues().ToArray().ShouldBe([true]);
@@ -382,6 +362,133 @@ public sealed class DataFrameTests
         data.Get<decimal>("price").GetValues().ToArray().ShouldBe([0.1m]);
         data.Get<DateTime>("day").GetValues().ToArray().ShouldBe([new DateTime(2024, 2, 29, 0, 0, 0, DateTimeKind.Unspecified)]);
         data.Get<double>("ratio").GetValues().ToArray().ShouldBe([3.0]);
+        GetCategories(data, "machine").ShouldBe(["4"]);
+    }
+
+    private const string MachineTable =
+        """
+        id,machine,speed,note
+        7,mill,1,a
+        8,lathe,2,b
+        9,mill,3,a
+        """;
+
+    [Fact]
+    public void ReadCsv_WithColumns_InfersTheOthersAsWithoutThem()
+    {
+        using var csv = new TemporaryCsvFile(MachineTable);
+
+        var data = DataFrame.ReadCsv(csv.Path, columns: [new("speed"), new("machine", DType.Category)]);
+
+        data.Schema.Columns.ShouldBe([new("id", DType.Int32), new("machine", ["lathe", "mill"]), new("speed"), new("note", DType.String)]);
+        GetCategories(data, "machine").ShouldBe(["mill", "lathe", "mill"]);
+        data.Get<double>("speed").GetValues().ToArray().ShouldBe([1.0, 2.0, 3.0]);
+
+        var inferred = DataFrame.ReadCsv(csv.Path);
+        inferred.Schema.Columns.Select(column => column.DType).ShouldBe([DType.Int32, DType.String, DType.Int32, DType.String]);
+        DataFrame.ReadCsv(csv.Path, columns: []).Schema.ShouldBe(inferred.Schema);
+    }
+
+    [Fact]
+    public void ReadCsv_WithASchema_ReadsExactlyItsColumnsInItsOrder()
+    {
+        using var csv = new TemporaryCsvFile(MachineTable);
+        var schema = new DataSchema([new("speed", DType.Float32), new("machine", ["press", "mill", "lathe"])]);
+
+        var data = DataFrame.ReadCsv(csv.Path, schema);
+
+        data.Schema.ShouldBe(schema);
+        data.Get<float>("speed").GetValues().ToArray().ShouldBe([1f, 2f, 3f]);
+        GetCategories(data, "machine").ShouldBe(["mill", "lathe", "mill"]);
+        DataFrame.ReadCsv(csv.Path, data.Schema).Schema.ShouldBe(schema);
+    }
+
+    [Fact]
+    public void ReadCsv_WithAnEmptySchema_KeepsTheNumberOfRows()
+    {
+        using var csv = new TemporaryCsvFile(MachineTable);
+
+        var data = DataFrame.ReadCsv(csv.Path, new DataSchema([]));
+
+        data.RowCount.ShouldBe(3);
+        data.Schema.Columns.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ReadCsv_WithColumns_HasTheSameOptionsForTheFormatOfTheFile()
+    {
+        using var csv = new TemporaryCsvFile("mill;1,5\nlathe;2\n");
+        var german = CultureInfo.GetCultureInfo("de-DE");
+
+        var some = DataFrame.ReadCsv(csv.Path, [new("Column0", DType.Category)], ';', hasHeader: false, german);
+        var all = DataFrame.ReadCsv(csv.Path, new DataSchema([new("Column1"), new("Column0", ["lathe", "mill"])]), ';', hasHeader: false, german);
+
+        foreach (var data in new[] { some, all })
+        {
+            data.Get<double>("Column1").GetValues().ToArray().ShouldBe([1.5, 2.0]);
+            GetCategories(data, "Column0").ShouldBe(["mill", "lathe"]);
+        }
+    }
+
+    [Fact]
+    public void ReadCsv_AFileWithOnlyAHeader_HasCategoriesOnlyFromTheList()
+    {
+        using var csv = new TemporaryCsvFile("machine,color\n");
+
+        var data = DataFrame.ReadCsv(csv.Path, columns: [new("machine", ["mill"]), new("color", DType.Category)]);
+
+        data.RowCount.ShouldBe(0);
+        data.Schema.Columns.ShouldBe([new("machine", ["mill"]), new("color", DType.Category)]);
+    }
+
+    [Fact]
+    public void ReadCsv_AWrongValue_IsNamedWithItsColumnAndRow()
+    {
+        using var csv = new TemporaryCsvFile(MachineTable);
+        using var gap = new TemporaryCsvFile("machine,speed\nmill,1\n,2\n");
+
+        ErrorOf(csv, new("machine", ["lathe", "press"])).ShouldBe("Value 'mill' in column 'machine' at data row 0 is none of its categories: lathe, press.");
+        ErrorOf(csv, new("machine")).ShouldBe("Value 'mill' in column 'machine' at data row 0 cannot be parsed as Float64.");
+        ErrorOf(gap, new("machine", DType.Category)).ShouldBe("Value '' in column 'machine' at data row 1 is empty. A category needs a name.");
+        ErrorOf(gap, new("machine", ["mill"])).ShouldBe("Value '' in column 'machine' at data row 1 is empty. A category needs a name.");
+
+        static string ErrorOf(TemporaryCsvFile file, ColumnSchema column)
+        {
+            var message = Should.Throw<FormatException>(() => DataFrame.ReadCsv(file.Path, columns: [column])).Message;
+            Should.Throw<FormatException>(() => DataFrame.ReadCsv(file.Path, new DataSchema([column]))).Message.ShouldBe(message);
+
+            return message;
+        }
+    }
+
+    [Fact]
+    public void ReadCsv_AWrongColumn_IsNamed()
+    {
+        using var csv = new TemporaryCsvFile("a,b,b\n1,2,3\n");
+
+        ErrorOf(new("a"), new("x"), new("y")).ShouldBe("The CSV file has no column 'x', 'y'. Its columns are 'a', 'b', 'b'.");
+        ErrorOf(new ColumnSchema("A")).ShouldStartWith("The CSV file has no column 'A'.");
+        ErrorOf(new ColumnSchema("b")).ShouldBe("The CSV file has more than one column 'b'.");
+        ErrorOf(new ColumnSchema("a", DType.Float64, [3])).ShouldBe("Column 'a' has an array of shape [3] in each row, but a CSV file has one value.");
+        Should.Throw<ArgumentException>(() => DataFrame.ReadCsv(csv.Path, columns: [new("a"), new("a", DType.Int32)])).Message
+            .ShouldStartWith("Column 'a' is specified more than once.");
+
+        string ErrorOf(params ColumnSchema[] columns)
+        {
+            var some = Should.Throw<ArgumentException>(() => DataFrame.ReadCsv(csv.Path, columns));
+            var all = Should.Throw<ArgumentException>(() => DataFrame.ReadCsv(csv.Path, new DataSchema(columns)));
+            some.ParamName.ShouldBe("columns");
+            all.ParamName.ShouldBe("schema");
+
+            var message = some.Message.Replace(" (Parameter 'columns')", "", StringComparison.Ordinal);
+            all.Message.ShouldBe($"{message} (Parameter 'schema')");
+            return message;
+        }
+    }
+
+    private static IEnumerable<string> GetCategories(DataFrame data, string column)
+    {
+        return Enumerable.Range(0, data.RowCount).Select(data[column].ShouldBeOfType<CategoricalSeries>().GetCategory);
     }
 
     private sealed class TemporaryCsvFile : IDisposable

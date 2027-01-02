@@ -125,6 +125,44 @@ public sealed class DataSchemaTests
         required.FindMismatches(Table).ShouldAllBe(mismatch => error.Message.Contains(mismatch));
     }
 
+    [Fact]
+    public void ACategoryColumn_ListsItsCategories()
+    {
+        var column = new ColumnSchema("machine", ["lathe", "mill"]);
+
+        column.DType.ShouldBe(DType.Category);
+        column.Categories.ShouldBe(["lathe", "mill"]);
+        new CategoricalSeries("machine", ["mill", "lathe"]).Schema.ShouldBe(column);
+        new ColumnSchema("machine", ["mill", "lathe"]).ShouldNotBe(column);
+        new ColumnSchema("machine", ["lathe"]).ShouldNotBe(column);
+        new ColumnSchema("machine", DType.Category).ShouldNotBe(column);
+        new ColumnSchema("speed").Categories.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Categories_MustBeUniqueAndNotEmpty()
+    {
+        Should.Throw<ArgumentException>(() => new ColumnSchema("machine", (string[])[])).Message.ShouldContain("at least one");
+        Should.Throw<ArgumentException>(() => new ColumnSchema("machine", ["mill", "\t"])).Message.ShouldContain("empty category");
+        Should.Throw<ArgumentException>(() => new ColumnSchema("machine", ["mill", "mill"])).Message.ShouldContain("'mill' more than once");
+        Should.Throw<ArgumentException>(() => new ColumnSchema("machine", DType.Category, [2])).ParamName.ShouldBe("shape");
+    }
+
+    [Fact]
+    public void Matching_AllowsFewerCategoriesInAnyOrder_ButNoUnknownOne()
+    {
+        var schema = new DataSchema([new("machine", ["lathe", "mill", "press"])]);
+
+        schema.Matches(WithCategories("press", "lathe")).ShouldBeTrue();
+        // An unknown category counts also without a row.
+        schema.FindMismatches(WithCategories("mill", "saw")).ShouldBe(["Column 'machine' has the unknown category 'saw'."]);
+        new DataSchema([new("machine", DType.Category)]).Matches(WithCategories("saw")).ShouldBeTrue();
+        schema.FindMismatches(new DataFrame([new Series<string>("machine", ["mill"])]))
+            .ShouldBe(["Column 'machine' must have one Category per row, but has one String per row."]);
+
+        static DataFrame WithCategories(params string[] categories) => new([new CategoricalSeries("machine", [categories[0]], categories)]);
+    }
+
     // One element per row does not make a vector of length one a scalar.
     [Fact]
     public void AVectorOfLengthOne_DoesNotMatchAScalar()

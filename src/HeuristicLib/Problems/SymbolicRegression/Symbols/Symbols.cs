@@ -242,6 +242,22 @@ public static class Symbols
     /// </remarks>
     public static FunctionSymbol If { get; } = new BuiltInFunctionSymbol(Operation.If);
 
+    /// <summary>Declares a function that chooses one of its inputs by the category of each row. The first input is the category.</summary>
+    /// <param name="categories">The categories in the order of their inputs.</param>
+    /// <param name="hasOtherwise">Whether one more input follows, for all categories that the list does not contain.</param>
+    /// <remarks>
+    /// <see cref="ExpressionDraft"/> writes it with <c>Switch</c>. This one is for a search space. With
+    /// <paramref name="hasOtherwise"/>, a category that the column does not have is no error, and its input is never chosen.
+    /// </remarks>
+    /// <exception cref="ArgumentException">There is no category, or one is empty or stands in the list twice.</exception>
+    public static FunctionSymbol Switch(IReadOnlyList<string> categories, bool hasOtherwise = false)
+    {
+        if (ColumnSchema.FindCategoryProblem("The switch", categories.ToValueArray()) is string problem)
+            throw new ArgumentException(problem, nameof(categories));
+
+        return new SwitchSymbol(categories.ToValueArray(), hasOtherwise);
+    }
+
     // Defined after the functions in its formula, because static properties are initialized in this order.
     /// <summary>Gets the bell curve exp(-x²), a function like any other that <c>Define</c> composes.</summary>
     public static FunctionSymbol Gaussian { get; } = Define("gaussian", x => Exp(Negate(Square(x))));
@@ -290,10 +306,10 @@ public static class Symbols
     /// <returns>
     /// Arrays of numbers add <see cref="Mean"/>, <see cref="Std"/>, <see cref="Min"/> and <see cref="Max"/>. Boolean columns
     /// add <see cref="If"/>, <see cref="And"/>, <see cref="Or"/> and <see cref="Not"/>, and Boolean arrays also
-    /// <see cref="Any"/> and <see cref="All"/>. <see cref="Element"/>, <see cref="Segment"/> and the comparisons are left out,
-    /// because they make the search much larger.
+    /// <see cref="Any"/> and <see cref="All"/>. Each category column adds a parameter with a number for each of its categories.
+    /// <see cref="Element"/>, <see cref="Segment"/> and the comparisons are left out, because they make the search much larger.
     /// </returns>
-    /// <exception cref="ArgumentException">A column contains neither numbers nor Boolean values.</exception>
+    /// <exception cref="ArgumentException">A column contains neither numbers, Boolean values nor listed categories.</exception>
     public static IReadOnlyList<Symbol> Defaults(DataSchema inputs)
     {
         var problems = inputs.Columns.Select(column => TypeRules.FindColumnProblem(inputs, column.Name)).OfType<string>().ToArray();
@@ -308,6 +324,7 @@ public static class Symbols
             symbols.AddRange([If, And, Or, Not]);
         if (isBoolean[true].Any(column => column.Shape.Rank > 0))
             symbols.AddRange([Any, All]);
+        symbols.AddRange(inputs.Columns.Where(column => column.DType == DType.Category).Select(column => Parameter(by: column)));
         if (!inputs.Columns.IsEmpty)
             symbols.Add(Variable([.. inputs.Columns.Select(column => column.Name)]));
         symbols.Add(Parameter());
@@ -340,6 +357,43 @@ public static class Symbols
 
     /// <summary>Declares a fixed truth value. A calculation with numbers needs <see cref="ToFloat64"/> or <see cref="ToInt32"/> first.</summary>
     public static ConstantSymbol<bool> Constant(bool value, string? displayName = null) => new(value, displayName);
+
+    /// <summary>Declares a function that gives a fixed number for each category of a column, such as the density of a material.</summary>
+    /// <param name="name">The name shown in text.</param>
+    /// <param name="by">The column, from the schema of a table. Its variable is the only input of the function.</param>
+    /// <param name="values">The number for each category of the column, in any order.</param>
+    /// <exception cref="ArgumentException">
+    /// The column lists no categories, or <paramref name="values"/> lacks one, names an unknown one or names one twice.
+    /// </exception>
+    public static FunctionSymbol Constant(string name, ColumnSchema by, IReadOnlyList<(string Category, double Value)> values)
+    {
+        var numbers = OrderByCategory(by, values, nameof(values));
+        return Define(name, category => ExpressionDraft.Switch(category, [.. by.Categories.Zip(numbers, (known, number) => (known, ExpressionDraft.Constant(number)))]));
+    }
+
+    /// <summary>Returns the number for each category in the order of the column.</summary>
+    internal static ValueArray<double> OrderByCategory(ColumnSchema by, IReadOnlyList<(string Category, double Value)> values, string parameterName)
+    {
+        ThrowIfNoCategories(by);
+        var named = values.Select(entry => entry.Category).ToArray();
+        string? problem = null;
+        if (named.Except(by.Categories).FirstOrDefault() is string unknown)
+            problem = $"'{unknown}' is no category of column '{by.Name}'.";
+        else if (by.Categories.Except(named).FirstOrDefault() is string missing)
+            problem = $"The category '{missing}' of column '{by.Name}' has no number.";
+        else if (named.CountBy(category => category).FirstOrDefault(entry => entry.Value > 1).Key is string duplicate)
+            problem = $"The category '{duplicate}' of column '{by.Name}' has more than one number.";
+        if (problem is not null)
+            throw new ArgumentException(problem, parameterName);
+
+        return by.Categories.Select(category => values.First(entry => entry.Category == category).Value).ToValueArray();
+    }
+
+    private static void ThrowIfNoCategories(ColumnSchema by)
+    {
+        if (by.Categories.IsEmpty)
+            throw new ArgumentException($"Column '{by.Name}' lists no categories.", nameof(by));
+    }
 
     /// <summary>Declares an unnamed number that starts uniformly between -1 and 1 and has no bounds.</summary>
     /// <param name="perturbation">The mutation of the number, or <see langword="null"/> for <see cref="NumericPerturbation.Default"/>.</param>
@@ -393,17 +447,66 @@ public static class Symbols
     public static ParameterSymbol<int> Parameter(string name, IDistribution<int> initialDistribution, int? minimum = null, int? maximum = null) =>
         new(RequireName(name), initialDistribution, minimum, maximum, perturbation: null);
 
+    /// <summary>Declares a function that gives an adjustable number for each category of a column.</summary>
+    /// <param name="by">The column, from the schema of a table. Its variable is the only input of the function.</param>
+    /// <param name="each">
+    /// The start, the bounds and the mutation of each number, or <see langword="null"/> for those of <see cref="Parameter(NumericPerturbation?)"/>.
+    /// A mutation changes all numbers of the function together.
+    /// </param>
+    /// <remarks>
+    /// Every occurrence has its own numbers. In a search without a grammar, the function can also read another column with the
+    /// same or fewer categories.
+    /// </remarks>
+    /// <exception cref="ArgumentException">The column lists no categories.</exception>
+    public static FunctionSymbol Parameter(ColumnSchema by, ParameterSymbol<double>? each = null)
+    {
+        return DefineParameterByCategory($"parameter_by_{by.Name}", by, each, sharesParameters: false);
+    }
+
+    /// <summary>Declares a function that gives an adjustable number for each category of a column. All its occurrences in an expression share the numbers.</summary>
+    /// <param name="name">The name of the function. The numbers are parameters of the expression with names such as <c>name[category]</c>.</param>
+    /// <param name="by">The column, from the schema of a table. Its variable is the only input of the function.</param>
+    /// <param name="each">
+    /// The start, the bounds and the mutation of each number, or <see langword="null"/> for those of <see cref="Parameter(NumericPerturbation?)"/>.
+    /// A mutation changes all numbers of the function together.
+    /// </param>
+    /// <exception cref="ArgumentException">The column lists no categories.</exception>
+    public static FunctionSymbol Parameter(string name, ColumnSchema by, ParameterSymbol<double>? each = null)
+    {
+        return DefineParameterByCategory(name, by, each, sharesParameters: true);
+    }
+
+    private static FunctionSymbol DefineParameterByCategory(string name, ColumnSchema by, ParameterSymbol<double>? each, bool sharesParameters)
+    {
+        ThrowIfNoCategories(by);
+        var declaration = each ?? Parameter();
+        return Define(
+            name,
+            category => ExpressionDraft.Switch(category, [.. by.Categories.Select(known => (known, ExpressionDraft.Parameter(declaration.Rename(known, start: null))))]),
+            sharesParameters);
+    }
+
     /// <summary>Composes a function of one argument from other symbols.</summary>
-    /// <param name="name">The name shown in text. It does not have to differ from the name of another function.</param>
+    /// <param name="name">The name shown in text. It does not have to differ from the name of another function, unless both share their parameters.</param>
     /// <param name="definition">
     /// Writes the formula. It runs once, and the result is captured. The formula may use its arguments, constants,
     /// parameters and other functions, but no variables: pass a variable as an argument.
     /// </param>
+    /// <param name="sharesParameters">
+    /// Whether all occurrences of the function in an expression use the same values for the parameters in the formula. They
+    /// are then shared parameters of the expression, and the name of each consists of both names: <c>line[slope]</c> is the
+    /// parameter <c>slope</c> of the function <c>line</c>.
+    /// </param>
     /// <remarks>
     /// <para>
-    /// The function stays one node of an expression. Each occurrence holds its own values for the parameters in the
-    /// formula. Within the formula, uses of one parameter name share a value. To share a value between occurrences, pass
-    /// a named parameter as an argument.
+    /// The function stays one node of an expression. Unless <paramref name="sharesParameters"/> is set, each occurrence holds
+    /// its own values for the parameters in the formula. Within the formula, uses of one parameter name share a value. To
+    /// share a single value between occurrences, pass a named parameter as an argument.
+    /// </para>
+    /// <para>
+    /// A function that shares its parameters needs a name for each of them. It cannot call a function with parameters of its
+    /// own, and no other function can call it. An expression or a search space cannot have two different functions of this
+    /// kind with the same name.
     /// </para>
     /// <para>
     /// An argument that the formula uses several times is computed several times. Nested calls of such a function multiply,
@@ -412,27 +515,35 @@ public static class Symbols
     /// <para>Derive from <see cref="FunctionSymbol"/> to write the instructions or the complexity score yourself.</para>
     /// </remarks>
     /// <exception cref="ArgumentException">The formula uses something that is not available within a definition, or its parameters conflict.</exception>
-    public static FunctionSymbol Define(string name, Func<ExpressionDraft, ExpressionDraft> definition) =>
-        Define(name, 1, arguments => definition(arguments[0]));
+    public static FunctionSymbol Define(string name, Func<ExpressionDraft, ExpressionDraft> definition, bool sharesParameters = false)
+    {
+        return Define(name, 1, arguments => definition(arguments[0]), sharesParameters);
+    }
 
     /// <summary>Composes a function of two arguments from other symbols.</summary>
-    /// <inheritdoc cref="Define(string, Func{ExpressionDraft, ExpressionDraft})"/>
-    public static FunctionSymbol Define(string name, Func<ExpressionDraft, ExpressionDraft, ExpressionDraft> definition) =>
-        Define(name, 2, arguments => definition(arguments[0], arguments[1]));
+    /// <inheritdoc cref="Define(string, Func{ExpressionDraft, ExpressionDraft}, bool)"/>
+    public static FunctionSymbol Define(string name, Func<ExpressionDraft, ExpressionDraft, ExpressionDraft> definition, bool sharesParameters = false)
+    {
+        return Define(name, 2, arguments => definition(arguments[0], arguments[1]), sharesParameters);
+    }
 
     /// <summary>Composes a function of three arguments from other symbols.</summary>
-    /// <inheritdoc cref="Define(string, Func{ExpressionDraft, ExpressionDraft})"/>
-    public static FunctionSymbol Define(string name, Func<ExpressionDraft, ExpressionDraft, ExpressionDraft, ExpressionDraft> definition) =>
-        Define(name, 3, arguments => definition(arguments[0], arguments[1], arguments[2]));
+    /// <inheritdoc cref="Define(string, Func{ExpressionDraft, ExpressionDraft}, bool)"/>
+    public static FunctionSymbol Define(
+        string name, Func<ExpressionDraft, ExpressionDraft, ExpressionDraft, ExpressionDraft> definition, bool sharesParameters = false)
+    {
+        return Define(name, 3, arguments => definition(arguments[0], arguments[1], arguments[2]), sharesParameters);
+    }
 
     /// <summary>Composes a function of a positive number of arguments, which the definition receives in the order of the children.</summary>
-    /// <inheritdoc cref="Define(string, Func{ExpressionDraft, ExpressionDraft})"/>
-    public static FunctionSymbol Define(string name, int arity, Func<IReadOnlyList<ExpressionDraft>, ExpressionDraft> definition)
+    /// <inheritdoc cref="Define(string, Func{ExpressionDraft, ExpressionDraft}, bool)"/>
+    public static FunctionSymbol Define(
+        string name, int arity, Func<IReadOnlyList<ExpressionDraft>, ExpressionDraft> definition, bool sharesParameters = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(arity);
 
-        return DefinitionDraftBuilder.Define(name, arity, definition);
+        return DefinitionDraftBuilder.Define(name, arity, sharesParameters, definition);
     }
 
     /// <summary>Creates a function from a method for one number, such as <c>x => x * x</c>.</summary>

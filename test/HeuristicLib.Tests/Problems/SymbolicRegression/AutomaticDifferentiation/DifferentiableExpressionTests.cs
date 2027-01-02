@@ -16,7 +16,7 @@ public sealed class DifferentiableExpressionTests
             Series<double>.FromOwnedArray("x", [4.0, 8.0])
         ]);
 
-        var success = differentiableExpression.TryCreateExecution(dataFrame, out var execution, out _);
+        var success = differentiableExpression.TryCreateExecution(dataFrame, out var execution, out _, out _);
 
         success.ShouldBeTrue();
         execution.ShouldNotBeNull();
@@ -34,7 +34,7 @@ public sealed class DifferentiableExpressionTests
         var differentiableExpression = Parameter(2.0).Build().CompileForFitting();
         var dataFrame = new DataFrame([Series<double>.FromOwnedArray("unused", [1.0, 2.0])]);
 
-        differentiableExpression.TryCreateExecution(dataFrame, out var execution, out _).ShouldBeTrue();
+        differentiableExpression.TryCreateExecution(dataFrame, out var execution, out _, out _).ShouldBeTrue();
 
         using (execution)
         {
@@ -63,7 +63,7 @@ public sealed class DifferentiableExpressionTests
         var known = ArrayPool<double>.Shared.Rent(elementCount);
         ArrayPool<double>.Shared.Return(known);
 
-        Should.Throw<TimeoutException>(() => expression.TryCreateExecution(data, out _, out _));
+        Should.Throw<TimeoutException>(() => expression.TryCreateExecution(data, out _, out _, out _));
 
         double[][] rented = [.. Enumerable.Range(0, 4).Select(_ => ArrayPool<double>.Shared.Rent(elementCount))];
         rented.ShouldContain(array => ReferenceEquals(array, known));
@@ -105,7 +105,7 @@ public sealed class DifferentiableExpressionTests
     private static void ShouldNeedNoMemory(ExpressionTree formula, DataFrame data)
     {
         var expression = formula.CompileForFitting(data);
-        expression.TryCreateExecution(data, out var execution, out _).ShouldBeTrue();
+        expression.TryCreateExecution(data, out var execution, out _, out _).ShouldBeTrue();
         using (execution)
         {
             var (outputs, jacobian) = (new double[2], new double[6]);

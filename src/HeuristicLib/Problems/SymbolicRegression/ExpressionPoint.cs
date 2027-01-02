@@ -95,7 +95,7 @@ public sealed class ExpressionPoint
 
     /// <summary>
     /// Returns the adjustable numbers of this occurrence without those of its children: the value of an occurrence of a
-    /// parameter, or the values inside an occurrence of a defined function.
+    /// parameter, or the values inside an occurrence of a defined function, also if other occurrences share them.
     /// </summary>
     public ValueArray<ExpressionParameter> GetParameters()
     {
@@ -103,14 +103,17 @@ public sealed class ExpressionPoint
         {
             ParameterizedFunctionNode occurrence => occurrence.LocalValues.Count,
             { Symbol: ParameterSymbol } => 1,
-            _ => 0
+            _ => Node.Symbol.SharedDeclarations.Count
         };
         var parameters = new ParameterList(Tree);
         return parameters.Entries.Skip(parameters.GetFirstIndex(GetPosition())).Take(count).ToValueArray();
     }
 
     /// <summary>Returns the parameter that this occurrence of a defined function declares, or the shared parameter it is an occurrence of.</summary>
-    /// <remarks>A parameter of a function that the defined function calls in turn is only part of <see cref="GetParameters"/>.</remarks>
+    /// <remarks>
+    /// A function that shares its parameters has them under their full name, such as <c>line[slope]</c>. A parameter of a function that the
+    /// defined function calls in turn is only part of <see cref="GetParameters"/>.
+    /// </remarks>
     /// <exception cref="ArgumentException">The occurrence has no parameter of this name.</exception>
     public ExpressionParameter GetParameter(string name) =>
         TryGetParameter(name, out var parameter) ? parameter : throw new ArgumentException($"This occurrence of '{Node.Name}' has no parameter '{name}'.", nameof(name));

@@ -17,6 +17,9 @@ internal sealed record NodePattern(Symbol Symbol, ExpressionDraft Draft, Express
     /// <summary>Gets the values inside a new occurrence of a function. It is empty to start as declared.</summary>
     internal ValueArray<double> LocalValues => Draft is FunctionDraft { LocalValues: { IsEmpty: false } values } ? values : [];
 
+    /// <summary>Returns the start of one of the named parameters of the symbol, or <see langword="null"/> to start as declared.</summary>
+    internal double? GetSharedStart(int index) => LocalValues.IsEmpty ? Start : LocalValues[index];
+
     /// <summary>Gets what a node must have to match the pattern.</summary>
     internal NodeKey Key
     {
@@ -50,6 +53,7 @@ internal sealed record NodePattern(Symbol Symbol, ExpressionDraft Draft, Express
             > 1 => $"Several symbols of the search space match {Describe()}.",
             _ when Start is double start && matching[0] is ParameterSymbol parameter && !parameter.IsValidNumber(start) =>
                 $"{parameter.Description} cannot start at {start.ToString(CultureInfo.InvariantCulture)}. {parameter.ValidValues}",
+            _ when Draft is FunctionDraft draft && matching[0] is FunctionSymbol function => draft.FindStartProblem(function),
             _ => null
         };
         if (problem is not null)
@@ -68,6 +72,7 @@ internal sealed record NodePattern(Symbol Symbol, ExpressionDraft Draft, Express
         {
             VariableDraft { Symbol: null } variable => candidate is VariableSymbol group && group.Variables.Contains(variable.Name),
             ParameterDraft parameter => candidate is ParameterSymbol declaration && parameter.Accepts(declaration),
+            FunctionDraft function => candidate is FunctionSymbol symbol && function.Accepts(symbol),
             _ => candidate.Equals(Symbol)
         };
     }

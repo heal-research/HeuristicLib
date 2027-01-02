@@ -59,6 +59,18 @@ public interface IExpressionEmitter
     /// </exception>
     void EmitSegment(Range range);
 
+    /// <summary>Replaces a category and one value for each listed category with the value that belongs to the category of the row.</summary>
+    /// <param name="categories">The categories in the order of their values.</param>
+    /// <param name="hasOtherwise">Whether one more value follows, for all categories that the list does not contain.</param>
+    /// <remarks>
+    /// Emit the category first, such as the variable of a category column, and then the values. Each is one number or one
+    /// Boolean value per row. It is calculated only for the rows that need it.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// The symbol has not emitted enough values, the first one is no category, or a category has no value.
+    /// </exception>
+    void EmitSwitch(ValueArray<string> categories, bool hasOtherwise = false);
+
     /// <summary>Emits the value of an unnamed parameter, which its node holds.</summary>
     internal void EmitParameter(double value, DType dType);
 

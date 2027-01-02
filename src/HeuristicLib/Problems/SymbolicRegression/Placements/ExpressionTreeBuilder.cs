@@ -148,7 +148,7 @@ public sealed class ExpressionTreeBuilder
     public bool TryExpand(Position position, Symbol symbol)
     {
         ThrowIfNotPending(position);
-        return TryCreateNode(symbol, random: null, out var node, out var sharedValue) && TryAssign(FindPlace(position), node, sharedValue);
+        return TryCreateNode(symbol, random: null, out var node, out var newParameters) && TryAssign(FindPlace(position), node, newParameters);
     }
 
     /// <summary>Gives a position a symbol with a certain value, such as the name of a variable.</summary>
@@ -259,7 +259,7 @@ public sealed class ExpressionTreeBuilder
         var isComplete = Array.TrueForAll(states, state => state < table.Types.Count);
         var positionState = new PositionState([], isComplete, ImmutableCollectionsMarshal.AsImmutableArray(lengths));
         var newParameters = tree.SharedParameters.Items.Where(parameter => !sharedValues.ContainsKey(parameter.Name!));
-        return TryCommit(position, tree.Root, [], positionState, [.. newParameters], typeCount, added, isAttached: true);
+        return TryCommit(position, tree.Root, [], positionState, newParameters.ToValueArray(), typeCount, added, isAttached: true);
     }
 
     /// <summary>Takes back the last expansion, including its effect on other positions.</summary>
@@ -362,7 +362,7 @@ public sealed class ExpressionTreeBuilder
         if (symbol is VariableSymbol variable)
             return TryAssignVariable(place, variable, random, name => IsAllowed(name, limits), tryContinue);
         if (!TypeTable.HasOccurrenceData(symbol))
-            return TryCreateNode(symbol, random, out var node, out var sharedValue) && TryAssign(place, node, sharedValue) && TryGoOn(tryContinue);
+            return TryCreateNode(symbol, random, out var node, out var newParameters) && TryAssign(place, node, newParameters) && TryGoOn(tryContinue);
 
         // The data can be for children of other types than the caller has, so other data get a chance as well.
         for (var attempt = 0; attempt < MaximumDataAttempts && TryAssignWithData(place, symbolIndex, random, limits); attempt++)
@@ -512,7 +512,7 @@ public sealed class ExpressionTreeBuilder
     private bool TryAssignStep(Place place, int step, IRandomNumberGenerator? random, VariableSymbol? variables, bool isQuestion = false)
     {
         var pattern = grammar!.Grammar.Steps[step].Pattern;
-        if (!TryCreateNode(pattern.Symbol, random, out var node, out var sharedValue, pattern, isQuestion))
+        if (!TryCreateNode(pattern.Symbol, random, out var node, out var newParameters, pattern, isQuestion))
             return false;
         if (variables is not null && pattern.Draft is VariableDraft variable)
             node = variables.CreateNode(variable.Name);
@@ -530,7 +530,7 @@ public sealed class ExpressionTreeBuilder
 
         var state = new PositionState(table.Combinations[step], IsComplete: true, ImmutableCollectionsMarshal.AsImmutableArray(lengths)) { Steps = [step] };
         return TryCommit(
-            place.Position, node, CreateChildren(place.Position, node.Arity), state, GetNewParameters(node, sharedValue), types.Count,
+            place.Position, node, CreateChildren(place.Position, node.Arity), state, newParameters, types.Count,
             maximumSubtreeLength: place.MaximumSubtreeLength, isQuestion: isQuestion);
     }
 
@@ -573,10 +573,11 @@ public sealed class ExpressionTreeBuilder
     /// <summary>Gives a position a node with its data, if the part can still be completed.</summary>
     /// <param name="place">The pending position.</param>
     /// <param name="node">The node, whose children are placeholders.</param>
-    /// <param name="sharedValue">The value of a named parameter.</param>
+    /// <param name="newParameters">The named parameters that the node brings, unless the part already has a value for them.</param>
     /// <param name="childTypes">The types that the children must have, or <see langword="null"/> for all with which the node can calculate.</param>
     /// <param name="isQuestion">Whether to take the expansion back after the rules have answered.</param>
-    private bool TryAssign(Place place, ExpressionNode node, double? sharedValue = null, ValueArray<int>? childTypes = null, bool isQuestion = false)
+    private bool TryAssign(
+        Place place, ExpressionNode node, ValueArray<SharedParameter> newParameters = default, ValueArray<int>? childTypes = null, bool isQuestion = false)
     {
         var (position, maximumSubtreeLength) = (place.Position, place.MaximumSubtreeLength);
         var remainingDepth = GetRemainingDepth(position);
@@ -600,7 +601,7 @@ public sealed class ExpressionTreeBuilder
         table.AddNamedLengths(lengths);
         var state = new PositionState(combinations, isComplete, ImmutableCollectionsMarshal.AsImmutableArray(lengths)) { Steps = steps };
         return TryCommit(
-            position, node, children, state, GetNewParameters(node, sharedValue), typeCount, added, maximumSubtreeLength: maximumSubtreeLength,
+            position, node, children, state, newParameters, typeCount, added, maximumSubtreeLength: maximumSubtreeLength,
             childTypes: childTypes, isQuestion: isQuestion);
     }
 
@@ -611,14 +612,6 @@ public sealed class ExpressionTreeBuilder
 
         var lengths = GetLevel(GetRemainingDepth(parent) - 1).ByState;
         return [.. Enumerable.Range(0, count).Select(i => new Position(this, parent, i, lengths))];
-    }
-
-    /// <summary>Returns the named parameter that a node brings, unless the part already has a value for it.</summary>
-    private ImmutableArray<SharedParameter> GetNewParameters(ExpressionNode node, double? sharedValue)
-    {
-        return node.Symbol is ParameterSymbol { ParameterName: string name } parameter && sharedValue is double value && !sharedValues.ContainsKey(name)
-            ? [new SharedParameter(parameter, value)]
-            : [];
     }
 
     /// <summary>Returns the variables that fit and that no rule rejects at once.</summary>
@@ -641,7 +634,7 @@ public sealed class ExpressionTreeBuilder
         {
             VariableSymbol variable => GetAllowedVariableNames(place, variable).Any(),
             Symbol symbol when TypeTable.HasOccurrenceData(symbol) => true,
-            Symbol symbol => TryCreateNode(symbol, random: null, out var node, out var sharedValue, isQuestion: true) && TryAssign(place, node, sharedValue, isQuestion: true)
+            Symbol symbol => TryCreateNode(symbol, random: null, out var node, out var newParameters, isQuestion: true) && TryAssign(place, node, newParameters, isQuestion: true)
         };
     }
 
@@ -649,37 +642,27 @@ public sealed class ExpressionTreeBuilder
     /// <param name="symbol">The symbol.</param>
     /// <param name="random">Draws the data.</param>
     /// <param name="node">The node.</param>
-    /// <param name="sharedValue">The value of a named parameter.</param>
+    /// <param name="newParameters">The named parameters that it brings, unless the part already has a value for them.</param>
     /// <param name="pattern">The part of the grammar that gives some of the data.</param>
     /// <param name="isQuestion">
     /// Whether the node is only for a question to the rules. They must not depend on the value of a parameter, so it needs no draw.
     /// </param>
     private bool TryCreateNode(
-        Symbol symbol, IRandomNumberGenerator? random, [NotNullWhen(true)] out ExpressionNode? node, out double? sharedValue, NodePattern? pattern = null,
-        bool isQuestion = false)
+        Symbol symbol, IRandomNumberGenerator? random, [NotNullWhen(true)] out ExpressionNode? node, out ValueArray<SharedParameter> newParameters,
+        NodePattern? pattern = null, bool isQuestion = false)
     {
         node = pattern?.Occurrence;
-        sharedValue = null;
+        newParameters = [];
         if (node is not null)
             return true;
 
+        if (symbol.FirstSharedName is string name && !sharedValues.ContainsKey(name) && !TryStartSharedParameters(symbol.SharedDeclarations, random, pattern, isQuestion, out newParameters))
+            return false;
+
         switch (symbol)
         {
-            case ParameterSymbol { ParameterName: string name } shared:
-                if (sharedValues.TryGetValue(name, out var known))
-                    sharedValue = known;
-                else if (placement.Destination?.Tree.SharedParameters.TryGet(name, out var parameter) == true && parameter.Declaration.Equals(shared))
-                    sharedValue = parameter.Value;
-                else if (pattern?.Start is double sharedStart)
-                    sharedValue = sharedStart;
-                else if (isQuestion)
-                    sharedValue = shared.Placeholder;
-                else if (random is not null || shared.HasFixedStart)
-                    sharedValue = shared.CreateInitialNumber(random);
-                else
-                    return false;
-
-                node = new TerminalNode(shared);
+            case ParameterSymbol { ParameterName: not null }:
+                node = new TerminalNode(symbol);
                 return true;
             case ParameterSymbol started when pattern?.Start is double start:
                 node = started.CreateOccurrence(start);
@@ -694,12 +677,45 @@ public sealed class ExpressionTreeBuilder
                 node = new TerminalNode(symbol);
                 return true;
             case FunctionSymbol function when isQuestion || random is not null || function.LocalParameters.All(parameter => parameter.HasFixedStart):
-                var localValues = pattern is { LocalValues: { IsEmpty: false } given } ? given : function.CreateLocalValues(random, isQuestion);
+                var isGiven = pattern is { LocalValues.IsEmpty: false } && function.SharedDeclarations.IsEmpty;
+                var localValues = isGiven ? pattern!.LocalValues : function.CreateLocalValues(random, isQuestion);
                 node = function.CreateNode(TypeTable.CreatePlaceholders(function.Arity), localValues);
                 return true;
             default:
                 return false;
         }
+    }
+
+    /// <summary>
+    /// Gives the named parameters of a symbol their values, which come from the formula around the part, from the pattern or
+    /// from the declarations.
+    /// </summary>
+    private bool TryStartSharedParameters(
+        ValueArray<ParameterSymbol> declarations, IRandomNumberGenerator? random, NodePattern? pattern, bool isQuestion,
+        out ValueArray<SharedParameter> newParameters)
+    {
+        newParameters = [];
+        var started = new SharedParameter[declarations.Count];
+        for (var i = 0; i < started.Length; i++)
+        {
+            var declaration = declarations[i];
+            double value;
+            if (placement.Destination?.Tree.SharedParameters.TryGet(declaration.ParameterName, out var known) == true && known.Declaration.Equals(declaration))
+                value = known.Value;
+            else if (pattern?.GetSharedStart(i) is double start)
+                value = start;
+            else if (isQuestion)
+                value = declaration.Placeholder;
+            else if (random is not null || declaration.HasFixedStart)
+                value = declaration.CreateInitialNumber(random);
+            else
+                return false;
+
+            started[i] = new SharedParameter(declaration, value);
+        }
+
+        newParameters = ValueArray.FromOwnedArray(started);
+        return true;
     }
 
     /// <summary>Finds the types with which a node can calculate if there is no grammar.</summary>
@@ -777,7 +793,7 @@ public sealed class ExpressionTreeBuilder
     /// <param name="isQuestion">Whether to take the expansion back in any case.</param>
     /// <returns>Whether the rules allow the expansion.</returns>
     private bool TryCommit(
-        Position position, ExpressionNode node, ImmutableArray<Position> children, PositionState state, ImmutableArray<SharedParameter> newParameters,
+        Position position, ExpressionNode node, ImmutableArray<Position> children, PositionState state, ValueArray<SharedParameter> newParameters,
         int previousTypeCount, IReadOnlyList<ImmutableArray<TypeCombination>>? added = null, int? maximumSubtreeLength = null,
         ValueArray<int>? childTypes = null, bool isAttached = false, bool isQuestion = false)
     {
@@ -1143,7 +1159,7 @@ public sealed class ExpressionTreeBuilder
     /// <param name="NewParameters">The named parameters that got their value.</param>
     /// <param name="TypeCount">The number of types before the expansion.</param>
     private readonly record struct Edit(
-        Position Position, int PendingIndex, int FirstChange, ImmutableArray<SharedParameter> NewParameters, int TypeCount);
+        Position Position, int PendingIndex, int FirstChange, ValueArray<SharedParameter> NewParameters, int TypeCount);
 
     /// <summary>What is known about the types and categories of a position.</summary>
     /// <param name="Combinations">The states with which an expanded position can calculate.</param>

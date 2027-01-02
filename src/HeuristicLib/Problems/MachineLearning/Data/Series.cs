@@ -6,8 +6,8 @@ namespace HEAL.HeuristicLib.MachineLearning;
 /// <summary>A named column of a <see cref="DataFrame"/> whose element type is known only at run time.</summary>
 /// <remarks>
 /// Name the element type to read the column, as in <c>series.GetValues&lt;int&gt;()</c>. Without a type,
-/// <see cref="SeriesExtensions"/> reads <see cref="double"/>. Every series is a <see cref="Series{T}"/>. There are no other
-/// kinds.
+/// <see cref="SeriesExtensions"/> reads <see cref="double"/>. Every series is a <see cref="Series{T}"/> or a
+/// <see cref="CategoricalSeries"/>. There are no other kinds.
 /// </remarks>
 public abstract class Series
 {
@@ -37,7 +37,7 @@ public abstract class Series
     public bool IsScalar => ValueShape.Rank == 0;
 
     /// <summary>The column without its values.</summary>
-    public ColumnSchema Schema => new(Name, DType, ValueShape);
+    public ColumnSchema Schema => CreateSchema();
 
     /// <inheritdoc cref="Series{T}.GetValues()"/>
     public ReadOnlyMemory<T> GetValues<T>()
@@ -94,11 +94,21 @@ public abstract class Series
     /// <param name="firstRow">The row that counts as the first one.</param>
     internal abstract Series SelectRows(ReadOnlySpan<int> rows, int firstRow = 0);
 
+    private protected virtual ColumnSchema CreateSchema() => new(Name, DType, ValueShape);
+
     internal Series<T> As<T>()
         where T : notnull
     {
-        return this as Series<T>
-            ?? throw new InvalidOperationException($"Series '{Name}' has elements of type {DType}, not {NameOf<T>()}.");
+        return this as Series<T> ?? throw new InvalidOperationException(DType == DType.Category
+            ? $"Series '{Name}' has categories, not elements of type {NameOf<T>()}. Read it as a {nameof(CategoricalSeries)}."
+            : $"Series '{Name}' has elements of type {DType}, not {NameOf<T>()}.");
+    }
+
+    private protected int CheckRow(int row)
+    {
+        if ((uint)row >= (uint)Count)
+            throw new ArgumentOutOfRangeException(nameof(row), row, $"Series '{Name}' has {Count} rows.");
+        return row;
     }
 
     // The requested type need not be an element type.
@@ -106,7 +116,7 @@ public abstract class Series
 }
 
 /// <summary>A named column that holds one element, a vector or an array with more dimensions in each row, all of the same shape.</summary>
-/// <typeparam name="T">One of the types that <see cref="Numerics.DType"/> lists. Creating a series of any other type fails.</typeparam>
+/// <typeparam name="T">One of the C# types that <see cref="Numerics.DType"/> lists. Creating a series of any other type fails.</typeparam>
 public sealed class Series<T> : Series
     where T : notnull
 {
@@ -183,13 +193,6 @@ public sealed class Series<T> : Series
         }
 
         return new Series<T>(Name, NDArray.FromOwnedArray(shape, elements));
-    }
-
-    private int CheckRow(int row)
-    {
-        if ((uint)row >= (uint)Count)
-            throw new ArgumentOutOfRangeException(nameof(row), row, $"Series '{Name}' has {Count} rows.");
-        return row;
     }
 
     private InvalidOperationException CreateNotScalarException()

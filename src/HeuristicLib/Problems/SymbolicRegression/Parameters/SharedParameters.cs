@@ -5,27 +5,70 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 internal readonly record struct SharedParameters(ValueArray<SharedParameter> Items)
 {
     /// <summary>Gives every named parameter in <paramref name="root"/> a value.</summary>
-    /// <exception cref="ArgumentException">The nodes declare a named parameter in different ways.</exception>
+    /// <exception cref="ArgumentException">Two different symbols in the nodes use one name.</exception>
     internal static SharedParameters Create(ExpressionNode root, Func<ParameterSymbol, double> getValue)
     {
-        return new(GetDeclarations(root).Select(declaration => new SharedParameter(declaration, getValue(declaration))).ToValueArray());
-    }
+        var users = FindUsers(GetUses(root), out var conflict);
+        if (conflict is not null)
+            throw new ArgumentException(conflict);
 
-    /// <summary>Returns the named parameters in the order of their first occurrence.</summary>
-    /// <exception cref="ArgumentException">Two declarations use one name.</exception>
-    internal static IReadOnlyList<ParameterSymbol> GetDeclarations(ExpressionNode root)
-    {
-        var declarations = new List<ParameterSymbol>();
-        foreach (var declaration in GetUses(root))
+        var items = new List<SharedParameter>(users.Count);
+        foreach (var user in users)
         {
-            var known = declarations.Find(other => string.Equals(other.ParameterName, declaration.ParameterName, StringComparison.Ordinal));
-            if (known is null)
-                declarations.Add(declaration);
-            else if (!known.Equals(declaration))
-                throw new ArgumentException(known.DescribeDifference(declaration));
+            foreach (var declaration in user.SharedDeclarations)
+                items.Add(new SharedParameter(declaration, getValue(declaration)));
         }
 
-        return declarations;
+        return new(items.ToValueArray());
+    }
+
+    /// <summary>Returns the symbols that refer to named parameters, each once, and what is wrong if two of them use one name.</summary>
+    internal static List<Symbol> FindUsers(IEnumerable<Symbol> symbols, out string? conflict)
+    {
+        conflict = null;
+        var users = new List<Symbol>();
+        foreach (var symbol in symbols)
+        {
+            if (symbol.SharedDeclarations.IsEmpty)
+                continue;
+
+            var isNew = true;
+            foreach (var user in users)
+            {
+                if (FindSameName(user, symbol) is not (ParameterSymbol known, ParameterSymbol declaration))
+                {
+                    // The name of a function tells which parameters its occurrences share.
+                    if (symbol is FunctionSymbol && user is FunctionSymbol && string.Equals(symbol.Name, user.Name, StringComparison.Ordinal))
+                        conflict ??= $"Two different functions with shared parameters have the name '{symbol.Name}': one has '{user.FirstSharedName}' and one has '{symbol.FirstSharedName}'.";
+                    continue;
+                }
+
+                isNew = false;
+                if (!known.Equals(declaration))
+                    conflict ??= known.DescribeDifference(declaration);
+                else if (!user.Equals(symbol))
+                    conflict ??= $"The parameter '{known.ParameterName}' belongs to two different functions.";
+            }
+
+            if (isNew)
+                users.Add(symbol);
+        }
+
+        return users;
+    }
+
+    private static (ParameterSymbol First, ParameterSymbol Second)? FindSameName(Symbol first, Symbol second)
+    {
+        foreach (var known in first.SharedDeclarations)
+        {
+            foreach (var declaration in second.SharedDeclarations)
+            {
+                if (string.Equals(known.ParameterName, declaration.ParameterName, StringComparison.Ordinal))
+                    return (known, declaration);
+            }
+        }
+
+        return null;
     }
 
     internal bool TryGet(string? name, out SharedParameter parameter)
@@ -54,13 +97,19 @@ internal readonly record struct SharedParameters(ValueArray<SharedParameter> Ite
     /// brings the value of the first donor that has it. A name that is no longer used is dropped.
     /// </summary>
     /// <param name="root">The nodes after the edit.</param>
-    /// <param name="remainingParts">The parts of the expression that the edit leaves in place.</param>
+    /// <param name="remainingSymbols">The symbols of the nodes that the edit leaves in place, at least of those that refer to named parameters.</param>
     /// <param name="donors">The values of the expressions that the replacements come from.</param>
     /// <exception cref="ArgumentException">The edit brings together two declarations of one name.</exception>
-    internal SharedParameters Edit(ExpressionNode root, IEnumerable<ExpressionNode> remainingParts, IReadOnlyList<SharedParameters> donors)
+    internal SharedParameters Edit(ExpressionNode root, IEnumerable<Symbol> remainingSymbols, IReadOnlyList<SharedParameters> donors)
     {
         var current = this;
-        var remainingNames = remainingParts.SelectMany(GetUses).Select(use => use.ParameterName).ToHashSet(StringComparer.Ordinal);
+        var remainingNames = new HashSet<string?>(StringComparer.Ordinal);
+        foreach (var symbol in remainingSymbols)
+        {
+            foreach (var declaration in symbol.SharedDeclarations)
+                remainingNames.Add(declaration.ParameterName);
+        }
+
         return Create(root, declaration =>
         {
             var name = declaration.ParameterName;
@@ -69,16 +118,16 @@ internal readonly record struct SharedParameters(ValueArray<SharedParameter> Ite
         });
     }
 
-    /// <summary>Returns the declaration of every occurrence of a named parameter, from left to right.</summary>
-    private static IEnumerable<ParameterSymbol> GetUses(ExpressionNode root)
+    /// <summary>Returns the symbol of every occurrence that refers to named parameters, from left to right.</summary>
+    internal static IEnumerable<Symbol> GetUses(ExpressionNode root)
     {
         var open = new Stack<ExpressionNode>([root]);
         while (open.TryPop(out var node))
         {
             if (!node.HasSharedParameters)
                 continue;
-            if (node.Symbol is ParameterSymbol { ParameterName: not null } declaration)
-                yield return declaration;
+            if (!node.Symbol.SharedDeclarations.IsEmpty)
+                yield return node.Symbol;
 
             for (var i = node.Arity - 1; i >= 0; i--)
                 open.Push(node.GetChild(i));

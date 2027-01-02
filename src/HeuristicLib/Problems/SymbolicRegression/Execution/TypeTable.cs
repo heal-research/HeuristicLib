@@ -39,7 +39,7 @@ internal sealed class TypeTable : StateTable
     /// <param name="symbols">The symbols of the search space.</param>
     /// <param name="variableTypes">The types of the readable columns, or <see langword="null"/> if each is one <see cref="double"/> per row.</param>
     /// <param name="requiredType">The type that formulas must have.</param>
-    internal TypeTable(ValueArray<Symbol> symbols, IReadOnlyDictionary<string, ExpressionType>? variableTypes, ExpressionType? requiredType)
+    internal TypeTable(ValueArray<Symbol> symbols, ColumnTypes? variableTypes, ExpressionType? requiredType)
     {
         this.symbols = symbols;
         inference = new TypeInference(variableTypes);

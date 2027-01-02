@@ -197,7 +197,7 @@ public sealed class NumericParameterFitterTests
         var exception = Should.Throw<ArgumentException>(() => NumericParameterFitter.Fit(expression, data, 100, TestContext.Current.CancellationToken));
 
         exception.ParamName.ShouldBe("data");
-        exception.Message.ShouldContain("Column 'x' has elements of type String, but a formula reads only Float64, Int32 and Boolean.");
+        exception.Message.ShouldContain("Column 'x' has elements of type String, but a formula reads only Float64, Int32, Boolean and Category.");
         exception.Message.ShouldContain("Column 'missing' is missing.");
     }
 

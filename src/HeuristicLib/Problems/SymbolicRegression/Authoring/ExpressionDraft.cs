@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using HEAL.HeuristicLib.MachineLearning;
 
 namespace HEAL.HeuristicLib.SymbolicRegression;
 
@@ -104,6 +105,18 @@ public abstract record ExpressionDraft
     /// <summary>Writes a fixed truth value.</summary>
     public static ExpressionDraft Constant(bool value, string? displayName = null) => Constant(Symbols.Constant(value, displayName));
 
+    /// <summary>Writes a fixed number for each category of a column, such as the density of a material.</summary>
+    /// <param name="by">The column, from the schema of a table.</param>
+    /// <param name="values">The number for each category of the column, in any order.</param>
+    /// <param name="displayName">The name shown in text, or <see langword="null"/> for one with the name of the column.</param>
+    /// <exception cref="ArgumentException">
+    /// The column lists no categories, or <paramref name="values"/> lacks one, names an unknown one or names one twice.
+    /// </exception>
+    public static ExpressionDraft Constant(ColumnSchema by, IReadOnlyList<(string Category, double Value)> values, string? displayName = null)
+    {
+        return Symbols.Constant(displayName ?? $"constant_by_{by.Name}", by, values).Call(Variable(by.Name));
+    }
+
     /// <summary>Writes a declared constant.</summary>
     public static ExpressionDraft Constant<T>(ConstantSymbol<T> symbol)
         where T : struct, IEquatable<T>
@@ -137,6 +150,54 @@ public abstract record ExpressionDraft
     public static ExpressionDraft Parameter(string name, int value, double? minimum = null, double? maximum = null) =>
         ParameterDraft.Create(Symbols.DefaultInteger(name, minimum, maximum), value);
 
+    /// <summary>Writes an adjustable number for each category of a column. Every use of the draft has its own numbers.</summary>
+    /// <remarks>It counts as two nodes, a function and the variable of the column.</remarks>
+    /// <param name="by">The column, from the schema of a table.</param>
+    /// <param name="start">The start of each number, or <see langword="null"/> to start as declared, by default drawn between -1 and 1.</param>
+    /// <param name="minimum">The smallest allowed value, by the rule of <see cref="Parameter(double, double?, double?)"/>.</param>
+    /// <param name="maximum">The largest allowed value, by the same rule.</param>
+    /// <exception cref="ArgumentException">
+    /// The column lists no categories, a start is outside the bounds, or there is no start although the bounds allow none
+    /// between -1 and 1.
+    /// </exception>
+    public static ExpressionDraft Parameter(ColumnSchema by, double? start = null, double? minimum = null, double? maximum = null)
+    {
+        return CreateByCategory(name: null, by, RepeatStart(by, start), minimum, maximum);
+    }
+
+    /// <summary>Writes an adjustable number for each category of a column, each with its own start.</summary>
+    /// <param name="by">The column, from the schema of a table.</param>
+    /// <param name="start">The start for each category of the column, in any order.</param>
+    /// <param name="minimum">The smallest allowed value, by the rule of <see cref="Parameter(double, double?, double?)"/>.</param>
+    /// <param name="maximum">The largest allowed value, by the same rule.</param>
+    /// <exception cref="ArgumentException">
+    /// The column lists no categories, <paramref name="start"/> lacks one, names an unknown one or names one twice, or a start
+    /// is outside the bounds.
+    /// </exception>
+    public static ExpressionDraft Parameter(
+        ColumnSchema by, IReadOnlyList<(string Category, double Value)> start, double? minimum = null, double? maximum = null)
+    {
+        return CreateByCategory(name: null, by, Symbols.OrderByCategory(by, start, nameof(start)), minimum, maximum);
+    }
+
+    /// <summary>
+    /// Writes an adjustable number for each category of a column. All uses of <paramref name="name"/> in the formula share the
+    /// numbers, which are parameters of the expression with names such as <c>name[category]</c>.
+    /// </summary>
+    /// <inheritdoc cref="Parameter(ColumnSchema, double?, double?, double?)"/>
+    public static ExpressionDraft Parameter(string name, ColumnSchema by, double? start = null, double? minimum = null, double? maximum = null)
+    {
+        return CreateByCategory(name, by, RepeatStart(by, start), minimum, maximum);
+    }
+
+    /// <summary>Does the same, but each number has its own start.</summary>
+    /// <inheritdoc cref="Parameter(ColumnSchema, IReadOnlyList{ValueTuple{string, double}}, double?, double?)"/>
+    public static ExpressionDraft Parameter(
+        string name, ColumnSchema by, IReadOnlyList<(string Category, double Value)> start, double? minimum = null, double? maximum = null)
+    {
+        return CreateByCategory(name, by, Symbols.OrderByCategory(by, start, nameof(start)), minimum, maximum);
+    }
+
     /// <summary>Writes a declared parameter.</summary>
     /// <param name="symbol">The declaration to use.</param>
     /// <param name="value">The start, or <see langword="null"/> to start as declared.</param>
@@ -146,6 +207,29 @@ public abstract record ExpressionDraft
     /// <inheritdoc cref="Parameter(ParameterSymbol{double}, double?)"/>
     public static ExpressionDraft Parameter(ParameterSymbol<int> symbol, int? value = null) =>
         ParameterDraft.Create(symbol, value, isExplicit: true);
+
+    private static ValueArray<double> RepeatStart(ColumnSchema by, double? start)
+    {
+        return start is double value ? Enumerable.Repeat(value, by.Categories.Count).ToValueArray() : [];
+    }
+
+    private static FunctionDraft CreateByCategory(string? name, ColumnSchema by, ValueArray<double> start, double? minimum, double? maximum)
+    {
+        // The functions give each number the name of its category. Until then, messages name the column.
+        var each = Symbols.Parameter(by.Name, new UniformDoubleDistribution(-1.0, 1.0), minimum, maximum);
+        var function = name is null ? Symbols.Parameter(by, each) : Symbols.Parameter(name, by, each);
+        foreach (var (category, value) in by.Categories.Zip(start))
+        {
+            if (!each.IsValidValue(value))
+                throw new ArgumentException($"The number of category '{category}' of column '{by.Name}' cannot start at {value.ToString(CultureInfo.InvariantCulture)}. {each.ValidValues}", nameof(start));
+        }
+
+        // A draw practically never hits a single allowed number.
+        if (start.IsEmpty && (minimum >= 1.0 || maximum <= -1.0 || minimum >= maximum))
+            throw new ArgumentException($"The numbers of column '{by.Name}' start at random between -1 and 1, which the bounds do not allow. Give them a start.", nameof(start));
+
+        return new FunctionDraft(function, [Variable(by.Name)], start, IsExplicit: false);
+    }
 
     /// <summary>Applies a function to its inputs, in the order of its children.</summary>
     public static ExpressionDraft Apply(FunctionSymbol symbol, params ReadOnlySpan<ExpressionDraft> children)
@@ -399,6 +483,36 @@ public abstract record ExpressionDraft
     public static ExpressionDraft If(ExpressionDraft condition, ExpressionDraft whenTrue, ExpressionDraft whenFalse) =>
         Apply(Symbols.If, condition, whenTrue, whenFalse);
 
+    /// <summary>Calculates for each row the value that belongs to its category.</summary>
+    /// <param name="category">The category, such as the variable of a category column.</param>
+    /// <param name="values">
+    /// The value for each category. All categories of the column must have one, or compiling the formula fails.
+    /// </param>
+    /// <remarks>
+    /// Each value is one number or one Boolean value per row. It is calculated only for the rows that need it, as in
+    /// <see cref="If"/>.
+    /// </remarks>
+    /// <exception cref="ArgumentException">There is no category, or one is empty or has several values.</exception>
+    public static ExpressionDraft Switch(ExpressionDraft category, params IReadOnlyList<(string Category, ExpressionDraft Value)> values)
+    {
+        return Apply(Symbols.Switch([.. values.Select(entry => entry.Category)]), [category, .. values.Select(entry => entry.Value)]);
+    }
+
+    /// <summary>Calculates for each row the value that belongs to its category, and <paramref name="otherwise"/> for all other categories.</summary>
+    /// <param name="category">The category, such as the variable of a category column.</param>
+    /// <param name="values">The value for some categories.</param>
+    /// <param name="otherwise">
+    /// The value for the other categories that the schema of the table lists. With it, a category in <paramref name="values"/>
+    /// that the column does not have is no error, even if it is a spelling mistake. Its value is never chosen.
+    /// </param>
+    /// <inheritdoc cref="Switch(ExpressionDraft, IReadOnlyList{ValueTuple{string, ExpressionDraft}})"/>
+    public static ExpressionDraft Switch(
+        ExpressionDraft category, IReadOnlyList<(string Category, ExpressionDraft Value)> values, ExpressionDraft otherwise)
+    {
+        var symbol = Symbols.Switch([.. values.Select(entry => entry.Category)], hasOtherwise: true);
+        return Apply(symbol, [category, .. values.Select(entry => entry.Value), otherwise]);
+    }
+
     public static ExpressionDraft operator +(ExpressionDraft left, ExpressionDraft right) => Add(left, right);
     public static ExpressionDraft operator -(ExpressionDraft left, ExpressionDraft right) => Subtract(left, right);
     public static ExpressionDraft operator *(ExpressionDraft left, ExpressionDraft right) => Multiply(left, right);
@@ -443,10 +557,9 @@ internal sealed record ParameterDraft(ParameterSymbol Symbol, double? Start, boo
 
     internal static ParameterDraft Create(ParameterSymbol symbol, double? start, bool isExplicit = false)
     {
-        if (start is double value && !symbol.IsValidNumber(value))
-            throw new ArgumentException($"{symbol.Description} cannot start at {value.ToString(CultureInfo.InvariantCulture)}. {symbol.ValidValues}", nameof(start));
-
-        return new ParameterDraft(symbol, start, isExplicit);
+        return start is double value && symbol.FindStartProblem(value) is string problem
+            ? throw new ArgumentException(problem, nameof(start))
+            : new ParameterDraft(symbol, start, isExplicit);
     }
 
     public bool Equals(ParameterDraft? other)
@@ -459,8 +572,15 @@ internal sealed record ParameterDraft(ParameterSymbol Symbol, double? Start, boo
 
     public override int GetHashCode() => HashCode.Combine(Symbol, ExactValueComparer<double?>.Instance.GetHashCode(Start), IsExplicit);
 
-    /// <summary>Returns a sentence that names what distinguishes this use of a name from one that is written differently.</summary>
-    internal string DescribeDifference(ParameterDraft other)
+    /// <summary>Returns a sentence that names what distinguishes two uses of a name that are written differently.</summary>
+    internal static string DescribeDifference(string name, ExpressionDraft first, ExpressionDraft second)
+    {
+        return first is ParameterDraft parameter && second is ParameterDraft other
+            ? parameter.DescribeDifference(other)
+            : $"The functions that share the parameter '{name}' differ, for example in their formula or their list of categories.";
+    }
+
+    private string DescribeDifference(ParameterDraft other)
     {
         if (IsExplicit != other.IsExplicit)
             return $"Only some uses of the parameter '{Symbol.ParameterName}' state its declaration.";
@@ -475,9 +595,54 @@ internal sealed record ParameterDraft(ParameterSymbol Symbol, double? Start, boo
     private string FormatStart() => Start is double start ? start.ToString(CultureInfo.InvariantCulture) : "as declared";
 }
 
-// Without values, the parameters inside the function start as its formula says.
-internal sealed record FunctionDraft(FunctionSymbol Symbol, ValueArray<ExpressionDraft> Inputs, ValueArray<double> LocalValues = default) : ExpressionDraft
+/// <param name="Symbol">The function, which describes the wanted one unless it is explicit.</param>
+/// <param name="Inputs">The inputs.</param>
+/// <param name="LocalValues">A start for each parameter inside the function, or nothing to start as the function says.</param>
+/// <param name="IsExplicit">Whether exactly this function is wanted.</param>
+internal sealed record FunctionDraft(
+    FunctionSymbol Symbol, ValueArray<ExpressionDraft> Inputs, ValueArray<double> LocalValues = default, bool IsExplicit = true) : ExpressionDraft
 {
+    /// <summary>
+    /// Whether a function is one that the draft describes, which calculates the same. Without bounds, it fits to parameters
+    /// with any bounds.
+    /// </summary>
+    internal bool Accepts(FunctionSymbol function)
+    {
+        if (IsExplicit || function is not DefinedFunctionSymbol known || Symbol is not DefinedFunctionSymbol wanted)
+            return function.Equals(Symbol);
+
+        return string.Equals(known.Name, wanted.Name, StringComparison.Ordinal)
+            && known.Arity == wanted.Arity
+            && known.SharedDeclarations.IsEmpty == wanted.SharedDeclarations.IsEmpty
+            && known.Body.Length == wanted.Body.Length
+            && known.Body.ListPreOrder().Zip(wanted.Body.ListPreOrder()).All(pair => IsSameOrAccepted(pair.First.Symbol, pair.Second.Symbol));
+    }
+
+    private static bool IsSameOrAccepted(Symbol known, Symbol wanted)
+    {
+        return known is ParameterSymbol declaration && wanted is ParameterSymbol parameter
+            ? new ParameterDraft(parameter, Start: null, IsExplicit: false).Accepts(declaration)
+            : known.Equals(wanted);
+    }
+
+    /// <summary>Returns why the parameters inside a function cannot start as the draft says, or <see langword="null"/>.</summary>
+    internal string? FindStartProblem(FunctionSymbol function)
+    {
+        var problem = function.LocalParameters.Zip(LocalValues, (parameter, start) => parameter.Declaration.FindStartProblem(start)).OfType<string>().FirstOrDefault();
+        return problem is null ? null : $"'{function.Name}' needs another start. {problem}";
+    }
+
+    public bool Equals(FunctionDraft? other)
+    {
+        return other is not null
+            && IsExplicit == other.IsExplicit
+            && Symbol.Equals(other.Symbol)
+            && Inputs.Equals(other.Inputs)
+            && LocalValues.SequenceEqual(other.LocalValues, ExactValueComparer<double>.Instance);
+    }
+
+    public override int GetHashCode() => HashCode.Combine(Symbol, Inputs, IsExplicit);
+
     internal override ExpressionNode BuildNode(DraftBuilder builder) => builder.BuildFunction(this);
 }
 

@@ -5,7 +5,8 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// <summary>Turns a draft into nodes, with one method for each kind of draft.</summary>
 internal abstract class DraftBuilder
 {
-    private readonly Dictionary<string, (ParameterDraft Draft, ExpressionNode Node)> firstUseByName = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ExpressionDraft> firstUseByName = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ExpressionNode> nodeByName = new(StringComparer.Ordinal);
 
     internal abstract ExpressionNode BuildVariable(VariableDraft draft);
 
@@ -17,21 +18,23 @@ internal abstract class DraftBuilder
         if (draft.Symbol.ParameterName is not string name)
             return BuildNewParameter(draft);
 
-        if (!firstUseByName.TryGetValue(name, out var firstUse))
-        {
-            var node = BuildNewParameter(draft);
-            firstUseByName.Add(name, (draft, node));
-            return node;
-        }
+        if (IsFirstUse(name, draft))
+            nodeByName.Add(name, BuildNewParameter(draft));
+        return nodeByName[name];
+    }
 
-        if (!draft.Equals(firstUse.Draft))
-        {
-            var difference = firstUse.Draft.DescribeDifference(draft);
-            throw new InvalidOperationException(
-                $"{difference} Write it in the same way at every use. In C#, write it once and reuse the variable.");
-        }
+    /// <summary>Returns whether a name of a shared parameter is new, and throws if an earlier use was written in another way.</summary>
+    /// <param name="name">The name.</param>
+    /// <param name="draft">The parameter, or the function that shares it, without the inputs of this use.</param>
+    protected bool IsFirstUse(string name, ExpressionDraft draft)
+    {
+        if (firstUseByName.TryAdd(name, draft))
+            return true;
+        if (draft.Equals(firstUseByName[name]))
+            return false;
 
-        return firstUse.Node;
+        var difference = ParameterDraft.DescribeDifference(name, firstUseByName[name], draft);
+        throw new InvalidOperationException($"{difference} Write it in the same way at every use. In C#, write it once and reuse the variable.");
     }
 
     internal abstract ExpressionNode BuildFunction(FunctionDraft draft);
