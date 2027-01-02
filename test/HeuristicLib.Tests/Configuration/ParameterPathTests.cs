@@ -240,6 +240,59 @@ public class ParameterPathTests
         Should.Throw<ArgumentException>(() => Ga().WithParameterValue(path, value)).Message.ShouldContain($"'{path}'");
     }
 
+    [Theory]
+    [InlineData("Refiner")] // generated, optional child
+    [InlineData("MaximumGenerations")] // generated, nullable value type
+    public void WithParameterValue_ClearsAnOptionalParameter(string path)
+    {
+        var configured = Ga() with { Refiner = NoChangeOperator<Refinement, RealVector>.Instance, MaximumGenerations = 5 };
+
+        configured.WithParameterValue(path, null).GetParameterValue(path).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("Algorithms[0].Mutator")]
+    [InlineData("Algorithms[0]")]
+    [InlineData("Algorithms")]
+    public void WithParameterValue_RejectsNullForARequiredConfiguration(string path)
+    {
+        var cycle = CycleAlgorithm.Create(Ga(), Ga());
+
+        Should.Throw<ArgumentException>(() => cycle.WithParameterValue(path, null)).Message.ShouldContain($"'{path}'");
+    }
+
+    private sealed record Labels<T>(string Title, string? Note, T Value) : IConfigurationNode
+    {
+        public static Parameter<Labels<T>, string> TitleParameter { get; } =
+            new(nameof(Title), static labels => labels.Title, static (labels, value) => labels with { Title = value });
+
+        public static Parameter<Labels<T>, string?> NoteParameter { get; } =
+            new(nameof(Note), static labels => labels.Note, static (labels, value) => labels with { Note = value }) { IsNullable = true };
+
+        // A type argument that cannot hold null overrules the declaration.
+        public static Parameter<Labels<T>, T> ValueParameter { get; } =
+            new(nameof(Value), static labels => labels.Value, static (labels, value) => labels with { Value = value }) { StopsWalk = true, IsNullable = true };
+
+        public static Parameter<Labels<T>, T> UnmarkedParameter { get; } =
+            new("Unmarked", static labels => labels.Value, static (labels, value) => labels with { Value = value }) { StopsWalk = true };
+
+        public IReadOnlyList<IParameter> GetParameters() => [TitleParameter, NoteParameter, ValueParameter];
+    }
+
+    [Fact]
+    public void AHandwrittenDescriptor_TakesNullOnlyWhenItSaysSo()
+    {
+        var labels = new Labels<int?>("title", "note", 1);
+
+        labels.WithParameterValue("Note", null).Note.ShouldBeNull();
+        labels.WithParameterValue("Value", null).Value.ShouldBeNull();
+        Labels<int?>.UnmarkedParameter.IsNullable.ShouldBeTrue();
+        Labels<string>.UnmarkedParameter.IsNullable.ShouldBeFalse();
+        Labels<string>.ValueParameter.IsNullable.ShouldBeTrue();
+        Should.Throw<ArgumentException>(() => labels.WithParameterValue("Title", null)).Message.ShouldContain("'Title'");
+        Should.Throw<ArgumentException>(() => new Labels<int>("title", "note", 1).WithParameterValue("Value", null)).Message.ShouldContain("'Value'");
+    }
+
     [Fact]
     public void WithParameterValue_ReportsTheListTypeAListParameterHolds()
     {
@@ -249,6 +302,16 @@ public class ParameterPathTests
 
         message.ShouldContain("declared as a ValueArray<IAlgorithm<RealVector, PopulationState<RealVector>>>");
         message.ShouldContain("cannot hold a IAlgorithm<RealVector, PopulationState<RealVector>>[]");
+    }
+
+    [Fact]
+    public void WithParameterValue_ReportsTheListTypeAReferenceParameterHolds()
+    {
+        var ga = Ga();
+        var sharing = ga.Sharing(ga.Mutator);
+
+        Should.Throw<ArgumentException>(() => sharing.WithParameterValue("Shared", ga.Mutator))
+            .Message.ShouldContain("declared as a ValueArray<IConfigurationNode>");
     }
 
     [Fact]
@@ -369,7 +432,7 @@ public class ParameterPathTests
     [InlineData("left‿right")]
     public void Descriptor_TakesANameACSharpIdentifierCanHave(string name)
     {
-        new SettingParameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }).Name.ShouldBe(name);
+        new Parameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }).Name.ShouldBe(name);
     }
 
     [Theory]
@@ -383,9 +446,7 @@ public class ParameterPathTests
     public void Descriptors_RejectANameNoCSharpIdentifierCanHave(string name)
     {
         Should.Throw<ArgumentException>(() => new Parameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }));
-        Should.Throw<ArgumentException>(() => new SettingParameter<Numbers, float>(name, static numbers => numbers.Float, static (numbers, value) => numbers with { Float = value }));
-        Should.Throw<ArgumentException>(() => new ListParameter<Bundle, GaussianMutator>(name, static bundle => bundle.Mutators, static (bundle, value) => bundle with { Mutators = [.. value] }));
-        Should.Throw<ArgumentException>(() => new ReferenceListParameter<Bundle>(name, static _ => [], static (bundle, _) => bundle))
+        Should.Throw<ArgumentException>(() => new ReferenceParameter<Bundle>(name, static _ => [], static (bundle, _) => bundle))
             .Message.ShouldContain("is not a parameter name");
     }
 
@@ -450,8 +511,8 @@ public class ParameterPathTests
     // A consumer configuration whose list parameter stores another list type than the declared ValueArray.
     private sealed record Bundle(ImmutableList<GaussianMutator> Mutators) : IConfigurationNode
     {
-        public static ListParameter<Bundle, GaussianMutator> MutatorsParameter { get; } =
-            new(nameof(Mutators), static bundle => bundle.Mutators, static (bundle, value) => bundle with { Mutators = [.. value] });
+        public static Parameter<Bundle, ValueArray<GaussianMutator>> MutatorsParameter { get; } =
+            new(nameof(Mutators), static bundle => [.. bundle.Mutators], static (bundle, value) => bundle with { Mutators = [.. value] });
 
         public IReadOnlyList<IParameter> GetParameters() => [MutatorsParameter];
     }

@@ -16,8 +16,8 @@ internal sealed record CompositeRefiner<TCompositeCandidate, TCompositeSearchSpa
     : Refiner<TCompositeCandidate, TCompositeSearchSpace>
     where TCompositeSearchSpace : class, ISearchSpace<TCompositeCandidate>
 {
-    public static ListParameter<CompositeRefiner<TCompositeCandidate, TCompositeSearchSpace>, ComponentSlot<Refinement, TCompositeCandidate, TCompositeSearchSpace>> SlotsParameter { get; } =
-        new(nameof(Slots), static refiner => refiner.Slots, static (refiner, value) => refiner with { Slots = value.ToValueArray() });
+    public static Parameter<CompositeRefiner<TCompositeCandidate, TCompositeSearchSpace>, ValueArray<ComponentSlot<Refinement, TCompositeCandidate, TCompositeSearchSpace>>> SlotsParameter { get; } =
+        new(nameof(Slots), static refiner => refiner.Slots, static (refiner, value) => refiner with { Slots = value });
 
     public static IReadOnlyList<IParameter> Parameters { get; } = [SlotsParameter];
 

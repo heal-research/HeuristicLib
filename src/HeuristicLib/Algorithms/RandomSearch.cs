@@ -23,16 +23,19 @@ namespace HEAL.HeuristicLib;
 /// </para>
 /// </remarks>
 [Configuration("RandomSearch")]
-public record RandomSearch<TCandidate>
+public partial record RandomSearch<TCandidate>
     : IterativeAlgorithm<RandomSearch<TCandidate>, TCandidate, SingleSolutionState<TCandidate>>
 {
     /// <summary>Creates the candidates of every batch.</summary>
+    [Parameter]
     public required IOperator<Creation, TCandidate> Creator { get; init; }
 
     /// <summary>Evaluates the created candidates.</summary>
+    [Parameter]
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = RandomSearchDefaults.Evaluator<TCandidate>();
 
     /// <summary>Improves every created candidate before it is evaluated. Null leaves the candidates as created.</summary>
+    [Parameter]
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
 
     /// <summary>
@@ -43,6 +46,7 @@ public record RandomSearch<TCandidate>
     /// The last batch holds only the candidates left, so a run creates exactly this number unless something else stops it
     /// earlier. Evaluations inside a <see cref="Refiner"/> do not count. Zero or less produces no state.
     /// </remarks>
+    [Parameter]
     public int? MaximumCandidates { get; init; } = RandomSearchDefaults.MaximumCandidates;
 
     /// <summary>The number of candidates created and evaluated together in each batch. The expected value is positive.</summary>
@@ -50,26 +54,8 @@ public record RandomSearch<TCandidate>
     /// Terminators and budgets are checked after each batch. Changing the size also changes which candidates a seed
     /// creates. Sizes below one act as one.
     /// </remarks>
+    [Parameter]
     public int BatchSize { get; init; } = RandomSearchDefaults.BatchSize;
-
-    public static Parameter<RandomSearch<TCandidate>, IOperator<Creation, TCandidate>> CreatorParameter { get; } =
-        new(nameof(Creator), static search => search.Creator, static (search, value) => search with { Creator = value });
-
-    public static Parameter<RandomSearch<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static search => search.Evaluator, static (search, value) => search with { Evaluator = value });
-
-    public static Parameter<RandomSearch<TCandidate>, IOperator<Refinement, TCandidate>?> RefinerParameter { get; } =
-        new(nameof(Refiner), static search => search.Refiner, static (search, value) => search with { Refiner = value });
-
-    public static Parameter<RandomSearch<TCandidate>, int?> MaximumCandidatesParameter { get; } =
-        new(nameof(MaximumCandidates), static search => search.MaximumCandidates, static (search, value) => search with { MaximumCandidates = value });
-
-    public static Parameter<RandomSearch<TCandidate>, int> BatchSizeParameter { get; } =
-        new(nameof(BatchSize), static search => search.BatchSize, static (search, value) => search with { BatchSize = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [CreatorParameter, EvaluatorParameter, RefinerParameter, MaximumCandidatesParameter, BatchSizeParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IterativeAlgorithmExecutor<SingleSolutionState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, SingleSolutionState<TCandidate>> scope)

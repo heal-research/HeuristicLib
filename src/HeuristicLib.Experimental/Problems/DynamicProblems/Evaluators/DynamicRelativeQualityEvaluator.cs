@@ -30,11 +30,12 @@ public sealed class FuncBestKnownObjectiveProvider<TCandidate, TSearchSpace, TPr
 /// A value can still be compared with the reference of the next epoch if the epoch ends between its evaluation and the
 /// comparison, or within one batch under <see cref="UpdatePolicy.AfterEachEvaluation"/>.
 /// </remarks>
-public sealed record DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, TProblem>
+public sealed partial record DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, TProblem>
     : Evaluator<TCandidate, TSearchSpace, TProblem>, IOperatorContract<TCandidate>
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : DynamicProblem<TProblem, TCandidate, TSearchSpace>
 {
+    [Parameter]
     public IOperator<Evaluation, TCandidate> ChildOperator { get; init; }
 
     public ValueArray<ICandidateInvariant<TCandidate>> Requires => OperatorContractComposition.Requires<TCandidate>([ChildOperator]);
@@ -42,22 +43,11 @@ public sealed record DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, T
     /// <summary>
     /// Gets the provider that supplies the best-known objective vector for the current epoch.
     /// </summary>
+    [Parameter]
     public IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem> BestKnownProvider { get; init; }
 
+    [Parameter]
     public RelativeQualityZeroBestKnownPolicy ZeroBestKnownPolicy { get; init; } = RelativeQualityZeroBestKnownPolicy.SignedInfinity;
-
-    public static Parameter<DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, TProblem>, IOperator<Evaluation, TCandidate>> ChildOperatorParameter { get; } =
-        new(nameof(ChildOperator), static evaluator => evaluator.ChildOperator, static (evaluator, value) => evaluator with { ChildOperator = value });
-
-    public static Parameter<DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, TProblem>, IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem>> BestKnownProviderParameter { get; } =
-        new(nameof(BestKnownProvider), static evaluator => evaluator.BestKnownProvider, static (evaluator, value) => evaluator with { BestKnownProvider = value });
-
-    public static Parameter<DynamicRelativeQualityEvaluator<TCandidate, TSearchSpace, TProblem>, RelativeQualityZeroBestKnownPolicy> ZeroBestKnownPolicyParameter { get; } =
-        new(nameof(ZeroBestKnownPolicy), static evaluator => evaluator.ZeroBestKnownPolicy, static (evaluator, value) => evaluator with { ZeroBestKnownPolicy = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ChildOperatorParameter, BestKnownProviderParameter, ZeroBestKnownPolicyParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public DynamicRelativeQualityEvaluator(IOperator<Evaluation, TCandidate> childOperator, IBestKnownObjectiveProvider<TCandidate, TSearchSpace, TProblem> bestKnownProvider)
     {

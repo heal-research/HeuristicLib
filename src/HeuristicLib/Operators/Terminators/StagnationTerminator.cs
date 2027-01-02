@@ -8,7 +8,7 @@ namespace HEAL.HeuristicLib;
 /// Terminates after a configured number of consecutive produced search states without strict objective improvement.
 /// </summary>
 [Configuration("StagnationTerminator")]
-public sealed record StagnationTerminator<TCandidate>
+public sealed partial record StagnationTerminator<TCandidate>
     : Terminator<TCandidate, ISearchSpace<TCandidate>, IProblem<TCandidate, ISearchSpace<TCandidate>>, IPopulationState<TCandidate>>
 {
     /// <summary>
@@ -19,14 +19,8 @@ public sealed record StagnationTerminator<TCandidate>
     /// The first checked state is the baseline and never counts as stagnation. A zero or negative threshold terminates
     /// on the first checked produced search state.
     /// </remarks>
+    [Parameter]
     public int StagnationThreshold { get; init; } = 20;
-
-    public static Parameter<StagnationTerminator<TCandidate>, int> StagnationThresholdParameter { get; } =
-        new(nameof(StagnationThreshold), static terminator => terminator.StagnationThreshold, static (terminator, value) => terminator with { StagnationThreshold = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [StagnationThresholdParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

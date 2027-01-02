@@ -203,7 +203,11 @@ internal sealed class ConfigurationWriter(IReadOnlyDictionary<string, Type> type
     {
         try
         {
-            return [.. node.GetParameters().Where(parameter => parameter is not null)];
+            IParameter[] declared = [.. node.GetParameters().Where(parameter => parameter is not null)];
+            // A descriptor of a list that walks cannot enter throws when it is asked what it holds.
+            foreach (var parameter in declared)
+                ParameterDescription.Classify(parameter);
+            return declared;
         }
         catch (Exception error) when (ConfigurationDescription.IsDeclarationError(error))
         {

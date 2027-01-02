@@ -16,7 +16,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// Systems, PhD thesis, University of Michigan.
 /// </remarks>
 [Configuration("ElitismReplacer")]
-public sealed record ElitismReplacer<TCandidate>
+public sealed partial record ElitismReplacer<TCandidate>
     : StatelessReplacer<TCandidate>
 {
     /// <summary>
@@ -35,14 +35,8 @@ public sealed record ElitismReplacer<TCandidate>
     /// the first ones survive.
     /// </para>
     /// </remarks>
+    [Parameter]
     public CountOrFraction Elites { get; init; }
-
-    public static Parameter<ElitismReplacer<TCandidate>, CountOrFraction> ElitesParameter { get; } =
-        new(nameof(Elites), static replacer => replacer.Elites, static (replacer, value) => replacer with { Elites = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [ElitesParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

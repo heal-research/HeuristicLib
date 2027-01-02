@@ -47,7 +47,7 @@ public sealed record EveryObservationRetention : TraceRetention
 
 /// <summary>Records observations n, 2n, 3n, and so on. No extra initial or final entry is added.</summary>
 [Configuration("EveryNthRetention")]
-public sealed record EveryNthRetention : TraceRetention
+public sealed partial record EveryNthRetention : TraceRetention
 {
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="interval"/> is not positive.</exception>
     public EveryNthRetention(int interval)
@@ -57,6 +57,7 @@ public sealed record EveryNthRetention : TraceRetention
 
     /// <summary>How many observations it takes until the next one is kept. The value must be positive.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not positive.</exception>
+    [Parameter]
     public int Interval
     {
         get;
@@ -69,13 +70,6 @@ public sealed record EveryNthRetention : TraceRetention
             field = value;
         }
     }
-
-    public static Parameter<EveryNthRetention, int> IntervalParameter { get; } =
-        new(nameof(Interval), static retention => retention.Interval, static (retention, value) => retention with { Interval = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [IntervalParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override RetentionDecider<TValue> CreateDecider<TValue>() => new Decider<TValue>(Interval);
 
@@ -96,17 +90,11 @@ public sealed record EveryNthRetention : TraceRetention
 /// That comparer is untyped because the retention serves traces of every value type.
 /// </remarks>
 [Configuration("OnChangeRetention")]
-public sealed record OnChangeRetention : TraceRetention
+public sealed partial record OnChangeRetention : TraceRetention
 {
     /// <summary>Decides which observed values count as the same. Null uses the value type's default equality. A document cannot store it.</summary>
+    [Parameter]
     public IEqualityComparer? Equality { get; init; }
-
-    public static Parameter<OnChangeRetention, IEqualityComparer?> EqualityParameter { get; } =
-        new(nameof(Equality), static retention => retention.Equality, static (retention, value) => retention with { Equality = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [EqualityParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override RetentionDecider<TValue> CreateDecider<TValue>() => new Decider<TValue>(Equality);
 

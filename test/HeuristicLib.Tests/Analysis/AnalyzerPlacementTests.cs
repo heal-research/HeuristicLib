@@ -117,6 +117,34 @@ public sealed class AnalyzerPlacementTests
         run.Result(trace).SampleCount.ShouldBe(0);
     }
 
+    // The list holds places in the graph. Data does not, so an analyzer there was never placed.
+    [Fact]
+    public void AnAnalyzerInAChildList_IsHeld_AndOneDeclaredAsDataIsNot()
+    {
+        var inner = new AdditiveStepAlgorithm(1);
+        var trace = inner.Evaluator.Invocations.Trace(_ => 1);
+
+        Run(new WithAnalyzers(inner, [trace], null)).Result(trace).SampleCount.ShouldBe(0);
+        Should.Throw<InvalidOperationException>(() => Run(new WithAnalyzers(inner, [], trace)).Result(trace)).Message.ShouldContain("does not hold");
+
+        static AlgorithmRun Run(WithAnalyzers algorithm) => algorithm.CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: Ct);
+    }
+
+    // A setting is no place in the graph, whatever its value is at run time.
+    [Fact]
+    public void ASettingTypedAsObject_HoldsNoAnalyzer()
+    {
+        var inner = new AdditiveStepAlgorithm(1);
+        var trace = inner.Evaluator.Invocations.Trace(_ => 1);
+
+        foreach (var tag in new object[] { trace, () => 1 })
+        {
+            var run = new WithTag(inner, tag).CreateRun(Problem, RandomNumberGenerator.Create(1), cancellationToken: Ct);
+
+            Should.Throw<InvalidOperationException>(() => run.Result(trace)).Message.ShouldContain("does not hold");
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -148,6 +176,33 @@ public sealed class AnalyzerPlacementTests
         protected override IReadOnlyList<ISubstitution> CreateSubstitutions() => [];
 
         public override CountAccumulator CreateExecutionNode(ResolutionScope scope) => new();
+    }
+
+    private sealed record WithAnalyzers(IAlgorithm<int, PopulationState<int>> ChildAlgorithm, ValueArray<IConfigurationNode> Receivers, IConfigurationNode? Target)
+        : WrappingAlgorithm<int, PopulationState<int>>(ChildAlgorithm)
+    {
+        public static Parameter<WithAnalyzers, ValueArray<IConfigurationNode>> ReceiversParameter { get; } =
+            new(nameof(Receivers), static node => node.Receivers, static (node, value) => node with { Receivers = value });
+
+        public static Parameter<WithAnalyzers, IConfigurationNode?> TargetParameter { get; } =
+            new(nameof(Target), static node => node.Target, static (node, value) => node with { Target = value }) { StopsWalk = true, IsNullable = true };
+
+        public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), ReceiversParameter, TargetParameter];
+
+        protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(
+            ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope) => scope.Resolve(ChildAlgorithm);
+    }
+
+    private sealed record WithTag(IAlgorithm<int, PopulationState<int>> ChildAlgorithm, object Tag)
+        : WrappingAlgorithm<int, PopulationState<int>>(ChildAlgorithm)
+    {
+        public static Parameter<WithTag, object> TagParameter { get; } =
+            new(nameof(Tag), static node => node.Tag, static (node, value) => node with { Tag = value });
+
+        public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), TagParameter];
+
+        protected override IAlgorithmExecutor<PopulationState<int>> CreateExecutor<TSearchSpace, TProblem>(
+            ResolutionScope<int, TSearchSpace, TProblem, PopulationState<int>> scope) => scope.Resolve(ChildAlgorithm);
     }
 
     // Holds a delegate as a declared parameter, as a node building its children does.

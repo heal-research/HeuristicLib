@@ -330,6 +330,26 @@ public class CompositeOperatorTests
     }
 
     [Fact]
+    public void ComponentOfASlot_IsAParameterThatAPathCanReplace()
+    {
+        var mutator = new Flipping().On(TwinsSpace.Part1).KeepOthers();
+
+        var moved = mutator.WithParameterValue("Slots[0].Component", TwinsSpace.Part2);
+
+        mutator.GetParameterValue("Slots[0].Component").ShouldBe(TwinsSpace.Part1);
+        moved.ShouldBe(new Flipping().On(TwinsSpace.Part2).KeepOthers());
+    }
+
+    // The type of the component fixes the type of the operator that works on it.
+    [Fact]
+    public void ComponentOfASlot_RejectsAComponentOfAnotherType()
+    {
+        var mutator = new Flipping().On(Packing).KeepOthers();
+
+        Should.Throw<ArgumentException>(() => mutator.WithParameterValue("Slots[0].Component", Tour));
+    }
+
+    [Fact]
     public void CompositeCreator_RejectsTwoCreatorsOfOneComponentWhenBuilt()
     {
         var creator = CompositeCreator.Create(new RandomPermutationCreator().On(Tour), new RandomPermutationCreator().On(Tour), new RandomBoolVectorCreator().On(Packing));

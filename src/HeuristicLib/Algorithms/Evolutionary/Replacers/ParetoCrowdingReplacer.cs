@@ -13,21 +13,15 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// Evolutionary Computation 6(2).
 /// </remarks>
 [Configuration("ParetoCrowdingReplacer")]
-public sealed record ParetoCrowdingReplacer<TCandidate>
+public sealed partial record ParetoCrowdingReplacer<TCandidate>
     : StatelessReplacer<TCandidate>
 {
     /// <summary>
     /// Whether a candidate dominates later ones with the same objective vector, which keeps duplicates from filling the
     /// best front.
     /// </summary>
+    [Parameter]
     public bool DominateOnEqualities { get; init; }
-
-    public static Parameter<ParetoCrowdingReplacer<TCandidate>, bool> DominateOnEqualitiesParameter { get; } =
-        new(nameof(DominateOnEqualities), static replacer => replacer.DominateOnEqualities, static (replacer, value) => replacer with { DominateOnEqualities = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [DominateOnEqualitiesParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public ParetoCrowdingReplacer(bool dominateOnEqualities)
     {

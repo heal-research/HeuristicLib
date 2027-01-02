@@ -12,7 +12,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// before that call do not end the first turn.
 /// </remarks>
 [Configuration("CycleOperator")]
-public sealed record CycleOperator<TOperation, TCandidate> : MultiOperator<TOperation, TCandidate>
+public sealed partial record CycleOperator<TOperation, TCandidate> : MultiOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {
     public CycleOperator(IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators) : base(childOperators)
@@ -20,14 +20,8 @@ public sealed record CycleOperator<TOperation, TCandidate> : MultiOperator<TOper
     }
 
     /// <summary>Decides when the next child takes over.</summary>
+    [Parameter]
     public ITrigger Trigger { get; init; } = new EveryNthIterationTrigger(1);
-
-    public static Parameter<CycleOperator<TOperation, TCandidate>, ITrigger> TriggerParameter { get; } =
-        new(nameof(Trigger), static owner => owner.Trigger, static (owner, value) => owner with { Trigger = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [TriggerParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

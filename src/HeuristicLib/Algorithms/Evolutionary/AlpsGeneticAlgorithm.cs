@@ -45,11 +45,12 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// </para>
 /// </remarks>
 [Configuration("AlpsGeneticAlgorithm")]
-public record AlpsGeneticAlgorithm<TCandidate>
+public partial record AlpsGeneticAlgorithm<TCandidate>
     : IterativeAlgorithm<AlpsGeneticAlgorithm<TCandidate>, TCandidate, AlpsState<TCandidate>>
 {
     /// <summary>Gets the number of candidates in each layer. The expected value is positive.</summary>
     /// <remarks>Validation rejects zero or less, which leaves no population to evolve.</remarks>
+    [Parameter]
     public int LayerSize { get; init; } = AlpsGeneticAlgorithmDefaults.LayerSize;
 
     /// <summary>
@@ -60,6 +61,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// Layers open one after another during the run according to <see cref="AgingScheme"/> and <see cref="AgeGap"/>.
     /// Values below one act as one. A run from a state with more layers than the configured limit fails.
     /// </remarks>
+    [Parameter]
     public int? NumberOfLayers { get; init; } = AlpsGeneticAlgorithmDefaults.NumberOfLayers;
 
     /// <summary>
@@ -67,9 +69,11 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// <see cref="AgingScheme"/>. The expected value is positive.
     /// </summary>
     /// <remarks>Values below one act as one.</remarks>
+    [Parameter]
     public int AgeGap { get; init; } = AlpsGeneticAlgorithmDefaults.AgeGap;
 
     /// <summary>Gets the growth of the age limits from layer to layer.</summary>
+    [Parameter]
     public AgingScheme AgingScheme { get; init; } = AlpsGeneticAlgorithmDefaults.AgingScheme;
 
     /// <summary>
@@ -77,6 +81,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// expected value is nonnegative, and the usual one is one.
     /// </summary>
     /// <remarks>Values below zero act as zero. A value of at least the number of layers takes all younger layers.</remarks>
+    [Parameter]
     public int MatingPoolRange { get; init; } = AlpsGeneticAlgorithmDefaults.MatingPoolRange;
 
     /// <summary>
@@ -88,15 +93,19 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// range follow the same formula, so the inherited age then lies beyond one of the parents' ages. Validation rejects a
     /// weight that is not finite, which gives no age.
     /// </remarks>
+    [Parameter]
     public double AgeInheritance { get; init; } = AlpsGeneticAlgorithmDefaults.AgeInheritance;
 
     /// <summary>Gets the creator of the candidates that seed the bottom layer, at the start and at every reseeding.</summary>
+    [Parameter]
     public required IOperator<Creation, TCandidate> Creator { get; init; }
 
     /// <summary>Gets the crossover that combines two selected parents into each offspring of a layer.</summary>
+    [Parameter]
     public required IOperator<Crossover, TCandidate> Crossover { get; init; }
 
     /// <summary>Gets the mutator of the offspring. Each is mutated with the probability <see cref="MutationRate"/>.</summary>
+    [Parameter]
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
 
     /// <summary>Gets the selector of the parents in each layer.</summary>
@@ -105,12 +114,15 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// candidates, which evaluates the problem's candidates they hold. Validation checks it without that problem, so a
     /// requirement on the objective, such as a total order, fails only during the run.
     /// </remarks>
+    [Parameter]
     public IOperator<Selection, AgedCandidate<TCandidate>> Selector { get; init; } = AlpsGeneticAlgorithmDefaults.Selector<TCandidate>();
 
     /// <summary>Gets the evaluator of the created candidates and the offspring, which also reevaluates retained populations.</summary>
+    [Parameter]
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = AlpsGeneticAlgorithmDefaults.Evaluator<TCandidate>();
 
     /// <summary>When due, evaluate the retained population once before selection. Null disables reevaluation.</summary>
+    [Parameter]
     public ITrigger? Reevaluation { get; init; }
 
     /// <summary>
@@ -125,6 +137,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// layer below add candidates there. A layer with fewer members, such as a new one or one whose members moved up, fills
     /// its empty places with offspring.
     /// </remarks>
+    [Parameter]
     public CountOrFraction Elites { get; init; } = AlpsGeneticAlgorithmDefaults.Elites;
 
     /// <summary>
@@ -132,6 +145,7 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// <see langword="null"/> for no refinement.
     /// </summary>
     /// <remarks>It has to return one candidate for each it receives, in the same order, because a candidate's birth generation follows from its position.</remarks>
+    [Parameter]
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
 
     /// <summary>Gets the terminator that can end the run after any generation.</summary>
@@ -139,40 +153,16 @@ public record AlpsGeneticAlgorithm<TCandidate>
     /// It sees the whole <see cref="AlpsState{TCandidate}"/>. A terminator written for a population, such as
     /// <see cref="TargetTerminator{TCandidate}"/>, reads the problem's candidates of all layers.
     /// </remarks>
+    [Parameter]
     public IOperator<Termination, TCandidate>? Terminator { get; init; }
 
     /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.MaximumGenerations"/>
+    [Parameter]
     public int? MaximumGenerations { get; init; } = AlpsGeneticAlgorithmDefaults.MaximumGenerations;
 
     /// <inheritdoc cref="GeneticAlgorithm{TCandidate}.MutationRate"/>
+    [Parameter]
     public double MutationRate { get; init; } = AlpsGeneticAlgorithmDefaults.MutationRate;
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, int> LayerSizeParameter { get; } =
-        new(nameof(LayerSize), static algorithm => algorithm.LayerSize, static (algorithm, value) => algorithm with { LayerSize = value });
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, int?> NumberOfLayersParameter { get; } =
-        new(nameof(NumberOfLayers), static algorithm => algorithm.NumberOfLayers, static (algorithm, value) => algorithm with { NumberOfLayers = value });
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, int> AgeGapParameter { get; } =
-        new(nameof(AgeGap), static algorithm => algorithm.AgeGap, static (algorithm, value) => algorithm with { AgeGap = value });
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, AgingScheme> AgingSchemeParameter { get; } =
-        new(nameof(AgingScheme), static algorithm => algorithm.AgingScheme, static (algorithm, value) => algorithm with { AgingScheme = value });
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, int> MatingPoolRangeParameter { get; } =
-        new(nameof(MatingPoolRange), static algorithm => algorithm.MatingPoolRange, static (algorithm, value) => algorithm with { MatingPoolRange = value });
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, double> AgeInheritanceParameter { get; } =
-        new(nameof(AgeInheritance), static algorithm => algorithm.AgeInheritance, static (algorithm, value) => algorithm with { AgeInheritance = value });
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, IOperator<Creation, TCandidate>> CreatorParameter { get; } =
-        new(nameof(Creator), static algorithm => algorithm.Creator, static (algorithm, value) => algorithm with { Creator = value });
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, IOperator<Crossover, TCandidate>> CrossoverParameter { get; } =
-        new(nameof(Crossover), static algorithm => algorithm.Crossover, static (algorithm, value) => algorithm with { Crossover = value });
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, IOperator<Mutation, TCandidate>> MutatorParameter { get; } =
-        new(nameof(Mutator), static algorithm => algorithm.Mutator, static (algorithm, value) => algorithm with { Mutator = value });
 
     public static Parameter<AlpsGeneticAlgorithm<TCandidate>, IOperator<Selection, AgedCandidate<TCandidate>>> SelectorParameter { get; } =
         new(nameof(Selector), static algorithm => algorithm.Selector, static (algorithm, value) => algorithm with { Selector = value })
@@ -180,31 +170,6 @@ public record AlpsGeneticAlgorithm<TCandidate>
             ChildExecution = AgedExecution,
             ChildSearchSpace = AgedSearchSpaceOf
         };
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, ITrigger?> ReevaluationParameter { get; } =
-        new(nameof(Reevaluation), static algorithm => algorithm.Reevaluation, static (algorithm, value) => algorithm with { Reevaluation = value });
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, CountOrFraction> ElitesParameter { get; } =
-        new(nameof(Elites), static algorithm => algorithm.Elites, static (algorithm, value) => algorithm with { Elites = value });
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, IOperator<Refinement, TCandidate>?> RefinerParameter { get; } =
-        new(nameof(Refiner), static algorithm => algorithm.Refiner, static (algorithm, value) => algorithm with { Refiner = value });
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, IOperator<Termination, TCandidate>?> TerminatorParameter { get; } =
-        new(nameof(Terminator), static algorithm => algorithm.Terminator, static (algorithm, value) => algorithm with { Terminator = value });
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, int?> MaximumGenerationsParameter { get; } =
-        new(nameof(MaximumGenerations), static algorithm => algorithm.MaximumGenerations, static (algorithm, value) => algorithm with { MaximumGenerations = value });
-
-    public static Parameter<AlpsGeneticAlgorithm<TCandidate>, double> MutationRateParameter { get; } =
-        new(nameof(MutationRate), static algorithm => algorithm.MutationRate, static (algorithm, value) => algorithm with { MutationRate = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [LayerSizeParameter, NumberOfLayersParameter, AgeGapParameter, AgingSchemeParameter, MatingPoolRangeParameter, AgeInheritanceParameter, CreatorParameter, CrossoverParameter, MutatorParameter, SelectorParameter, EvaluatorParameter, ReevaluationParameter, ElitesParameter, RefinerParameter, TerminatorParameter, MaximumGenerationsParameter, MutationRateParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     // Elites are the best of a layer, and a full layer keeps the best of the members that move up to it.
     protected override void Validate(ValidationContext context)

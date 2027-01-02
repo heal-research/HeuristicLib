@@ -10,16 +10,10 @@ namespace HEAL.HeuristicLib;
 /// This clock places nothing. Two clocks of the same counter are equal.
 /// </remarks>
 [Configuration("CounterClock")]
-public sealed record CounterClock(Counter Counter) : IClock<long>
+public sealed partial record CounterClock(Counter Counter) : IClock<long>
 {
+    [Parameter]
     public Counter Counter { get; init; } = Counter;
-
-    public static Parameter<CounterClock, Counter> CounterParameter { get; } =
-        new(nameof(Counter), static clock => clock.Counter, static (clock, value) => clock with { Counter = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [CounterParameter];
-
-    public IReadOnlyList<IParameter> GetParameters() => Parameters;
 
     /// <summary>Creates a reading of this run's root accumulator.</summary>
     public IClockReading<long> CreateExecutionNode(ResolutionScope scope)

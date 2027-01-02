@@ -15,7 +15,8 @@ namespace HEAL.HeuristicLib;
 /// <c>Observation</c> setting, such as <c>Calls</c> or <c>Iterations</c>. A terminator reading the same counter sees these counts
 /// wherever the wrapper is placed.</remarks>
 [Configuration("CountedAlgorithm")]
-public sealed record CountedAlgorithm<TCandidate, TSearchState, [ConfigurationChoice("Observation")] TObservation> : WrappingAlgorithm<TCandidate, TSearchState>
+public sealed partial record CountedAlgorithm<TCandidate, TSearchState, [ConfigurationChoice("Observation")] TObservation>
+    : WrappingAlgorithm<TCandidate, TSearchState>
     where TSearchState : class, ISearchState
     where TObservation : IAlgorithmObservation<TCandidate, TSearchState, TObservation>
 {
@@ -26,14 +27,8 @@ public sealed record CountedAlgorithm<TCandidate, TSearchState, [ConfigurationCh
     }
 
     /// <summary>The counter to count into.</summary>
+    [Parameter]
     public IConfigurationNode<CountAccumulator> Counter { get; init; }
-
-    public static Parameter<CountedAlgorithm<TCandidate, TSearchState, TObservation>, IConfigurationNode<CountAccumulator>> CounterParameter { get; } =
-        new(nameof(Counter), static counted => counted.Counter, static (counted, value) => counted with { Counter = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [CounterParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IAlgorithmExecutor<TSearchState> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)

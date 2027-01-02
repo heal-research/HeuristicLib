@@ -19,19 +19,11 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 /// sample. A <c>NaN</c> mean or deviation gives zero, clamped to the bounds.
 /// </remarks>
 [Configuration("IntegerVector.NormalDistributedCreator")]
-public record NormalDistributedCreator(RealVector Means, RealVector Sigmas)
+public partial record NormalDistributedCreator(
+    [property: Parameter] RealVector Means,
+    [property: Parameter] RealVector Sigmas)
     : SingleCandidateCreator<IntegerVector, IntegerVectorSearchSpace>
 {
-    public static Parameter<NormalDistributedCreator, RealVector> MeansParameter { get; } =
-        new(nameof(Means), static creator => creator.Means, static (creator, value) => creator with { Means = value });
-
-    public static Parameter<NormalDistributedCreator, RealVector> SigmasParameter { get; } =
-        new(nameof(Sigmas), static creator => creator.Sigmas, static (creator, value) => creator with { Sigmas = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [MeansParameter, SigmasParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
-
     protected override void Validate(ValidationContext context)
     {
         base.Validate(context);

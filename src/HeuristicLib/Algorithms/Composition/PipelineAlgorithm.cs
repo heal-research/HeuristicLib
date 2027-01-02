@@ -11,19 +11,13 @@ namespace HEAL.HeuristicLib.Composition;
 /// them through <c>Sharing</c>.
 /// </remarks>
 [Configuration("PipelineAlgorithm")]
-public record PipelineAlgorithm<TCandidate, TSearchState>
+public partial record PipelineAlgorithm<TCandidate, TSearchState>
     : Algorithm<PipelineAlgorithm<TCandidate, TSearchState>, TCandidate, TSearchState>
     where TSearchState : class, ISearchState
 {
     /// <summary>The algorithms in the order they run. At least one is required.</summary>
+    [Parameter]
     public ValueArray<IAlgorithm<TCandidate, TSearchState>> Algorithms { get; init; }
-
-    public static ListParameter<PipelineAlgorithm<TCandidate, TSearchState>, IAlgorithm<TCandidate, TSearchState>> AlgorithmsParameter { get; } =
-        new(nameof(Algorithms), static pipeline => pipeline.Algorithms, static (pipeline, value) => pipeline with { Algorithms = value.ToValueArray() });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [AlgorithmsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

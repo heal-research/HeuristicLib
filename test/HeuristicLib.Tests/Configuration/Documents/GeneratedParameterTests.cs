@@ -69,14 +69,14 @@ public sealed class GeneratedParameterTests
     [Fact]
     public void GeneratedDescriptorsTypeEachSlotInSourceOrder()
     {
-        // Declared types check the kinds at compile time: a child is a place in the graph, a scalar is data.
+        // Check the owner and value type of each descriptor at compile time.
         Parameter<AnnotatedChain, IConfigurationNode<IAdaptation>> first = AnnotatedChain.FirstParameter;
-        SettingParameter<AnnotatedChain, int> rounds = AnnotatedChain.RoundsParameter;
+        Parameter<AnnotatedChain, int> rounds = AnnotatedChain.RoundsParameter;
         Parameter<AnnotatedChain, AnnotatedOffset> second = AnnotatedChain.SecondParameter;
-        SettingParameter<AnnotatedChain, double> weight = AnnotatedChain.WeightParameter;
-        SettingParameter<AnnotatedChain, bool> enabled = AnnotatedChain.EnabledParameter;
-        SettingParameter<AnnotatedChain, double?> limit = AnnotatedChain.LimitParameter;
-        SettingParameter<AnnotatedChain, int?> digits = AnnotatedChain.DigitsParameter;
+        Parameter<AnnotatedChain, double> weight = AnnotatedChain.WeightParameter;
+        Parameter<AnnotatedChain, bool> enabled = AnnotatedChain.EnabledParameter;
+        Parameter<AnnotatedChain, double?> limit = AnnotatedChain.LimitParameter;
+        Parameter<AnnotatedChain, int?> digits = AnnotatedChain.DigitsParameter;
         var shared = new AnnotatedOffset(0.25);
         var chain = new AnnotatedChain(shared, 2) { Second = shared, Weight = 0.5 };
 
@@ -89,7 +89,7 @@ public sealed class GeneratedParameterTests
         changed.First.ShouldBeSameAs(changed.Second);
     }
 
-    // A manual mutator holds a generated chain whose two slots hold one generated offset.
+    // Both slots of the chain hold the same offset.
     [Fact]
     public void ExportedGraphRebuildsWithTheOffsetBothSlotsShare()
     {
@@ -127,6 +127,23 @@ public sealed class GeneratedParameterTests
         // An explicit null replaces a default that is not null.
         var unlimited = Draft.WithParameterValue("Limit", Value.Null);
         Catalog.Build<AnnotatedChain>(unlimited).ShouldBe(expected with { Limit = null });
+    }
+
+    [Fact]
+    public void APropertyThatReplacesNullStillReceivesIt()
+    {
+        var document = new ConfigurationDocument(new ConfigurationDefinition("Consumer.AnnotatedLabel", [("Text", Value.Null)]));
+
+        Catalog.Build<AnnotatedLabel>(document).Text.ShouldBe("none");
+    }
+
+    // Keeping a list that was built too early would leave nulls in it for good.
+    [Fact]
+    public void ReadingMixedParametersInAStaticInitializerFailsWithTheReason()
+    {
+        var error = Should.Throw<TypeInitializationException>(() => new EagerLabel().GetParameters());
+
+        error.InnerException.ShouldBeOfType<InvalidOperationException>().Message.ShouldContain("SizeParameter is not initialized yet");
     }
 
     // Each row breaks one slot of the draft. The reader reports its path.

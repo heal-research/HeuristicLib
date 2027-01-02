@@ -8,33 +8,23 @@ namespace HEAL.HeuristicLib.Composition;
 /// Evaluates every candidate repeatedly and aggregates the resulting objective vectors.
 /// </summary>
 [Configuration("RepeatingEvaluator")]
-public sealed record RepeatingEvaluator<TCandidate>
+public sealed partial record RepeatingEvaluator<TCandidate>
     : WrappingOperator<Evaluation, TCandidate>
 {
     /// <summary>
     /// The total number of evaluations performed for each candidate. The expected value is positive.
     /// </summary>
     /// <remarks>Validation rejects zero or less, which leaves no objective vector to aggregate.</remarks>
+    [Parameter]
     public int Repetitions { get; init; }
 
     /// <summary>Combines the objective vectors of one candidate into one, such as by their mean.</summary>
+    [Parameter]
     public IObjectiveVectorAggregator Aggregator { get; init; } = ObjectiveVectorAggregation.Mean;
 
     /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    [Parameter]
     public int MaxDegreeOfParallelism { get; init; } = 1;
-
-    public static Parameter<RepeatingEvaluator<TCandidate>, int> RepetitionsParameter { get; } =
-        new(nameof(Repetitions), static evaluator => evaluator.Repetitions, static (evaluator, value) => evaluator with { Repetitions = value });
-
-    public static Parameter<RepeatingEvaluator<TCandidate>, IObjectiveVectorAggregator> AggregatorParameter { get; } =
-        new(nameof(Aggregator), static evaluator => evaluator.Aggregator, static (evaluator, value) => evaluator with { Aggregator = value });
-
-    public static Parameter<RepeatingEvaluator<TCandidate>, int> MaxDegreeOfParallelismParameter { get; } =
-        new(nameof(MaxDegreeOfParallelism), static evaluator => evaluator.MaxDegreeOfParallelism, static (evaluator, value) => evaluator with { MaxDegreeOfParallelism = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [RepetitionsParameter, AggregatorParameter, MaxDegreeOfParallelismParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

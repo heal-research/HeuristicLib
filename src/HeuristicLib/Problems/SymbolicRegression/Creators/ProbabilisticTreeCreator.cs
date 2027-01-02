@@ -22,7 +22,7 @@ public sealed record ProbabilisticTreeCreator
     public IDistribution<int>? RequestedLengthDistribution { get; init; }
 
     public static Parameter<ProbabilisticTreeCreator, IDistribution<int>?> RequestedLengthDistributionParameter { get; } =
-        new(nameof(RequestedLengthDistribution), static creator => creator.RequestedLengthDistribution, static (creator, value) => creator with { RequestedLengthDistribution = value });
+        new(nameof(RequestedLengthDistribution), static creator => creator.RequestedLengthDistribution, static (creator, value) => creator with { RequestedLengthDistribution = value }) { IsNullable = true };
 
     public new static IReadOnlyList<IParameter> Parameters { get; } = [RequestedLengthDistributionParameter];
 

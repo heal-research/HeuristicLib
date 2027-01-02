@@ -10,7 +10,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// trigger on a clock when the calls do not match the iterations.
 /// </remarks>
 [Configuration("TriggeredOperator")]
-public sealed record TriggeredOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
+public sealed partial record TriggeredOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {
     public TriggeredOperator(IOperator<TOperation, TCandidate> childOperator, ITrigger trigger, IOperator<TOperation, TCandidate> otherwise) : base(childOperator)
@@ -20,20 +20,12 @@ public sealed record TriggeredOperator<TOperation, TCandidate> : WrappingOperato
     }
 
     /// <summary>Decides for each call whether the child runs it.</summary>
+    [Parameter]
     public ITrigger Trigger { get; init; }
 
     /// <summary>Runs the calls for which the trigger does not fire.</summary>
+    [Parameter]
     public IOperator<TOperation, TCandidate> Otherwise { get; init; }
-
-    public static Parameter<TriggeredOperator<TOperation, TCandidate>, ITrigger> TriggerParameter { get; } =
-        new(nameof(Trigger), static owner => owner.Trigger, static (owner, value) => owner with { Trigger = value });
-
-    public static Parameter<TriggeredOperator<TOperation, TCandidate>, IOperator<TOperation, TCandidate>> OtherwiseParameter { get; } =
-        new(nameof(Otherwise), static owner => owner.Otherwise, static (owner, value) => owner with { Otherwise = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [TriggerParameter, OtherwiseParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override bool? Ensures(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Ensures([ChildOperator, Otherwise], invariant);
 

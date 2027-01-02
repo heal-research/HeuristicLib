@@ -2,20 +2,14 @@ using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Operators;
 
-public abstract record SingleCandidateMutator<TCandidate, TSearchSpace, TProblem>
+public abstract partial record SingleCandidateMutator<TCandidate, TSearchSpace, TProblem>
     : StatelessMutator<TCandidate, TSearchSpace, TProblem>
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : class, IProblem<TCandidate, TSearchSpace>
 {
     /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    [Parameter]
     public int MaxDegreeOfParallelism { get; init; } = 1;
-
-    public static Parameter<SingleCandidateMutator<TCandidate, TSearchSpace, TProblem>, int> MaxDegreeOfParallelismParameter { get; } =
-        new(nameof(MaxDegreeOfParallelism), static mutator => mutator.MaxDegreeOfParallelism, static (mutator, value) => mutator with { MaxDegreeOfParallelism = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [MaxDegreeOfParallelismParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {
@@ -47,19 +41,13 @@ public abstract record SingleCandidateMutator<TCandidate, TSearchSpace, TProblem
     }
 }
 
-public abstract record SingleCandidateMutator<TCandidate, TSearchSpace>
+public abstract partial record SingleCandidateMutator<TCandidate, TSearchSpace>
     : StatelessMutator<TCandidate, TSearchSpace>
     where TSearchSpace : class, ISearchSpace<TCandidate>
 {
     /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    [Parameter]
     public int MaxDegreeOfParallelism { get; init; } = 1;
-
-    public static Parameter<SingleCandidateMutator<TCandidate, TSearchSpace>, int> MaxDegreeOfParallelismParameter { get; } =
-        new(nameof(MaxDegreeOfParallelism), static mutator => mutator.MaxDegreeOfParallelism, static (mutator, value) => mutator with { MaxDegreeOfParallelism = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [MaxDegreeOfParallelismParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {
@@ -91,18 +79,12 @@ public abstract record SingleCandidateMutator<TCandidate, TSearchSpace>
     }
 }
 
-public abstract record SingleCandidateMutator<TCandidate>
+public abstract partial record SingleCandidateMutator<TCandidate>
     : StatelessMutator<TCandidate>
 {
     /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    [Parameter]
     public int MaxDegreeOfParallelism { get; init; } = 1;
-
-    public static Parameter<SingleCandidateMutator<TCandidate>, int> MaxDegreeOfParallelismParameter { get; } =
-        new(nameof(MaxDegreeOfParallelism), static mutator => mutator.MaxDegreeOfParallelism, static (mutator, value) => mutator with { MaxDegreeOfParallelism = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [MaxDegreeOfParallelismParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

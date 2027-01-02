@@ -8,46 +8,55 @@ namespace HEAL.HeuristicLib.Evolutionary;
 
 /// <summary>Evolves a population by selecting parents, crossing them and mutating some of the offspring.</summary>
 [Configuration("GeneticAlgorithm")]
-public record GeneticAlgorithm<TCandidate>
+public partial record GeneticAlgorithm<TCandidate>
     : IterativeAlgorithm<GeneticAlgorithm<TCandidate>, TCandidate, PopulationState<TCandidate>>
 {
     /// <summary>The number of candidates in each population. The expected value is positive.</summary>
     /// <remarks>Validation rejects zero or less, which leaves no population to evolve.</remarks>
+    [Parameter]
     public int PopulationSize { get; init; } = GeneticAlgorithmDefaults.PopulationSize;
 
     /// <summary>Creates the initial population.</summary>
+    [Parameter]
     public required IOperator<Creation, TCandidate> Creator { get; init; }
 
     /// <summary>Combines two selected parents into each offspring.</summary>
+    [Parameter]
     public required IOperator<Crossover, TCandidate> Crossover { get; init; }
 
     /// <summary>Mutates offspring, each with the probability <see cref="MutationRate"/>.</summary>
+    [Parameter]
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
 
     /// <summary>
     /// Ends the run after the first state for which it fires, or <see langword="null"/> for no terminator.
     /// </summary>
+    [Parameter]
     public IOperator<Termination, TCandidate>? Terminator { get; init; }
 
     /// <summary>Evaluates the initial population and the offspring.</summary>
+    [Parameter]
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = GeneticAlgorithmDefaults.Evaluator<TCandidate>();
 
     /// <summary>
     /// When due, evaluate the retained population once before selection. <see langword="null"/>
     /// disables reevaluation.
     /// </summary>
+    [Parameter]
     public ITrigger? Reevaluation { get; init; }
 
     /// <summary>
     /// Refines the initial population and the offspring before they are evaluated, or <see langword="null"/> for no
     /// refinement.
     /// </summary>
+    [Parameter]
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
 
     /// <summary>
     /// Gets the generation limit, or <see langword="null"/> for no limit. The expected value is positive.
     /// </summary>
     /// <remarks>A nonpositive limit completes before the first generation is produced.</remarks>
+    [Parameter]
     public int? MaximumGenerations { get; init; } = GeneticAlgorithmDefaults.MaximumGenerations;
 
     /// <summary>
@@ -63,6 +72,7 @@ public record GeneticAlgorithm<TCandidate>
     /// A value at most zero and <c>NaN</c> keep none. A larger value keeps at most <see cref="PopulationSize"/> candidates.
     /// </para>
     /// </remarks>
+    [Parameter]
     public CountOrFraction Elites { get; init; } = GeneticAlgorithmDefaults.Elites;
 
     /// <summary>
@@ -76,6 +86,7 @@ public record GeneticAlgorithm<TCandidate>
     /// more of them than places, so all survive. If the elites take every place, one offspring is still created and competes
     /// with them. Validation rejects a number that is not positive or leaves places empty, and an infinite one.
     /// </remarks>
+    [Parameter]
     public CountOrFraction? NumberOfOffspring { get; init; }
 
     /// <summary>
@@ -85,53 +96,12 @@ public record GeneticAlgorithm<TCandidate>
     /// The rate is applied as a threshold against a random value in <c>[0, 1)</c>. A value at most zero, negative
     /// infinity and <c>NaN</c> never mutate; a value at least one and positive infinity always mutate.
     /// </remarks>
+    [Parameter]
     public double MutationRate { get; init; } = GeneticAlgorithmDefaults.MutationRate;
 
     /// <summary>Selects two parents for each offspring.</summary>
+    [Parameter]
     public IOperator<Selection, TCandidate> Selector { get; init; } = GeneticAlgorithmDefaults.Selector<TCandidate>();
-
-    public static Parameter<GeneticAlgorithm<TCandidate>, int> PopulationSizeParameter { get; } =
-        new(nameof(PopulationSize), static algorithm => algorithm.PopulationSize, static (algorithm, value) => algorithm with { PopulationSize = value });
-
-    public static Parameter<GeneticAlgorithm<TCandidate>, IOperator<Creation, TCandidate>> CreatorParameter { get; } =
-        new(nameof(Creator), static algorithm => algorithm.Creator, static (algorithm, value) => algorithm with { Creator = value });
-
-    public static Parameter<GeneticAlgorithm<TCandidate>, IOperator<Crossover, TCandidate>> CrossoverParameter { get; } =
-        new(nameof(Crossover), static algorithm => algorithm.Crossover, static (algorithm, value) => algorithm with { Crossover = value });
-
-    public static Parameter<GeneticAlgorithm<TCandidate>, IOperator<Mutation, TCandidate>> MutatorParameter { get; } =
-        new(nameof(Mutator), static algorithm => algorithm.Mutator, static (algorithm, value) => algorithm with { Mutator = value });
-
-    public static Parameter<GeneticAlgorithm<TCandidate>, IOperator<Termination, TCandidate>?> TerminatorParameter { get; } =
-        new(nameof(Terminator), static algorithm => algorithm.Terminator, static (algorithm, value) => algorithm with { Terminator = value });
-
-    public static Parameter<GeneticAlgorithm<TCandidate>, ITrigger?> ReevaluationParameter { get; } =
-        new(nameof(Reevaluation), static algorithm => algorithm.Reevaluation, static (algorithm, value) => algorithm with { Reevaluation = value });
-
-    public static Parameter<GeneticAlgorithm<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
-
-    public static Parameter<GeneticAlgorithm<TCandidate>, IOperator<Refinement, TCandidate>?> RefinerParameter { get; } =
-        new(nameof(Refiner), static algorithm => algorithm.Refiner, static (algorithm, value) => algorithm with { Refiner = value });
-
-    public static Parameter<GeneticAlgorithm<TCandidate>, int?> MaximumGenerationsParameter { get; } =
-        new(nameof(MaximumGenerations), static algorithm => algorithm.MaximumGenerations, static (algorithm, value) => algorithm with { MaximumGenerations = value });
-
-    public static Parameter<GeneticAlgorithm<TCandidate>, CountOrFraction> ElitesParameter { get; } =
-        new(nameof(Elites), static algorithm => algorithm.Elites, static (algorithm, value) => algorithm with { Elites = value });
-
-    public static Parameter<GeneticAlgorithm<TCandidate>, CountOrFraction?> NumberOfOffspringParameter { get; } =
-        new(nameof(NumberOfOffspring), static algorithm => algorithm.NumberOfOffspring, static (algorithm, value) => algorithm with { NumberOfOffspring = value });
-
-    public static Parameter<GeneticAlgorithm<TCandidate>, double> MutationRateParameter { get; } =
-        new(nameof(MutationRate), static algorithm => algorithm.MutationRate, static (algorithm, value) => algorithm with { MutationRate = value });
-
-    public static Parameter<GeneticAlgorithm<TCandidate>, IOperator<Selection, TCandidate>> SelectorParameter { get; } =
-        new(nameof(Selector), static algorithm => algorithm.Selector, static (algorithm, value) => algorithm with { Selector = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PopulationSizeParameter, CreatorParameter, CrossoverParameter, MutatorParameter, TerminatorParameter, EvaluatorParameter, ReevaluationParameter, RefinerParameter, MaximumGenerationsParameter, ElitesParameter, NumberOfOffspringParameter, MutationRateParameter, SelectorParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

@@ -60,7 +60,7 @@ public sealed class ConsumerDeclarationTests
             public static Parameter<Limited<T, TOther>, IWidth<T>> WidthParameter { get; } =
                 new(nameof(Width), static node => node.Width, static (node, value) => node with { Width = value });
             public static Parameter<Limited<T, TOther>, IPair<T, TOther>?> ChildParameter { get; } =
-                new(nameof(Child), static node => node.Child, static (node, value) => node with { Child = value });
+                new(nameof(Child), static node => node.Child, static (node, value) => node with { Child = value }) { IsNullable = true };
             public static IReadOnlyList<IParameter> Parameters { get; } = [WidthParameter, ChildParameter];
             public IReadOnlyList<IParameter> GetParameters() => Parameters;
         }

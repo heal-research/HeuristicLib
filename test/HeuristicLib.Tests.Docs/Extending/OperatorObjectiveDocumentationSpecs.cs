@@ -31,7 +31,7 @@ public sealed class ProblemWithObjective<TCandidate, TSearchSpace>(
 }
 #endregion operator-objective-problem
 
-public sealed record WorstOfSampleAlgorithm
+public sealed partial record WorstOfSampleAlgorithm
     : IterativeAlgorithm<
         WorstOfSampleAlgorithm,
         RealVector,
@@ -39,22 +39,17 @@ public sealed record WorstOfSampleAlgorithm
         IProblem<RealVector, BoundedRealVectorSearchSpace>,
         SingleSolutionState<RealVector>>
 {
+    [Parameter]
     public required IOperator<Creation, RealVector> Creator { get; init; }
 
+    [Parameter]
     public IOperator<Evaluation, RealVector> Evaluator { get; init; } = new ProblemEvaluator<RealVector>();
 
+    [Parameter]
     public IOperator<Selection, RealVector> Selector { get; init; } = new BestSelector<RealVector>();
 
+    [Parameter]
     public int SampleSize { get; init; } = 5;
-
-    public static Parameter<WorstOfSampleAlgorithm, IOperator<Creation, RealVector>> CreatorParameter { get; } =
-        new(nameof(Creator), static algorithm => algorithm.Creator, static (algorithm, value) => algorithm with { Creator = value });
-
-    public static Parameter<WorstOfSampleAlgorithm, IOperator<Evaluation, RealVector>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
-
-    public static Parameter<WorstOfSampleAlgorithm, int> SampleSizeParameter { get; } =
-        new(nameof(SampleSize), static algorithm => algorithm.SampleSize, static (algorithm, value) => algorithm with { SampleSize = value });
 
     #region operator-objective-resolution
     public static Parameter<WorstOfSampleAlgorithm, IOperator<Selection, RealVector>> SelectorParameter { get; } =
@@ -83,10 +78,6 @@ public sealed record WorstOfSampleAlgorithm
         return new Executor(interceptor, creator, evaluator, selector, SampleSize);
     }
     #endregion operator-objective-resolution
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [CreatorParameter, EvaluatorParameter, SelectorParameter, SampleSizeParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     private sealed class Executor(
         IInterceptionExecutor<SingleSolutionState<RealVector>>? interceptor,

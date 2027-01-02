@@ -2,20 +2,14 @@ using HEAL.HeuristicLib.Execution;
 
 namespace HEAL.HeuristicLib.Operators;
 
-public abstract record SingleCandidateCrossover<TCandidate, TSearchSpace, TProblem>
+public abstract partial record SingleCandidateCrossover<TCandidate, TSearchSpace, TProblem>
     : StatelessCrossover<TCandidate, TSearchSpace, TProblem>
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : class, IProblem<TCandidate, TSearchSpace>
 {
     /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    [Parameter]
     public int MaxDegreeOfParallelism { get; init; } = 1;
-
-    public static Parameter<SingleCandidateCrossover<TCandidate, TSearchSpace, TProblem>, int> MaxDegreeOfParallelismParameter { get; } =
-        new(nameof(MaxDegreeOfParallelism), static crossover => crossover.MaxDegreeOfParallelism, static (crossover, value) => crossover with { MaxDegreeOfParallelism = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [MaxDegreeOfParallelismParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {
@@ -47,19 +41,13 @@ public abstract record SingleCandidateCrossover<TCandidate, TSearchSpace, TProbl
     }
 }
 
-public abstract record SingleCandidateCrossover<TCandidate, TSearchSpace>
+public abstract partial record SingleCandidateCrossover<TCandidate, TSearchSpace>
     : StatelessCrossover<TCandidate, TSearchSpace>
     where TSearchSpace : class, ISearchSpace<TCandidate>
 {
     /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    [Parameter]
     public int MaxDegreeOfParallelism { get; init; } = 1;
-
-    public static Parameter<SingleCandidateCrossover<TCandidate, TSearchSpace>, int> MaxDegreeOfParallelismParameter { get; } =
-        new(nameof(MaxDegreeOfParallelism), static crossover => crossover.MaxDegreeOfParallelism, static (crossover, value) => crossover with { MaxDegreeOfParallelism = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [MaxDegreeOfParallelismParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {
@@ -91,18 +79,12 @@ public abstract record SingleCandidateCrossover<TCandidate, TSearchSpace>
     }
 }
 
-public abstract record SingleCandidateCrossover<TCandidate>
+public abstract partial record SingleCandidateCrossover<TCandidate>
     : StatelessCrossover<TCandidate>
 {
     /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    [Parameter]
     public int MaxDegreeOfParallelism { get; init; } = 1;
-
-    public static Parameter<SingleCandidateCrossover<TCandidate>, int> MaxDegreeOfParallelismParameter { get; } =
-        new(nameof(MaxDegreeOfParallelism), static crossover => crossover.MaxDegreeOfParallelism, static (crossover, value) => crossover with { MaxDegreeOfParallelism = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [MaxDegreeOfParallelismParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

@@ -10,7 +10,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// generator. Per-item routing, which splits one call's items among children, is a different composition.
 /// </remarks>
 [Configuration("ChoosePerInvocationOperator")]
-public sealed record ChoosePerInvocationOperator<TOperation, TCandidate> : MultiOperator<TOperation, TCandidate>
+public sealed partial record ChoosePerInvocationOperator<TOperation, TCandidate> : MultiOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {
     public ChoosePerInvocationOperator(IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators)
@@ -26,14 +26,8 @@ public sealed record ChoosePerInvocationOperator<TOperation, TCandidate> : Multi
     /// Weights are retained exactly as configured and follow <see cref="WeightedIndexSampler"/> semantics for zero,
     /// negative, infinite and NaN values.
     /// </remarks>
+    [Parameter]
     public ValueArray<double> Weights { get; init; }
-
-    public static Parameter<ChoosePerInvocationOperator<TOperation, TCandidate>, ValueArray<double>> WeightsParameter { get; } =
-        new(nameof(Weights), static choice => choice.Weights, static (choice, value) => choice with { Weights = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [WeightsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

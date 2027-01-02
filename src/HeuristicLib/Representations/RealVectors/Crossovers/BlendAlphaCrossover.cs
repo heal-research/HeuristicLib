@@ -15,20 +15,15 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// of Genetic Algorithms 2.
 /// </remarks>
 [Configuration("RealVector.BlendAlphaCrossover")]
-public record BlendAlphaCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
+public partial record BlendAlphaCrossover
+    : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     /// <summary>
     /// How far the interval extends beyond both parents, as a fraction of the distance between them. The expected value
     /// is nonnegative.
     /// </summary>
+    [Parameter]
     public double Alpha { get; init; } = 0.5;
-
-    public static Parameter<BlendAlphaCrossover, double> AlphaParameter { get; } =
-        new(nameof(Alpha), static configuration => configuration.Alpha, static (configuration, value) => configuration with { Alpha = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [AlphaParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public ValueArray<ICandidateInvariant<RealVector>> Requires => [new RealVectorBounds([-double.MaxValue], [double.MaxValue])];
 

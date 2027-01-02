@@ -17,7 +17,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// controls of its children.
 /// </remarks>
 [Configuration("ChoosePerItemOperator")]
-public sealed record ChoosePerItemOperator<TOperation, TCandidate> : MultiOperator<TOperation, TCandidate>
+public sealed partial record ChoosePerItemOperator<TOperation, TCandidate> : MultiOperator<TOperation, TCandidate>
     where TOperation : IItemOperation<TOperation>
 {
     public ChoosePerItemOperator(IReadOnlyList<IOperator<TOperation, TCandidate>> childOperators)
@@ -33,14 +33,8 @@ public sealed record ChoosePerItemOperator<TOperation, TCandidate> : MultiOperat
     /// Weights are retained exactly as configured and follow <see cref="WeightedIndexSampler"/> semantics for zero,
     /// negative, infinite and NaN values.
     /// </remarks>
+    [Parameter]
     public ValueArray<double> Weights { get; init; }
-
-    public static Parameter<ChoosePerItemOperator<TOperation, TCandidate>, ValueArray<double>> WeightsParameter { get; } =
-        new(nameof(Weights), static choice => choice.Weights, static (choice, value) => choice with { Weights = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [WeightsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

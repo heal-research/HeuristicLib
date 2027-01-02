@@ -16,7 +16,7 @@ public enum EvolutionStrategyType
 /// Evolves a population by mutating selected parents and keeping the best candidates (evolution strategy, ES).
 /// </summary>
 [Configuration("EvolutionStrategy")]
-public record EvolutionStrategy<TCandidate>
+public partial record EvolutionStrategy<TCandidate>
     : IterativeAlgorithm<EvolutionStrategy<TCandidate>, TCandidate, PopulationState<TCandidate>>
 {
     /// <summary>
@@ -24,6 +24,7 @@ public record EvolutionStrategy<TCandidate>
     /// generation. The expected value is positive.
     /// </summary>
     /// <remarks>Validation rejects zero or less, which leaves no population to evolve.</remarks>
+    [Parameter]
     public int PopulationSize { get; init; } = EvolutionStrategyDefaults.PopulationSize;
 
     /// <summary>
@@ -42,18 +43,22 @@ public record EvolutionStrategy<TCandidate>
     /// from, and an infinite one.
     /// </para>
     /// </remarks>
+    [Parameter]
     public CountOrFraction NumberOfOffspring { get; init; } = EvolutionStrategyDefaults.NumberOfOffspring;
 
     /// <summary>
     /// Which candidates can survive a generation: only the offspring with <see cref="EvolutionStrategyType.Comma"/>, or
     /// the parents too with <see cref="EvolutionStrategyType.Plus"/>.
     /// </summary>
+    [Parameter]
     public EvolutionStrategyType Strategy { get; init; } = EvolutionStrategyDefaults.Strategy;
 
     /// <summary>Creates the initial population.</summary>
+    [Parameter]
     public required IOperator<Creation, TCandidate> Creator { get; init; }
 
     /// <summary>Mutates every offspring.</summary>
+    [Parameter]
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
 
     /// <summary>
@@ -75,15 +80,18 @@ public record EvolutionStrategy<TCandidate>
     /// recommended update factor 0.85 ≤ a &lt; 1, a gentler change than the factor 1/1.5 ≈ 0.67 used here.
     /// </para>
     /// </remarks>
+    [Parameter]
     public ScaleAdaptation? MutationStrengthAdaptation { get; init; }
 
     /// <summary>
     /// Combines two selected parents into each offspring before its mutation, or <see langword="null"/> to mutate copies of
     /// single parents.
     /// </summary>
+    [Parameter]
     public IOperator<Crossover, TCandidate>? Crossover { get; init; }
 
     /// <summary>Evaluates the initial population and the offspring.</summary>
+    [Parameter]
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = EvolutionStrategyDefaults.Evaluator<TCandidate>();
 
     /// <summary>
@@ -94,61 +102,25 @@ public record EvolutionStrategy<TCandidate>
     /// With comma selection, random parent selection and no mutation strength adaptation, no decision uses the
     /// refreshed parent scores. Reevaluation still consumes evaluations.
     /// </remarks>
+    [Parameter]
     public ITrigger? Reevaluation { get; init; }
 
     /// <summary>Selects the parents of the offspring.</summary>
+    [Parameter]
     public IOperator<Selection, TCandidate> Selector { get; init; } = EvolutionStrategyDefaults.Selector<TCandidate>();
 
     /// <summary>
     /// Refines the initial population and the offspring before they are evaluated, or <see langword="null"/> for no
     /// refinement.
     /// </summary>
+    [Parameter]
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
     /// <summary>
     /// Gets the generation limit, or <see langword="null"/> for no limit. The expected value is positive.
     /// </summary>
     /// <remarks>A nonpositive limit completes before the first generation is produced.</remarks>
+    [Parameter]
     public int? MaximumGenerations { get; init; } = EvolutionStrategyDefaults.MaximumGenerations;
-
-    public static Parameter<EvolutionStrategy<TCandidate>, int> PopulationSizeParameter { get; } =
-        new(nameof(PopulationSize), static algorithm => algorithm.PopulationSize, static (algorithm, value) => algorithm with { PopulationSize = value });
-
-    public static Parameter<EvolutionStrategy<TCandidate>, CountOrFraction> NumberOfOffspringParameter { get; } =
-        new(nameof(NumberOfOffspring), static algorithm => algorithm.NumberOfOffspring, static (algorithm, value) => algorithm with { NumberOfOffspring = value });
-
-    public static Parameter<EvolutionStrategy<TCandidate>, EvolutionStrategyType> StrategyParameter { get; } =
-        new(nameof(Strategy), static algorithm => algorithm.Strategy, static (algorithm, value) => algorithm with { Strategy = value });
-
-    public static Parameter<EvolutionStrategy<TCandidate>, IOperator<Creation, TCandidate>> CreatorParameter { get; } =
-        new(nameof(Creator), static algorithm => algorithm.Creator, static (algorithm, value) => algorithm with { Creator = value });
-
-    public static Parameter<EvolutionStrategy<TCandidate>, IOperator<Mutation, TCandidate>> MutatorParameter { get; } =
-        new(nameof(Mutator), static algorithm => algorithm.Mutator, static (algorithm, value) => algorithm with { Mutator = value });
-
-    public static Parameter<EvolutionStrategy<TCandidate>, ScaleAdaptation?> MutationStrengthAdaptationParameter { get; } =
-        new(nameof(MutationStrengthAdaptation), static algorithm => algorithm.MutationStrengthAdaptation, static (algorithm, value) => algorithm with { MutationStrengthAdaptation = value });
-
-    public static Parameter<EvolutionStrategy<TCandidate>, IOperator<Crossover, TCandidate>?> CrossoverParameter { get; } =
-        new(nameof(Crossover), static algorithm => algorithm.Crossover, static (algorithm, value) => algorithm with { Crossover = value });
-
-    public static Parameter<EvolutionStrategy<TCandidate>, ITrigger?> ReevaluationParameter { get; } =
-        new(nameof(Reevaluation), static algorithm => algorithm.Reevaluation, static (algorithm, value) => algorithm with { Reevaluation = value });
-
-    public static Parameter<EvolutionStrategy<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
-
-    public static Parameter<EvolutionStrategy<TCandidate>, IOperator<Selection, TCandidate>> SelectorParameter { get; } =
-        new(nameof(Selector), static algorithm => algorithm.Selector, static (algorithm, value) => algorithm with { Selector = value });
-
-    public static Parameter<EvolutionStrategy<TCandidate>, IOperator<Refinement, TCandidate>?> RefinerParameter { get; } =
-        new(nameof(Refiner), static algorithm => algorithm.Refiner, static (algorithm, value) => algorithm with { Refiner = value });
-
-    public static Parameter<EvolutionStrategy<TCandidate>, int?> MaximumGenerationsParameter { get; } =
-        new(nameof(MaximumGenerations), static algorithm => algorithm.MaximumGenerations, static (algorithm, value) => algorithm with { MaximumGenerations = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PopulationSizeParameter, NumberOfOffspringParameter, StrategyParameter, CreatorParameter, MutatorParameter, MutationStrengthAdaptationParameter, CrossoverParameter, EvaluatorParameter, ReevaluationParameter, SelectorParameter, RefinerParameter, MaximumGenerationsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

@@ -10,7 +10,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// call, and an operator without candidates is not called.
 /// </remarks>
 [Configuration("ConditionalOperator")]
-public sealed record ConditionalOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
+public sealed partial record ConditionalOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : ICandidateInputOperation<TOperation>
 {
     public ConditionalOperator(IOperator<TOperation, TCandidate> childOperator, ICandidateCondition<TCandidate> condition, IOperator<TOperation, TCandidate> otherwise) : base(childOperator)
@@ -20,20 +20,12 @@ public sealed record ConditionalOperator<TOperation, TCandidate> : WrappingOpera
     }
 
     /// <summary>Decides for each candidate whether the child runs on it.</summary>
+    [Parameter]
     public ICandidateCondition<TCandidate> Condition { get; init; }
 
     /// <summary>Runs on the candidates for which the condition does not hold.</summary>
+    [Parameter]
     public IOperator<TOperation, TCandidate> Otherwise { get; init; }
-
-    public static Parameter<ConditionalOperator<TOperation, TCandidate>, ICandidateCondition<TCandidate>> ConditionParameter { get; } =
-        new(nameof(Condition), static owner => owner.Condition, static (owner, value) => owner with { Condition = value });
-
-    public static Parameter<ConditionalOperator<TOperation, TCandidate>, IOperator<TOperation, TCandidate>> OtherwiseParameter { get; } =
-        new(nameof(Otherwise), static owner => owner.Otherwise, static (owner, value) => owner with { Otherwise = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [ConditionParameter, OtherwiseParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override bool? Ensures(ICandidateInvariant<TCandidate> invariant) => OperatorContractComposition.Ensures([ChildOperator, Otherwise], invariant);
 

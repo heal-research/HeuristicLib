@@ -26,9 +26,9 @@ public sealed class TraceAnalyzer<TObservation, TValue> : Analyzer<Trace<TValue>
     // A walk does not enter the function, and a document cannot store it.
     private static readonly IReadOnlyList<IParameter> Declared =
     [
-        new SettingParameter<TraceAnalyzer<TObservation, TValue>, Func<Func<TObservation, TValue>>>(nameof(Value),
-            static trace => trace.Value, static (trace, value) => new(trace.sources, value, trace.Clocks, trace.Retention)),
-        new ListParameter<TraceAnalyzer<TObservation, TValue>, IClock>(nameof(Clocks),
+        new Parameter<TraceAnalyzer<TObservation, TValue>, Func<Func<TObservation, TValue>>>(nameof(Value),
+            static trace => trace.Value, static (trace, value) => new(trace.sources, value, trace.Clocks, trace.Retention)) { StopsWalk = true },
+        new Parameter<TraceAnalyzer<TObservation, TValue>, ValueArray<IClock>>(nameof(Clocks),
             static trace => trace.Clocks, static (trace, value) => new(trace.sources, trace.Value, value, trace.Retention)),
         new Parameter<TraceAnalyzer<TObservation, TValue>, TraceRetention>(nameof(Retention),
             static trace => trace.Retention, static (trace, value) => new(trace.sources, trace.Value, trace.Clocks, value))

@@ -27,7 +27,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// </para>
 /// </remarks>
 [Configuration("ImprovementCheckingOperator")]
-public sealed record ImprovementCheckingOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
+public sealed partial record ImprovementCheckingOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : ICandidateInputOperation<TOperation>, ICandidateOperation<TOperation>
 {
     public ImprovementCheckingOperator(IOperator<TOperation, TCandidate> childOperator) : base(childOperator)
@@ -42,6 +42,7 @@ public sealed record ImprovementCheckingOperator<TOperation, TCandidate> : Wrapp
     /// invisible to budgets and analysis. Supply the same evaluator configuration the algorithm uses to have these
     /// evaluations counted, limited or served from one shared cache.
     /// </remarks>
+    [Parameter]
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = new ProblemEvaluator<TCandidate>();
 
     /// <summary>
@@ -53,17 +54,8 @@ public sealed record ImprovementCheckingOperator<TOperation, TCandidate> : Wrapp
     /// acceptance be driven by one dimension of a multi-objective problem, or by a threshold, while selection continues
     /// to use the full objective vector.
     /// </remarks>
+    [Parameter]
     public IImprovementCriterion Criterion { get; init; } = ImprovementChecking.StrictlyBetter;
-
-    public static Parameter<ImprovementCheckingOperator<TOperation, TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static owner => owner.Evaluator, static (owner, value) => owner with { Evaluator = value });
-
-    public static Parameter<ImprovementCheckingOperator<TOperation, TCandidate>, IImprovementCriterion> CriterionParameter { get; } =
-        new(nameof(Criterion), static owner => owner.Criterion, static (owner, value) => owner with { Criterion = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [EvaluatorParameter, CriterionParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     // It can keep the original candidate, so it restores nothing.
     public override bool Restores(ICandidateInvariant<TCandidate> invariant) => false;
@@ -236,15 +228,8 @@ public sealed record DominanceCriterion : IImprovementCriterion
 /// </para>
 /// </remarks>
 [Configuration("MinimumImprovementCriterion")]
-public sealed record MinimumImprovementCriterion(double Delta) : IImprovementCriterion
+public sealed partial record MinimumImprovementCriterion([property: Parameter] double Delta) : IImprovementCriterion
 {
-    public static Parameter<MinimumImprovementCriterion, double> DeltaParameter { get; } =
-        new(nameof(Delta), static criterion => criterion.Delta, static (criterion, value) => criterion with { Delta = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [DeltaParameter];
-
-    public IReadOnlyList<IParameter> GetParameters() => Parameters;
-
     public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections)
     {
         ImprovementMargin.EnsureConsistent(refined, original, objectiveDirections);
@@ -289,15 +274,8 @@ public sealed record MinimumImprovementCriterion(double Delta) : IImprovementCri
 /// </para>
 /// </remarks>
 [Configuration("MinimumRelativeImprovementCriterion")]
-public sealed record MinimumRelativeImprovementCriterion(double Fraction) : IImprovementCriterion
+public sealed partial record MinimumRelativeImprovementCriterion([property: Parameter] double Fraction) : IImprovementCriterion
 {
-    public static Parameter<MinimumRelativeImprovementCriterion, double> FractionParameter { get; } =
-        new(nameof(Fraction), static criterion => criterion.Fraction, static (criterion, value) => criterion with { Fraction = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [FractionParameter];
-
-    public IReadOnlyList<IParameter> GetParameters() => Parameters;
-
     public bool IsImprovement(ObjectiveVector refined, ObjectiveVector original, ObjectiveDirections objectiveDirections)
     {
         ImprovementMargin.EnsureConsistent(refined, original, objectiveDirections);

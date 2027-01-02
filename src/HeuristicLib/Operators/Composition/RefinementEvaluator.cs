@@ -24,7 +24,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// </para>
 /// </remarks>
 [Configuration("RefinementEvaluator")]
-public sealed record RefinementEvaluator<TCandidate>
+public sealed partial record RefinementEvaluator<TCandidate>
     : Operator<Evaluation, TCandidate>
 {
     public RefinementEvaluator(IOperator<Refinement, TCandidate> refiner)
@@ -35,6 +35,7 @@ public sealed record RefinementEvaluator<TCandidate>
     /// <summary>
     /// Gets the refiner that produces the transient candidates being measured.
     /// </summary>
+    [Parameter]
     public IOperator<Refinement, TCandidate> Refiner { get; init; }
 
     /// <summary>
@@ -45,17 +46,8 @@ public sealed record RefinementEvaluator<TCandidate>
     /// invisible to budgets and analysis. Supply the same evaluator configuration the algorithm uses to have these
     /// evaluations counted, limited or served from one shared cache.
     /// </remarks>
+    [Parameter]
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = new ProblemEvaluator<TCandidate>();
-
-    public static Parameter<RefinementEvaluator<TCandidate>, IOperator<Refinement, TCandidate>> RefinerParameter { get; } =
-        new(nameof(Refiner), static evaluator => evaluator.Refiner, static (evaluator, value) => evaluator with { Refiner = value });
-
-    public static Parameter<RefinementEvaluator<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static evaluator => evaluator.Evaluator, static (evaluator, value) => evaluator with { Evaluator = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [RefinerParameter, EvaluatorParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IExecutor CreateExecutor<TRunSearchSpace, TRunProblem, TRunSearchState>(
         ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)

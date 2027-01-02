@@ -31,28 +31,21 @@ namespace HEAL.HeuristicLib.Decoding;
 /// cycle on <c>problem.DecodedBy(decoder)</c>.
 /// </para>
 /// </remarks>
-public sealed record DecodingAlgorithm<TCandidate, TSearchSpace, TProblem, TGenotype, TGenotypeSearchSpace, TSearchState>(
-    IDecoder<TGenotype, TGenotypeSearchSpace, TCandidate, TSearchSpace, TProblem> Decoder,
-    IAlgorithm<TGenotype, TSearchState> Algorithm)
+public sealed partial record DecodingAlgorithm<TCandidate, TSearchSpace, TProblem, TGenotype, TGenotypeSearchSpace, TSearchState>(
+    [property: Parameter] IDecoder<TGenotype, TGenotypeSearchSpace, TCandidate, TSearchSpace, TProblem> Decoder,
+    [property: Parameter] IAlgorithm<TGenotype, TSearchState> Algorithm)
     : Algorithm<DecodingAlgorithm<TCandidate, TSearchSpace, TProblem, TGenotype, TGenotypeSearchSpace, TSearchState>, TCandidate, TSearchSpace, TProblem, TSearchState>
     where TSearchSpace : class, ISearchSpace<TCandidate>
     where TProblem : class, IProblem<TCandidate, TSearchSpace>
     where TGenotypeSearchSpace : class, ISearchSpace<TGenotype>
     where TSearchState : class, ISearchState
 {
-    public static Parameter<DecodingAlgorithm<TCandidate, TSearchSpace, TProblem, TGenotype, TGenotypeSearchSpace, TSearchState>, IDecoder<TGenotype, TGenotypeSearchSpace, TCandidate, TSearchSpace, TProblem>> DecoderParameter { get; } =
-        new(nameof(Decoder), static algorithm => algorithm.Decoder, static (algorithm, value) => algorithm with { Decoder = value });
-
     public static Parameter<DecodingAlgorithm<TCandidate, TSearchSpace, TProblem, TGenotype, TGenotypeSearchSpace, TSearchState>, IAlgorithm<TGenotype, TSearchState>> AlgorithmParameter { get; } =
         new(nameof(Algorithm), static algorithm => algorithm.Algorithm, static (algorithm, value) => algorithm with { Algorithm = value })
         {
             ChildExecution = static _ => ExecutionSignature.For<TGenotypeSearchSpace, DecodedProblem<TGenotype, TGenotypeSearchSpace, TCandidate, TSearchSpace, TProblem>, TSearchState>(),
             ChildSearchSpace = static (algorithm, searchSpace) => searchSpace is TSearchSpace problemSearchSpace ? TypedSearchSpace.Of(algorithm.Decoder.DeriveSearchSpace(problemSearchSpace)) : null
         };
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [DecoderParameter, AlgorithmParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IAlgorithmExecutor<TSearchState> CreateExecutor(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {

@@ -10,7 +10,7 @@ namespace HEAL.HeuristicLib;
 /// operation without candidate work fails when this configuration is built.
 /// </remarks>
 [Configuration("CountedOperator")]
-public sealed record CountedOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
+public sealed partial record CountedOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {
     public CountedOperator(IOperator<TOperation, TCandidate> childOperator, IConfigurationNode<CountAccumulator> counter, OperatorCountMetric metric = OperatorCountMetric.Invocations)
@@ -21,20 +21,12 @@ public sealed record CountedOperator<TOperation, TCandidate> : WrappingOperator<
     }
 
     /// <summary>The counter to count into.</summary>
+    [Parameter]
     public IConfigurationNode<CountAccumulator> Counter { get; init; }
 
     /// <summary>Whether the wrapper counts successful calls or their candidate work.</summary>
+    [Parameter]
     public OperatorCountMetric Metric { get; init; }
-
-    public static Parameter<CountedOperator<TOperation, TCandidate>, IConfigurationNode<CountAccumulator>> CounterParameter { get; } =
-        new(nameof(Counter), static counted => counted.Counter, static (counted, value) => counted with { Counter = value });
-
-    public static Parameter<CountedOperator<TOperation, TCandidate>, OperatorCountMetric> MetricParameter { get; } =
-        new(nameof(Metric), static counted => counted.Metric, static (counted, value) => counted with { Metric = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [CounterParameter, MetricParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {

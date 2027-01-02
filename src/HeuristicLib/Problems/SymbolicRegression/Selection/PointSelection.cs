@@ -10,10 +10,10 @@ public sealed record PointSelection : IExpressionPointSelector
     // Validation reaches the preferences and the final selector only through these.
     private static readonly IReadOnlyList<IParameter> parameters =
     [
-        new ListParameter<PointSelection, IExpressionPointPreference>(
-            nameof(Preferences), static selection => selection.Preferences, static (selection, value) => new([.. value], selection.FinalSelector)),
+        new Parameter<PointSelection, ValueArray<IExpressionPointPreference>>(
+            nameof(Preferences), static selection => selection.Preferences, static (selection, value) => new(value, selection.FinalSelector)),
         new Parameter<PointSelection, IExpressionPointSelector?>(
-            nameof(FinalSelector), static selection => selection.FinalSelector, static (selection, value) => new(selection.Preferences, value))
+            nameof(FinalSelector), static selection => selection.FinalSelector, static (selection, value) => new(selection.Preferences, value)) { IsNullable = true }
     ];
 
     private ValueArray<IExpressionPointPreference> Preferences { get; }

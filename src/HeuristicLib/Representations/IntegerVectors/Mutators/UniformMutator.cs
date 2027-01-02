@@ -13,7 +13,7 @@ namespace HEAL.HeuristicLib.IntegerVectors;
 /// Springer.
 /// </remarks>
 [Configuration("IntegerVector.UniformMutator")]
-public record UniformMutator
+public partial record UniformMutator
     : SingleCandidateMutator<IntegerVector, IntegerVectorSearchSpace>
 {
     /// <summary>
@@ -24,14 +24,8 @@ public record UniformMutator
     /// A negative count and a probability at most zero or <c>NaN</c> change nothing. A count above the vector length and
     /// a probability above one change every position.
     /// </remarks>
+    [Parameter]
     public CountOrFraction Positions { get; init; } = 1;
-
-    public static Parameter<UniformMutator, CountOrFraction> PositionsParameter { get; } =
-        new(nameof(Positions), static mutator => mutator.Positions, static (mutator, value) => mutator with { Positions = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PositionsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override IntegerVector MutateCandidate(IntegerVector parent, IRandomNumberGenerator random, IntegerVectorSearchSpace searchSpace) =>
         Mutate(parent, random, searchSpace, Positions);

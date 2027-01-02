@@ -16,7 +16,7 @@ namespace HEAL.HeuristicLib.Composition;
 /// </para>
 /// </remarks>
 [Configuration("BestOfOperator")]
-public sealed record BestOfOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
+public sealed partial record BestOfOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : ICandidateOperation<TOperation>
 {
     public BestOfOperator(IOperator<TOperation, TCandidate> childOperator, int trials) : base(childOperator)
@@ -25,20 +25,12 @@ public sealed record BestOfOperator<TOperation, TCandidate> : WrappingOperator<T
     }
 
     /// <summary>How often the child runs for each call. Validation rejects zero or less.</summary>
+    [Parameter]
     public int Trials { get; init; }
 
     /// <summary>Evaluates the candidates that are compared.</summary>
+    [Parameter]
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = new ProblemEvaluator<TCandidate>();
-
-    public static Parameter<BestOfOperator<TOperation, TCandidate>, int> TrialsParameter { get; } =
-        new(nameof(Trials), static owner => owner.Trials, static (owner, value) => owner with { Trials = value });
-
-    public static Parameter<BestOfOperator<TOperation, TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static owner => owner.Evaluator, static (owner, value) => owner with { Evaluator = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [TrialsParameter, EvaluatorParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

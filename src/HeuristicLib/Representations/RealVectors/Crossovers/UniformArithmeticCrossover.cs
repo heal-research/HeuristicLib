@@ -16,7 +16,8 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// Comprehensive Introduction, Natural Computing 1(1).
 /// </remarks>
 [Configuration("RealVector.UniformArithmeticCrossover")]
-public record UniformArithmeticCrossover : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
+public partial record UniformArithmeticCrossover
+    : SingleCandidateCrossover<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     public bool? Ensures(ICandidateInvariant<RealVector> invariant) => invariant switch
     {
@@ -33,6 +34,7 @@ public record UniformArithmeticCrossover : SingleCandidateCrossover<RealVector, 
     /// extrapolates beyond the first parent and negative infinity beyond the second, up to the bound on that side. Parents
     /// at opposite infinities have no average and keep the first parent's value.
     /// </remarks>
+    [Parameter]
     public double Alpha { get; init; } = 0.5;
 
     /// <summary>
@@ -43,17 +45,8 @@ public record UniformArithmeticCrossover : SingleCandidateCrossover<RealVector, 
     /// A negative count and a probability at most zero or <c>NaN</c> change nothing. A count above the vector length and
     /// a probability above one change every position.
     /// </remarks>
+    [Parameter]
     public CountOrFraction Positions { get; init; } = 1.0;
-
-    public static Parameter<UniformArithmeticCrossover, double> AlphaParameter { get; } =
-        new(nameof(Alpha), static crossover => crossover.Alpha, static (crossover, value) => crossover with { Alpha = value });
-
-    public static Parameter<UniformArithmeticCrossover, CountOrFraction> PositionsParameter { get; } =
-        new(nameof(Positions), static crossover => crossover.Positions, static (crossover, value) => crossover with { Positions = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [AlphaParameter, PositionsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override RealVector CrossParents(Parents<RealVector> parents, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) =>
         Cross(parents.Parent1, parents.Parent2, random, searchSpace, Alpha, Positions);

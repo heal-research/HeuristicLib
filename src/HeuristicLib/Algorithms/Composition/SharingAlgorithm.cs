@@ -27,7 +27,7 @@ public sealed record SharingAlgorithm<TCandidate, TSearchState> : WrappingAlgori
     /// <summary>The configurations that keep one executor each. At least one is required.</summary>
     public ValueArray<IConfigurationNode> Shared { get; init; }
 
-    public static ReferenceListParameter<SharingAlgorithm<TCandidate, TSearchState>> SharedParameter { get; } =
+    public static ReferenceParameter<SharingAlgorithm<TCandidate, TSearchState>> SharedParameter { get; } =
         new(nameof(Shared), static sharing => sharing.Shared, static (sharing, value) => sharing with { Shared = value.ToValueArray() });
 
     public new static IReadOnlyList<IParameter> Parameters { get; } = [SharedParameter];

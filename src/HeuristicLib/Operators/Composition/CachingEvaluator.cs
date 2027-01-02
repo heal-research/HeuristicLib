@@ -6,7 +6,7 @@ namespace HEAL.HeuristicLib.Composition;
 
 /// <summary>Reuses the cached objective vector of a candidate with an equal key instead of evaluating again.</summary>
 [Configuration("KeyedCachingEvaluator")]
-public record CachingEvaluator<TCandidate, TKey>
+public partial record CachingEvaluator<TCandidate, TKey>
     : WrappingOperator<Evaluation, TCandidate>
     where TCandidate : notnull
     where TKey : notnull
@@ -16,6 +16,7 @@ public record CachingEvaluator<TCandidate, TKey>
     /// objective vector. Only use a key selector whose equal keys identify candidates that are interchangeable for
     /// evaluation.
     /// </summary>
+    [Parameter]
     public ICacheKeySelector<TCandidate, TKey> KeySelector { get; init; }
 
     /// <summary>
@@ -26,17 +27,8 @@ public record CachingEvaluator<TCandidate, TKey>
     /// Zero or less keeps nothing between calls, so every call evaluates its candidates through the child. Candidates
     /// with equal keys within one call are still evaluated once.
     /// </remarks>
+    [Parameter]
     public long? SizeLimit { get; init; }
-
-    public static Parameter<CachingEvaluator<TCandidate, TKey>, ICacheKeySelector<TCandidate, TKey>> KeySelectorParameter { get; } =
-        new(nameof(KeySelector), static evaluator => evaluator.KeySelector, static (evaluator, value) => evaluator with { KeySelector = value });
-
-    public static Parameter<CachingEvaluator<TCandidate, TKey>, long?> SizeLimitParameter { get; } =
-        new(nameof(SizeLimit), static evaluator => evaluator.SizeLimit, static (evaluator, value) => evaluator with { SizeLimit = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [KeySelectorParameter, SizeLimitParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public CachingEvaluator(IOperator<Evaluation, TCandidate> childOperator, ICacheKeySelector<TCandidate, TKey> keySelector)
         : base(childOperator)

@@ -25,11 +25,12 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// </remarks>
 #pragma warning disable S101
 [Configuration("GSEMO")]
-public record GSEMO<TCandidate>
+public partial record GSEMO<TCandidate>
 #pragma warning restore S101
     : IterativeAlgorithm<GSEMO<TCandidate>, TCandidate, PopulationState<TCandidate>>
 {
     /// <summary>Creates the first member of the archive.</summary>
+    [Parameter]
     public required IOperator<Creation, TCandidate> Creator { get; init; }
 
     /// <summary>Creates the children of each step, each from a random member of the archive.</summary>
@@ -37,20 +38,24 @@ public record GSEMO<TCandidate>
     /// Prefer a mutator that can turn any candidate into any other one, such as one that flips each bit with a small
     /// probability. The search can otherwise stop finding new members before it has the whole front.
     /// </remarks>
+    [Parameter]
     public required IOperator<Mutation, TCandidate> Mutator { get; init; }
 
     /// <summary>Evaluates the first member and the children.</summary>
+    [Parameter]
     public IOperator<Evaluation, TCandidate> Evaluator { get; init; } = GSEMODefaults.Evaluator<TCandidate>();
 
     /// <summary>
     /// When due, evaluates all members again before the step and removes those that another member now dominates or
     /// equals. <see langword="null"/> disables reevaluation.
     /// </summary>
+    [Parameter]
     public ITrigger? Reevaluation { get; init; }
 
     /// <summary>
     /// Refines the first member and the children before they are evaluated, or <see langword="null"/> for no refinement.
     /// </summary>
+    [Parameter]
     public IOperator<Refinement, TCandidate>? Refiner { get; init; }
 
     /// <summary>
@@ -61,6 +66,7 @@ public record GSEMO<TCandidate>
     /// Every further iteration creates <see cref="BatchSize"/> candidates. A nonpositive limit completes before the first
     /// member is created.
     /// </remarks>
+    [Parameter]
     public int? MaximumIterations { get; init; } = GSEMODefaults.MaximumIterations;
 
     /// <summary>
@@ -71,38 +77,8 @@ public record GSEMO<TCandidate>
     /// at once. All parents of a batch come from the archive before the step, so the search may need more evaluations for
     /// the same front. The children enter the archive one after another. Sizes below one act as one.
     /// </remarks>
+    [Parameter]
     public int BatchSize { get; init; } = GSEMODefaults.BatchSize;
-
-    public static Parameter<GSEMO<TCandidate>, IOperator<Creation, TCandidate>> CreatorParameter { get; } =
-        new(nameof(Creator), static algorithm => algorithm.Creator, static (algorithm, value) => algorithm with { Creator = value });
-
-    public static Parameter<GSEMO<TCandidate>, IOperator<Mutation, TCandidate>> MutatorParameter { get; } =
-        new(nameof(Mutator), static algorithm => algorithm.Mutator, static (algorithm, value) => algorithm with { Mutator = value });
-
-    public static Parameter<GSEMO<TCandidate>, IOperator<Evaluation, TCandidate>> EvaluatorParameter { get; } =
-        new(nameof(Evaluator), static algorithm => algorithm.Evaluator, static (algorithm, value) => algorithm with { Evaluator = value });
-
-    public static Parameter<GSEMO<TCandidate>, ITrigger?> ReevaluationParameter { get; } =
-        new(nameof(Reevaluation), static algorithm => algorithm.Reevaluation,
-            static (algorithm, value) => algorithm with { Reevaluation = value });
-
-    public static Parameter<GSEMO<TCandidate>, IOperator<Refinement, TCandidate>?> RefinerParameter { get; } =
-        new(nameof(Refiner), static algorithm => algorithm.Refiner, static (algorithm, value) => algorithm with { Refiner = value });
-
-    public static Parameter<GSEMO<TCandidate>, int?> MaximumIterationsParameter { get; } =
-        new(nameof(MaximumIterations), static algorithm => algorithm.MaximumIterations,
-            static (algorithm, value) => algorithm with { MaximumIterations = value });
-
-    public static Parameter<GSEMO<TCandidate>, int> BatchSizeParameter { get; } =
-        new(nameof(BatchSize), static algorithm => algorithm.BatchSize, static (algorithm, value) => algorithm with { BatchSize = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } =
-    [
-        CreatorParameter, MutatorParameter, EvaluatorParameter, ReevaluationParameter, RefinerParameter, MaximumIterationsParameter,
-        BatchSizeParameter
-    ];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IterativeAlgorithmExecutor<PopulationState<TCandidate>> CreateExecutor<TSearchSpace, TProblem>(
         ResolutionScope<TCandidate, TSearchSpace, TProblem, PopulationState<TCandidate>> scope)

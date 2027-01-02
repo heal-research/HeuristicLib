@@ -12,7 +12,7 @@ namespace HEAL.HeuristicLib.RealVectors;
 /// Springer.
 /// </remarks>
 [Configuration("RealVector.UniformMutator")]
-public record UniformMutator : SingleCandidateMutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
+public partial record UniformMutator : SingleCandidateMutator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     public ValueArray<ICandidateInvariant<RealVector>> Requires =>
         [new RealVectorBounds([-double.MaxValue], [double.MaxValue])];
@@ -31,14 +31,8 @@ public record UniformMutator : SingleCandidateMutator<RealVector, BoundedRealVec
     /// A negative count and a probability at most zero or <c>NaN</c> change nothing. A count above the vector length and
     /// a probability above one change every position.
     /// </remarks>
+    [Parameter]
     public CountOrFraction Positions { get; init; } = 1;
-
-    public static Parameter<UniformMutator, CountOrFraction> PositionsParameter { get; } =
-        new(nameof(Positions), static mutator => mutator.Positions, static (mutator, value) => mutator with { Positions = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PositionsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override RealVector MutateCandidate(RealVector parent, IRandomNumberGenerator random, BoundedRealVectorSearchSpace searchSpace) =>
         Mutate(parent, random, searchSpace, Positions);

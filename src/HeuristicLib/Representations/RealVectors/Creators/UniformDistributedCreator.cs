@@ -6,7 +6,8 @@ namespace HEAL.HeuristicLib.RealVectors;
 
 /// <summary>Draws each element uniformly within the bounds.</summary>
 [Configuration("RealVector.UniformDistributedCreator")]
-public record UniformDistributedCreator : SingleCandidateCreator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
+public partial record UniformDistributedCreator
+    : SingleCandidateCreator<RealVector, BoundedRealVectorSearchSpace>, IOperatorContract<RealVector>
 {
     public UniformDistributedCreator() { }
 
@@ -25,6 +26,7 @@ public record UniformDistributedCreator : SingleCandidateCreator<RealVector, Bou
     /// space bounds.
     /// </summary>
     /// <remarks>See <see cref="Ensures"/> for the bounds that keep candidates inside a given search space.</remarks>
+    [Parameter]
     public RealVector? Minimum { get; init; }
 
     /// <summary>
@@ -32,17 +34,8 @@ public record UniformDistributedCreator : SingleCandidateCreator<RealVector, Bou
     /// space bounds.
     /// </summary>
     /// <remarks>See <see cref="Ensures"/> for the bounds that keep candidates inside a given search space.</remarks>
+    [Parameter]
     public RealVector? Maximum { get; init; }
-
-    public static Parameter<UniformDistributedCreator, RealVector?> MinimumParameter { get; } =
-        new(nameof(Minimum), static creator => creator.Minimum, static (creator, value) => creator with { Minimum = value });
-
-    public static Parameter<UniformDistributedCreator, RealVector?> MaximumParameter { get; } =
-        new(nameof(Maximum), static creator => creator.Maximum, static (creator, value) => creator with { Maximum = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [MinimumParameter, MaximumParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     /// <summary>
     /// Length comes from the search space. Bounds do too, unless both are overridden, in which case the override must

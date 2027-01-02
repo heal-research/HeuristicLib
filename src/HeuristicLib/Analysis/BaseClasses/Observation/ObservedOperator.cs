@@ -14,7 +14,8 @@ namespace HEAL.HeuristicLib.Analysis;
 /// <c>mutator.Observed(trace)</c>.
 /// </remarks>
 [Configuration("ObservedOperator")]
-public sealed record ObservedOperator<TOperation, TCandidate, [ConfigurationChoice("Observation")] TObservation> : WrappingOperator<TOperation, TCandidate>
+public sealed partial record ObservedOperator<TOperation, TCandidate, [ConfigurationChoice("Observation")] TObservation>
+    : WrappingOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
     where TObservation : IInvocationObservation<TOperation, TCandidate, TObservation>
 {
@@ -25,14 +26,8 @@ public sealed record ObservedOperator<TOperation, TCandidate, [ConfigurationChoi
     }
 
     /// <summary>Receives what is recorded, such as a trace analyzer.</summary>
+    [Parameter]
     public IObservationReceiver<TObservation> Receiver { get; init; }
-
-    public static Parameter<ObservedOperator<TOperation, TCandidate, TObservation>, IObservationReceiver<TObservation>> ReceiverParameter { get; } =
-        new(nameof(Receiver), static observed => observed.Receiver, static (observed, value) => observed with { Receiver = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [ReceiverParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {

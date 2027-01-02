@@ -304,9 +304,9 @@ A single-candidate base seals the batch operation and exposes `int MaxDegreeOfPa
 
 Operator scaffolding remains checked in source. Do not add source generators, IDE actions or scaffolding commands for operator families. Coding agents may prepare ordinary source. Review, test and maintain it like handwritten code.
 
-For ordinary configuration properties, authors may opt into [typed parameter generation](/contributing/architecture/operator-implementation#optional-parameter-generation)
-with `[Parameter]` on a partial record. This generates only parameter declarations. A second generator copies the summaries of configurations and their settings into the assembly as [help texts](/extend/configuration#explain-the-component-and-its-inputs). Keep construction hooks, executors,
-child mappings and other execution behavior in source. Choosing generation and opting into external discovery are independent.
+Use `[Parameter]` on a partial record whenever the [parameter generator](/contributing/architecture/operator-implementation#optional-parameter-generation) supports at least one of its properties. Write only the other descriptors by hand. Keep construction hooks, executors, child mappings and other execution behavior in source.
+
+A second generator copies the summaries of configurations and their settings into the assembly as [help texts](/extend/configuration#explain-the-component-and-its-inputs). Parameter generation and external discovery are independent.
 
 ### § 4.17 Give algorithms explicit executors
 
@@ -391,7 +391,7 @@ A record never implements `IEnumerable`, generic or not: a record is a value, no
 
 A record has value semantics, so what it holds has value semantics too, and its declared type says so. A sequence in a record's stored state or in any of its instance properties, positional, stored or computed, is typed as a concrete type with ordered structural equality: `ValueArray<T>`, `NDArray<T>`, `RealMatrix`, or a domain vector such as `RealVector`, `IntegerVector`, `BoolVector`, `Permutation` or `ObjectiveVector`. It is never typed as an interface such as `IEnumerable<double>` or `IReadOnlyList<T>`, whose equality is unknown. Method parameters, method returns and static members follow the general collection guidance. A record may keep private lookup caches derived from its value members when it defines its equality over those value members only, and it does not hand those caches out mutably.
 
-This member rule covers every public or protected record and every record whose equality, hashing or serialization is used. A private or internal record that nothing compares, hashes or serializes and that only carries values as a named tuple is exempt. Executors keep `ImmutableArray<T>`. Experimental code may keep arrays and mutable data in records until it is promoted (§ 9.6). The BBoB test-function data does.
+This member rule covers every public or protected record and every record whose equality, hashing or serialization is used. A private or internal record that nothing compares, hashes or serializes and that only carries values as a named tuple is exempt. Executors keep `ImmutableArray<T>`. Experimental code may keep arrays and mutable data in records that are no configurations until it is promoted (§ 9.6). The BBoB test-function data does.
 
 The [`HLib0007` analyzer](/contributing/architecture/operator-implementation#retained-collections) checks the stored members of configuration records. Review computed members and other records manually.
 

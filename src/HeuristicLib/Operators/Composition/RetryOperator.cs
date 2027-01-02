@@ -19,7 +19,7 @@ public sealed class RetryableOperationException : Exception
 /// receives its own fork of the RNG, so a retry does not repeat the draws of the attempt that failed.
 /// Successful calls return immediately. Other failures, including cancellation and aggregate exceptions, propagate without retry.</remarks>
 [Configuration("RetryOperator")]
-public sealed record RetryOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
+public sealed partial record RetryOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {
     public RetryOperator(IOperator<TOperation, TCandidate> childOperator, int maximumAttempts) : base(childOperator)
@@ -29,14 +29,8 @@ public sealed record RetryOperator<TOperation, TCandidate> : WrappingOperator<TO
 
     /// <summary>The most attempts for one call, including the first. The expected value is positive.</summary>
     /// <remarks>Validation rejects zero or less, which leaves no call to return a result.</remarks>
+    [Parameter]
     public int MaximumAttempts { get; init; }
-
-    public static Parameter<RetryOperator<TOperation, TCandidate>, int> MaximumAttemptsParameter { get; } =
-        new(nameof(MaximumAttempts), static retry => retry.MaximumAttempts, static (retry, value) => retry with { MaximumAttempts = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [MaximumAttemptsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

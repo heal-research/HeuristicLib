@@ -13,7 +13,7 @@ namespace HEAL.HeuristicLib.Evolutionary;
 /// fallback to equal pairs are specific to this implementation.
 /// </remarks>
 [Configuration("DistinctParentPairsSelector")]
-public record DistinctParentPairsSelector<TCandidate>
+public partial record DistinctParentPairsSelector<TCandidate>
     : WrappingOperator<Selection, TCandidate>
 {
     public DistinctParentPairsSelector(IOperator<Selection, TCandidate> childOperator, int maximumAttempts)
@@ -24,14 +24,8 @@ public record DistinctParentPairsSelector<TCandidate>
 
     /// <summary>The number of child selections tried before equal-vector pairs are accepted. The expected value is positive.</summary>
     /// <remarks>Zero or less makes one selection without a retry, like one.</remarks>
+    [Parameter]
     public int MaximumAttempts { get; init; }
-
-    public static Parameter<DistinctParentPairsSelector<TCandidate>, int> MaximumAttemptsParameter { get; } =
-        new(nameof(MaximumAttempts), static selector => selector.MaximumAttempts, static (selector, value) => selector with { MaximumAttempts = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [MaximumAttemptsParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IExecutor CreateExecutor<TRunSearchSpace, TRunProblem, TRunSearchState>(
         ResolutionScope<TCandidate, TRunSearchSpace, TRunProblem, TRunSearchState> scope)

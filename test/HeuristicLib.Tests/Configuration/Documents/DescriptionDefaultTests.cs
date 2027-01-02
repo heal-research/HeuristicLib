@@ -204,7 +204,7 @@ public sealed class DescriptionDefaultTests
         public static IReadOnlyList<IParameter> Parameters { get; } =
         [
             new Parameter<Composed, ITrigger>(nameof(Trigger), static node => node.Trigger, static (node, value) => node with { Trigger = value }),
-            new ListParameter<Composed, ITrigger>(nameof(All), static node => node.All, static (node, value) => node with { All = [.. value] }),
+            new Parameter<Composed, ValueArray<ITrigger>>(nameof(All), static node => node.All, static (node, value) => node with { All = value }),
             new Parameter<Composed, Following>(nameof(Inner), static node => node.Inner, static (node, value) => node with { Inner = value })
         ];
 
@@ -226,10 +226,10 @@ public sealed class DescriptionDefaultTests
 
         public static IReadOnlyList<IParameter> Parameters { get; } =
         [
-            new ListParameter<Slots, IConfigurationNode>(nameof(Repeated), static node => node.Repeated, static (node, value) => node with { Repeated = [.. value] }),
+            new Parameter<Slots, ValueArray<IConfigurationNode>>(nameof(Repeated), static node => node.Repeated, static (node, value) => node with { Repeated = value }),
             new Parameter<Slots, IConfigurationNode>(nameof(Target), static node => node.Target, static (node, value) => node with { Target = value }),
-            new ReferenceListParameter<Slots>(nameof(Watched), static node => node.Watched, static (node, value) => node with { Watched = [.. value] }),
-            new ReferenceListParameter<Slots>(nameof(Fixed), static node => node.Fixed, static (node, value) => node with { Fixed = [.. value] })
+            new ReferenceParameter<Slots>(nameof(Watched), static node => node.Watched, static (node, value) => node with { Watched = [.. value] }),
+            new ReferenceParameter<Slots>(nameof(Fixed), static node => node.Fixed, static (node, value) => node with { Fixed = [.. value] })
         ];
 
         public IReadOnlyList<IParameter> GetParameters() => Parameters;
@@ -303,7 +303,7 @@ public sealed class DescriptionDefaultTests
 
         public static IReadOnlyList<IParameter> Parameters { get; } =
         [
-            new ListParameter<Family, IConfigurationNode>(nameof(Members), static node => node.Members, static (node, value) => node with { Members = [.. value] }),
+            new Parameter<Family, ValueArray<IConfigurationNode>>(nameof(Members), static node => node.Members, static (node, value) => node with { Members = value }),
             new Parameter<Family, IOperator<Mutation, RealVector>>(nameof(Pair), static node => node.Pair, static (node, value) => node with { Pair = value })
         ];
 

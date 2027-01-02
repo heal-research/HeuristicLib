@@ -7,7 +7,7 @@ namespace HEAL.HeuristicLib;
 /// <summary>Adds the time spent in each call of its child, including calls that fail, to a duration. Uses the run's time provider.</summary>
 /// <remarks>A terminator reading the same duration sees this time wherever the wrapper is placed.</remarks>
 [Configuration("TimedOperator")]
-public sealed record TimedOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
+public sealed partial record TimedOperator<TOperation, TCandidate> : WrappingOperator<TOperation, TCandidate>
     where TOperation : IOperation<TOperation>
 {
     public TimedOperator(IOperator<TOperation, TCandidate> childOperator, Duration duration) : base(childOperator)
@@ -16,14 +16,8 @@ public sealed record TimedOperator<TOperation, TCandidate> : WrappingOperator<TO
     }
 
     /// <summary>The duration to add the measured time to.</summary>
+    [Parameter]
     public Duration Duration { get; init; }
-
-    public static Parameter<TimedOperator<TOperation, TCandidate>, Duration> DurationParameter { get; } =
-        new(nameof(Duration), static timed => timed.Duration, static (timed, value) => timed with { Duration = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [DurationParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override IExecutor CreateExecutor<TSearchSpace, TProblem, TSearchState>(ResolutionScope<TCandidate, TSearchSpace, TProblem, TSearchState> scope)
     {

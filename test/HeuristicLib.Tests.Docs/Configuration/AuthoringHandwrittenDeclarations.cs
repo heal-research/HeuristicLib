@@ -36,9 +36,9 @@ public sealed partial record NudgeMutator : SingleCandidateMutator<RealVector>
 #region nudge-handwritten-declarations
 partial record NudgeMutator
 {
-    public static SettingParameter<NudgeMutator, double> StepParameter { get; } =
+    public static Parameter<NudgeMutator, double> StepParameter { get; } =
         new(nameof(Step), static owner => owner.Step, static (owner, value) => owner with { Step = value });
-    public static SettingParameter<NudgeMutator, int> MovesParameter { get; } =
+    public static Parameter<NudgeMutator, int> MovesParameter { get; } =
         new(nameof(Moves), static owner => owner.Moves, static (owner, value) => owner with { Moves = value });
     public new static IReadOnlyList<IParameter> Parameters { get; } = [StepParameter, MovesParameter];
     public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
