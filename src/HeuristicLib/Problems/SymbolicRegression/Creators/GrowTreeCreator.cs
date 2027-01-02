@@ -8,21 +8,15 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// Described as the grow method by Koza (1992), Genetic Programming: On the Programming of Computers by Means of
 /// Natural Selection, MIT Press.
 /// </remarks>
-public sealed record GrowTreeCreator
+public sealed partial record GrowTreeCreator
     : SingleCandidateCreator<ExpressionTree, ExpressionTreeSearchSpace>, ISubtreeCreator
 {
     /// <summary>
     /// Gets the maximum tree depth, or <see langword="null"/> to use the search-space maximum.
     /// An explicit maximum must be positive and must not exceed the search-space depth limit.
     /// </summary>
+    [Parameter]
     public int? MaximumDepth { get; init; }
-
-    public static Parameter<GrowTreeCreator, int?> MaximumDepthParameter { get; } =
-        new(nameof(MaximumDepth), static creator => creator.MaximumDepth, static (creator, value) => creator with { MaximumDepth = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [MaximumDepthParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

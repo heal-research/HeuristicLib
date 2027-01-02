@@ -45,18 +45,12 @@ public static class LocalPerturbationTargets
     public static LocalPerturbationTargetSelection Each(double probability) => new EachLocalPerturbationTarget(probability);
 }
 
-public sealed record LocalPerturbationMutator
+public sealed partial record LocalPerturbationMutator
     : SingleCandidateMutator<ExpressionTree, ExpressionTreeSearchSpace>
 {
     /// <summary>Gets the policy that selects which eligible points are perturbed.</summary>
+    [Parameter]
     public LocalPerturbationTargetSelection TargetSelection { get; init; } = LocalPerturbationTargets.One;
-
-    public static Parameter<LocalPerturbationMutator, LocalPerturbationTargetSelection> TargetSelectionParameter { get; } =
-        new(nameof(TargetSelection), static mutator => mutator.TargetSelection, static (mutator, value) => mutator with { TargetSelection = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [TargetSelectionParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public LocalPerturbationMutator()
     {

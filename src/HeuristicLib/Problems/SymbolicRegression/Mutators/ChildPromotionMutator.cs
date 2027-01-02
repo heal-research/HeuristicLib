@@ -8,18 +8,12 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// It never makes a formula longer. If no child can replace its operation, the result is the parent.
 /// <see cref="SubtreeInsertionMutator"/> does the opposite.
 /// </remarks>
-public sealed record ChildPromotionMutator
+public sealed partial record ChildPromotionMutator
     : SingleCandidateMutator<ExpressionTree, ExpressionTreeSearchSpace>
 {
     /// <summary>Gets how the mutation chooses the operation.</summary>
+    [Parameter]
     public IExpressionPointSelector PointSelection { get; init; } = SymbolicRegression.PointSelection.Uniform;
-
-    public static Parameter<ChildPromotionMutator, IExpressionPointSelector> PointSelectionParameter { get; } =
-        new(nameof(PointSelection), static mutator => mutator.PointSelection, static (mutator, value) => mutator with { PointSelection = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PointSelectionParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override ExpressionTree MutateCandidate(ExpressionTree parent, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
     {

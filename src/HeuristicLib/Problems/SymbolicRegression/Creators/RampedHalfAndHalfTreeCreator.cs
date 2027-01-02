@@ -8,7 +8,7 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// Described as ramped half-and-half by Koza (1992), Genetic Programming: On the Programming of Computers by Means of
 /// Natural Selection, MIT Press.
 /// </remarks>
-public sealed record RampedHalfAndHalfTreeCreator
+public sealed partial record RampedHalfAndHalfTreeCreator
     : StatelessCreator<ExpressionTree, ExpressionTreeSearchSpace>
 {
     /// <summary>
@@ -19,6 +19,7 @@ public sealed record RampedHalfAndHalfTreeCreator
     /// Validation rejects other values. The default of two gives way to one in a search space that only holds single nodes. If
     /// not every depth is possible, the ramp only has the possible ones. If rules forbid one of them, the next one takes its place.
     /// </remarks>
+    [Parameter]
     public int MinimumDepth { get; init; } = 2;
 
     /// <summary>
@@ -26,17 +27,8 @@ public sealed record RampedHalfAndHalfTreeCreator
     /// An explicit depth range must be positive, ordered and feasible within the search-space depth and length limits. In a
     /// search space with <see cref="ExpressionTreeSearchSpace.HasPlacementRestrictions"/>, one possible depth in the range is enough.
     /// </summary>
+    [Parameter]
     public int? MaximumDepth { get; init; }
-
-    public static Parameter<RampedHalfAndHalfTreeCreator, int> MinimumDepthParameter { get; } =
-        new(nameof(MinimumDepth), static creator => creator.MinimumDepth, static (creator, value) => creator with { MinimumDepth = value });
-
-    public static Parameter<RampedHalfAndHalfTreeCreator, int?> MaximumDepthParameter { get; } =
-        new(nameof(MaximumDepth), static creator => creator.MaximumDepth, static (creator, value) => creator with { MaximumDepth = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [MinimumDepthParameter, MaximumDepthParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

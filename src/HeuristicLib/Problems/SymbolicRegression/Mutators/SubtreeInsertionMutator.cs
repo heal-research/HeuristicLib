@@ -13,21 +13,15 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// If it finds nothing for any part, the result is the parent.
 /// </para>
 /// </remarks>
-public sealed record SubtreeInsertionMutator
+public sealed partial record SubtreeInsertionMutator
     : SingleCandidateMutator<ExpressionTree, ExpressionTreeSearchSpace>
 {
     private const int MaximumOperationCount = 200;
     private const int MaximumCompletionCount = 10;
 
     /// <summary>Gets how the mutation chooses the part.</summary>
+    [Parameter]
     public IExpressionPointSelector PointSelection { get; init; } = SymbolicRegression.PointSelection.Uniform;
-
-    public static Parameter<SubtreeInsertionMutator, IExpressionPointSelector> PointSelectionParameter { get; } =
-        new(nameof(PointSelection), static mutator => mutator.PointSelection, static (mutator, value) => mutator with { PointSelection = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [PointSelectionParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override ExpressionTree MutateCandidate(ExpressionTree parent, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
     {

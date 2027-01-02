@@ -39,7 +39,7 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// Annual Conference Companion on Genetic and Evolutionary Computation.
 /// </para>
 /// </remarks>
-public sealed record NumericParameterFittingRefiner
+public sealed partial record NumericParameterFittingRefiner
     : Refiner<ExpressionTree, ExpressionTreeSearchSpace, SymbolicRegressionProblem>
 {
     /// <summary>
@@ -47,6 +47,7 @@ public sealed record NumericParameterFittingRefiner
     /// positive.
     /// </summary>
     /// <remarks>Zero returns every candidate unchanged. Validation rejects a negative value.</remarks>
+    [Parameter]
     public int MaximumIterations { get; init; } = 5;
 
     /// <summary>
@@ -71,23 +72,12 @@ public sealed record NumericParameterFittingRefiner
     /// expressions can combine a variable with a number to fit. Left unset, it rejects a problem whose training data has no rows.
     /// </para>
     /// </remarks>
+    [Parameter]
     public RegressionData? FittingData { get; init; }
 
     /// <summary>The most batch items processed at once: 1 processes them in order, -1 lets the runtime decide, as for <see cref="ParallelOptions.MaxDegreeOfParallelism"/>.</summary>
+    [Parameter]
     public int MaxDegreeOfParallelism { get; init; } = 1;
-
-    public static Parameter<NumericParameterFittingRefiner, int> MaximumIterationsParameter { get; } =
-        new(nameof(MaximumIterations), static refiner => refiner.MaximumIterations, static (refiner, value) => refiner with { MaximumIterations = value });
-
-    public static Parameter<NumericParameterFittingRefiner, RegressionData?> FittingDataParameter { get; } =
-        new(nameof(FittingData), static refiner => refiner.FittingData, static (refiner, value) => refiner with { FittingData = value }) { IsNullable = true };
-
-    public static Parameter<NumericParameterFittingRefiner, int> MaxDegreeOfParallelismParameter { get; } =
-        new(nameof(MaxDegreeOfParallelism), static refiner => refiner.MaxDegreeOfParallelism, static (refiner, value) => refiner with { MaxDegreeOfParallelism = value });
-
-    public static IReadOnlyList<IParameter> Parameters { get; } = [MaximumIterationsParameter, FittingDataParameter, MaxDegreeOfParallelismParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

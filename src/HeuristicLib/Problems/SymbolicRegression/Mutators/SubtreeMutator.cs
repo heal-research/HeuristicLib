@@ -6,13 +6,15 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// Described as mutation by Koza (1992), Genetic Programming: On the Programming of Computers by Means of Natural
 /// Selection, MIT Press, and now usually called subtree mutation.
 /// </remarks>
-public sealed record SubtreeMutator
+public sealed partial record SubtreeMutator
     : SingleCandidateMutator<ExpressionTree, ExpressionTreeSearchSpace>
 {
     /// <summary>Gets the creator of the new parts. It gets the length and the depth that the place leaves.</summary>
+    [Parameter]
     public ISubtreeCreator Creator { get; init; } = new GrowTreeCreator();
 
     /// <summary>Gets how the mutation chooses the place of the new part.</summary>
+    [Parameter]
     public IExpressionPointSelector PointSelection { get; init; } = SymbolicRegression.PointSelection.Uniform;
 
     public static Parameter<SubtreeMutator, ISubtreeCreator> CreatorParameter { get; } =
@@ -21,13 +23,6 @@ public sealed record SubtreeMutator
             // A part can be possible where a whole formula is not.
             ChildSearchSpace = static (_, _) => null
         };
-
-    public static Parameter<SubtreeMutator, IExpressionPointSelector> PointSelectionParameter { get; } =
-        new(nameof(PointSelection), static mutator => mutator.PointSelection, static (mutator, value) => mutator with { PointSelection = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [CreatorParameter, PointSelectionParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override ExpressionTree MutateCandidate(ExpressionTree parent, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
     {

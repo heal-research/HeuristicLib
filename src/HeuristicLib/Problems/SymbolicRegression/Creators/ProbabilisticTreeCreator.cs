@@ -12,21 +12,15 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// Described as probabilistic tree creation 2 (PTC2) by Luke (2000), Two Fast Tree-Creation Algorithms for Genetic
 /// Programming, IEEE Transactions on Evolutionary Computation 4(3).
 /// </remarks>
-public sealed record ProbabilisticTreeCreator
+public sealed partial record ProbabilisticTreeCreator
     : SingleCandidateCreator<ExpressionTree, ExpressionTreeSearchSpace>, ISubtreeCreator
 {
     /// <summary>
     /// Gets the requested-length distribution, or <see langword="null"/> to sample uniformly
     /// from the search-space length range.
     /// </summary>
+    [Parameter]
     public IDistribution<int>? RequestedLengthDistribution { get; init; }
-
-    public static Parameter<ProbabilisticTreeCreator, IDistribution<int>?> RequestedLengthDistributionParameter { get; } =
-        new(nameof(RequestedLengthDistribution), static creator => creator.RequestedLengthDistribution, static (creator, value) => creator with { RequestedLengthDistribution = value }) { IsNullable = true };
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [RequestedLengthDistributionParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

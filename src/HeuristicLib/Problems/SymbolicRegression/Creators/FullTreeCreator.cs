@@ -8,7 +8,7 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// Described as the full method by Koza (1992), Genetic Programming: On the Programming of Computers by Means of
 /// Natural Selection, MIT Press.
 /// </remarks>
-public sealed record FullTreeCreator
+public sealed partial record FullTreeCreator
     : SingleCandidateCreator<ExpressionTree, ExpressionTreeSearchSpace>, ISubtreeCreator
 {
     private const int AttemptsPerDepth = 10;
@@ -18,14 +18,8 @@ public sealed record FullTreeCreator
     /// deepest one at which one of ten attempts succeeds.
     /// An explicit depth must be positive and feasible within the search-space depth and length limits.
     /// </summary>
+    [Parameter]
     public int? Depth { get; init; }
-
-    public static Parameter<FullTreeCreator, int?> DepthParameter { get; } =
-        new(nameof(Depth), static creator => creator.Depth, static (creator, value) => creator with { Depth = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [DepthParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

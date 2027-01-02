@@ -8,7 +8,7 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// <summary>
 /// Creates target-length expression trees by expanding pending positions breadth-first.
 /// </summary>
-public sealed record BalancedTreeCreator
+public sealed partial record BalancedTreeCreator
     : SingleCandidateCreator<ExpressionTree, ExpressionTreeSearchSpace>, ISubtreeCreator
 {
     /// <summary>
@@ -20,23 +20,15 @@ public sealed record BalancedTreeCreator
     /// at or below zero, negative infinity and <see cref="double.NaN"/> never allow an early terminal; a value at or
     /// above one and positive infinity always do.
     /// </remarks>
+    [Parameter]
     public double Irregularity { get; init; }
 
     /// <summary>
     /// Gets the requested-length distribution, or <see langword="null"/> to sample uniformly
     /// from the search-space length range.
     /// </summary>
+    [Parameter]
     public IDistribution<int>? RequestedLengthDistribution { get; init; }
-
-    public static Parameter<BalancedTreeCreator, double> IrregularityParameter { get; } =
-        new(nameof(Irregularity), static creator => creator.Irregularity, static (creator, value) => creator with { Irregularity = value });
-
-    public static Parameter<BalancedTreeCreator, IDistribution<int>?> RequestedLengthDistributionParameter { get; } =
-        new(nameof(RequestedLengthDistribution), static creator => creator.RequestedLengthDistribution, static (creator, value) => creator with { RequestedLengthDistribution = value }) { IsNullable = true };
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [IrregularityParameter, RequestedLengthDistributionParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     protected override void Validate(ValidationContext context)
     {

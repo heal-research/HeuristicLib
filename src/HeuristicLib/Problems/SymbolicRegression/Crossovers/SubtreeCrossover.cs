@@ -6,24 +6,16 @@ namespace HEAL.HeuristicLib.SymbolicRegression;
 /// Described as crossover by Koza (1992), Genetic Programming: On the Programming of Computers by Means of Natural
 /// Selection, MIT Press, and now usually called subtree crossover.
 /// </remarks>
-public sealed record SubtreeCrossover
+public sealed partial record SubtreeCrossover
     : SingleCandidateCrossover<ExpressionTree, ExpressionTreeSearchSpace>
 {
     /// <summary>Gets how the crossover chooses the place in the first parent.</summary>
+    [Parameter]
     public IExpressionPointSelector DestinationSelection { get; init; } = PointSelection.Uniform;
 
     /// <summary>Gets how the crossover chooses the part of the second parent. It only sees the parts that fit to the place.</summary>
+    [Parameter]
     public IExpressionPointSelector DonorSelection { get; init; } = PointSelection.Uniform;
-
-    public static Parameter<SubtreeCrossover, IExpressionPointSelector> DestinationSelectionParameter { get; } =
-        new(nameof(DestinationSelection), static crossover => crossover.DestinationSelection, static (crossover, value) => crossover with { DestinationSelection = value });
-
-    public static Parameter<SubtreeCrossover, IExpressionPointSelector> DonorSelectionParameter { get; } =
-        new(nameof(DonorSelection), static crossover => crossover.DonorSelection, static (crossover, value) => crossover with { DonorSelection = value });
-
-    public new static IReadOnlyList<IParameter> Parameters { get; } = [DestinationSelectionParameter, DonorSelectionParameter];
-
-    public override IReadOnlyList<IParameter> GetParameters() => [.. base.GetParameters(), .. Parameters];
 
     public override ExpressionTree CrossParents(Parents<ExpressionTree> parents, IRandomNumberGenerator random, ExpressionTreeSearchSpace searchSpace)
     {
